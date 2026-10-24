@@ -12,6 +12,7 @@ async function main() {
   const { applyMazeRelics } = await import('../src/game/services/mazeRelics.ts');
   const { battleTalentsOf } = await import('../src/game/services/battleTalents.ts');
   const { silkEffectsOf } = await import('../src/game/services/jinnangSkills.ts');
+  const { heroAttrs } = await import('../src/game/services/fighting.ts');
   const { encodeFrame } = await import('../src/net/codec.ts');
   const { WORLD_DEPS } = await import('./testEnv.ts');
   const data = new GameData(path.resolve(__dirname, '../data/config'));
@@ -26,6 +27,8 @@ async function main() {
     const heroes = ids.map((id, i) => {
       const h = createHero(id, i + 1, 100, options.stars?.[i] ?? 10); h.stage = 5;
       h.wake_lev = options.wake ?? 0;
+      h.rune_id = options.runes?.[i] ?? 0;
+      h.soul_list = options.runeSouls?.[i] ?? [];
       if (options.silks?.[i]) h.jinnang_list = Array.from({ length: Math.ceil(options.silks[i].length / 2) }, (_, pos) => ({
         id: 1000 + i * 2 + pos, base_id: 9070010, pos: 11 + pos,
         exattr: options.silks[i].slice(pos * 2, pos * 2 + 2).map((value, n) => ({ type: 34 + n, value, target: 0, desc: '' })) }));
@@ -52,7 +55,7 @@ async function main() {
       get(key, init) { return modules[key] ??= init(); }, markDirty() {} };
     const deps = WORLD_DEPS(data);
     deps.config.newbieProtection = { enabled: false };
-    deps.config.battle = { damageScale: options.damageScale ?? 5, critRateBase: 0 };
+    deps.config.battle = { damageScale: options.damageScale ?? 5, critRateBase: 0, ...options.battleConfig };
     const world = { deps }; const ctx = { world, session: { player, world, send() {} } };
     const briefs = foes.map((base_id, i) => ({ base_id, lev: 100, star: 10, pos: i + 1, anger: 4, wake_lev: options.foeWake ?? 0 }));
     const extra = {};
@@ -92,6 +95,16 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[{name:'plain',rune:0,souls:[],pct:0},{name:'rune-defense',rune:9003001,souls:[],pct:.06},
+      {name:'rune-souls-defense',rune:9003001,souls:[{pos:2,soul_base_id:8110301},{pos:3,soul_base_id:8120301}],pct:.09}]
+      .map(choice=>({name:`rune-equipped-${choice.name}`,viewport:{width:choice.rune?900:390,height:choice.rune?1000:844},verifyShields:true,choice,
+        record:generate([105010],[105020,305010],{runes:[choice.rune],runeSouls:[choice.souls],maxRounds:1,damageScale:1,
+          battleConfig:{defenseReductionPerPoint:.0001},prepare(ours,foes){
+            const baseline=heroAttrs(data,{...createHero(105010,1,100,10),stage:5},data.record('hero_data','heroBase',105010));
+            const phy=Math.ceil(baseline.get(29)*(1+choice.pct)),magic=Math.ceil(baseline.get(30)*(1+choice.pct));
+            assert.equal(ours[0].def,phy);assert.equal(ours[0].spellDef,magic);
+            prepareOrdinaryUnits(ours,foes);ours[0].def=phy;ours[0].spellDef=magic;foes[1].normal_info.isMagic=true;
+          }})})),
     ...[0,1].map(wake=>({name:`talent-attribute-damage-${wake?'awake':'ordinary'}`,viewport:{width:900,height:1000},wake,verifyShields:true,
       record:generate([105010,205090],[105020],{stars:[9,9],wake,maxRounds:1,damageScale:1,
         prepare(ours,foes){const skill=ours[0].combatAttrs.get(98),normal=ours[1].combatAttrs.get(100);prepareOrdinaryUnits(ours,foes);
@@ -966,6 +979,14 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('rune-equipped-')) {
+        const baseline=heroAttrs(data,{...createHero(105010,1,100,10),stage:5},data.record('hero_data','heroBase',105010));
+        const expected=[29,30].map(key=>Math.round(1000*(1-Math.ceil(baseline.get(key)*(1+fixture.choice.pct))*.0001)));
+        const hits=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===2&&p.target_group===1&&p.target_id===1&&p.skill_id>0)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===2||e.key===3).map(e=>-e.val);
+        assert.deepEqual(hits,expected);assert.equal(fixture.record.our_hp_left['1'],1000000-expected[0]-expected[1]);
+      }
       if(fixture.name.startsWith('talent-attribute-damage-')) {
         assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,fixture.wake?1480:1300);
         assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===2).total_dmg,1500);
