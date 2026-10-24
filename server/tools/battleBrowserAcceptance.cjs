@@ -12,7 +12,7 @@ async function main() {
   const { applyMazeRelics } = await import('../src/game/services/mazeRelics.ts');
   const { battleTalentsOf } = await import('../src/game/services/battleTalents.ts');
   const { silkEffectsOf } = await import('../src/game/services/jinnangSkills.ts');
-  const { heroAttrs } = await import('../src/game/services/fighting.ts');
+  const { heroAttrs, runeAttrOf } = await import('../src/game/services/fighting.ts');
   const { encodeFrame } = await import('../src/net/codec.ts');
   const { WORLD_DEPS } = await import('./testEnv.ts');
   const data = new GameData(path.resolve(__dirname, '../data/config'));
@@ -95,6 +95,23 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[{name:'plain',damage:1000},{name:'kill-shu',kill:true,damage:1030},{name:'resist-wei',resist:true,damage:970},
+      {name:'both',kill:true,resist:true,damage:999},{name:'mismatched-factions',kill:true,resist:true,mismatch:true,damage:1000},
+      {name:'direct-life-shield',kill:true,resist:true,direct:true,shield:200,damage:999}]
+      .map(choice=>({name:`realm-attrs-${choice.name}`,viewport:{width:choice.direct?390:900,height:choice.direct?844:1000},choice,verifyShields:true,
+        record:generate([105010],[choice.mismatch?305010:205010],{runes:[9003001],
+          runeSouls:[choice.kill?[{pos:3,soul_base_id:8120101}]:[]],maxRounds:1,damageScale:1,
+          prepare(ours,foes){
+            const kill=ours[0].combatAttrs.get(144)??0;assert.equal(kill,choice.kill?300:0);
+            const resistance=runeAttrOf(data,{rune_id:9003001,soul_list:choice.resist?
+              [{pos:choice.mismatch?3:2,soul_base_id:choice.mismatch?8120201:8110201}]:[]}).flat;
+            prepareOrdinaryUnits(ours,foes);if(kill)ours[0].combatAttrs.set(144,kill);
+            foes[0].combatAttrs=new Map(Object.entries(resistance).filter(([k])=>+k>=142&&+k<=149).map(([k,v])=>[+k,v]));
+            if(choice.direct)ours[0].normal_info.directHpPct=.1;
+            // A seeded opening barrier must exist in both the simulator and
+            // the role_list entry snapshot consumed by the native client.
+            foes[0].hp_def=foes[0].shield=choice.shield??0;
+          }})})),
     ...[{name:'plain',rune:0,souls:[],pct:0},{name:'rune-defense',rune:9003001,souls:[],pct:.06},
       {name:'rune-souls-defense',rune:9003001,souls:[{pos:2,soul_base_id:8110301},{pos:3,soul_base_id:8120301}],pct:.09}]
       .map(choice=>({name:`rune-equipped-${choice.name}`,viewport:{width:choice.rune?900:390,height:choice.rune?1000:844},verifyShields:true,choice,
@@ -979,6 +996,14 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('realm-attrs-')) {
+        const hits=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.target_group===2&&p.skill_id>0)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===2||e.key===3).map(e=>-e.val);
+        assert.deepEqual(hits,[fixture.choice.damage]);
+        assert.equal(fixture.record.foe_hp_left['90000'],1000000-fixture.choice.damage+(fixture.choice.shield??0));
+        assert.equal(fixture.record.our_hp_left['1'],999000);
+      }
       if(fixture.name.startsWith('rune-equipped-')) {
         const baseline=heroAttrs(data,{...createHero(105010,1,100,10),stage:5},data.record('hero_data','heroBase',105010));
         const expected=[29,30].map(key=>Math.round(1000*(1-Math.ceil(baseline.get(key)*(1+fixture.choice.pct))*.0001)));
