@@ -903,7 +903,8 @@ function silkProc(source: BattleUnit, target: BattleUnit, salt: number, chance: 
 function statusChanceOf(ctx: GameContext, target: BattleUnit, bid: number, source: BattleUnit | undefined, chance: number): number {
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
   return Math.max(0, Math.min(100, chance + ([1, 5, 6, 26].includes(type) ? source?.silk?.controlChancePct ?? 0 : 0) -
-    ([1, 5, 6, 26, 2, 8, 31, 24, 33].includes(type) ? target.silk?.resistStatusPct ?? 0 : 0)));
+    ([1, 5, 6, 26, 2, 8, 31, 24, 33].includes(type) ? target.silk?.resistStatusPct ?? 0 : 0) -
+    ([1, 5, 6].includes(type) ? target.silk?.controlResistPct ?? 0 : 0)));
 }
 
 function attemptStatus(ctx: GameContext, target: BattleUnit, bid: number, source?: BattleUnit, chance = 100, roll?: number): boolean {
@@ -1809,6 +1810,8 @@ function buildAction(
     .map(([bid, buff]) => ({ unit, bid, buff })));
   const linkHits: { applied: number; reduction: number }[] = [];
   const silkTargetCapacity = maximumAttackTargets(info);
+  if (!forced?.passive && !forced?.noTraits) info.buffChance +=
+    (attacker.silk?.attackStatusChance[buffInfoOf(ctx, info.buffId)?.effType ?? 0] ?? 0) / silkTargetCapacity;
   // One barrier application per attack, before any simultaneous target takes damage.
   // Career 1 is the native output-hero category (also used by tactics immunity).
   if (!forced?.passive && foeGroup !== selfGroup && Number(ctx.world.deps.data.record<any>('hero_data', 'heroBase', attacker.base_id)?.career) === 1) {
@@ -4318,9 +4321,10 @@ export function makeBattleRecord(
               casterId: source.id, casterGroup: sourceGroup, targetId: recipient.id, targetGroup: attackerGroup });
           }
         }
-        if (damage > 0 && talent.reflectPct > 0 && !attacker.invincible) {
+        const reflectPct = talent.reflectPct + (source.silk?.reflectBonusPct ?? 0);
+        if (damage > 0 && reflectPct > 0 && !attacker.invincible) {
           const before = hp.get(attacker.id) ?? 0;
-          const loss = damageLoss(attacker, before, Math.min(damage * talent.reflectPct / 100, source.hp_max * 1.5) *
+          const loss = damageLoss(attacker, before, Math.min(damage * reflectPct / 100, source.hp_max * 1.5) *
             (1 - (attacker.silk?.indirectCutPct ?? 0) / 100));
           hp.set(attacker.id, Math.max(0, before - loss)); source.dealt += loss; effect(attacker, attackerGroup, EFF_HP, -loss);
           if (loss === before) clearDeadState(ctx, attacker);
@@ -4774,7 +4778,8 @@ export function makeBattleRecord(
           self_type: 1, self_id: attacker.id, self_group: group, self_change_effs: [],
           target_id: unit.id, target_group: group, target_change_effs: [{ key: EFF_ANGER, val: amount }] });
       };
-      addAnger(attacker, ((natural ? t.actionAnger : 0) + (skill ? t.skillAnger : t.normalAnger)) + kills * t.killAnger);
+      addAnger(attacker, ((natural ? t.actionAnger : 0) + (skill ? t.skillAnger : t.normalAnger)) +
+        kills * (t.killAnger + (attacker.silk?.directKillAnger ?? 0)));
       if (skill && plays.some(p => p.target_group === group && p.target_id === attacker.id)) addAnger(attacker, t.skillSelfHealAnger);
       if (skill && t.skillRealmTopAnger) {
         const target = eligibleAllies().filter(u => u.realm === t.skillRealmTopAnger!.realm)

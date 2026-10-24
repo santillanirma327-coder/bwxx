@@ -77,6 +77,35 @@ async function main() {
     return record;
   }
   const fixtures = [
+    { name: 'ordinary-silk-reflect-kill-anger', viewport: { width: 900, height: 1000 },
+      record: generate([105060,105010], [105010,105020], {
+        stars: [6,6], ordinarySilks: [[9040020],[9040040]], maxRounds: 1, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = 1000; u.def = u.spellDef = 0;
+            u.speed = [100,200,300,50][i]; u.anger = 0; u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1,
+              pickCount: 1, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+          ours[0].talents.reflectPct = 20; foes[1].hp = 500;
+        } }) },
+    { name: 'ordinary-silk-status-chance-resistance', viewport: { width: 390, height: 844 },
+      record: generate([105070,105080,405080], [105010,105020,105030], {
+        stars: [6,6,6], ordinarySilks: [[9040010],[9040120],[9040210]], maxRounds: 2, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = 1000; u.def = u.spellDef = 0;
+            u.speed = i < 3 ? 300 - i * 10 : 100; u.anger = 4; u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1,
+              pickCount: 1, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+          // Fixed actor ids select successful real rolls; the probability code
+          // and 35% base/35% control resistance remain unchanged.
+          for (const [i,u] of ours.entries()) { u.id = [110,120,121][i]; Object.assign(u.anger_info, { buffId: [601,101,201][i], buffChance: 35, buffRounds: 2 }); }
+          for (const u of foes) u.silk = silkEffectsOf(data, [{ base_id: 9040190 }], u.base_id);
+        } }) },
     { name: 'ordinary-silk-share-barrier', viewport: { width: 900, height: 1000 },
       record: generate([105060,105010], [105010,105020,105030], {
         stars: [6,6], ordinarySilks: [[9060070],[]], maxRounds: 1, damageScale: 1,
@@ -650,6 +679,16 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if (fixture.name === 'ordinary-silk-reflect-kill-anger') {
+        const plays = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list);
+        assert.ok(plays.some(p => !p.skill_id && p.target_group === 2 && p.target_id === 90000 && p.target_change_effs.some(e => e.key === 5 && e.val === -500)));
+        assert.ok(plays.some(p => !p.skill_id && p.target_group === 1 && p.target_id === 2 && p.target_change_effs.some(e => e.key === 4 && e.val === 1)));
+        assert.equal(fixture.record.hero_stat.find(s => s.id === 90001 && s.group === 2).is_die, 1);
+      }
+      if (fixture.name === 'ordinary-silk-status-chance-resistance') {
+        const buffs = fixture.record.round_list[0].buff_action_list.flatMap(a => a.buff_play_list);
+        for (const bid of [601,101,201]) assert.ok(buffs.some(p => p.caster_group === 1 && p.buff_id === bid && p.action_type === 1), 'Missing status ' + bid);
+      }
       if (fixture.name === 'ordinary-silk-share-barrier') {
         assert.equal(fixture.record.our_hp_left[1], 940000);
         assert.equal(fixture.record.our_hp_left[2], 460000);

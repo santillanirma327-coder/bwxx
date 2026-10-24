@@ -73,7 +73,7 @@ test('jinnang low life damage, low life reduction and immunity bypass use curren
 test('jinnang status damage counts five documented abnormal types once each and excludes confusion', () => {
   const normal = fight([]).hits(1)[0];
   assert.equal(fight([1122], { statuses: [201, 801, 101] }).hits(1)[0], normal * 1.6);
-  assert.equal(fight([1122], { statuses: [2601] }).hits(1)[0], normal);
+  assert.equal(fight([1122], { statuses: [1901] }).hits(1)[0], normal);
 });
 
 test('jinnang global round healing and capped damage or reduction stacks appear in the real wire ledger', () => {
@@ -159,6 +159,63 @@ test('ordinary silk base anger stacks distinct items, respects hero restrictions
   hero.jinnang_list = [9040080,9060050].map((base_id, i) => ({ id: i + 100, base_id, pos: i + 1, exattr: [] }));
   const trained = ourUnits(ctx, player)[0];
   assert.equal(trained.anger, plain.anger + 3); assert.equal(trained.combatAttrs?.get(83), (plain.combatAttrs?.get(83) ?? 0) + 3);
+});
+
+test('ordinary silk attack status bonuses match every configured state and divide by maximum targets', () => {
+  for (const [item, bid] of [[9040010,601], [9040120,101], [9040130,501], [9040170,801], [9040210,201], [9050080,801]]) {
+    const grants = (scope: number) => Array.from({ length: 32 }, (_, i) => {
+      const result = fight([], { rounds: 1, prepare(ours) {
+        ours[0].id = 100 + i; ours[0].anger = 4; ours[0].silk = ordinary(item);
+        Object.assign(ours[0].anger_info, { buffId: bid, buffChance: 0, scope, pickCount: 1, buffRounds: 2 });
+      } });
+      return result.rec.round_list[0].buff_action_list.some((a: any) => a.buff_play_list.some((p: any) => p.buff_id === bid && p.action_type === 1));
+    }).filter(Boolean).length;
+    const single = grants(1), area = grants(6);
+    assert.ok(single > 0 && single < 32, `${item} must use its actual probability`);
+    assert.ok(single > area, `${item} area probability must still use six maximum targets with one survivor`);
+  }
+});
+
+test('ordinary silk control resistance affects only paralysis silence and stun, alongside advanced status resistance', () => {
+  for (const bid of [101,501,601,1901,801,201]) {
+    assert.ok(data.record('skill_buff_data', 'buffData', bid), 'Fixture must use an actual configured status');
+    const count = (resist: boolean, advanced = 20) => Array.from({ length: 32 }, (_, i) => {
+      const result = fight([], { rounds: 1, prepare(ours, foes) {
+        ours[0].id = 100 + i; ours[0].anger = 4;
+        Object.assign(ours[0].anger_info, { buffId: bid, buffChance: 100, scope: 1, buffRounds: 2 });
+        foes[0].silk = { ...ordinary(...(resist ? [9040190] : [])), resistStatusPct: advanced };
+      } });
+      return result.rec.round_list[0].buff_action_list.some((a: any) => a.buff_play_list.some((p: any) => p.buff_id === bid && p.action_type === 1));
+    }).filter(Boolean).length;
+    assert.equal(count(false, 0), 32);
+    const resistant = count(true);
+    assert.ok(resistant < 32 && resistant > 0);
+    if ([101,501,601].includes(bid)) assert.ok(resistant < count(false), '35 extra control resistance must add to advanced resistance');
+    else assert.equal(resistant, count(false), 'Ordinary control resistance must not affect confusion fire or poison');
+  }
+});
+
+test('ordinary silk reflection adds percentage points and remains indirect without another on-hit reaction', () => {
+  const run = (equipped: boolean, shelter: boolean) => fight([], { rounds: 1, prepare(ours, foes) {
+    if (shelter) ours[0].silk = silkEffectsOf(data, [silk(1282)]);
+    foes[0].silk = equipped ? ordinary(9040020) : ordinary(); foes[0].talents.reflectPct = 20;
+    foes[0].buffs.set(101, { src: ours[0], left: 2, duration: 2, autoId: 500 });
+  } });
+  assert.equal(run(false, false).rec.our_hp_left[1], 999800);
+  assert.equal(run(true, false).rec.our_hp_left[1], 999500);
+  assert.equal(run(true, true).rec.our_hp_left[1], 999650);
+});
+
+test('ordinary silk anger is granted per direct kill but excludes post-attack indirect kills', () => {
+  const run = (indirect: boolean, area: boolean) => fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].silk = ordinary(9040040); ours[0].anger = indirect ? 4 : 0;
+    foes[0].hp = indirect ? 2000 : 500;
+    if (area) { foes.push(cloneUnit(foes[0], 90001, 2)); ours[0].normal_info.scope = 6; }
+    if (indirect) ours[0].anger_info.additionalHpPct = 20;
+  } });
+  const single = run(false, false), area = run(false, true), indirect = run(true, false);
+  assert.equal(single.ours[0].anger, 3); assert.equal(area.ours[0].anger, 4); assert.equal(indirect.ours[0].anger, 0);
+  assert.equal(single.ours[0].angerAdded, 1); assert.equal(area.ours[0].angerAdded, 2); assert.equal(indirect.ours[0].angerAdded, 0);
 });
 
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
