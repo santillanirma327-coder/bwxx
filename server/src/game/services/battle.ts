@@ -2851,7 +2851,7 @@ export function ourUnits(
       normal_skill: normalSkill,
       anger_skill: angerSkill,
       talents: battleTalentsOf(data, { ...hero, tactics_list: tacticsListOf(player, hero) }),
-      silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id),
+      silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id, hero.lev),
       combatAttrs: attrs,
       normal_info: skillInfoOf(ctx, normalSkill),
       anger_info: skillInfoOf(ctx, angerSkill),

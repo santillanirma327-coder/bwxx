@@ -313,7 +313,7 @@ export function heroAttrs(data: GameData, hero: HeroAttrInput, base: HeroBaseLik
    * ★★ **锦囊**（2026-10-05 补）：本体 `infoBase.fc` + 洗炼属性 `#spSilkAttr` + 技能 `#skillCfg.fc`。
    *   之前只算了 `infoBase.fc`，洗炼出来的属性和锦囊技能**一点战力都没加**。
    */
-  const jinnang = jinnangAttrOf(data, hero.jinnang_list);
+  const jinnang = jinnangAttrOf(data, hero.jinnang_list, hero);
   add(jinnang.flat);
   /**
    * ★★ **战马**（2026-10-05 补）：`hero_horse_lev_attr` + `hero_horse_star`（带专属放大）。
@@ -1114,7 +1114,8 @@ export function horseAttrOf(
  */
 export function jinnangAttrOf(
   data: GameData,
-  jinnangList: unknown
+  jinnangList: unknown,
+  hero?: { base_id?: number; lev?: number }
 ): { flat: Record<string, number>; hpPer: number; dmgPer: number; fcBonus: number } {
   const flat: Record<string, number> = {};
   let hpPer = 0;
@@ -1151,7 +1152,7 @@ export function jinnangAttrOf(
       fcBonus += Number(row?.fc ?? 0) || 0;
     }
   }
-  const skills = silkEffectsOf(data, list);
+  const skills = silkEffectsOf(data, list, hero?.base_id, hero?.lev);
   for (const [key, value] of Object.entries(skills.flat)) flat[key] = (flat[key] ?? 0) + value;
   hpPer += skills.hpPer; dmgPer += skills.dmgPer;
   return { flat, hpPer, dmgPer, fcBonus };

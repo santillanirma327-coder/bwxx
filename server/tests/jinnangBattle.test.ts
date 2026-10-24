@@ -122,6 +122,45 @@ test('ordinary silk effects load their actual descriptions, deduplicate instance
   assert.equal(silkEffectsOf(data, [{ base_id: 9060060 }], 105060).directThresholdPct, 50);
 });
 
+test('ordinary silk percentage attributes use the correct native keys and stack with recast skills once', () => {
+  const effect = ordinary(9030010, 9030050, 9030060, 9030070, 9030080, 9040030, 9040070, 9040160, 9040200, 9040240, 9060030, 9060080);
+  assert.deepEqual(effect.flat, { '18': 1700, '78': 2800, '77': 2800, '22': 3500, '23': 3500 });
+  const combined = silkEffectsOf(data, [{ base_id: 9030010 }, { base_id: 9030010 }, { base_id: 9030060 }, silk(1032, 1252)]);
+  assert.equal(combined.flat['18'], 2500); assert.equal(combined.flat['77'], -2200);
+});
+
+test('ordinary silk level growth uses hero level boundaries and both physical and spell defense', () => {
+  for (const [level, attack, hp, defense] of [[70,300,2000,100], [100,300,2000,100], [101,309,2060,103], [160,840,5600,280]]) {
+    const list = [9030020,9030030,9030040].map(base_id => ({ base_id }));
+    assert.deepEqual(silkEffectsOf(data, list, 105010, level).flat, { '13': attack, '11': hp, '29': defense, '30': defense });
+    const orange = silkEffectsOf(data, [9040090,9040110,9040150].map(base_id => ({ base_id })), 105010, level);
+    assert.deepEqual(orange.flat, { '13': attack * 3, '11': hp * 3, '29': defense * 3, '30': defense * 3 });
+  }
+});
+
+test('ordinary silk growth enters final hero attributes with the same base-id and level context as combat', () => {
+  const hero = createHero(105010, 1, 101, 1), base = data.record<any>('hero_data', 'heroBase', hero.base_id);
+  const plain = heroAttrs(data, hero, base);
+  hero.jinnang_list = [9030020,9030030,9030040].map((base_id, i) => ({ id: i + 100, base_id, pos: i + 1, exattr: [] }));
+  const trained = heroAttrs(data, hero, base);
+  for (const [key, delta] of [[13,309], [11,2060], [29,103], [30,103]]) assert.equal(trained.get(key), plain.get(key)! + delta);
+  assert.equal(jinnangAttrOf(data, hero.jinnang_list, hero).flat['13'], 309);
+});
+
+test('ordinary silk base anger stacks distinct items, respects hero restrictions and reaches initial battle anger', () => {
+  assert.equal(ordinary(9040080,9060050).flat['83'], 3);
+  assert.equal(silkEffectsOf(data, [{ base_id: 9060090 }], 105010).flat['83'], undefined);
+  assert.equal(silkEffectsOf(data, [{ base_id: 9060090 }], 305130).flat['83'], 1);
+  const hero = createHero(105010, 1, 100, 6);
+  const modules: any = { hero: { heroes: [hero], next_id: 2 }, formation: { pos: { '1': 1 } } };
+  const player: any = { rid: 1, row: { lev: 190 }, get(k: string, init: () => any) { return modules[k] ??= init(); } };
+  const ctx: any = { world: { deps: WORLD_DEPS(data) } };
+  const plain = ourUnits(ctx, player)[0];
+  hero.jinnang_list = [9040080,9060050].map((base_id, i) => ({ id: i + 100, base_id, pos: i + 1, exattr: [] }));
+  const trained = ourUnits(ctx, player)[0];
+  assert.equal(trained.anger, plain.anger + 3); assert.equal(trained.combatAttrs?.get(83), (plain.combatAttrs?.get(83) ?? 0) + 3);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
