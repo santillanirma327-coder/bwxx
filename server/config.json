@@ -1,0 +1,55 @@
+{
+  "zoneId": 1,
+  "zoneName": "霸王雄心一区",
+  "platform": "release",
+  "clientVersion": "",
+  "publicHost": "127.0.0.1",
+  "wsPort": 9001,
+  "httpPort": 9000,
+  "allowClientVers": [],
+  "openTime": 0,
+  "worldLevel": 1,
+  "protocolDir": "data/protocol",
+  "configDir": "data/config",
+  "dbFile": "data/save/game.db",
+  "logDir": "logs",
+  "logLevel": "info",
+  "gameWebRoot": "../client",
+  "gameOverrideRoot": "../client",
+  "apkFallbackRoot": "../resources-merged",
+  "heartbeatTimeoutMs": 90000,
+  "maxFramesPerSecond": 300,
+  "defaultReply": false,
+  "gmKey": "bwxx-gm",
+  "newbieProtection": {
+    "enabled": true,
+    "maxStageId": 100,
+    "maxPlayerLevel": 10,
+    "maxPlayerPower": 50000,
+    "hpRatio": 0.35,
+    "atkRatio": 0.08,
+    "defRatio": 0.6
+  },
+  "starter": {
+    "level": 1,
+    "gold": 1000,
+    "items": [
+      {
+        "base_id": 1000070,
+        "num": 10
+      }
+    ],
+    "heroes": [
+      {
+        "base_id": 101010,
+        "lev": 1,
+        "star": 1
+      },
+      {
+        "base_id": 304040,
+        "lev": 1,
+        "star": 4
+      }
+    ]
+  }
+}

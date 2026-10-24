@@ -1,0 +1,10 @@
+{
+  "settings": {
+    "1": {
+      "id": 1,
+      "order_term": 3,
+      "order_period": "Shanghai calendar month",
+      "reward_selection": "uniform among BWXX jade_mine_data#4 candidates; local provisional weights"
+    }
+  }
+}

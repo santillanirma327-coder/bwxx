@@ -1,0 +1,366 @@
+<!DOCTYPE HTML>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>H5Game</title>
+    <meta name="viewport"
+        content="width=device-width,initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="full-screen" content="true" />
+    <meta name="screen-orientation" content="portrait" />
+    <meta name="x5-fullscreen" content="true" />
+    <meta name="360-fullscreen" content="true" />
+    <style>
+        html,
+        body {
+            -ms-touch-action: none;
+            background: #000000;
+            padding: 0;
+            border: 0;
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* 预加载背景层 */
+        #preload-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            z-index: 9999;
+            overflow: hidden;
+        }
+
+        /* 背景图片 */
+        #preload-bg-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            display: block;
+            opacity: 1;
+        }
+
+        /* 加载内容层 */
+        #loading-content {
+            position: absolute;
+            bottom: 80px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-in;
+        }
+        
+        /* 显示加载内容 */
+        #loading-content.show {
+            opacity: 1;
+        }
+
+        /* 加载文字 */
+        #loading-text {
+            color: #ffffff;
+            font-size: 18px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        /* 加载进度条容器 */
+        #loading-progress {
+            width: 80%;
+            max-width: 500px;
+            height: 10px;
+            background-color: rgba(0, 0, 0, 0.5);
+            border-radius: 5px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        #loading-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            transition: width 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 进度条光效动画 */
+        #loading-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, 
+                transparent, 
+                rgba(255, 255, 255, 0.4), 
+                transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        /* 淡出动画 */
+        .fade-out {
+            animation: fadeOut 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+            }
+            to {
+                opacity: 0;
+            }
+        }
+
+        /* 文字脉动动画 */
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 预加载背景层 -->
+    <div id="preload-bg">
+        <!-- 背景图片 -->
+        <img id="preload-bg-img" src="./login_ini.jpg" alt="Loading Background">
+        
+        <!-- 加载内容 -->
+        <div id="loading-content">
+            <div id="loading-text">游戏加载中...</div>
+            <div id="loading-progress">
+                <div id="loading-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏容器 -->
+    <div style="margin: auto;width: 100%;height: 100%;" class="egret-player" data-entry-class="Main"
+        data-orientation="portrait" data-scale-mode="noScale" data-frame-rate="60" data-content-width="720"
+        data-content-height="1280" + data-multi-fingered="2" data-show-fps="false" data-show-log="false"
+        data-show-fps-style="x:0,y:0,size:12,textColor:0xffffff,bgAlpha:0.9">
+    </div>
+    <script>
+        // 更新进度条
+        function updateProgress(percent, text) {
+            var bar = document.getElementById('loading-bar');
+            var loadingText = document.getElementById('loading-text');
+            if (bar) {
+                bar.style.width = percent + '%';
+            }
+            if (loadingText && text) {
+                loadingText.textContent = text;
+            }
+        }
+
+        // 移除预加载背景
+        function removePreloadBg() {
+            var preloadBg = document.getElementById('preload-bg');
+            if (preloadBg) {
+                preloadBg.classList.add('fade-out');
+                setTimeout(function() {
+                    if (preloadBg.parentNode) {
+                        preloadBg.parentNode.removeChild(preloadBg);
+                    }
+                }, 500);
+            }
+        }
+
+        // 显示加载内容
+        function showLoadingContent() {
+            var loadingContent = document.getElementById('loading-content');
+            if (loadingContent) {
+                loadingContent.classList.add('show');
+            }
+        }
+
+        // 等待背景图加载完成
+        function waitForBackground(callback) {
+            var bgImg = document.getElementById('preload-bg-img');
+            
+            var onLoadComplete = function() {
+                // 背景图加载完成，显示加载内容
+                showLoadingContent();
+                updateProgress(10, '资源加载完成');
+                setTimeout(callback, 100);
+            };
+            
+            if (bgImg.complete) {
+                // 图片已加载完成
+                onLoadComplete();
+            } else {
+                // 等待图片加载
+                bgImg.onload = function() {
+                    onLoadComplete();
+                };
+                bgImg.onerror = function() {
+                    console.warn('背景图加载失败，继续执行...');
+                    showLoadingContent();
+                    updateProgress(10, '继续加载...');
+                    setTimeout(callback, 100);
+                };
+            }
+        }
+
+        var loadScript = function (list, callback, progressStart, progressEnd) {
+            var loaded = 0;
+            var total = list.length;
+            var loadNext = function () {
+                loadSingleScript(list[loaded], function () {
+                    loaded++;
+                    // 更新进度
+                    var progress = progressStart + (progressEnd - progressStart) * (loaded / total);
+                    updateProgress(progress, '加载中 ' + loaded + '/' + total);
+                    
+                    if (loaded >= list.length) {
+                        callback();
+                    }
+                    else {
+                        loadNext();
+                    }
+                })
+            };
+            loadNext();
+        };
+
+        var loadSingleScript = function (src, callback) {
+            var s = document.createElement('script');
+            s.async = false;
+            s.src = src;
+            s.addEventListener('load', function () {
+                s.parentNode.removeChild(s);
+                s.removeEventListener('load', arguments.callee, false);
+                callback();
+            }, false);
+            document.body.appendChild(s);
+        };
+
+        function loadGloryScript(src, callback) {
+            var script = document.createElement('script'),
+                head = document.getElementsByTagName('head')[0];
+            script.type = 'text/javascript';
+            script.charset = 'UTF-8';
+            script.src = src;
+            if (script.addEventListener) {
+                script.addEventListener('load',
+                    function () {
+                        callback();
+                    }, false
+                );
+            } else if (script.attachEvent) {
+                script.attachEvent('onreadystatechange',
+                    function () {
+                        var target = window.event.srcElement;
+                        if (target.readyState == 'loaded') {
+                            callback();
+                        }
+                    }
+                );
+            }
+            head.appendChild(script);
+        }
+
+        function loadGlory() {
+            window.wan8827_pf = "fanyou";
+            window.wan8827_upsdk = 1;
+            window.hideWd = true;
+            window.showWdReward = true;
+            window.wan8827_game_key = "65e38ddc549439a141fb6775d1846050";
+            window.wan8827_giftcode_url = "https://sanguobw1.h5gamecdn.club:19005/get_coupon_code";
+            window.wan8827_notice_url = "https://sanguobw1.h5gamecdn.club:19065/clientPfInfo?platformid=1";
+            window.wan8827_clientSelectSvr_url = "https://sanguobw1.h5gamecdn.club:19005/clientSelectSvr?UserName=5556800_mlsdk";
+            window.wan8827_clientReportStatus_url = "https://sanguobw1.h5gamecdn.club:19005/clientReportStatus";
+            updateProgress(15, '正在初始化SDK...');
+            loadGloryScript(
+                "https://api.8827wan.com/static/gjsdk/gjh5sdk.js?v=" + new Date().getTime(),
+                function() {
+                    updateProgress(25, 'SDK初始化完成');
+                    setTimeout(startGame, 200);
+                }
+            );
+        }
+
+        function startGame() {
+            updateProgress(30, '正在加载游戏资源...');
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', './manifest.json?v=' + Math.random(), true);
+            xhr.addEventListener("load", function () {
+                var manifest = JSON.parse(xhr.response);
+                var list = manifest.initial.concat(manifest.game);
+                
+                // 从30%到95%的进度用于加载脚本
+                loadScript(list, function () {
+                    updateProgress(95, '正在启动游戏...');
+                    /**
+                     * {
+                     * "renderMode":, //Engine rendering mode, "canvas" or "webgl"
+                     * "audioType": 0 //Use the audio type, 0: default, 2: web audio, 3: audio
+                     * "antialias": //Whether the anti-aliasing is enabled in WebGL mode, true: on, false: off, defaults to false
+                     * "calculateCanvasScaleFactor": //a function return canvas scale factor
+                     * }
+                     **/
+                    egret.runEgret({
+                        renderMode: "webgl", audioType: 0, calculateCanvasScaleFactor: function (context) {
+                            var backingStore = context.backingStorePixelRatio ||
+                                context.webkitBackingStorePixelRatio ||
+                                context.mozBackingStorePixelRatio ||
+                                context.msBackingStorePixelRatio ||
+                                context.oBackingStorePixelRatio ||
+                                context.backingStorePixelRatio || 1;
+                            return (window.devicePixelRatio || 1) / backingStore;
+                        }
+                    });
+                    
+                    // 游戏启动后，等待一小段时间再移除预加载背景
+                    setTimeout(function() {
+                        updateProgress(100, '加载完成');
+                        setTimeout(removePreloadBg, 300);
+                    }, 500);
+                }, 30, 95);
+            });
+            xhr.send(null);
+        }
+
+        // 启动流程：等待背景加载 -> 初始化SDK -> 加载游戏
+        window.onload = function() {
+            waitForBackground(function() {
+                loadGlory();
+            });
+        };
+
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,121 @@
+import type { GameData } from '../../data/configLoader.ts';
+
+interface SilkSkill { skill_id: number; lev: number; desc: string }
+
+/** Candidate fields do not affect combat; duplicate skill families use their highest equipped rank. */
+export function equippedSilkSkills(data: GameData, list: unknown): SilkSkill[] {
+  const selected = new Map<number, SilkSkill>();
+  for (const entry of Array.isArray(list) ? list : []) {
+    if (Number(data.record<{ type: number }>('hero_jinnang_data', 'infoBase', Number(entry?.base_id))?.type) !== 2) continue;
+    for (const attr of Array.isArray(entry?.exattr) ? entry.exattr : []) {
+      if (![34, 35].includes(Number(attr?.type))) continue;
+      const row = data.record<SilkSkill>('hero_jinnang_data', 'skillCfg', Number(attr.value));
+      if (!row || !Number.isSafeInteger(row.skill_id) || !Number.isSafeInteger(row.lev)) continue;
+      if ((selected.get(row.skill_id)?.lev ?? 0) < row.lev) selected.set(row.skill_id, row);
+    }
+  }
+  return [...selected.values()];
+}
+
+export interface SilkEffects {
+  flat: Record<string, number>;
+  hpPer: number;
+  dmgPer: number;
+  ignoreReductionPct: number;
+  openingDamagePct: number;
+  openingCutPct: number;
+  lowLifeDamagePct: number;
+  lowLifeCutPct: number;
+  abnormalDamagePct: number;
+  roundHealPct: number;
+  repeatedCutPct: number;
+  roundCutStepPct: number;
+  roundDamageStepPct: number;
+  cleanseChance: number;
+  deathAngerChance: number;
+  deathAngerLoss: number;
+  deathTeamCutPct: number;
+  hitReductionChance: number;
+  hitReductionPct: number;
+  deathTeamDamageChance: number;
+  deathTeamDamagePct: number;
+  reviveAttackPct: number;
+  reviveEvasionPct: number;
+  dodgeCutPct: number;
+  controlChancePct: number;
+  resistStatusPct: number;
+  breakShieldChance: number;
+  breakShieldPct: number;
+  indirectCutPct: number;
+  revealChance: number;
+  curseChance: number;
+  curseDotPct: number;
+  controlShieldCutPct: number;
+  hitWeakenChance: number;
+  hitWeakenPct: number;
+}
+
+export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
+  'dodgeCut' | 'reductionDown' | 'shieldCut' | 'weaken';
+export type SilkState = Partial<Record<SilkBonus, { pct: number; until: number }>>;
+
+export function silkBonus(state: SilkState | undefined, key: SilkBonus, round: number): number {
+  const effect = state?.[key];
+  return effect && effect.until >= round ? effect.pct : 0;
+}
+
+/** Stacking effects refresh their lifetime; the death protection uses the strongest value only. */
+export function grantSilkBonus(state: SilkState, key: SilkBonus, pct: number, round: number, duration: number, cap = pct, stack = false) {
+  const current = silkBonus(state, key, round);
+  state[key] = { pct: Math.min(cap, stack ? current + pct : Math.max(current, pct)), until: round + duration - 1 };
+}
+
+/** Numeric effects come from BWXX skill descriptions, including the lower-ranked variants. */
+export function silkEffectsOf(data: GameData, list: unknown): SilkEffects {
+  const out: SilkEffects = { flat: {}, hpPer: 0, dmgPer: 0, ignoreReductionPct: 0,
+    openingDamagePct: 0, openingCutPct: 0, lowLifeDamagePct: 0, lowLifeCutPct: 0,
+    abnormalDamagePct: 0, roundHealPct: 0, repeatedCutPct: 0, roundCutStepPct: 0, roundDamageStepPct: 0,
+    cleanseChance: 0, deathAngerChance: 0, deathAngerLoss: 0, deathTeamCutPct: 0, hitReductionChance: 0, hitReductionPct: 0,
+    deathTeamDamageChance: 0, deathTeamDamagePct: 0, reviveAttackPct: 0, reviveEvasionPct: 0, dodgeCutPct: 0,
+    controlChancePct: 0, resistStatusPct: 0, breakShieldChance: 0, breakShieldPct: 0, indirectCutPct: 0,
+    revealChance: 0, curseChance: 0, curseDotPct: 0, controlShieldCutPct: 0, hitWeakenChance: 0, hitWeakenPct: 0 };
+  for (const row of equippedSilkSkills(data, list)) {
+    const percentages = [...String(row.desc).matchAll(/(\d+(?:\.\d+)?)%/g)].map(m => Number(m[1]));
+    const a = percentages[0] ?? 0, b = percentages[1] ?? 0;
+    switch (row.skill_id) {
+      case 101: out.hpPer += a * 100; out.dmgPer -= b * 100; break;
+      case 102: out.dmgPer += a * 100; out.hpPer -= b * 100; break;
+      case 103: out.flat['18'] = a * 100; break;
+      case 104: out.flat['70'] = a * 100; break;
+      case 105: out.flat['82'] = a * 100; break;
+      case 106: out.flat['79'] = a * 100; break;
+      case 107: out.ignoreReductionPct = a; break;
+      case 108: out.openingDamagePct = a; break;
+      case 109: out.openingCutPct = a; break;
+      case 110: out.lowLifeDamagePct = b; break;
+      case 111: out.lowLifeCutPct = b; break;
+      case 112: out.abnormalDamagePct = a; break;
+      case 113: out.cleanseChance = a; break;
+      case 114: out.deathAngerChance = a; out.deathAngerLoss = Number(row.desc.match(/怒气减少(\d+)点/)?.[1] ?? 0); break;
+      case 115: out.deathTeamCutPct = a; break;
+      case 116: out.roundHealPct = a; break;
+      case 117: out.hitReductionChance = a; out.hitReductionPct = b; break;
+      case 118: out.repeatedCutPct = a; break;
+      case 119: out.deathTeamDamageChance = a; out.deathTeamDamagePct = b; break;
+      case 120: out.reviveAttackPct = a; break;
+      case 121: out.reviveEvasionPct = a; break;
+      case 122: out.flat['85'] = a * 100; out.roundCutStepPct = b; break;
+      case 123: out.dodgeCutPct = a; break;
+      case 124: out.roundDamageStepPct = a; break;
+      case 125: out.flat['77'] = -a * 100; out.controlChancePct = b; break;
+      case 126: out.resistStatusPct = a; break;
+      case 127: out.breakShieldChance = a; out.breakShieldPct = b; break;
+      case 128: out.indirectCutPct = a; break;
+      case 129: out.revealChance = a; break;
+      case 130: out.curseChance = a; out.curseDotPct = b; break;
+      case 131: out.controlShieldCutPct = a; break;
+      case 132: out.hitWeakenChance = a; out.hitWeakenPct = b; break;
+    }
+  }
+  return out;
+}

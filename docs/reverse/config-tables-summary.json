@@ -1,0 +1,681 @@
+{
+ "generated_at_utc": "2026-10-01T05:06:48.355Z",
+ "game_table_count": 143,
+ "game_total_bytes": 21410534,
+ "game_total_records": 128147,
+ "root_table_count": 2,
+ "asset_json_count": 531,
+ "asset_total_bytes": 23409074,
+ "shape_distribution": {
+  "sheet_wrapped": 140,
+  "array": 1,
+  "flat_constants": 2
+ },
+ "parse_errors": [],
+ "top_by_records": [
+  {
+   "file": "unit_data.json",
+   "records": 41006,
+   "bytes": 3342933,
+   "fields": 7
+  },
+  {
+   "file": "activity_east_han_data.json",
+   "records": 18222,
+   "bytes": 3051202,
+   "fields": 37
+  },
+  {
+   "file": "activity_data.json",
+   "records": 7666,
+   "bytes": 1848441,
+   "fields": 14
+  },
+  {
+   "file": "activity_famous_call_data.json",
+   "records": 6146,
+   "bytes": 621903,
+   "fields": 27
+  },
+  {
+   "file": "activity_artifact_choose_data.json",
+   "records": 5185,
+   "bytes": 678361,
+   "fields": 21
+  },
+  {
+   "file": "role_base_exp_data.json",
+   "records": 4792,
+   "bytes": 112205,
+   "fields": 7
+  },
+  {
+   "file": "dungeon_data.json",
+   "records": 3724,
+   "bytes": 2450239,
+   "fields": 29
+  },
+  {
+   "file": "hero_data.json",
+   "records": 3514,
+   "bytes": 761971,
+   "fields": 63
+  },
+  {
+   "file": "hero_soul_book_data.json",
+   "records": 2510,
+   "bytes": 883284,
+   "fields": 22
+  },
+  {
+   "file": "effect_data.json",
+   "records": 2084,
+   "bytes": 223866,
+   "fields": 14
+  },
+  {
+   "file": "item_data.json",
+   "records": 1777,
+   "bytes": 853068,
+   "fields": 32
+  },
+  {
+   "file": "maze_data.json",
+   "records": 1594,
+   "bytes": 165495,
+   "fields": 37
+  },
+  {
+   "file": "activity_new_hero_choose_data.json",
+   "records": 1352,
+   "bytes": 136155,
+   "fields": 18
+  },
+  {
+   "file": "hard_tower_data.json",
+   "records": 1323,
+   "bytes": 346945,
+   "fields": 11
+  },
+  {
+   "file": "trial_data.json",
+   "records": 1206,
+   "bytes": 181102,
+   "fields": 6
+  },
+  {
+   "file": "hero_talent_data.json",
+   "records": 1086,
+   "bytes": 435107,
+   "fields": 11
+  },
+  {
+   "file": "god_animal_data.json",
+   "records": 1072,
+   "bytes": 258578,
+   "fields": 33
+  },
+  {
+   "file": "hero_jade_data.json",
+   "records": 949,
+   "bytes": 96840,
+   "fields": 24
+  },
+  {
+   "file": "activity_new_hero_call_data.json",
+   "records": 888,
+   "bytes": 111147,
+   "fields": 34
+  },
+  {
+   "file": "activity_shu_treasure_data.json",
+   "records": 815,
+   "bytes": 126775,
+   "fields": 11
+  },
+  {
+   "file": "hero_horse_data.json",
+   "records": 771,
+   "bytes": 119533,
+   "fields": 38
+  },
+  {
+   "file": "hero_seal_data.json",
+   "records": 767,
+   "bytes": 199697,
+   "fields": 16
+  },
+  {
+   "file": "main_guard_data.json",
+   "records": 741,
+   "bytes": 850831,
+   "fields": 30
+  },
+  {
+   "file": "language.json",
+   "records": 709,
+   "bytes": 79173,
+   "fields": 1
+  },
+  {
+   "file": "activity_luck_beast_data.json",
+   "records": 649,
+   "bytes": 140509,
+   "fields": 23
+  },
+  {
+   "file": "tax_data.json",
+   "records": 603,
+   "bytes": 71234,
+   "fields": 9
+  },
+  {
+   "file": "hero_seal_destiny_data.json",
+   "records": 590,
+   "bytes": 214225,
+   "fields": 10
+  },
+  {
+   "file": "kfdan_data.json",
+   "records": 548,
+   "bytes": 37273,
+   "fields": 12
+  },
+  {
+   "file": "comb_data.json",
+   "records": 544,
+   "bytes": 82292,
+   "fields": 24
+  },
+  {
+   "file": "act_kfdan_data.json",
+   "records": 542,
+   "bytes": 24876,
+   "fields": 10
+  },
+  {
+   "file": "charge_fund_data.json",
+   "records": 542,
+   "bytes": 80216,
+   "fields": 11
+  },
+  {
+   "file": "guild_dungeon_data.json",
+   "records": 524,
+   "bytes": 86374,
+   "fields": 11
+  },
+  {
+   "file": "skill_buff_data.json",
+   "records": 518,
+   "bytes": 60491,
+   "fields": 5
+  },
+  {
+   "file": "guild_skill_data.json",
+   "records": 504,
+   "bytes": 66338,
+   "fields": 7
+  },
+  {
+   "file": "city_data.json",
+   "records": 476,
+   "bytes": 32183,
+   "fields": 4
+  },
+  {
+   "file": "activity_artifact_data.json",
+   "records": 420,
+   "bytes": 64920,
+   "fields": 33
+  },
+  {
+   "file": "horse_draw_data.json",
+   "records": 409,
+   "bytes": 42735,
+   "fields": 21
+  },
+  {
+   "file": "achieve_data.json",
+   "records": 397,
+   "bytes": 75404,
+   "fields": 5
+  },
+  {
+   "file": "hero_method_data.json",
+   "records": 370,
+   "bytes": 83055,
+   "fields": 14
+  },
+  {
+   "file": "point_hero_data.json",
+   "records": 367,
+   "bytes": 39722,
+   "fields": 22
+  },
+  {
+   "file": "dragon_vein_data.json",
+   "records": 345,
+   "bytes": 47519,
+   "fields": 16
+  },
+  {
+   "file": "error_code_data.json",
+   "records": 330,
+   "bytes": 11734,
+   "fields": 1
+  },
+  {
+   "file": "activity_jade_draw_data.json",
+   "records": 328,
+   "bytes": 34710,
+   "fields": 23
+  },
+  {
+   "file": "vip_data.json",
+   "records": 319,
+   "bytes": 43746,
+   "fields": 22
+  },
+  {
+   "file": "hero_jinnang_data.json",
+   "records": 316,
+   "bytes": 62201,
+   "fields": 16
+  },
+  {
+   "file": "charge_data.json",
+   "records": 292,
+   "bytes": 29122,
+   "fields": 7
+  },
+  {
+   "file": "skill_data.json",
+   "records": 286,
+   "bytes": 123922,
+   "fields": 14
+  },
+  {
+   "file": "activity_active_task_data.json",
+   "records": 275,
+   "bytes": 74550,
+   "fields": 12
+  },
+  {
+   "file": "hero_rune_data.json",
+   "records": 274,
+   "bytes": 41437,
+   "fields": 18
+  },
+  {
+   "file": "guild_boss_data.json",
+   "records": 273,
+   "bytes": 67370,
+   "fields": 31
+  },
+  {
+   "file": "hero_brave_soul_data.json",
+   "records": 272,
+   "bytes": 46689,
+   "fields": 13
+  },
+  {
+   "file": "shop_data.json",
+   "records": 272,
+   "bytes": 126405,
+   "fields": 25
+  },
+  {
+   "file": "hero_weapon_data.json",
+   "records": 253,
+   "bytes": 47109,
+   "fields": 8
+  },
+  {
+   "file": "DynamicConfig.json",
+   "records": 242,
+   "bytes": 4238,
+   "fields": 0
+  },
+  {
+   "file": "treasure_data.json",
+   "records": 229,
+   "bytes": 21760,
+   "fields": 24
+  },
+  {
+   "file": "guide_data.json",
+   "records": 228,
+   "bytes": 50519,
+   "fields": 24
+  },
+  {
+   "file": "exp_data.json",
+   "records": 225,
+   "bytes": 9360,
+   "fields": 8
+  },
+  {
+   "file": "siege_order_data.json",
+   "records": 225,
+   "bytes": 35938,
+   "fields": 16
+  },
+  {
+   "file": "guild_war_new_data.json",
+   "records": 223,
+   "bytes": 27053,
+   "fields": 18
+  },
+  {
+   "file": "welfare_data.json",
+   "records": 203,
+   "bytes": 53434,
+   "fields": 23
+  }
+ ],
+ "top_by_bytes": [
+  {
+   "file": "unit_data.json",
+   "records": 41006,
+   "bytes": 3342933,
+   "fields": 7
+  },
+  {
+   "file": "activity_east_han_data.json",
+   "records": 18222,
+   "bytes": 3051202,
+   "fields": 37
+  },
+  {
+   "file": "dungeon_data.json",
+   "records": 3724,
+   "bytes": 2450239,
+   "fields": 29
+  },
+  {
+   "file": "activity_data.json",
+   "records": 7666,
+   "bytes": 1848441,
+   "fields": 14
+  },
+  {
+   "file": "hero_soul_book_data.json",
+   "records": 2510,
+   "bytes": 883284,
+   "fields": 22
+  },
+  {
+   "file": "item_data.json",
+   "records": 1777,
+   "bytes": 853068,
+   "fields": 32
+  },
+  {
+   "file": "main_guard_data.json",
+   "records": 741,
+   "bytes": 850831,
+   "fields": 30
+  },
+  {
+   "file": "hero_data.json",
+   "records": 3514,
+   "bytes": 761971,
+   "fields": 63
+  },
+  {
+   "file": "activity_artifact_choose_data.json",
+   "records": 5185,
+   "bytes": 678361,
+   "fields": 21
+  },
+  {
+   "file": "activity_famous_call_data.json",
+   "records": 6146,
+   "bytes": 621903,
+   "fields": 27
+  },
+  {
+   "file": "hero_talent_data.json",
+   "records": 1086,
+   "bytes": 435107,
+   "fields": 11
+  },
+  {
+   "file": "data_protocol.json",
+   "records": 2,
+   "bytes": 421136,
+   "fields": 1253
+  },
+  {
+   "file": "hard_tower_data.json",
+   "records": 1323,
+   "bytes": 346945,
+   "fields": 11
+  },
+  {
+   "file": "god_animal_data.json",
+   "records": 1072,
+   "bytes": 258578,
+   "fields": 33
+  },
+  {
+   "file": "effect_data.json",
+   "records": 2084,
+   "bytes": 223866,
+   "fields": 14
+  },
+  {
+   "file": "hero_seal_destiny_data.json",
+   "records": 590,
+   "bytes": 214225,
+   "fields": 10
+  },
+  {
+   "file": "hero_seal_data.json",
+   "records": 767,
+   "bytes": 199697,
+   "fields": 16
+  },
+  {
+   "file": "trial_data.json",
+   "records": 1206,
+   "bytes": 181102,
+   "fields": 6
+  },
+  {
+   "file": "maze_data.json",
+   "records": 1594,
+   "bytes": 165495,
+   "fields": 37
+  },
+  {
+   "file": "activity_luck_beast_data.json",
+   "records": 649,
+   "bytes": 140509,
+   "fields": 23
+  },
+  {
+   "file": "activity_new_hero_choose_data.json",
+   "records": 1352,
+   "bytes": 136155,
+   "fields": 18
+  },
+  {
+   "file": "activity_shu_treasure_data.json",
+   "records": 815,
+   "bytes": 126775,
+   "fields": 11
+  },
+  {
+   "file": "shop_data.json",
+   "records": 272,
+   "bytes": 126405,
+   "fields": 25
+  },
+  {
+   "file": "skill_data.json",
+   "records": 286,
+   "bytes": 123922,
+   "fields": 14
+  },
+  {
+   "file": "hero_horse_data.json",
+   "records": 771,
+   "bytes": 119533,
+   "fields": 38
+  }
+ ],
+ "top_by_complexity": [
+  {
+   "file": "data_protocol.json",
+   "fields": 1253,
+   "occurrences": 2200,
+   "records": 2
+  },
+  {
+   "file": "hero_data.json",
+   "fields": 63,
+   "occurrences": 18532,
+   "records": 3514
+  },
+  {
+   "file": "hero_horse_data.json",
+   "fields": 38,
+   "occurrences": 3875,
+   "records": 771
+  },
+  {
+   "file": "activity_east_han_data.json",
+   "fields": 37,
+   "occurrences": 141031,
+   "records": 18222
+  },
+  {
+   "file": "maze_data.json",
+   "fields": 37,
+   "occurrences": 6924,
+   "records": 1594
+  },
+  {
+   "file": "activity_new_hero_call_data.json",
+   "fields": 34,
+   "occurrences": 5922,
+   "records": 888
+  },
+  {
+   "file": "god_animal_data.json",
+   "fields": 33,
+   "occurrences": 5403,
+   "records": 1072
+  },
+  {
+   "file": "activity_artifact_data.json",
+   "fields": 33,
+   "occurrences": 3822,
+   "records": 420
+  },
+  {
+   "file": "item_data.json",
+   "fields": 32,
+   "occurrences": 48127,
+   "records": 1777
+  },
+  {
+   "file": "guild_boss_data.json",
+   "fields": 31,
+   "occurrences": 1425,
+   "records": 273
+  },
+  {
+   "file": "main_guard_data.json",
+   "fields": 30,
+   "occurrences": 10195,
+   "records": 741
+  },
+  {
+   "file": "dungeon_data.json",
+   "fields": 29,
+   "occurrences": 70215,
+   "records": 3724
+  },
+  {
+   "file": "activity_famous_call_data.json",
+   "fields": 27,
+   "occurrences": 33986,
+   "records": 6146
+  },
+  {
+   "file": "shop_data.json",
+   "fields": 25,
+   "occurrences": 6136,
+   "records": 272
+  },
+  {
+   "file": "seven_day_goal_data.json",
+   "fields": 25,
+   "occurrences": 1475,
+   "records": 130
+  },
+  {
+   "file": "scene_data.json",
+   "fields": 25,
+   "occurrences": 50,
+   "records": 2
+  },
+  {
+   "file": "hero_jade_data.json",
+   "fields": 24,
+   "occurrences": 4103,
+   "records": 949
+  },
+  {
+   "file": "guide_data.json",
+   "fields": 24,
+   "occurrences": 2574,
+   "records": 228
+  },
+  {
+   "file": "comb_data.json",
+   "fields": 24,
+   "occurrences": 2360,
+   "records": 544
+  },
+  {
+   "file": "treasure_data.json",
+   "fields": 24,
+   "occurrences": 1193,
+   "records": 229
+  },
+  {
+   "file": "war_order_data.json",
+   "fields": 24,
+   "occurrences": 1123,
+   "records": 170
+  },
+  {
+   "file": "tactics_data.json",
+   "fields": 24,
+   "occurrences": 1103,
+   "records": 174
+  },
+  {
+   "file": "year_beast_data.json",
+   "fields": 24,
+   "occurrences": 689,
+   "records": 108
+  },
+  {
+   "file": "activity_luck_beast_data.json",
+   "fields": 23,
+   "occurrences": 3662,
+   "records": 649
+  },
+  {
+   "file": "activity_jade_draw_data.json",
+   "fields": 23,
+   "occurrences": 2016,
+   "records": 328
+  }
+ ]
+}

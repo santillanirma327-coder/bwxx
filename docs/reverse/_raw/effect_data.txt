@@ -1,0 +1,68 @@
+﻿### file: effect_data.json  size: 223866
+top-level keys ( 4 ): ["skillEffectData","aniData","cityEffectData","hangupmapEffectData"]
+
+--- sheet [skillEffectData] type=object RECORD_MAP n=865
+    records=865 fields=13 idRange=1000073..130400710602
+      ani_id                int:865         n=865    min=1000073 max=130400710602 distinct=500
+          ex: 1000073 | 1000074 | 1000076
+      scaleX                int:865         n=865    min=-4 max=5              vals=[1,2,4,-1,-2,-4,5]
+          ex: 1 | 2 | 4
+      scaleY                int:865         n=865    min=-4 max=5              vals=[1,2,4,5,-2,-4]
+          ex: 1 | 2 | 4
+      bind_type             int:865         n=865    min=1 max=2               vals=[2,1]
+          ex: 2 | 1
+      floor_type            int:865         n=865    min=1 max=2               vals=[2,1]
+          ex: 2 | 1
+      delay                 int:864,string:1n=865    min=0 max=4400            distinct=92
+          ex: 0 | 1150 | 33
+      offsetX               int:865         n=865    min=-496 max=360          distinct=34
+          ex: -244 | -280 | 120
+      offsetY               int:865         n=865    min=-704 max=375          distinct=35
+          ex: 333 | -302 | -328
+      node_type             int:865         n=865    min=1 max=105             vals=[1,3,2,104,105,101]
+          ex: 1 | 3 | 2
+      angle                 int:865         n=865    min=0 max=0               vals=[0]
+          ex: 0
+      tween                 string:865      n=865                              vals=["","3#0#0#0","2#233#133#0,0","2#500#133#0,0"]
+          ex: "" | "3#0#0#0" | "2#233#133#0,0"
+      attack_type           int:865         n=865    min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      blend_type            int:865         n=865    min=1 max=2               vals=[1,2]
+          ex: 1 | 2
+
+--- sheet [aniData] type=object RECORD_MAP n=1167
+    records=1167 fields=1 idRange=1000001..130400710602
+      res_path              string:1167     n=1167                             distinct=500
+          ex: "ui/1000001" | "ui/1000003" | "ui/1000004"
+
+--- sheet [cityEffectData] type=object RECORD_MAP n=25
+    records=25 fields=6 idRange=1000124..100014602
+      ani_id                int:25          n=25     min=1000124 max=1000149   distinct=24
+          ex: 1000124 | 1000125 | 1000126
+      scaleX                int:25          n=25     min=1 max=1               vals=[1]
+          ex: 1
+      scaleY                int:25          n=25     min=1 max=1               vals=[1]
+          ex: 1
+      offsetX               int:25          n=25     min=0 max=1162            distinct=25
+          ex: 46 | 1162 | 775
+      offsetY               int:25          n=25     min=106 max=1326          distinct=25
+          ex: 1032 | 1326 | 890
+      blend_type            int:25          n=25     min=1 max=2               vals=[2,1]
+          ex: 2 | 1
+
+--- sheet [hangupmapEffectData] type=object RECORD_MAP n=27
+    records=27 fields=7 idRange=10301..10417
+      scaleX                int:27          n=27     min=1 max=2               vals=[2,1]
+          ex: 2 | 1
+      scaleY                int:27          n=27     min=1 max=2               vals=[2,1]
+          ex: 2 | 1
+      ani_id                int:27          n=27     min=1000103 max=1000111   distinct=9
+          ex: 1000104 | 1000105 | 1000103
+      offsetX               int:27          n=27     min=-7 max=2879           distinct=27
+          ex: -7 | 777 | 1560
+      offsetY               int:27          n=27     min=234 max=2496          distinct=25
+          ex: 527 | 296 | 726
+      angle                 int:27          n=27     min=0 max=0               vals=[0]
+          ex: 0
+      blend_type            int:27          n=27     min=1 max=2               vals=[2,1]
+          ex: 2 | 1

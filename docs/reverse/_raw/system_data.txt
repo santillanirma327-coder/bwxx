@@ -1,0 +1,21 @@
+﻿### file: system_data.json  size: 4698
+top-level keys ( 1 ): ["system_icon"]
+
+--- sheet [system_icon] type=object RECORD_MAP n=42
+    records=42 fields=8 idRange=1..42
+      id                    int:42          n=42     min=1 max=42              distinct=42
+          ex: 1 | 2 | 3
+      icon_name             string:42       n=42                               distinct=42
+          ex: "rechargeGroup" | "welfareGroup" | "LimitedTimeActivities"
+      icon_type             int:42          n=42     min=1 max=4               vals=[1,2,3,4]
+          ex: 1 | 2 | 3
+      sort                  int:42          n=42     min=1 max=22              distinct=21
+          ex: 1 | 2 | 3
+      lev                   int:42          n=42     min=5 max=100             distinct=12
+          ex: 6 | 7 | 10
+      effect                int:42          n=42     min=0 max=1000167         vals=[0,1000167]
+          ex: 0 | 1000167
+      is_always             int:42          n=42     min=0 max=1               vals=[1,0]
+          ex: 1 | 0
+      icon_res              string:42       n=42                               vals=["","zc_icon_yczl","zc_icon_bzzl","zc_icon_qlxw"]
+          ex: "" | "zc_icon_yczl" | "zc_icon_bzzl"

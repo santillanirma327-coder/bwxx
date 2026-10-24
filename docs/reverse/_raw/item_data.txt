@@ -1,0 +1,72 @@
+﻿### file: item_data.json  size: 853068
+top-level keys ( 2 ): ["2","get_data"]
+
+--- sheet [2] type=object RECORD_MAP n=232
+    records=232 fields=1 idRange=1..232
+      time                  int:232         n=232    min=60 max=115200         distinct=38
+          ex: 60 | 120 | 180
+
+--- sheet [get_data] type=object RECORD_MAP n=1545
+    records=1545 fields=31 idRange=1..1170100039
+      name                  string:1545     n=1545                             distinct=500
+          ex: "经验" | "元宝" | "绑定元宝"
+      icon                  int:1545        n=1545   min=1 max=1170100039      distinct=500
+          ex: 1 | 2 | 3
+      group                 int:1545        n=1545   min=1 max=999             distinct=33
+          ex: 17 | 999 | 30
+      type                  int:1545        n=1545   min=1 max=89              distinct=47
+          ex: 1 | 2 | 3
+      color                 int:1545        n=1545   min=1 max=6               vals=[3,4,2,5,1,6]
+          ex: 3 | 4 | 2
+      overlap               int:1545        n=1545   min=1 max=99999999        vals=[99999999,9999,1]
+          ex: 99999999 | 9999 | 1
+      use_type              int:1545        n=1545   min=0 max=1               vals=[1,0]
+          ex: 1 | 0
+      drop                  int:1545        n=1545   min=0 max=0               vals=[0]
+          ex: 0
+      smelt                 int:1545        n=1545   min=0 max=0               vals=[0]
+          ex: 0
+      lev                   int:1545        n=1545   min=0 max=190             distinct=13
+          ex: 1 | 80 | 100
+      realm                 int:1545        n=1545   min=0 max=5               vals=[0,1,2,3,4,5]
+          ex: 0 | 1 | 2
+      career                int:1545        n=1545   min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      career_subtype        int:1545        n=1545   min=0 max=0               vals=[0]
+          ex: 0
+      sex                   int:1545        n=1545   min=2 max=2               vals=[2]
+          ex: 2
+      star                  string:1260,int:285n=1545   min=0 max=9               distinct=9
+          ex: "" | 5 | 4
+      condition             string:1545     n=1545                             vals=[""]
+          ex: ""
+      effect                string:1490,object:55n=1545                             distinct=34
+          ex: "" | {"charge":"1"} | {"charge":"2"}
+      attr                  string:1267,object:278n=1545                             distinct=109
+          ex: "" | {"89":"100"} | {"13":"120"}
+      extra                 string:1451,int:80,object:14n=1545   min=3403010 max=40508022  distinct=42
+          ex: "" | 3403010 | 3403020
+      rand_attr             string:1545     n=1545                             vals=[""]
+          ex: ""
+      can_sell              int:1545        n=1545   min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      sell_prize            string:1316,object:229n=1545                             distinct=33
+          ex: "" | {"0":{"type":"gain","label":"coin","num":100000}} | {"0":{"type":"gain","label":"gold","num":3000}}
+      desc                  string:1545     n=1545                             distinct=500
+          ex: "人物升级所需,积累到一定时可以提升人物等级" | "贵重的黄金制成，可以用来招募名将和购买道具" | ""
+      desc_output           string:1545     n=1545                             distinct=24
+          ex: "" | "九州秘境" | "跨服逐鹿"
+      openview              int:1144,string:401n=1545   min=0 max=10000           distinct=23
+          ex: 0 | 550 | 260
+      isuseall              int:1545        n=1545   min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      isredpoint            int:1545        n=1545   min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      sort                  string:1545     n=1545                             vals=[""]
+          ex: ""
+      link                  string:1545     n=1545                             distinct=72
+          ex: "200" | "410" | ""
+      treasure_effect       int:1491,string:54n=1545   min=0 max=1000349         distinct=19
+          ex: 0 | 1000161 | ""
+      select_items          object:1545     n=1545                             distinct=69
+          ex: {} | {"9030010":{"item_id":9030010,"bind":1,"num":1},"9030020":{"item_id":9… | {"9040010":{"item_id":9040010,"bind":1,"num":1},"9040020":{"item_id":9…

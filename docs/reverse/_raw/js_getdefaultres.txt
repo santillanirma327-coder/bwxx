@@ -1,0 +1,17 @@
+@3301400 | |this}return __extends(e,t),e.prototype.getGlobalParam=function(t){return this.m_globalConfig||(this.m_globalConfig=RES.getRes("GameGlobalTable_json")
+@3301550 | ),this.m_globalConfig[t].value},e.prototype.getNetErrorMsg=function(t){this.m_errorConfig||(this.m_errorConfig=RES.getRes("error_code_data_json"));var
+@3301700 |  e=t.toString();return this.m_errorConfig[e]},e.prototype.getHeroBaseData=function(t){if(!this.m_heroBaseConfig){var e=ResMgr.gInst().getDefaultRes("h
+@3301850 | ero_data_json");if(!e)return;this.m_heroBaseConfig=e.heroBase}var i=t.toString();return this.m_heroBaseConfig[i]},e.prototype.getHeroStageData=functio
+@3302000 | n(){if(!this.m_stageConfig){var t=ResMgr.gInst().getDefaultRes("hero_data_json");if(!t)return;this.m_stageConfig=t.stage}return this.m_stageConfig},e.
+@3302150 | prototype.getHeroQualityData=function(t){if(!this.m_heroQaConf){var e=ResMgr.gInst().getDefaultRes("hero_data_json");if(!e)return;this.m_heroQaConf=e.
+@3302300 | heroQuality}var i=t.toString();return this.m_heroQaConf[i]},e.prototype.getModelData=function(t){if(!this.m_modelConf){var e=ResMgr.gInst().getDefault
+@3302450 | Res("hero_data_json");if(!e)return;this.m_modelConf=e.model}var i=t.toString();return this.m_modelConf[i]},e.prototype.getModelResPath=function(t){var
+@3302600 |  e=this.getModelData(t);if(!e)return null;var i={},s=(ResMgr.gInst(),e.filePath);return s=GlobalConst.RES_SGC+s,i.bonesDataUrl=s+GlobalConst.BONES_SGC
+@3302750 | ,i.texUrl=s+GlobalConst.TEX_SGC,i.texDataUrl=s+GlobalConst.DATA_SGC,i.bonesName=t.toString(),i},e.prototype.getHeroModelRes=function(t){var e=this.get
+@3302900 | HeroQualityData(t);if(e){var i=e.modelId;return this.getModelResPath(i)}},e.prototype.getHangupModelInfos=function(t){var e=this.getHeroBaseData(t);if
+@3303050 | (e){var i=e.hangup_modelId;return this.getMcModelInfos(i)}return null},e.prototype.getHeroHangupSkillId=function(t){var e=this.getHeroBaseData(t);retu
+@3303200 | rn e?e.hangup_skill:0},e.prototype.getHeroCountry=function(t){var e=this.getHeroBaseData(t);return e?e.realm:ComCt.ECountryType.wei},e.prototype.getMo
+@3303350 | delRect=function(t){var e=new RectData,i=this.getModelData(t);if(!i)return e;var s=i.rect,r=s.split(";");return e.orgX=parseInt(r[0]),e.orgY=parseInt(
+@3303500 | r[1]),e.width=parseInt(r[2]),e.height=parseInt(r[3]),e},e.prototype.getHeroRect=function(t){var e=this.getHeroQualityData(t);if(!e){var i=new RectData
+@3303650 | ;return i}var s=e.modelId,r=this.getModelRect(s);return r},e.prototype.getHeroStrategy=function(t){if(!this.m_heroStrategyConfig){var e=ResMgr.gInst()
+@3303800 | .getDefaultRes("hero_data_json");if(!e)return;this.m_heroStrategyConfig=e.heroStrategy}var i=t.toStr

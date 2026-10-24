@@ -1,0 +1,9 @@
+﻿### file: exp_data.json  size: 9360
+top-level keys ( 2 ): ["1","2"]
+
+--- sheet [1] type=object RECORD_MAP n=200
+    records=200 fields=2 idRange=1..200
+      exp                   int:200         n=200    min=120 max=25452000      distinct=200
+          ex: 120 | 360 | 720 | 1200 | 1700 | 2280
+      gold                  int:200         n=200    min=0 max=50              vals=[0,10,20,30,40,50]
+          ex: 0 | 10 | 20 | 30 | 40 | 50

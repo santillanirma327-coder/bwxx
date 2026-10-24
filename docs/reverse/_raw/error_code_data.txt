@@ -1,0 +1,992 @@
+﻿### file: error_code_data.json  size: 11734
+top-level keys ( 330 ): ["0","1","18","19","82","83","84","101","102","103","132","133","134","135","136","137","138","139","140","141","142","162","220","222","224","225","227","228","229","230"]
+
+--- sheet [0] type=string n=1
+    scalar: "未知错误"
+
+--- sheet [1] type=string n=1
+    scalar: "操作成功"
+
+--- sheet [18] type=string n=1
+    scalar: "合成配置有误"
+
+--- sheet [19] type=string n=1
+    scalar: "合成材料不足"
+
+--- sheet [82] type=string n=1
+    scalar: "条件类型未定义"
+
+--- sheet [83] type=string n=1
+    scalar: "等级不符"
+
+--- sheet [84] type=string n=1
+    scalar: "性别不符"
+
+--- sheet [101] type=string n=1
+    scalar: "非法的物品数量"
+
+--- sheet [102] type=string n=1
+    scalar: "商品已经更新，请重新打开商城界面获取最新的商品信息"
+
+--- sheet [103] type=string n=1
+    scalar: "超出购买数量限制"
+
+--- sheet [132] type=string n=1
+    scalar: "当前不处于死亡状态"
+
+--- sheet [133] type=string n=1
+    scalar: "复活类型未定义"
+
+--- sheet [134] type=string n=1
+    scalar: "该地图不可传送"
+
+--- sheet [135] type=string n=1
+    scalar: "PK状态中不可传送"
+
+--- sheet [136] type=string n=1
+    scalar: "你正处于PK惩罚，禁止使用小飞鞋！"
+
+--- sheet [137] type=string n=1
+    scalar: "姿势不对，无法传送"
+
+--- sheet [138] type=string n=1
+    scalar: "当前地图禁止传送"
+
+--- sheet [139] type=string n=1
+    scalar: "地图不存在"
+
+--- sheet [140] type=string n=1
+    scalar: "坐标点非法"
+
+--- sheet [141] type=string n=1
+    scalar: "不支持的地图类型"
+
+--- sheet [142] type=string n=1
+    scalar: "等级未达到该场景要求"
+
+--- sheet [162] type=string n=1
+    scalar: "充值失败,请联系GM！"
+
+--- sheet [220] type=string n=1
+    scalar: "非法的PK模式"
+
+--- sheet [222] type=string n=1
+    scalar: "该场景不允许切换PK模式"
+
+--- sheet [224] type=string n=1
+    scalar: "您的帐号被锁定消费"
+
+--- sheet [225] type=string n=1
+    scalar: "操作太快"
+
+--- sheet [227] type=string n=1
+    scalar: "职业不符"
+
+--- sheet [228] type=string n=1
+    scalar: "前端参数有误"
+
+--- sheet [229] type=string n=1
+    scalar: "等级不足"
+
+--- sheet [230] type=string n=1
+    scalar: "找不到配置"
+
+--- sheet [231] type=string n=1
+    scalar: "次数不足"
+
+--- sheet [232] type=string n=1
+    scalar: "战力不足"
+
+--- sheet [233] type=string n=1
+    scalar: "不在开服时间内"
+
+--- sheet [234] type=string n=1
+    scalar: "开服时间限制"
+
+--- sheet [235] type=string n=1
+    scalar: "未激活对应武将星级"
+
+--- sheet [236] type=string n=1
+    scalar: "未激活对应武将"
+
+--- sheet [237] type=string n=1
+    scalar: "充值金额不足"
+
+--- sheet [238] type=string n=1
+    scalar: "当前与跨服断开连接,等待重连"
+
+--- sheet [239] type=string n=1
+    scalar: "未加入军团"
+
+--- sheet [240] type=string n=1
+    scalar: "请先去设置省份城市"
+
+--- sheet [241] type=string n=1
+    scalar: "功能维护中，请耐心等待"
+
+--- sheet [242] type=string n=1
+    scalar: "未到开启时间"
+
+--- sheet [243] type=string n=1
+    scalar: "上阵武将未满足条件"
+
+--- sheet [244] type=string n=1
+    scalar: "武将时装未激活"
+
+--- sheet [245] type=string n=1
+    scalar: "龙脉未激活"
+
+--- sheet [1000001] type=string n=1
+    scalar: "您的账号在其他客户端登录了！如果不是您自己的操作请及时修改密码！"
+
+--- sheet [1000002] type=string n=1
+    scalar: "当前正在副本或活动中，无法进行该操作"
+
+--- sheet [1000003] type=string n=1
+    scalar: "进入场景失败"
+
+--- sheet [1000004] type=string n=1
+    scalar: "活动场景未生成"
+
+--- sheet [1000005] type=string n=1
+    scalar: "进程逻辑出现异常"
+
+--- sheet [1000006] type=string n=1
+    scalar: "进程调用异常"
+
+--- sheet [1000007] type=string n=1
+    scalar: "进程不存在"
+
+--- sheet [1000008] type=string n=1
+    scalar: "进程启动失败"
+
+--- sheet [1000009] type=string n=1
+    scalar: "活动未配置"
+
+--- sheet [1000010] type=string n=1
+    scalar: "活动已经启动"
+
+--- sheet [1000011] type=string n=1
+    scalar: "活动进入失败"
+
+--- sheet [1000012] type=string n=1
+    scalar: "活动退出失败"
+
+--- sheet [1000013] type=string n=1
+    scalar: "活动现在不可进入"
+
+--- sheet [1000014] type=string n=1
+    scalar: "找不到该玩家"
+
+--- sheet [1000015] type=string n=1
+    scalar: "功能已经开放"
+
+--- sheet [1000016] type=string n=1
+    scalar: "json数据有误"
+
+--- sheet [1000017] type=string n=1
+    scalar: "json数据结构有误"
+
+--- sheet [1000018] type=string n=1
+    scalar: "您已经提交过身份信息"
+
+--- sheet [1000019] type=string n=1
+    scalar: "您填写的名字不合法"
+
+--- sheet [1000020] type=string n=1
+    scalar: "您填写的身份证不合法"
+
+--- sheet [1000023] type=string n=1
+    scalar: "等待进入活动中，不可进入其他活动"
+
+--- sheet [1000024] type=string n=1
+    scalar: "玩家不在线"
+
+--- sheet [1000025] type=string n=1
+    scalar: "输入内容含有系统限制文字，请重新输入"
+
+--- sheet [1000026] type=string n=1
+    scalar: "输入内容含有限制字符"
+
+--- sheet [1000027] type=string n=1
+    scalar: "输入内容不能超过字数"
+
+--- sheet [1000032] type=string n=1
+    scalar: "跨服重置中,不可进入"
+
+--- sheet [1000033] type=string n=1
+    scalar: "跨服关闭中,不可进入"
+
+--- sheet [1000034] type=string n=1
+    scalar: "跨服分配中,不可进入"
+
+--- sheet [1000045] type=string n=1
+    scalar: "玩家data数据不存在"
+
+--- sheet [1000046] type=string n=1
+    scalar: "玩家data数据异常"
+
+--- sheet [1000047] type=string n=1
+    scalar: "加载玩家数据失败"
+
+--- sheet [1000048] type=string n=1
+    scalar: "玩家还在线，不能修改"
+
+--- sheet [1000049] type=string n=1
+    scalar: "修改数据传的类型有误"
+
+--- sheet [1000050] type=string n=1
+    scalar: "修改数据找不到玩家数据"
+
+--- sheet [1000060] type=string n=1
+    scalar: "已结婚不可变性"
+
+--- sheet [1000063] type=string n=1
+    scalar: "复活时间未到"
+
+--- sheet [1000064] type=string n=1
+    scalar: "每天最多只能使用10个"
+
+--- sheet [1000065] type=string n=1
+    scalar: "您没有罪恶值"
+
+--- sheet [1000075] type=string n=1
+    scalar: "暂无该玩家数据"
+
+--- sheet [1000076] type=string n=1
+    scalar: "点到您自己啦"
+
+--- sheet [1001001] type=string n=1
+    scalar: "没有可以整理物品"
+
+--- sheet [1001002] type=string n=1
+    scalar: "系统配置错误，不可整理"
+
+--- sheet [1001003] type=string n=1
+    scalar: "物品整理失败"
+
+--- sheet [1001004] type=string n=1
+    scalar: "空间不足"
+
+--- sheet [1001005] type=string n=1
+    scalar: "道具不足"
+
+--- sheet [1001006] type=string n=1
+    scalar: "物品不存在"
+
+--- sheet [1001007] type=string n=1
+    scalar: "系统配置错误，不可拆分"
+
+--- sheet [1001008] type=string n=1
+    scalar: "系统配置错误，不可移动"
+
+--- sheet [1001009] type=string n=1
+    scalar: "物品位置已被占用"
+
+--- sheet [1001010] type=string n=1
+    scalar: "系统配置错误，不可删除"
+
+--- sheet [1001011] type=string n=1
+    scalar: "系统配置错误，不可增加"
+
+--- sheet [1001012] type=string n=1
+    scalar: "该物品不允许丢弃"
+
+--- sheet [1001013] type=string n=1
+    scalar: "物品丢弃失败"
+
+--- sheet [1001014] type=string n=1
+    scalar: "背包已满"
+
+--- sheet [1001015] type=string n=1
+    scalar: "仓库已满"
+
+--- sheet [1001016] type=string n=1
+    scalar: "增加物品失败"
+
+--- sheet [1001017] type=string n=1
+    scalar: "删除物品失败"
+
+--- sheet [1001018] type=string n=1
+    scalar: "礼包配置表错误"
+
+--- sheet [1001019] type=string n=1
+    scalar: "礼包产出匹配错误"
+
+--- sheet [1001020] type=string n=1
+    scalar: "物品数量错误"
+
+--- sheet [1001021] type=string n=1
+    scalar: "等级不足"
+
+--- sheet [1001022] type=string n=1
+    scalar: "物品不能使用"
+
+--- sheet [1001023] type=string n=1
+    scalar: "无此物品配置"
+
+--- sheet [1001024] type=string n=1
+    scalar: "扣除背包物品失败"
+
+--- sheet [1001025] type=string n=1
+    scalar: "只能转移到背包"
+
+--- sheet [1001026] type=string n=1
+    scalar: "物品操作系统错误"
+
+--- sheet [1001027] type=string n=1
+    scalar: "背包或仓库为空"
+
+--- sheet [1001028] type=string n=1
+    scalar: "物品过期"
+
+--- sheet [1001029] type=string n=1
+    scalar: "元宝卡使用失败4"
+
+--- sheet [1001036] type=string n=1
+    scalar: "该物品不可拆分"
+
+--- sheet [1001037] type=string n=1
+    scalar: "该物品不可出售"
+
+--- sheet [1001038] type=string n=1
+    scalar: "当天已经使用过此物品，明天才可以继续使用"
+
+--- sheet [1001039] type=string n=1
+    scalar: "开启的背包格子数须大于0"
+
+--- sheet [1001040] type=string n=1
+    scalar: "开启成功"
+
+--- sheet [1001041] type=string n=1
+    scalar: "超出上限"
+
+--- sheet [1001042] type=string n=1
+    scalar: "丢弃成功"
+
+--- sheet [1001046] type=string n=1
+    scalar: "铜钱卡使用失败"
+
+--- sheet [1001047] type=string n=1
+    scalar: "配置了不可解包的礼包"
+
+--- sheet [1001050] type=string n=1
+    scalar: "无多余背包格子可开启"
+
+--- sheet [1001056] type=string n=1
+    scalar: "主公，到56级才可使用此物品"
+
+--- sheet [1001057] type=string n=1
+    scalar: "强化或精炼等级大于0级的宝器不能作为合成材料"
+
+--- sheet [1001059] type=string n=1
+    scalar: "该卡未过期，不可激活"
+
+--- sheet [1001060] type=string n=1
+    scalar: "物品对应时装配置为空"
+
+--- sheet [1001061] type=string n=1
+    scalar: "时装配置有误"
+
+--- sheet [1001062] type=string n=1
+    scalar: "该时装未过期，激活失败"
+
+--- sheet [1001063] type=string n=1
+    scalar: "尚未拥有此时装武将"
+
+--- sheet [1001064] type=string n=1
+    scalar: "找不到当前穿戴时装数据"
+
+--- sheet [1001065] type=string n=1
+    scalar: "该聊天框未过期，请到期后使用"
+
+--- sheet [1001066] type=string n=1
+    scalar: "物品对应兽灵配置为空"
+
+--- sheet [1001067] type=string n=1
+    scalar: "找不到该兽灵配置"
+
+--- sheet [1001999] type=string n=1
+    scalar: "参数错误"
+
+--- sheet [1002002] type=string n=1
+    scalar: "数值损益错误[负数]"
+
+--- sheet [1002003] type=string n=1
+    scalar: "您的元宝不足"
+
+--- sheet [1002004] type=string n=1
+    scalar: "元宝不足"
+
+--- sheet [1002006] type=string n=1
+    scalar: "魅力值不足"
+
+--- sheet [1002011] type=string n=1
+    scalar: "物品数量错误"
+
+--- sheet [1002012] type=string n=1
+    scalar: "物品绑定状态错误"
+
+--- sheet [1002013] type=string n=1
+    scalar: "物品配置错误"
+
+--- sheet [1002014] type=string n=1
+    scalar: "背包已满，请先清理背包再领取"
+
+--- sheet [1002015] type=string n=1
+    scalar: "物品数量不足"
+
+--- sheet [1002016] type=string n=1
+    scalar: "错误的物品效果"
+
+--- sheet [1002017] type=string n=1
+    scalar: "铜钱不足"
+
+--- sheet [1002018] type=string n=1
+    scalar: "绑定铜钱不足"
+
+--- sheet [1002023] type=string n=1
+    scalar: "精力不足"
+
+--- sheet [1002024] type=string n=1
+    scalar: "将魂不足"
+
+--- sheet [1002025] type=string n=1
+    scalar: "名望不足"
+
+--- sheet [1002026] type=string n=1
+    scalar: "战功不足"
+
+--- sheet [1002027] type=string n=1
+    scalar: "军团贡献不足"
+
+--- sheet [1002028] type=string n=1
+    scalar: "武将经验不足"
+
+--- sheet [1002029] type=string n=1
+    scalar: "历练不足"
+
+--- sheet [1002030] type=string n=1
+    scalar: "兵魂不足"
+
+--- sheet [1002031] type=string n=1
+    scalar: "谋略不足"
+
+--- sheet [1002032] type=string n=1
+    scalar: "召唤积分不足"
+
+--- sheet [1002033] type=string n=1
+    scalar: "友情点不足"
+
+--- sheet [1002034] type=string n=1
+    scalar: "玉璧不足"
+
+--- sheet [1002035] type=string n=1
+    scalar: "寻宝积分不足"
+
+--- sheet [1002036] type=string n=1
+    scalar: "幸运寻宝幸运值不足"
+
+--- sheet [1002037] type=string n=1
+    scalar: "高级寻宝幸运值不足"
+
+--- sheet [1002038] type=string n=1
+    scalar: "秘宝积分不足"
+
+--- sheet [1002039] type=string n=1
+    scalar: "积分不足"
+
+--- sheet [1002040] type=string n=1
+    scalar: "锻器石不足"
+
+--- sheet [1002042] type=string n=1
+    scalar: "器魂不足"
+
+--- sheet [1002043] type=string n=1
+    scalar: "逐鹿积分不足"
+
+--- sheet [1002044] type=string n=1
+    scalar: "上古玄铁不足"
+
+--- sheet [1002045] type=string n=1
+    scalar: "荣誉值不足"
+
+--- sheet [1002046] type=string n=1
+    scalar: "素锦不足"
+
+--- sheet [1002047] type=string n=1
+    scalar: "剑门币不足"
+
+--- sheet [1002048] type=string n=1
+    scalar: "龙战币不足"
+
+--- sheet [1002049] type=string n=1
+    scalar: "挑战积分不足"
+
+--- sheet [1002050] type=string n=1
+    scalar: "马魂不足"
+
+--- sheet [1002051] type=string n=1
+    scalar: "战马青草不足"
+
+--- sheet [1002052] type=string n=1
+    scalar: "天命丹不足"
+
+--- sheet [1002053] type=string n=1
+    scalar: "灵石不足"
+
+--- sheet [1002054] type=string n=1
+    scalar: "天眼不足"
+
+--- sheet [1002055] type=string n=1
+    scalar: "寻宝图不足"
+
+--- sheet [1002056] type=string n=1
+    scalar: "兵玉不足"
+
+--- sheet [1002057] type=string n=1
+    scalar: "攻城令不足"
+
+--- sheet [1002058] type=string n=1
+    scalar: "迁移令不足"
+
+--- sheet [1002059] type=string n=1
+    scalar: "军功不足"
+
+--- sheet [1002060] type=string n=1
+    scalar: "观星积分不足"
+
+--- sheet [1002061] type=string n=1
+    scalar: "幽冥果不足"
+
+--- sheet [1002062] type=string n=1
+    scalar: "碎石不足"
+
+--- sheet [1003001] type=string n=1
+    scalar: "此邮件没有附件或已经领取过了"
+
+--- sheet [1003002] type=string n=1
+    scalar: "领取附件失败, 请检查背包是否已满"
+
+--- sheet [1003003] type=string n=1
+    scalar: "发送角色列表中含有重复玩家"
+
+--- sheet [1003004] type=string n=1
+    scalar: "角色不存在"
+
+--- sheet [1003005] type=string n=1
+    scalar: "邮件主题数据类型错误"
+
+--- sheet [1003006] type=string n=1
+    scalar: "邮件内容数据类型错误"
+
+--- sheet [1003007] type=string n=1
+    scalar: "转换物品附件失败, 请检查物品是否合法"
+
+--- sheet [1003008] type=string n=1
+    scalar: "资产类型验证失败，请检查资产类型是否合法"
+
+--- sheet [1003009] type=string n=1
+    scalar: "无可删除的邮件"
+
+--- sheet [1003010] type=string n=1
+    scalar: "邮件配置错误"
+
+--- sheet [1003011] type=string n=1
+    scalar: "邮件更新失败"
+
+--- sheet [1003012] type=string n=1
+    scalar: "角色不存在"
+
+--- sheet [1003013] type=string n=1
+    scalar: "领取成功"
+
+--- sheet [1003014] type=string n=1
+    scalar: "背包已满"
+
+--- sheet [1003015] type=string n=1
+    scalar: "删除成功"
+
+--- sheet [1003016] type=string n=1
+    scalar: "邮件出现未知错误"
+
+--- sheet [1003017] type=string n=1
+    scalar: "无可领取附件"
+
+--- sheet [1004001] type=string n=1
+    scalar: "VIP等级不足"
+
+--- sheet [1005001] type=string n=1
+    scalar: "未接此任务"
+
+--- sheet [1005002] type=string n=1
+    scalar: "任务未完成"
+
+--- sheet [1005003] type=string n=1
+    scalar: "任务系统错误"
+
+--- sheet [1005004] type=string n=1
+    scalar: "任务配置出错"
+
+--- sheet [1005005] type=string n=1
+    scalar: "无此章节任务"
+
+--- sheet [1005006] type=string n=1
+    scalar: "章节任务奖励已领取"
+
+--- sheet [1005007] type=string n=1
+    scalar: "此章节有任务未完成或未提交"
+
+--- sheet [1005009] type=string n=1
+    scalar: "此任务不在可接任务列表"
+
+--- sheet [1005010] type=string n=1
+    scalar: "不可识别的完成要求"
+
+--- sheet [1005011] type=string n=1
+    scalar: "此任务不是讨伐任务"
+
+--- sheet [1005012] type=string n=1
+    scalar: "任务奖励倍数异常"
+
+--- sheet [1005013] type=string n=1
+    scalar: "讨伐任务已完成"
+
+--- sheet [1005014] type=string n=1
+    scalar: "此任务不是仙盟任务"
+
+--- sheet [1005015] type=string n=1
+    scalar: "仙盟任务已完成"
+
+--- sheet [1005016] type=string n=1
+    scalar: "转盘奖励不存在"
+
+--- sheet [1005017] type=string n=1
+    scalar: "转盘奖励未配置"
+
+--- sheet [1005018] type=string n=1
+    scalar: "转盘奖励已经领完"
+
+--- sheet [1007003] type=string n=1
+    scalar: "装备id错误"
+
+--- sheet [1007004] type=string n=1
+    scalar: "装备位置冲突"
+
+--- sheet [1008001] type=string n=1
+    scalar: "传音符数量不足"
+
+--- sheet [1008002] type=string n=1
+    scalar: "没有此频道"
+
+--- sheet [1008003] type=string n=1
+    scalar: "您已被禁言"
+
+--- sheet [1008004] type=string n=1
+    scalar: "您说话太快,请稍等一会再试"
+
+--- sheet [1008005] type=string n=1
+    scalar: "已超出规定内容长度"
+
+--- sheet [1008006] type=string n=1
+    scalar: "此频道不能语音"
+
+--- sheet [1008007] type=string n=1
+    scalar: "对方不在线"
+
+--- sheet [1008008] type=string n=1
+    scalar: "不能跟自己聊天"
+
+--- sheet [1008010] type=string n=1
+    scalar: "物品缓存失败"
+
+--- sheet [1008011] type=string n=1
+    scalar: "缓存类型不存在"
+
+--- sheet [1008012] type=string n=1
+    scalar: "检测到非法字符"
+
+--- sheet [1008013] type=string n=1
+    scalar: "未到等级，此频道不能发言"
+
+--- sheet [1008014] type=string n=1
+    scalar: "频道维护中，暂未开放"
+
+--- sheet [1013001] type=string n=1
+    scalar: "不存在该玩家"
+
+--- sheet [1013002] type=string n=1
+    scalar: "该玩家不在线"
+
+--- sheet [1013003] type=string n=1
+    scalar: "该玩家关系已存在"
+
+--- sheet [1013004] type=string n=1
+    scalar: "你的好友人数已满"
+
+--- sheet [1013005] type=string n=1
+    scalar: "不能搜索自己"
+
+--- sheet [1013006] type=string n=1
+    scalar: "您已被对方列入黑名单，不能发送好友申请"
+
+--- sheet [1013007] type=string n=1
+    scalar: "你的好友申请已发送给对方"
+
+--- sheet [1013008] type=string n=1
+    scalar: "不能添加自己"
+
+--- sheet [1013009] type=string n=1
+    scalar: "你已处理过该请求"
+
+--- sheet [1013010] type=string n=1
+    scalar: "100级开启添加好友"
+
+--- sheet [1013018] type=string n=1
+    scalar: "目标列表为空"
+
+--- sheet [1013019] type=string n=1
+    scalar: "今日赠送友情点已达上限"
+
+--- sheet [1013020] type=string n=1
+    scalar: "对方好友人数已满"
+
+--- sheet [1013021] type=string n=1
+    scalar: "赠送过快，请稍后"
+
+--- sheet [1013022] type=string n=1
+    scalar: "赠送过快，请稍后10秒再赠送"
+
+--- sheet [1014001] type=string n=1
+    scalar: "已经在队伍中"
+
+--- sheet [1014002] type=string n=1
+    scalar: "不能邀请自己入队"
+
+--- sheet [1014003] type=string n=1
+    scalar: "您不是队长"
+
+--- sheet [1014004] type=string n=1
+    scalar: "队伍不存在"
+
+--- sheet [1014005] type=string n=1
+    scalar: "队伍已经满员"
+
+--- sheet [1014006] type=string n=1
+    scalar: "对方不在线"
+
+--- sheet [1014007] type=string n=1
+    scalar: "对方已经在其他队伍中"
+
+--- sheet [1014008] type=string n=1
+    scalar: "对方不在队伍中"
+
+--- sheet [1014009] type=string n=1
+    scalar: "等级不足"
+
+--- sheet [1014010] type=string n=1
+    scalar: "对方等级不足"
+
+--- sheet [1014011] type=string n=1
+    scalar: "本地图只能创建跨服队伍"
+
+--- sheet [1014012] type=string n=1
+    scalar: "只有队长可以改变组队目标"
+
+--- sheet [1014013] type=string n=1
+    scalar: "当前队伍目标不能匹配"
+
+--- sheet [1014014] type=string n=1
+    scalar: "已发起进入中"
+
+--- sheet [1014015] type=string n=1
+    scalar: "非法的请求状态"
+
+--- sheet [1014016] type=string n=1
+    scalar: "未发起进入请求"
+
+--- sheet [1014017] type=string n=1
+    scalar: "不是请求成员"
+
+--- sheet [1014018] type=string n=1
+    scalar: "已经操作过了"
+
+--- sheet [1014019] type=string n=1
+    scalar: "组队副本还未结束"
+
+--- sheet [1014020] type=string n=1
+    scalar: "组队副本启动失败"
+
+--- sheet [1014021] type=string n=1
+    scalar: "不可组队进入此目标"
+
+--- sheet [1014022] type=string n=1
+    scalar: "组队中不可切换目标"
+
+--- sheet [1023006] type=string n=1
+    scalar: "找不到该成就"
+
+--- sheet [1023007] type=string n=1
+    scalar: "该成就尚未完成"
+
+--- sheet [1023008] type=string n=1
+    scalar: "已经领取了该奖励"
+
+--- sheet [1023009] type=string n=1
+    scalar: "配置数据不存在"
+
+--- sheet [1023010] type=string n=1
+    scalar: "成就点不足"
+
+--- sheet [2000001] type=string n=1
+    scalar: "此特权卡已激活"
+
+--- sheet [2000002] type=string n=1
+    scalar: "参数出错"
+
+--- sheet [2000003] type=string n=1
+    scalar: "特权卡未激活"
+
+--- sheet [2000004] type=string n=1
+    scalar: "特权卡已过期"
+
+--- sheet [2000005] type=string n=1
+    scalar: "每日奖励已领取"
+
+--- sheet [2140001] type=string n=1
+    scalar: "不可领取礼包"
+
+--- sheet [2150001] type=string n=1
+    scalar: "对方没有开通空间"
+
+--- sheet [2150002] type=string n=1
+    scalar: "不能踩自己的空间"
+
+--- sheet [2150003] type=string n=1
+    scalar: "角色等级不够"
+
+--- sheet [2150004] type=string n=1
+    scalar: "你没有开通空间"
+
+--- sheet [2150005] type=string n=1
+    scalar: "你今天已经赞过对方！"
+
+--- sheet [2150006] type=string n=1
+    scalar: "留言已被删除"
+
+--- sheet [2150007] type=string n=1
+    scalar: "不能点赞自己的留言"
+
+--- sheet [2150008] type=string n=1
+    scalar: "你已经关注过对方了"
+
+--- sheet [2150009] type=string n=1
+    scalar: "你还没关注对方了"
+
+--- sheet [2150010] type=string n=1
+    scalar: "标签个数已达上限"
+
+--- sheet [2150011] type=string n=1
+    scalar: "标签不存在"
+
+--- sheet [2150012] type=string n=1
+    scalar: "只能上传3张图片哦"
+
+--- sheet [2150013] type=string n=1
+    scalar: "图片最大不能超过200k"
+
+--- sheet [2150014] type=string n=1
+    scalar: "你上传的图片还在审核中"
+
+--- sheet [2150015] type=string n=1
+    scalar: "生日格式不对"
+
+--- sheet [2150016] type=string n=1
+    scalar: "最多只能投放30个大礼"
+
+--- sheet [2150017] type=string n=1
+    scalar: "删除失败"
+
+--- sheet [2150018] type=string n=1
+    scalar: "40级才能发表留言哦"
+
+--- sheet [2150020] type=string n=1
+    scalar: "最多只能发4张图片哦"
+
+--- sheet [2150021] type=string n=1
+    scalar: "25级后才能发表状态喔，努力升级吧"
+
+--- sheet [2150022] type=string n=1
+    scalar: "已超过规定内容长度！"
+
+--- sheet [2150023] type=string n=1
+    scalar: "20级后才能点赞哦，努力升级吧"
+
+--- sheet [2150024] type=string n=1
+    scalar: "你已经赞过了"
+
+--- sheet [2150025] type=string n=1
+    scalar: "动态已经不存在"
+
+--- sheet [2150026] type=string n=1
+    scalar: "20级后才能评论和回复喔，努力升级吧"
+
+--- sheet [2150027] type=string n=1
+    scalar: "你不能删掉这个别人的评论哦"
+
+--- sheet [2150028] type=string n=1
+    scalar: "这个图片不是你的哦"
+
+--- sheet [2150029] type=string n=1
+    scalar: "25级后才能举报喔，努力升级吧"
+
+--- sheet [2150030] type=string n=1
+    scalar: "还未与跨服时空连接，请稍后尝试"
+
+--- sheet [2150031] type=string n=1
+    scalar: "系统繁忙，请稍后尝试"
+
+--- sheet [2150032] type=string n=1
+    scalar: "不要举报自己了"
+
+--- sheet [2150033] type=string n=1
+    scalar: "举报成功"
+
+--- sheet [2150034] type=string n=1
+    scalar: "图片不存在"
+
+--- sheet [2150035] type=string n=1
+    scalar: "评论不存在"
+
+--- sheet [2150036] type=string n=1
+    scalar: "不能屏蔽自己哦"
+
+--- sheet [2150037] type=string n=1
+    scalar: "已允许同城玩家看到我的动态"
+
+--- sheet [2150038] type=string n=1
+    scalar: "不允许同城玩家看到我的动态"
+
+--- sheet [2150039] type=string n=1
+    scalar: "不用订阅自己的内容哦"
+
+--- sheet [2150040] type=string n=1
+    scalar: "非好友不能留言哦"
+
+--- sheet [2150041] type=string n=1
+    scalar: "30分钟后才能再次发状态"
+
+--- sheet [2150042] type=string n=1
+    scalar: "找不到该动态"
+
+--- sheet [2150043] type=string n=1
+    scalar: "超过字数上限"
+
+--- sheet [2150044] type=string n=1
+    scalar: "检测到有敏感词，不能发布该动态"
+
+--- sheet [2160001] type=string n=1
+    scalar: "武将背包已满"
+
+--- sheet [2160002] type=string n=1
+    scalar: "武将未配置"

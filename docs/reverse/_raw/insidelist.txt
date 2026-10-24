@@ -1,0 +1,9 @@
+﻿### file: InsideListConfig.json  size: 367
+top-level keys ( 2 ): ["success","message"]
+
+--- sheet [success] type=boolean n=1
+    scalar: true
+
+--- sheet [message] type=object n=2
+    is_white                   int      0
+    server_list                array[2] [2] [{"platform":"release","zone_id":2,"zone_name":"release2服","ip":"s2-release-sgh5.shiyuegame.com","port2":"…

@@ -1,0 +1,32 @@
+# Local accounts, databases, secrets and runtime output stay on this machine.
+node_modules/
+**/__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.log
+*.pid
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+/local-input/
+/server/data/save/
+/server/data/runtime-verification/
+/server/data/acceptance-local-*/
+/server/data/acceptance-network-*/
+/server/logs/
+/server/coverage/
+/server/dist/
+/server/data/*.png
+/server/data/*.jpg
+/server/data/*-inspect.txt
+/server/data/*-inspect.json
+# Keep the patched acceptance client: tests depend on these overrides.
+# Keep resources-merged: this is the runtime APK fallback, not a build cache.

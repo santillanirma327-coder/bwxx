@@ -1,0 +1,11 @@
+### ERROR skill_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR skill_buff_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR effect_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR comb_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR tactics_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR fight_scene_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM

@@ -1,0 +1,19 @@
+﻿### file: item_gift_data.json  size: 53923
+top-level keys ( 1 ): ["@1"]
+
+--- sheet [@1] type=object RECORD_MAP n=119
+    records=119 fields=7 idRange=2000006..20000971
+      name                  string:119      n=119                              distinct=119
+          ex: "幸运寻宝礼包" | "高级寻宝礼包" | "随机1星橙装礼包"
+      num                   int:119         n=119    min=1 max=4               vals=[1,2,4,3]
+          ex: 1 | 2 | 4
+      cond                  string:119      n=119                              vals=[""]
+          ex: ""
+      loss                  string:119      n=119                              vals=[""]
+          ex: ""
+      original_price        string:119      n=119                              vals=[""]
+          ex: ""
+      discount              string:119      n=119                              vals=[""]
+          ex: ""
+      rule                  object:119      n=119                              distinct=118
+          ex: {"1":{"id":1,"base_id":4,"num":800000,"bind":1},"2":{"id":2,"base_id":… | {"5":{"id":5,"base_id":100030,"num":25,"bind":1},"6":{"id":6,"base_id"… | {"13":{"id":13,"base_id":5008010,"num":1,"bind":1},"14":{"id":14,"base…

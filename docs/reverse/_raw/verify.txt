@@ -1,0 +1,29 @@
+﻿unit sheet recs: 6480  distinct id: 6480  distinct name: 2865  distinct hero_base_id: 90
+hero sheet recs: 34526  distinct id: 6480  distinct hero_base_id: 91
+unit key sample: [ '10001', '10002', '10003', '10004', '10005', '10006' ] firstRec: {"id":10001,"name":"军团boss-司马懿","hero_base_id":105010}
+unit ids appearing >1 time (sample): []
+hero sheet: distinct id 6480 ; sample group sizes: [ 1, 1, 1 ]
+hero sheet first rec: {"id":10001,"pos":2,"hero_base_id":105010,"lev":100,"star":5,"wake_lev":""}
+item distinct name: 1495  distinct icon: 1117  distinct group: 33  distinct type: 47
+=== base_data true mapping ===
+  key=   1 value=                         100  desc=单国家副本开启等级
+  key=   2 value=                          10  desc=单国家副本子副本每天可通关层数限制
+  key=   3 value=                       12000  desc=单国家副本选择助战武将战力万分比上限
+  key=   4 value=         "10,6,255,1,405080"  desc=单笔648礼包武将10星属性预览数据（星级，品阶，等级，职业，武将id）
+  key=   5 value=                           1  desc=每日助战次数上限
+  key=   6 value=                         190  desc=困难模式过关斩将开启等级
+  key=  11 value=                         140  desc=矿镐合成等级
+  key=  21 value=                          50  desc=时装商城开启等级
+  key=  31 value=                          75  desc=龙脉共享宝器强化开启等级
+  key=  32 value=                         100  desc=龙脉共享宝器命格开启等级
+  key= 101 value=                         100  desc=宝器命格开启等级
+  key= 102 value=                        2000  desc=宝器命格最后激活的层数
+  key= 201 value=                           7  desc=神器幻形后最大星级
+  key= 202 value=                         160  desc=神器幻形开启等级
+  key= 203 value=                         160  desc=神器协阵开启等级
+  key= 204 value=                          80  desc=攻城战开启等级
+  key= 301 value=                           8  desc=锦囊盒初始方案数量
+  key= 302 value=                          20  desc=锦囊盒最大方案数量
+  key= 401 value=                     9070020  desc=红色特殊锦囊
+  key= 402 value=                     9070010  desc=金色特殊锦囊
+  key= 501 value="506030_50,1000620_12,2000098_1,2000109_1"  desc=魔将招募展示用道具（道具id_道具数量,道具id_道具数量）

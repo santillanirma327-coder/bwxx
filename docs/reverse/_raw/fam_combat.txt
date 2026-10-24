@@ -1,0 +1,266 @@
+### file: skill_data.json  size: 123922
+SHAPE: sheet_wrapped sheets=1 keys=["skillData"]
+--- sheet [skillData] RECORD_MAP records=286 fields=14 keyRange=1010101..5060302
+      name                  string:286      n=286                              distinct=200
+          ex: "扇击"
+      type                  int:286         n=286    min=1 max=4               vals=[1,2,4]
+          ex: 1
+      act_type              int:286         n=286    min=1 max=5               vals=[3,5,4,2,1]
+          ex: 3
+      act_offset            int:286         n=286    min=-75 max=370           distinct=58
+          ex: 135
+      atk_eft_group         string:286      n=286                              distinct=213
+          ex: "1010100101"
+      hit_eft_group         string:286      n=286                              distinct=103
+          ex: "1010100401"
+      skill_act             string:286      n=286                              vals=["attack1","attack2","attack"]
+          ex: "attack1"
+      voice_time            int:206,string:80n=286    min=0 max=0               vals=[0,""]
+          ex: 0
+      icon                  int:286         n=286    min=1010101 max=5060302   distinct=217
+          ex: 1010101
+      frame_count           int:286         n=286    min=1 max=11              distinct=11
+          ex: 3
+      frame_type            int:286         n=286    min=1 max=2               vals=[1,2]
+          ex: 1
+      frame_param           string:175,int:111n=286    min=12 max=57             distinct=11
+          ex: ""
+      desc                  string:286      n=286                              distinct=203
+          ex: "攻击敌方单体，对其造成100%物理伤害"
+      change_desc           string:286      n=286                              distinct=36
+          ex: ""
+
+### file: skill_buff_data.json  size: 60491
+SHAPE: sheet_wrapped sheets=1 keys=["buffData"]
+--- sheet [buffData] RECORD_MAP records=518 fields=5 keyRange=101..40999
+      name                  string:518      n=518                              distinct=400
+          ex: "晕"
+      eft_group             string:518      n=518                              distinct=24
+          ex: "1010004"
+      eff_type              int:518         n=518    min=1 max=43              distinct=42
+          ex: 1
+      caster_eff            int:518         n=518    min=0 max=2               vals=[0,1,2]
+          ex: 0
+      desc                  string:518      n=518                              distinct=346
+          ex: "眩晕1回合"
+
+### file: effect_data.json  size: 223866
+SHAPE: sheet_wrapped sheets=4 keys=["skillEffectData","aniData","cityEffectData","hangupmapEffectData"]
+--- sheet [skillEffectData] RECORD_MAP records=865 fields=13 keyRange=1000073..130400710602
+      ani_id                int:865         n=865    min=1000073 max=130400710602 distinct=400
+          ex: 1000073
+      scaleX                int:865         n=865    min=-4 max=5              vals=[1,2,4,-1,-2,-4,5]
+          ex: 1
+      scaleY                int:865         n=865    min=-4 max=5              vals=[1,2,4,5,-2,-4]
+          ex: 1
+      bind_type             int:865         n=865    min=1 max=2               vals=[2,1]
+          ex: 2
+      floor_type            int:865         n=865    min=1 max=2               vals=[2,1]
+          ex: 2
+      delay                 int:864,string:1n=865    min=0 max=4400            distinct=92
+          ex: 0
+      offsetX               int:865         n=865    min=-496 max=360          distinct=34
+          ex: -244
+      offsetY               int:865         n=865    min=-704 max=375          distinct=35
+          ex: 333
+      node_type             int:865         n=865    min=1 max=105             vals=[1,3,2,104,105,101]
+          ex: 1
+      angle                 int:865         n=865    min=0 max=0               vals=[0]
+          ex: 0
+      tween                 string:865      n=865                              vals=["","3#0#0#0","2#233#133#0,0","2#500#133#0,0"]
+          ex: ""
+      attack_type           int:865         n=865    min=0 max=1               vals=[0,1]
+          ex: 0
+      blend_type            int:865         n=865    min=1 max=2               vals=[1,2]
+          ex: 1
+--- sheet [aniData] RECORD_MAP records=1167 fields=1 keyRange=1000001..130400710602
+      res_path              string:1167     n=1167                             distinct=400
+          ex: "ui/1000001"
+--- sheet [cityEffectData] RECORD_MAP records=25 fields=6 keyRange=1000124..100014602
+      ani_id                int:25          n=25     min=1000124 max=1000149   distinct=24
+          ex: 1000124
+      scaleX                int:25          n=25     min=1 max=1               vals=[1]
+          ex: 1
+      scaleY                int:25          n=25     min=1 max=1               vals=[1]
+          ex: 1
+      offsetX               int:25          n=25     min=0 max=1162            distinct=25
+          ex: 46
+      offsetY               int:25          n=25     min=106 max=1326          distinct=25
+          ex: 1032
+      blend_type            int:25          n=25     min=1 max=2               vals=[2,1]
+          ex: 2
+--- sheet [hangupmapEffectData] RECORD_MAP records=27 fields=7 keyRange=10301..10417
+      scaleX                int:27          n=27     min=1 max=2               vals=[2,1]
+          ex: 2
+      scaleY                int:27          n=27     min=1 max=2               vals=[2,1]
+          ex: 2
+      ani_id                int:27          n=27     min=1000103 max=1000111   distinct=9
+          ex: 1000104
+      offsetX               int:27          n=27     min=-7 max=2879           distinct=27
+          ex: -7
+      offsetY               int:27          n=27     min=234 max=2496          distinct=25
+          ex: 527
+      angle                 int:27          n=27     min=0 max=0               vals=[0]
+          ex: 0
+      blend_type            int:27          n=27     min=1 max=2               vals=[2,1]
+          ex: 2
+
+### file: comb_data.json  size: 82292
+SHAPE: sheet_wrapped sheets=10 keys=["1","2","5","6","7","8","9","10","11","12"]
+--- sheet [1] RECORD_MAP records=120 fields=10 keyRange=1..120
+      type1                 int:120         n=120    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      type_name1            string:120      n=120                              distinct=37
+          ex: "武器"
+      type2                 int:120         n=120    min=1 max=2               vals=[1,2]
+          ex: 1
+      type_name2            string:120      n=120                              distinct=65
+          ex: "古锭刀"
+      type3                 int:120         n=120    min=1 max=120             distinct=120
+          ex: 1
+      type_name3            string:120      n=120                              vals=[""]
+          ex: ""
+      loss                  object:120      n=120                              distinct=120
+          ex: {"0":{"type":"loss","label":"item","base_id":5001010,"bind":1,"num":3}…
+      currency_loss         object:120      n=120                              distinct=25
+          ex: {"0":{"type":"loss","label":"coin","num":1056}}
+      gain                  object:120      n=120                              distinct=120
+          ex: {"0":{"type":"gain","label":"item","base_id":5002010,"bind":1,"num":1}…
+      lev                   int:120         n=120    min=1 max=150             vals=[1,150,75]
+          ex: 1
+--- sheet [2] RECORD_MAP records=111 fields=2 keyRange=100010..506030
+      num                   int:111         n=111    min=20 max=50             vals=[50,30,20]
+          ex: 50
+      hero_id               string:21,int:90n=111    min=103010 max=506030     distinct=91
+          ex: ""
+--- sheet [5] RECORD_MAP records=34 fields=4 keyRange=9060010..9060260
+      num                   int:34          n=34     min=3 max=3               vals=[3]
+          ex: 3
+      group                 int:34          n=34     min=5 max=5               vals=[5]
+          ex: 5
+      type                  int:34          n=34     min=3 max=3               vals=[3]
+          ex: 3
+      currency_loss         object:34       n=34                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":10000000}}"]
+          ex: {"0":{"type":"loss","label":"coin","num":10000000}}
+--- sheet [6] RECORD_MAP records=12 fields=2 keyRange=14020010..14040080
+      num                   int:12          n=12     min=20 max=80             vals=[20,30,80]
+          ex: 20
+      god_animal_id         int:12          n=12     min=13020010 max=13040080 distinct=12
+          ex: 13020010
+--- sheet [7] RECORD_MAP records=15 fields=2 keyRange=7001101..7001307
+      num                   int:15          n=15     min=20 max=80             vals=[20,30,80]
+          ex: 20
+      horse_id              int:15          n=15     min=7000101 max=7000307   distinct=15
+          ex: 7000101
+--- sheet [8] RECORD_MAP records=1 fields=3 keyRange=4000001..4000001
+      price                 int:1           n=1      min=50000 max=50000       vals=[50000]
+          ex: 50000
+      num                   int:1           n=1      min=3 max=3               vals=[3]
+          ex: 3
+      comb_id               int:1           n=1      min=4000002 max=4000002   vals=[4000002]
+          ex: 4000002
+--- sheet [9] RECORD_MAP records=3 fields=3 keyRange=1..3
+      group                 int:3           n=3      min=4 max=4               vals=[4]
+          ex: 4
+      color                 int:3           n=3      min=2 max=4               vals=[2,3,4]
+          ex: 2
+      gain                  object:3        n=3                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"hero_exp\",\"num\":70},\"1\":{\"type\"…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":1}…
+--- sheet [10] RECORD_MAP records=4 fields=1 keyRange=2..5
+      rate                  int:4           n=4      min=20 max=100            vals=[20,40,70,100]
+          ex: 20
+--- sheet [11] RECORD_MAP records=24 fields=3 keyRange=9003001..9006006
+      rune_chip             int:24          n=24     min=9103001 max=9106006   distinct=24
+          ex: 9103001
+      comb_num              int:24          n=24     min=20 max=160            vals=[20,60,100,160]
+          ex: 20
+      return                object:24       n=24                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":89,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":89,"bind":1,"num":100}}
+--- sheet [12] RECORD_MAP records=220 fields=3 keyRange=8110101..8240508
+      comb_soul_id          int:220         n=220    min=0 max=8240507         distinct=189
+          ex: 0
+      comb_num              int:220         n=220    min=0 max=2               vals=[0,2]
+          ex: 0
+      return                object:220      n=220                              vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":89,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":89,"bind":1,"num":30}}
+
+### file: tactics_data.json  size: 34938
+SHAPE: sheet_wrapped sheets=6 keys=["base_data","tactics_data","tactics_lock","tactics_wake","tactics_room","tactics_book"]
+--- sheet [base_data] RECORD_MAP records=7 fields=3 keyRange=open_lev..color_unlock_desc6
+      key                   string:7        n=7                                vals=["open_lev","max_wear_num","active_notice_id","wear_notice_id","color_unlock_desc4","color_unlock_desc5","color_unlock_desc6"]
+          ex: "open_lev"
+      val                   int:2,string:5  n=7      min=3 max=95              vals=[95,3,"[{5,5,358},{5,10,358},{5,15,358},{5,20,358},{5,25,358},{5,30,358},{6,1,358},{6,5,358},{6,10,358},{6,15,358},{6,20,358},{6,25,358},{6,30,358}]","[{5,5,359},{5,10,359},{5,15,359},{5,20,359},{5,25,359},{5,30,359},{6,5,359},{6,10,359},{6,15,359},{6,20,359},{6,25,359},{6,30,359}]","所需9星武将：","所需10星武将：","所需觉醒武将："]
+          ex: 95
+      desc                  string:7        n=7                                vals=["战法开启等级","武将最大穿戴战法数量","激活X个Y色的战法传闻","穿戴X个Y色战法传闻","橙色品质战法解锁条件描述","红色品质战法解锁条件描述","金色品质战法解锁条件描述"]
+          ex: "战法开启等级"
+--- sheet [tactics_data] RECORD_MAP records=50 fields=9 keyRange=8000101..8000322
+      tactics_id            int:50          n=50     min=8000101 max=8000322   distinct=50
+          ex: 8000101
+      color                 int:50          n=50     min=4 max=6               vals=[4,5,6]
+          ex: 4
+      suit_hero             string:50       n=50                               distinct=12
+          ex: ""
+      suit_hero_desc        string:50       n=50                               distinct=13
+          ex: "全部武将可穿戴"
+      max_wear              int:50          n=50     min=1 max=1               vals=[1]
+          ex: 1
+      attr                  string:48,object:2n=50                               vals=["","{\"125\":\"1500\"}","{\"115\":\"1500\"}"]
+          ex: ""
+      talent_id             int:48,string:2 n=50     min=5101 max=5322         distinct=49
+          ex: 5101
+      power                 int:50          n=50     min=60000 max=400000      vals=[60000,160000,400000]
+          ex: 60000
+      desc                  string:50       n=50                               distinct=50
+          ex: "施放普攻后，自己怒气增加1点"
+--- sheet [tactics_lock] RECORD_MAP records=3 fields=4 keyRange=1..3
+      index                 int:3           n=3      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      unlock_cond           string:1,object:2n=3                                vals=["","{\"current_hero\":{\"0\":\"10\",\"1\":\"0\"}}","{\"current_hero\":{\"0\":\"10\",\"1\":\"1\"}}"]
+          ex: ""
+      loss                  string:1,object:2n=3                                vals=["","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: ""
+      unlock_cond_desc      string:3        n=3                                vals=["","武将10星解锁","武将觉醒解锁"]
+          ex: ""
+--- sheet [tactics_wake] RECORD_MAP records=50 fields=6 keyRange=1001..3022
+      id                    int:50          n=50     min=1001 max=3022         distinct=50
+          ex: 1001
+      color                 int:50          n=50     min=4 max=6               vals=[4,5,6]
+          ex: 4
+      active_min            int:50          n=50     min=0 max=21              distinct=22
+          ex: 0
+      active_max            int:50          n=50     min=0 max=21              distinct=22
+          ex: 0
+      active_cond           object:50       n=50                               distinct=43
+          ex: {"possess_hero":{"0":"9","1":"0","2":"0"}}
+      loss                  string:2,object:48n=50                               vals=["","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":8000900,\"bind\":…"]
+          ex: ""
+--- sheet [tactics_room] RECORD_MAP records=50 fields=5 keyRange=1..50
+      id                    int:50          n=50     min=1 max=50              distinct=50
+          ex: 1
+      tactics_id            int:50          n=50     min=8000101 max=8000322   distinct=50
+          ex: 8000101
+      color                 int:50          n=50     min=4 max=6               vals=[4,5,6]
+          ex: 4
+      weight                int:50          n=50     min=10 max=50             vals=[50,30,45,40,35,20,10]
+          ex: 50
+      first_limit           string:36,int:14n=50     min=6 max=9               vals=["",6,9]
+          ex: ""
+--- sheet [tactics_book] RECORD_MAP records=14 fields=5 keyRange=1..14
+      handbook_id           int:14          n=14     min=1 max=14              distinct=14
+          ex: 1
+      handbook_name         string:14       n=14                               distinct=14
+          ex: "断戈止战"
+      tactics_id_list       string:14       n=14                               distinct=14
+          ex: "8000101,8000102,8000103"
+      attr                  object:14       n=14                               vals=["{\"11\":\"10000\",\"13\":\"1000\",\"22\":\"500\"}","{\"11\":\"10000\",\"13\":\"1000\",\"23\":\"500\"}","{\"11\":\"15000\",\"13\":\"1500\",\"22\":\"800\"}","{\"11\":\"15000\",\"13\":\"1500\",\"23\":\"800\"}","{\"11\":\"20000\",\"13\":\"2000\",\"22\":\"1000\"}","{\"11\":\"20000\",\"13\":\"2000\",\"23\":\"1000\"}"]
+          ex: {"11":"10000","13":"1000","22":"500"}
+      power                 int:14          n=14     min=12000 max=48000       vals=[12000,24000,48000]
+          ex: 12000
+
+### file: fight_scene_data.json  size: 473
+SHAPE: sheet_wrapped sheets=1 keys=["fight_scene"]
+--- sheet [fight_scene] RECORD_MAP records=9 fields=2 keyRange=101..109
+      id                    int:9           n=9      min=101 max=109           distinct=9
+          ex: 101
+      effect                string:9        n=9                                vals=["","1000116;1000114;1000115;1000118;1000120;1000121;1000122","1000202;1000203","1000208;1000209;1000210;1000211;1000214","1000212;1000213","1000073;1000074;100007501;100007502;1000076;100007701;100007702;1000078"]
+          ex: ""

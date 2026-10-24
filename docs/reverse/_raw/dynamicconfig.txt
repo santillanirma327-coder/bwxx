@@ -1,0 +1,113 @@
+﻿### file: DynamicConfig.json  size: 4238
+top-level keys ( 37 ): ["resPath","platformEx","bigItemCount","bigNameCount","scale1","scale5","guide","serverNameGroup","ml200260041","ml200260036","ml200260055","ml200260054","ml200260541","ml200260554","ml200260009","ml200260011","ml200260012","ml200260007","ml200260021","ml200260013","ml200260027","ml200260558","ml200260557","ml200260001","ml200260154","ml200260654","ml200261555","ml200260555","ml200260060","ml200260062"]
+
+--- sheet [resPath] type=string n=1
+    scalar: "resource/"
+
+--- sheet [platformEx] type=string n=1
+    scalar: "manlingmini"
+
+--- sheet [bigItemCount] type=int n=1
+    scalar: 100
+
+--- sheet [bigNameCount] type=int n=1
+    scalar: 1
+
+--- sheet [scale1] type=float n=1
+    scalar: 1.5
+
+--- sheet [scale5] type=float n=1
+    scalar: 1.8
+
+--- sheet [guide] type=int n=1
+    scalar: 1
+
+--- sheet [serverNameGroup] type=array[14] n=14
+    arr sample: "天下归心"
+
+--- sheet [ml200260041] type=array[14] n=14
+    arr sample: "称霸三国"
+
+--- sheet [ml200260036] type=array[7] n=7
+    arr sample: "雄霸天下"
+
+--- sheet [ml200260055] type=array[10] n=10
+    arr sample: "翩若惊鸿"
+
+--- sheet [ml200260054] type=array[4] n=4
+    arr sample: "三足鼎立"
+
+--- sheet [ml200260541] type=array[10] n=10
+    arr sample: "招兵买马"
+
+--- sheet [ml200260554] type=array[10] n=10
+    arr sample: "天下大势"
+
+--- sheet [ml200260009] type=array[10] n=10
+    arr sample: "志在千里"
+
+--- sheet [ml200260011] type=array[10] n=10
+    arr sample: "志在千里"
+
+--- sheet [ml200260012] type=array[10] n=10
+    arr sample: "志在千里"
+
+--- sheet [ml200260007] type=array[10] n=10
+    arr sample: "志在千里"
+
+--- sheet [ml200260021] type=array[10] n=10
+    arr sample: "志在千里"
+
+--- sheet [ml200260013] type=array[10] n=10
+    arr sample: "气宇轩昂"
+
+--- sheet [ml200260027] type=array[10] n=10
+    arr sample: "气宇轩昂"
+
+--- sheet [ml200260558] type=array[2] n=2
+    arr sample: "爱微游1区"
+
+--- sheet [ml200260557] type=array[10] n=10
+    arr sample: "气宇轩昂"
+
+--- sheet [ml200260001] type=array[10] n=10
+    arr sample: "气宇轩昂"
+
+--- sheet [ml200260154] type=array[1] n=1
+    arr sample: "三国霸业"
+
+--- sheet [ml200260654] type=array[4] n=4
+    arr sample: "三足鼎立"
+
+--- sheet [ml200261555] type=array[10] n=10
+    arr sample: "翩若惊鸿"
+
+--- sheet [ml200260555] type=array[10] n=10
+    arr sample: "翩若惊鸿"
+
+--- sheet [ml200260060] type=array[10] n=10
+    arr sample: "初出茅庐"
+
+--- sheet [ml200260062] type=array[2] n=2
+    arr sample: "桃园三杰"
+
+--- sheet [ml200260063] type=array[10] n=10
+    arr sample: "雄才大略"
+
+--- sheet [ml200260565] type=array[10] n=10
+    arr sample: "日月星辰"
+
+--- sheet [ml200260064] type=array[10] n=10
+    arr sample: "神机妙算"
+
+--- sheet [ml200260162] type=array[1] n=1
+    arr sample: "华容让道"
+
+--- sheet [ml200260067] type=array[10] n=10
+    arr sample: "千秋万代"
+
+--- sheet [ml200263036] type=array[2] n=2
+    arr sample: "雄霸九州"
+
+--- sheet [ml200261302] type=array[1] n=1
+    arr sample: "雄霸九州"

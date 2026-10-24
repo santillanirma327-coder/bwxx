@@ -1,0 +1,33 @@
+### ERROR achieve_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR daily_task_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR main_guard_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR god_animal_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR maze_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR trial_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR hard_tower_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR treasure_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR designation_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR dragon_vein_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR figure_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR animal_soul_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR arena_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR guild_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR guild_boss_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR guild_skill_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR guild_dungeon_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM

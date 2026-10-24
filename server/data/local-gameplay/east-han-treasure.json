@@ -1,0 +1,7 @@
+{
+  "source": "Restored BWXX type20 event. Original weighted pools, costs, extra experience/secret points, guarantees, stages and shop configuration are used. Weekly schedule, minimum level, free cooldown and daily cap are local values.",
+  "weeklyAnchor": "2026-10-19T00:00:00+08:00",
+  "minimumLevel": 56,
+  "freeCooldownSeconds": 86400,
+  "dailyDrawLimit": 1000
+}

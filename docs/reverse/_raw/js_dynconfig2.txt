@@ -1,0 +1,6 @@
+﻿// loaded C:/Users/21406/Documents/deepseek-harness/default-workspace/apk_src/assets/game/js/main.min_e2686cb9.js 5765593 chars
+
+=========== TOKEN: "DynamicConfig" ===========
+--- offset 3800142 (line 119) ---
+ameConfig||(this.gGameConfig=new t),this.gGameConfig},t.prototype.getResRoot=function(){return this.getDynamicValue("resPath")},t.prototype.getDynamicValue=function(t){return this.sureConfigLoaded(),this.m_dynamicConfig[t]},t.prototype.sureConfigLoaded=function(){this.m_dynamicConfig||(this.m_dynamicConfig=RES.getRes("[[[DynamicConfig]]]_json"))},t.prototype.getLang=function(t){var e=this.langConfig,i="";if(e){var s=e[t];s&&(i=s.des)}return i},Object.defineProperty(t.prototype,"langConfig",{get:function(){if(!this.m_langConfig){var t=RES.getRes("language_json");t?this.m_langConfig=t.chinese:this.m_langConfig=null}return this.m_langConfig},enumerable:!
+// printed 1 hits

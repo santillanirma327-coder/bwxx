@@ -1,0 +1,15 @@
+{
+  "weeklyAnchor": "2026-10-19T00:00:00+08:00",
+  "minimumLevel": 80,
+  "freeCooldownSeconds": 86400,
+  "dailyDrawLimit": 1000,
+  "paidForgeStonesPerDraw":5000,
+  "stages": [
+    {"stage": 10, "base_id": 1000270, "quantity": 2},
+    {"stage": 30, "selectedFragments": 5},
+    {"stage": 60, "base_id": 1000270, "quantity": 5},
+    {"stage": 100, "selectedFragments": 10},
+    {"stage": 150, "base_id": 1000270, "quantity": 10}
+  ],
+  "source": "Local restored schedule/free cooldown/daily limit/stage rewards. Costs, pools, choice levels and100-draw complete selected artifact guarantee follow shipped activity_artifact_choose_data. Fragments do not reset guarantee."
+}

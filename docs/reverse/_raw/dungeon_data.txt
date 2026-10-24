@@ -1,0 +1,73 @@
+﻿### file: dungeon_data.json  size: 2450239
+top-level keys ( 3 ): ["baseConfig","typeConfig","costConfig"]
+
+--- sheet [baseConfig] type=object RECORD_MAP n=3685
+    records=3685 fields=19 idRange=1010001..1110600
+      id                    int:3685        n=3685   min=1010001 max=1110600   distinct=500
+          ex: 1010001 | 1010002 | 1010003
+      name                  string:3685     n=3685                             distinct=500
+          ex: "过关斩将1层" | "过关斩将2层" | "过关斩将3层"
+      diff                  int:3685        n=3685   min=0 max=5               vals=[0,1,2,3,4,5]
+          ex: 0 | 1 | 2
+      diff_lv               int:3685        n=3685   min=0 max=3               vals=[0,1,2,3]
+          ex: 0 | 1 | 2
+      pre_id                int:3685        n=3685   min=0 max=1110599         distinct=500
+          ex: 0 | 1010001 | 1010002
+      next_id               int:3685        n=3685   min=0 max=1110600         distinct=500
+          ex: 1010002 | 1010003 | 1010004
+      type                  int:3685        n=3685   min=1 max=11              distinct=11
+          ex: 1 | 2 | 3
+      round                 int:3685        n=3685   min=15 max=15             vals=[15]
+          ex: 15
+      unit_id               int:3685        n=3685   min=101001 max=812400     distinct=500
+          ex: 101001 | 101002 | 101003
+      fc                    int:3640,string:45n=3685   min=27059 max=276138242   distinct=500
+          ex: 27059 | 28563 | 30066
+      pass                  int:3685        n=3685   min=1 max=1200            distinct=500
+          ex: 1 | 2 | 3
+      enter_conds           object:3685     n=3685                             distinct=9
+          ex: {"0":{"type":"cond","label":"lev","target_value":"16"}} | {"0":{"type":"cond","label":"lev","target_value":"10"}} | {"0":{"type":"cond","label":"fight_capacity","target_value":"40000"}}
+      auto_conds            object:3685     n=3685                             distinct=12
+          ex: {"0":{"type":"cond","label":"lev","target_value":"16"}} | {"0":{"type":"cond","label":"lev","target_value":"10"}} | {"0":{"type":"cond","label":"fight_capacity","target_value":"1"}}
+      zero_reset            int:3685        n=3685   min=1 max=1               vals=[1]
+          ex: 1
+      award                 object:3685     n=3685                             distinct=500
+          ex: {"0":{"type":"gain","label":"coin","num":5000},"1":{"type":"gain","lab… | {"0":{"type":"gain","label":"coin","num":2500},"1":{"type":"gain","lab… | {"0":{"type":"gain","label":"coin","num":3000},"1":{"type":"gain","lab…
+      show_award            string:3645,object:40n=3685                             distinct=21
+          ex: "" | {"0":{"type":"gain","label":"item","base_id":6001010,"bind":1,"num":1}… | {"0":{"type":"gain","label":"item","base_id":6002010,"bind":1,"num":1}…
+      first_award           object:1720,string:1965n=3685                             vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…","","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":20,\"bind\":1,\"nu…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":76,\"bind\":1,\"nu…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000113,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000114,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000115,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000116,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":5}… | {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":6}… | {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":7}…
+      first_show_award      string:3645,object:40n=3685                             distinct=21
+          ex: "" | {"0":{"type":"gain","label":"item","base_id":6001010,"bind":1,"num":1}… | {"0":{"type":"gain","label":"item","base_id":6002010,"bind":1,"num":1}…
+      pass_award            string:3565,object:120n=3685                             distinct=21
+          ex: "" | {"0":{"type":"gain","label":"item","base_id":5003010,"bind":1,"num":1}… | {"0":{"type":"gain","label":"item","base_id":5004020,"bind":1,"num":1}…
+
+--- sheet [typeConfig] type=object RECORD_MAP n=11
+    records=11 fields=8 idRange=1..11
+      name                  string:11       n=11                               distinct=11
+          ex: "试练塔" | "金币副本" | "经验副本"
+      count                 int:11          n=11     min=2 max=10              vals=[2,10]
+          ex: 2 | 10
+      privilege_count       int:11          n=11     min=0 max=2               vals=[0,2]
+          ex: 0 | 2
+      deduct_type           int:11          n=11     min=1 max=3               vals=[3,1]
+          ex: 3 | 1
+      is_auto_complete      int:11          n=11     min=1 max=1               vals=[1]
+          ex: 1
+      first_dun_id          int:11          n=11     min=1010001 max=1110001   distinct=11
+          ex: 1010001 | 1020001 | 1030001
+      rank_id               int:11          n=11     min=0 max=0               vals=[0]
+          ex: 0
+      vip_buy_privilege     string:11       n=11                               vals=["shilian_dungeon_buy","gold_dungeon_buy","exp_dungeon_buy","hero_dungeon_buy","weapon_dungeon_buy","rune_dungeon_buy","jiuzhou_dungeon_buy","zhenying_dungeon_buy"]
+          ex: "shilian_dungeon_buy" | "gold_dungeon_buy" | "exp_dungeon_buy"
+
+--- sheet [costConfig] type=object RECORD_MAP n=28
+    records=28 fields=4 idRange=1..28
+      type                  int:28          n=28     min=1 max=11              distinct=11
+          ex: 1 | 2 | 3
+      min_count             int:28          n=28     min=1 max=7               vals=[1,2,3,4,7]
+          ex: 1 | 2 | 3
+      max_count             int:28          n=28     min=1 max=999             vals=[1,2,3,99,999,6]
+          ex: 1 | 2 | 3
+      gold                  int:28          n=28     min=20 max=150            vals=[20,30,40,50,100,150,60]
+          ex: 20 | 30 | 40

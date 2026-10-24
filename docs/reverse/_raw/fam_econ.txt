@@ -1,0 +1,17 @@
+### ERROR charge_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR charge_first_acc_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR charge_fund_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR shop_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR vip_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR open_gift_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR one_gold_gift_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR grow_gift_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM
+
+### ERROR charge_time_limit_gift_data.json: spawnSync C:\Users\21406\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe EPERM

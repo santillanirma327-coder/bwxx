@@ -1,0 +1,6563 @@
+{
+ "10000": [
+  {
+   "name": "account",
+   "type": "string"
+  },
+  {
+   "name": "tstamp",
+   "type": "int32"
+  },
+  {
+   "name": "ticket",
+   "type": "string"
+  },
+  {
+   "name": "pf",
+   "type": "string"
+  },
+  {
+   "name": "zoneid",
+   "type": "int32"
+  },
+  {
+   "name": "channel_reg",
+   "type": "string"
+  },
+  {
+   "name": "dispense",
+   "type": "string"
+  },
+  {
+   "name": "device_id",
+   "type": "string"
+  },
+  {
+   "name": "device_type",
+   "type": "int8"
+  },
+  {
+   "name": "sign",
+   "type": "string"
+  },
+  {
+   "name": "cli_ver",
+   "type": "string"
+  }
+ ],
+ "10002": [],
+ "10004": [
+  {
+   "name": "realm",
+   "type": "int8"
+  },
+  {
+   "name": "career",
+   "type": "int8"
+  },
+  {
+   "name": "sex",
+   "type": "int8"
+  },
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "reg_pf",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "int32"
+  },
+  {
+   "name": "sdkuid",
+   "type": "string"
+  }
+ ],
+ "10006": [
+  {
+   "name": "rid",
+   "type": "int64"
+  },
+  {
+   "name": "time",
+   "type": "int32"
+  },
+  {
+   "name": "ticket",
+   "type": "string"
+  },
+  {
+   "name": "currentpf",
+   "type": "string"
+  }
+ ],
+ "10007": [
+  {
+   "name": "rid",
+   "type": "int64"
+  },
+  {
+   "name": "time",
+   "type": "int32"
+  },
+  {
+   "name": "ticket",
+   "type": "string"
+  },
+  {
+   "name": "currentpf",
+   "type": "string"
+  }
+ ],
+ "10008": [
+  {
+   "name": "name",
+   "type": "string"
+  }
+ ],
+ "10010": [],
+ "10012": [],
+ "10013": [],
+ "10014": [
+  {
+   "name": "platform",
+   "type": "string"
+  }
+ ],
+ "10100": [
+  {
+   "name": "match_str",
+   "type": "string"
+  }
+ ],
+ "10101": [
+  {
+   "name": "cmd",
+   "type": "string"
+  }
+ ],
+ "10102": [
+  {
+   "name": "mod",
+   "type": "string"
+  },
+  {
+   "name": "fun",
+   "type": "string"
+  },
+  {
+   "name": "args",
+   "type": "string"
+  }
+ ],
+ "10110": [
+  {
+   "name": "cmd",
+   "type": "string"
+  }
+ ],
+ "10120": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "cmd",
+   "type": "string"
+  }
+ ],
+ "10400": [
+  {
+   "name": "channel",
+   "type": "uint8"
+  },
+  {
+   "name": "msg",
+   "type": "string"
+  }
+ ],
+ "10402": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "msg",
+   "type": "string"
+  }
+ ],
+ "10403": [
+  {
+   "name": "channel",
+   "type": "uint8"
+  },
+  {
+   "name": "voice",
+   "type": "byte"
+  },
+  {
+   "name": "time",
+   "type": "uint8"
+  },
+  {
+   "name": "text",
+   "type": "string"
+  },
+  {
+   "name": "id",
+   "type": "uint32"
+  }
+ ],
+ "10404": [
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "id",
+   "type": "uint32"
+  }
+ ],
+ "10405": [],
+ "10406": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "base_id",
+   "type": "uint32"
+  }
+ ],
+ "10407": [
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "query_id",
+   "type": "uint32"
+  }
+ ],
+ "10409": [
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "query_id",
+   "type": "uint32"
+  }
+ ],
+ "10411": [
+  {
+   "name": "hero_id",
+   "type": "uint32"
+  },
+  {
+   "name": "sign",
+   "type": "int8"
+  }
+ ],
+ "10413": [],
+ "10414": [
+  {
+   "name": "rid",
+   "type": "int64"
+  },
+  {
+   "name": "channel",
+   "type": "uint8"
+  }
+ ],
+ "10415": [],
+ "10416": [
+  {
+   "name": "hero_id",
+   "type": "uint32"
+  },
+  {
+   "name": "group",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "10417": [
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "query_id",
+   "type": "uint32"
+  }
+ ],
+ "10418": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11001": [
+  {
+   "name": "dungeon_id",
+   "type": "int32"
+  }
+ ],
+ "11004": [
+  {
+   "name": "type",
+   "type": "int16"
+  }
+ ],
+ "11005": [
+  {
+   "name": "dungeon_id",
+   "type": "int32"
+  }
+ ],
+ "11006": [
+  {
+   "name": "dungeon_id",
+   "type": "int32"
+  }
+ ],
+ "11007": [
+  {
+   "name": "dungeon_type",
+   "type": "int16"
+  },
+  {
+   "name": "dungeon_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "11008": [],
+ "11015": [
+  {
+   "name": "dungeon_id",
+   "type": "int32"
+  }
+ ],
+ "11020": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "assist_role_id",
+   "type": "int64"
+  },
+  {
+   "name": "assist_pos",
+   "type": "int8"
+  }
+ ],
+ "11021": [],
+ "11022": [
+  {
+   "name": "dungeon_id",
+   "type": "int32"
+  }
+ ],
+ "11030": [
+  {
+   "name": "sign",
+   "type": "int8"
+  }
+ ],
+ "11031": [
+  {
+   "name": "assist_role_id",
+   "type": "int64"
+  },
+  {
+   "name": "assist_pos",
+   "type": "int8"
+  },
+  {
+   "name": "buff_id",
+   "type": "int32"
+  }
+ ],
+ "11032": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11033": [
+  {
+   "name": "assist_role_id",
+   "type": "int64"
+  },
+  {
+   "name": "assist_pos",
+   "type": "int8"
+  }
+ ],
+ "11034": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11035": [],
+ "11041": [],
+ "11042": [
+  {
+   "name": "diff",
+   "type": "int8"
+  }
+ ],
+ "11043": [
+  {
+   "name": "assist_role_id",
+   "type": "int64"
+  },
+  {
+   "name": "assist_pos",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "11044": [
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "11046": [
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "11047": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11048": [],
+ "11060": [
+  {
+   "name": "sign",
+   "type": "uint8"
+  }
+ ],
+ "11061": [],
+ "11062": [
+  {
+   "name": "aid",
+   "type": "int32"
+  }
+ ],
+ "11063": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11065": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "11066": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "is_skip",
+   "type": "int8"
+  }
+ ],
+ "11067": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11068": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11069": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11070": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  },
+  {
+   "name": "answer",
+   "type": "int8"
+  }
+ ],
+ "11072": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11073": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  },
+  {
+   "name": "index",
+   "type": "int8"
+  }
+ ],
+ "11074": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  },
+  {
+   "name": "bet",
+   "type": "int8"
+  },
+  {
+   "name": "guess",
+   "type": "int8"
+  }
+ ],
+ "11075": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "11077": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11078": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "11079": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11080": [
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "11082": [],
+ "11083": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11084": [
+  {
+   "name": "num",
+   "type": "int8"
+  }
+ ],
+ "11089": [
+  {
+   "name": "is_skip",
+   "type": "int8"
+  }
+ ],
+ "11091": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11092": [
+  {
+   "name": "grid_id",
+   "type": "int8"
+  }
+ ],
+ "11101": [],
+ "11102": [
+  {
+   "name": "content",
+   "type": "string"
+  }
+ ],
+ "11106": [
+  {
+   "name": "is_enable",
+   "type": "int8"
+  }
+ ],
+ "11108": [
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "idcard",
+   "type": "string"
+  }
+ ],
+ "11111": [
+  {
+   "name": "state",
+   "type": "int8"
+  }
+ ],
+ "11115": [],
+ "11117": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "11130": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "title",
+   "type": "string"
+  },
+  {
+   "name": "content",
+   "type": "string"
+  }
+ ],
+ "11131": [
+  {
+   "name": "no",
+   "type": "string"
+  }
+ ],
+ "11141": [],
+ "11142": [],
+ "11143": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "option_id",
+     "type": "int32"
+    },
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "option",
+     "type": "string"
+    }
+   ]
+  }
+ ],
+ "11144": [],
+ "11150": [],
+ "11151": [
+  {
+   "name": "floor_id",
+   "type": "int32"
+  }
+ ],
+ "11152": [
+  {
+   "name": "floor_id",
+   "type": "int32"
+  }
+ ],
+ "11153": [],
+ "11154": [],
+ "11155": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "11156": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "11157": [],
+ "11158": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "11201": [],
+ "11202": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11203": [],
+ "11204": [
+  {
+   "name": "type",
+   "type": "int16"
+  }
+ ],
+ "11301": [
+  {
+   "name": "is_hard",
+   "type": "uint8"
+  }
+ ],
+ "11302": [
+  {
+   "name": "is_hard",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11303": [
+  {
+   "name": "is_hard",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11304": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "11305": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "11306": [
+  {
+   "name": "is_hard",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11307": [
+  {
+   "name": "is_hard",
+   "type": "uint8"
+  },
+  {
+   "name": "buy_type",
+   "type": "uint8"
+  }
+ ],
+ "11308": [
+  {
+   "name": "is_hard",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "11309": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "11310": [],
+ "11311": [],
+ "11312": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "11313": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "11330": [],
+ "11331": [
+  {
+   "name": "barriers_id",
+   "type": "int32"
+  }
+ ],
+ "11332": [
+  {
+   "name": "barriers_id",
+   "type": "int32"
+  }
+ ],
+ "11333": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "11334": [],
+ "11335": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "11336": [
+  {
+   "name": "star",
+   "type": "int16"
+  }
+ ],
+ "11337": [],
+ "11800": [],
+ "11801": [],
+ "11802": [],
+ "11803": [
+  {
+   "name": "signature",
+   "type": "string"
+  }
+ ],
+ "11804": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11805": [
+  {
+   "name": "flag",
+   "type": "uint8"
+  },
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11806": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11807": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11808": [
+  {
+   "name": "name",
+   "type": "string"
+  }
+ ],
+ "11809": [],
+ "11810": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "11811": [],
+ "11812": [
+  {
+   "name": "ids",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int64"
+    }
+   ]
+  }
+ ],
+ "11813": [
+  {
+   "name": "ids",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int64"
+    }
+   ]
+  }
+ ],
+ "11820": [],
+ "11821": [],
+ "11822": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11823": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "content",
+   "type": "string"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11824": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "content",
+   "type": "string"
+  }
+ ],
+ "11825": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11826": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "rid",
+   "type": "int64"
+  }
+ ],
+ "11827": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11828": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11829": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11831": [
+  {
+   "name": "tag",
+   "type": "string"
+  }
+ ],
+ "11832": [
+  {
+   "name": "id",
+   "type": "uint8"
+  }
+ ],
+ "11833": [
+  {
+   "name": "birth",
+   "type": "string"
+  },
+  {
+   "name": "abo",
+   "type": "uint8"
+  },
+  {
+   "name": "signature",
+   "type": "string"
+  },
+  {
+   "name": "region",
+   "type": "string"
+  },
+  {
+   "name": "sex",
+   "type": "uint8"
+  }
+ ],
+ "11834": [
+  {
+   "name": "id",
+   "type": "uint8"
+  },
+  {
+   "name": "photo",
+   "type": "byte"
+  }
+ ],
+ "11835": [
+  {
+   "name": "privacy",
+   "type": "uint8"
+  }
+ ],
+ "11836": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11837": [
+  {
+   "name": "num",
+   "type": "uint8"
+  }
+ ],
+ "11838": [],
+ "11839": [],
+ "11840": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "11841": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "presents",
+   "type": "array",
+   "fields": [
+    {
+     "name": "base_id",
+     "type": "uint32"
+    },
+    {
+     "name": "num",
+     "type": "uint32"
+    }
+   ]
+  }
+ ],
+ "11842": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "presents",
+   "type": "array",
+   "fields": [
+    {
+     "name": "base_id",
+     "type": "uint32"
+    },
+    {
+     "name": "num",
+     "type": "uint32"
+    }
+   ]
+  }
+ ],
+ "11844": [],
+ "11845": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11846": [
+  {
+   "name": "id",
+   "type": "uint8"
+  }
+ ],
+ "11849": [
+  {
+   "name": "content",
+   "type": "string"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "role_id",
+   "type": "uint32"
+  }
+ ],
+ "11853": [
+  {
+   "name": "role_id",
+   "type": "uint32"
+  }
+ ],
+ "11854": [
+  {
+   "name": "id",
+   "type": "uint8"
+  }
+ ],
+ "11856": [
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11857": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11858": [
+  {
+   "name": "content",
+   "type": "string"
+  },
+  {
+   "name": "photos",
+   "type": "array",
+   "fields": [
+    {
+     "name": "photo",
+     "type": "byte"
+    }
+   ]
+  },
+  {
+   "name": "thumbs",
+   "type": "array",
+   "fields": [
+    {
+     "name": "thumb",
+     "type": "byte"
+    }
+   ]
+  },
+  {
+   "name": "mentions",
+   "type": "array",
+   "fields": [
+    {
+     "name": "rid",
+     "type": "int64"
+    },
+    {
+     "name": "platform",
+     "type": "string"
+    },
+    {
+     "name": "zone_id",
+     "type": "uint32"
+    }
+   ]
+  },
+  {
+   "name": "is_show_pos",
+   "type": "uint8"
+  },
+  {
+   "name": "region",
+   "type": "string"
+  },
+  {
+   "name": "city",
+   "type": "string"
+  },
+  {
+   "name": "friend_allow",
+   "type": "uint8"
+  }
+ ],
+ "11859": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11860": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11861": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11862": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "msg",
+   "type": "string"
+  },
+  {
+   "name": "mrid",
+   "type": "int64"
+  },
+  {
+   "name": "mentions",
+   "type": "array",
+   "fields": [
+    {
+     "name": "rid",
+     "type": "int64"
+    },
+    {
+     "name": "platform",
+     "type": "string"
+    },
+    {
+     "name": "zone_id",
+     "type": "uint32"
+    }
+   ]
+  }
+ ],
+ "11863": [
+  {
+   "name": "moment_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "comment_id",
+   "type": "int64"
+  }
+ ],
+ "11864": [
+  {
+   "name": "moment_id",
+   "type": "int64"
+  },
+  {
+   "name": "photo_id",
+   "type": "int64"
+  }
+ ],
+ "11868": [
+  {
+   "name": "moment_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "photo_id",
+   "type": "int64"
+  }
+ ],
+ "11869": [
+  {
+   "name": "moment_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "spec_id",
+   "type": "int64"
+  }
+ ],
+ "11870": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11871": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "11872": [
+  {
+   "name": "moment_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "photo_id",
+   "type": "int64"
+  }
+ ],
+ "11873": [
+  {
+   "name": "region",
+   "type": "string"
+  },
+  {
+   "name": "city",
+   "type": "string"
+  },
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11874": [
+  {
+   "name": "region",
+   "type": "string"
+  },
+  {
+   "name": "city",
+   "type": "string"
+  },
+  {
+   "name": "is_shared_region",
+   "type": "uint8"
+  }
+ ],
+ "11875": [
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11876": [],
+ "11877": [],
+ "11878": [],
+ "11879": [
+  {
+   "name": "mid",
+   "type": "int64"
+  }
+ ],
+ "11880": [
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11881": [
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11882": [
+  {
+   "name": "page",
+   "type": "uint8"
+  }
+ ],
+ "11889": [
+  {
+   "name": "friends",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int64"
+    },
+    {
+     "name": "platform",
+     "type": "string"
+    },
+    {
+     "name": "zone_id",
+     "type": "uint32"
+    }
+   ]
+  }
+ ],
+ "11890": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "m_id",
+   "type": "int64"
+  },
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  }
+ ],
+ "12020": [],
+ "12022": [
+  {
+   "name": "device_key",
+   "type": "string"
+  }
+ ],
+ "12052": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "12054": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "map_base_id",
+   "type": "int32"
+  },
+  {
+   "name": "x",
+   "type": "int32"
+  },
+  {
+   "name": "y",
+   "type": "int32"
+  },
+  {
+   "name": "stop_auto",
+   "type": "int8"
+  }
+ ],
+ "12055": [
+  {
+   "name": "mod",
+   "type": "int8"
+  }
+ ],
+ "12056": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "12058": [],
+ "12060": [
+  {
+   "name": "type_id",
+   "type": "int16"
+  }
+ ],
+ "12064": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "12066": [],
+ "12071": [
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "sex",
+   "type": "int8"
+  }
+ ],
+ "12072": [
+  {
+   "name": "name",
+   "type": "string"
+  }
+ ],
+ "12076": [
+  {
+   "name": "cid",
+   "type": "int32"
+  }
+ ],
+ "12080": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "12085": [],
+ "12090": [
+  {
+   "name": "order",
+   "type": "int8"
+  }
+ ],
+ "12091": [
+  {
+   "name": "platform",
+   "type": "string"
+  },
+  {
+   "name": "zone_id",
+   "type": "uint32"
+  },
+  {
+   "name": "query_id",
+   "type": "uint32"
+  }
+ ],
+ "12095": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "content",
+   "type": "string"
+  },
+  {
+   "name": "evidence",
+   "type": "string"
+  }
+ ],
+ "12100": [
+  {
+   "name": "type",
+   "type": "int16"
+  }
+ ],
+ "12101": [
+  {
+   "name": "type",
+   "type": "int16"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  },
+  {
+   "name": "use_type",
+   "type": "int8"
+  }
+ ],
+ "12110": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "12111": [
+  {
+   "name": "type",
+   "type": "int16"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "12112": [
+  {
+   "name": "type",
+   "type": "int16"
+  }
+ ],
+ "12211": [],
+ "12212": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12213": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12221": [],
+ "12222": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12223": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12231": [],
+ "12232": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12241": [],
+ "12242": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12251": [],
+ "12253": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12301": [],
+ "12302": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "reward_id",
+   "type": "int32"
+  }
+ ],
+ "12303": [],
+ "12304": [
+  {
+   "name": "reward_id",
+   "type": "int32"
+  }
+ ],
+ "12305": [],
+ "12310": [],
+ "12311": [],
+ "12390": [],
+ "12401": [],
+ "12403": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "12404": [
+  {
+   "name": "gift_id",
+   "type": "int32"
+  }
+ ],
+ "12405": [
+  {
+   "name": "vip_lev",
+   "type": "uint8"
+  }
+ ],
+ "12406": [],
+ "12501": [],
+ "12503": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12601": [],
+ "12604": [],
+ "12605": [],
+ "12606": [
+  {
+   "name": "index",
+   "type": "int16"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "12607": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "12608": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "12609": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "12701": [],
+ "12702": [
+  {
+   "name": "color",
+   "type": "int8"
+  }
+ ],
+ "12703": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "12704": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "12705": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "12706": [
+  {
+   "name": "src_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "src_pos",
+   "type": "int32"
+  },
+  {
+   "name": "tar_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "tar_pos",
+   "type": "int32"
+  }
+ ],
+ "12707": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "12708": [],
+ "12709": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  }
+ ],
+ "12710": [],
+ "12801": [],
+ "12803": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "times",
+   "type": "int16"
+  }
+ ],
+ "12804": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "12901": [],
+ "12903": [
+  {
+   "name": "scheme_id",
+   "type": "int32"
+  },
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "jinnang_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    },
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "src_hero_id",
+     "type": "int32"
+    },
+    {
+     "name": "src_pos",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "12904": [
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "12905": [
+  {
+   "name": "scheme_id",
+   "type": "int32"
+  }
+ ],
+ "12906": [
+  {
+   "name": "scheme_id",
+   "type": "int32"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "12907": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "12908": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "12909": [],
+ "12910": [
+  {
+   "name": "scheme_id",
+   "type": "int32"
+  },
+  {
+   "name": "name",
+   "type": "string"
+  }
+ ],
+ "12911": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "13000": [
+  {
+   "name": "trans_id",
+   "type": "int32"
+  }
+ ],
+ "13002": [],
+ "13005": [],
+ "13006": [
+  {
+   "name": "line",
+   "type": "int8"
+  }
+ ],
+ "13010": [
+  {
+   "name": "move_type",
+   "type": "int8"
+  },
+  {
+   "name": "steps",
+   "type": "array",
+   "fields": [
+    {
+     "name": "x",
+     "type": "int32"
+    },
+    {
+     "name": "y",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "13011": [
+  {
+   "name": "x",
+   "type": "int32"
+  },
+  {
+   "name": "y",
+   "type": "int32"
+  }
+ ],
+ "14009": [
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14010": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "sign",
+   "type": "uint8"
+  },
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "14011": [],
+ "14012": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "sign",
+   "type": "uint8"
+  }
+ ],
+ "14013": [
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14020": [
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "14021": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "14022": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "14023": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "14030": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "14040": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "14041": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14042": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14043": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14044": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14045": [
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14046": [],
+ "14047": [
+  {
+   "name": "record_id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "14101": [],
+ "14102": [],
+ "14103": [],
+ "14104": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "14105": [],
+ "14108": [
+  {
+   "name": "chapter_id",
+   "type": "uint16"
+  }
+ ],
+ "14109": [],
+ "14120": [],
+ "14122": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "14201": [],
+ "14202": [
+  {
+   "name": "order",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "14203": [],
+ "14205": [
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "14208": [],
+ "14211": [],
+ "14212": [
+  {
+   "name": "index",
+   "type": "int64"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "14213": [],
+ "14215": [],
+ "14216": [],
+ "14217": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "14218": [
+  {
+   "name": "index",
+   "type": "int64"
+  },
+  {
+   "name": "rank",
+   "type": "int16"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "14220": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "14221": [],
+ "14222": [],
+ "14224": [],
+ "14241": [],
+ "14242": [],
+ "14243": [],
+ "14244": [],
+ "14245": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "14246": [],
+ "14247": [
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "14248": [
+  {
+   "name": "stage",
+   "type": "int8"
+  },
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "14249": [],
+ "14253": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "14254": [],
+ "14271": [],
+ "14272": [],
+ "14273": [],
+ "14274": [],
+ "14275": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "14276": [],
+ "14277": [
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "14278": [
+  {
+   "name": "stage",
+   "type": "int8"
+  },
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "14279": [],
+ "14281": [],
+ "14283": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "14285": [],
+ "14286": [],
+ "14287": [],
+ "14288": [],
+ "14289": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "14290": [
+  {
+   "name": "zone_aid",
+   "type": "int32"
+  }
+ ],
+ "14291": [
+  {
+   "name": "zone_aid",
+   "type": "int32"
+  }
+ ],
+ "14292": [
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14293": [],
+ "14294": [],
+ "14301": [
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14302": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "is_skip",
+   "type": "int8"
+  },
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14303": [
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14304": [
+  {
+   "name": "is_skip",
+   "type": "int8"
+  },
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14307": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14308": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14310": [],
+ "14311": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "14312": [
+  {
+   "name": "level",
+   "type": "uint8"
+  },
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14313": [
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14314": [
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14315": [
+  {
+   "name": "season_id",
+   "type": "uint16"
+  },
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14316": [
+  {
+   "name": "season_id",
+   "type": "uint16"
+  }
+ ],
+ "14317": [
+  {
+   "name": "season_id",
+   "type": "uint16"
+  },
+  {
+   "name": "area_id",
+   "type": "uint16"
+  }
+ ],
+ "14318": [
+  {
+   "name": "record_id",
+   "type": "int64"
+  }
+ ],
+ "14319": [
+  {
+   "name": "sys_type",
+   "type": "int8"
+  }
+ ],
+ "14326": [],
+ "14327": [
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "14328": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "copy_id",
+   "type": "int32"
+  }
+ ],
+ "14329": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "14330": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "14331": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "sign",
+   "type": "uint8"
+  },
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "15001": [
+  {
+   "name": "type",
+   "type": "int16"
+  },
+  {
+   "name": "page",
+   "type": "int8"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "15005": [],
+ "15006": [
+  {
+   "name": "type",
+   "type": "int16"
+  }
+ ],
+ "15401": [],
+ "15402": [
+  {
+   "name": "target",
+   "type": "int16"
+  },
+  {
+   "name": "min_lv",
+   "type": "int16"
+  },
+  {
+   "name": "max_lv",
+   "type": "int16"
+  }
+ ],
+ "15403": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "15404": [
+  {
+   "name": "team_id",
+   "type": "int32"
+  },
+  {
+   "name": "rid",
+   "type": "int64"
+  },
+  {
+   "name": "res",
+   "type": "int8"
+  }
+ ],
+ "15406": [
+  {
+   "name": "team_id",
+   "type": "int32"
+  }
+ ],
+ "15407": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "res",
+   "type": "int8"
+  }
+ ],
+ "15408": [],
+ "15409": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "15410": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "15412": [],
+ "15414": [],
+ "15415": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "15416": [],
+ "15417": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "15418": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "15419": [
+  {
+   "name": "target",
+   "type": "int16"
+  },
+  {
+   "name": "min_lv",
+   "type": "int16"
+  },
+  {
+   "name": "max_lv",
+   "type": "int16"
+  }
+ ],
+ "15420": [
+  {
+   "name": "target",
+   "type": "int16"
+  }
+ ],
+ "15421": [],
+ "15422": [],
+ "15426": [
+  {
+   "name": "status",
+   "type": "int8"
+  }
+ ],
+ "15430": [
+  {
+   "name": "target",
+   "type": "int8"
+  }
+ ],
+ "15431": [],
+ "15432": [],
+ "16000": [],
+ "16001": [
+  {
+   "name": "ids",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int64"
+    }
+   ]
+  }
+ ],
+ "16002": [
+  {
+   "name": "ids",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int64"
+    }
+   ]
+  }
+ ],
+ "16004": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "16007": [],
+ "17000": [
+  {
+   "name": "storagetype",
+   "type": "int8"
+  }
+ ],
+ "17003": [
+  {
+   "name": "storagetype",
+   "type": "int8"
+  }
+ ],
+ "17004": [
+  {
+   "name": "storagetype",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "quantity",
+   "type": "int32"
+  }
+ ],
+ "17005": [
+  {
+   "name": "storagetype",
+   "type": "int8"
+  },
+  {
+   "name": "f_pos",
+   "type": "int32"
+  },
+  {
+   "name": "t_pos",
+   "type": "int16"
+  }
+ ],
+ "17006": [
+  {
+   "name": "f_storagetype",
+   "type": "int8"
+  },
+  {
+   "name": "f_pos",
+   "type": "int32"
+  },
+  {
+   "name": "t_storagetype",
+   "type": "int8"
+  },
+  {
+   "name": "t_pos",
+   "type": "int16"
+  }
+ ],
+ "17007": [
+  {
+   "name": "storagetype",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "17008": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "quantity",
+   "type": "int32"
+  }
+ ],
+ "17009": [
+  {
+   "name": "storage1",
+   "type": "int8"
+  },
+  {
+   "name": "storage2",
+   "type": "int8"
+  }
+ ],
+ "17011": [
+  {
+   "name": "sn",
+   "type": "int32"
+  }
+ ],
+ "17013": [
+  {
+   "name": "items",
+   "type": "array",
+   "fields": [
+    {
+     "name": "drop_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "17017": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    },
+    {
+     "name": "quantity",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "17019": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "number",
+   "type": "int16"
+  }
+ ],
+ "17035": [
+  {
+   "name": "drop_id",
+   "type": "int16"
+  }
+ ],
+ "17036": [],
+ "17037": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "select_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "17050": [
+  {
+   "name": "id",
+   "type": "int16"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  },
+  {
+   "name": "bind",
+   "type": "int8"
+  }
+ ],
+ "17051": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "17052": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "17053": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "17054": [
+  {
+   "name": "aim_bid",
+   "type": "int32"
+  },
+  {
+   "name": "cost_items",
+   "type": "array",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "17055": [
+  {
+   "name": "pieces_bid",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "17056": [
+  {
+   "name": "pieces_bid",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "17057": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "17058": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "quantity",
+   "type": "int32"
+  }
+ ],
+ "17059": [
+  {
+   "name": "cost_items",
+   "type": "array",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "17060": [
+  {
+   "name": "rune_id",
+   "type": "int32"
+  }
+ ],
+ "17061": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "soul_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "17062": [
+  {
+   "name": "item_id",
+   "type": "int32"
+  },
+  {
+   "name": "number",
+   "type": "int32"
+  }
+ ],
+ "17063": [
+  {
+   "name": "item_id",
+   "type": "int32"
+  },
+  {
+   "name": "number",
+   "type": "int32"
+  }
+ ],
+ "18000": [],
+ "18001": [],
+ "18002": [
+  {
+   "name": "name",
+   "type": "string"
+  }
+ ],
+ "18003": [
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "board",
+   "type": "string"
+  },
+  {
+   "name": "join_type",
+   "type": "uint8"
+  },
+  {
+   "name": "need_lev",
+   "type": "uint8"
+  },
+  {
+   "name": "flag_id",
+   "type": "uint8"
+  },
+  {
+   "name": "banner",
+   "type": "string"
+  }
+ ],
+ "18004": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "18005": [],
+ "18006": [],
+ "18008": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "post",
+   "type": "uint8"
+  }
+ ],
+ "18009": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "18012": [
+  {
+   "name": "content",
+   "type": "string"
+  }
+ ],
+ "18013": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "lev",
+   "type": "uint16"
+  }
+ ],
+ "18014": [],
+ "18015": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "18016": [],
+ "18017": [],
+ "18018": [],
+ "18019": [
+  {
+   "name": "name",
+   "type": "string"
+  }
+ ],
+ "18020": [],
+ "18021": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  }
+ ],
+ "18025": [],
+ "18026": [],
+ "18028": [
+  {
+   "name": "banner",
+   "type": "string"
+  }
+ ],
+ "18029": [
+  {
+   "name": "flag_id",
+   "type": "string"
+  }
+ ],
+ "18030": [],
+ "18031": [
+  {
+   "name": "career",
+   "type": "uint8"
+  }
+ ],
+ "18032": [
+  {
+   "name": "career",
+   "type": "uint8"
+  }
+ ],
+ "18035": [],
+ "18036": [
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "18037": [
+  {
+   "name": "num",
+   "type": "uint32"
+  }
+ ],
+ "18040": [],
+ "18041": [
+  {
+   "name": "pos",
+   "type": "uint8"
+  },
+  {
+   "name": "base_id",
+   "type": "uint32"
+  }
+ ],
+ "18042": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "pos",
+   "type": "uint8"
+  }
+ ],
+ "18043": [
+  {
+   "name": "pos",
+   "type": "uint8"
+  }
+ ],
+ "18044": [],
+ "18046": [],
+ "18047": [],
+ "18048": [
+  {
+   "name": "title",
+   "type": "string"
+  },
+  {
+   "name": "content",
+   "type": "string"
+  }
+ ],
+ "18050": [],
+ "18051": [
+  {
+   "name": "id",
+   "type": "uint32"
+  }
+ ],
+ "18052": [],
+ "18053": [
+  {
+   "name": "id",
+   "type": "uint32"
+  }
+ ],
+ "18054": [
+  {
+   "name": "id",
+   "type": "uint32"
+  }
+ ],
+ "18055": [],
+ "18056": [],
+ "18057": [
+  {
+   "name": "type",
+   "type": "uint8"
+  }
+ ],
+ "18101": [],
+ "18102": [],
+ "18103": [],
+ "18104": [
+  {
+   "name": "line_id",
+   "type": "uint8"
+  }
+ ],
+ "18105": [],
+ "18106": [],
+ "18107": [],
+ "18110": [],
+ "18111": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    },
+    {
+     "name": "line_id",
+     "type": "uint8"
+    }
+   ]
+  }
+ ],
+ "18112": [
+  {
+   "name": "role_id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "old_line_id",
+   "type": "uint8"
+  },
+  {
+   "name": "new_line_id",
+   "type": "uint16"
+  }
+ ],
+ "18115": [],
+ "18116": [
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "18118": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "18119": [],
+ "18120": [],
+ "18121": [
+  {
+   "name": "board",
+   "type": "string"
+  }
+ ],
+ "18125": [],
+ "18126": [],
+ "18127": [
+  {
+   "name": "city_id",
+   "type": "int8"
+  }
+ ],
+ "18128": [
+  {
+   "name": "city_id",
+   "type": "int8"
+  }
+ ],
+ "18129": [],
+ "18130": [],
+ "18131": [],
+ "18132": [
+  {
+   "name": "pos",
+   "type": "int16"
+  }
+ ],
+ "18133": [
+  {
+   "name": "city_id",
+   "type": "int8"
+  }
+ ],
+ "18134": [],
+ "18135": [],
+ "19001": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19002": [],
+ "19011": [],
+ "19012": [
+  {
+   "name": "lev",
+   "type": "int16"
+  }
+ ],
+ "19021": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19023": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "19024": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19025": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19026": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19028": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19030": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "19031": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19033": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19034": [
+  {
+   "name": "day",
+   "type": "int16"
+  }
+ ],
+ "19035": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19036": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19037": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19039": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19040": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19042": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "money",
+   "type": "int32"
+  }
+ ],
+ "19043": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19045": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "times",
+   "type": "int32"
+  }
+ ],
+ "19046": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19048": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "times",
+   "type": "int32"
+  }
+ ],
+ "19049": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19051": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "times",
+   "type": "int32"
+  }
+ ],
+ "19052": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19054": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "times",
+   "type": "int32"
+  }
+ ],
+ "19055": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19056": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19057": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19058": [],
+ "19059": [
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19060": [],
+ "19062": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "num",
+   "type": "int8"
+  }
+ ],
+ "19063": [],
+ "19064": [],
+ "19065": [
+  {
+   "name": "lev",
+   "type": "int32"
+  }
+ ],
+ "19066": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19067": [
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19068": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19070": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "times",
+   "type": "int32"
+  }
+ ],
+ "19071": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19072": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19073": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19074": [],
+ "19076": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19078": [],
+ "19079": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19080": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19081": [],
+ "19082": [
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "19083": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19085": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19086": [],
+ "19087": [
+  {
+   "name": "buy_num",
+   "type": "int16"
+  }
+ ],
+ "19088": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19089": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19090": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19091": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19093": [],
+ "19094": [
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19096": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19097": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19098": [],
+ "19101": [],
+ "19103": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19121": [],
+ "19122": [],
+ "19126": [
+  {
+   "name": "num",
+   "type": "uint16"
+  }
+ ],
+ "19127": [],
+ "19128": [],
+ "19129": [
+  {
+   "name": "lev",
+   "type": "int16"
+  }
+ ],
+ "19130": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19131": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19140": [],
+ "19141": [
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "19145": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19146": [
+  {
+   "name": "day",
+   "type": "int8"
+  }
+ ],
+ "19150": [],
+ "19151": [
+  {
+   "name": "day",
+   "type": "int8"
+  }
+ ],
+ "19152": [
+  {
+   "name": "day",
+   "type": "int8"
+  }
+ ],
+ "19155": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19156": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19158": [],
+ "19160": [
+  {
+   "name": "win_num",
+   "type": "int16"
+  }
+ ],
+ "19170": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19171": [
+  {
+   "name": "loop",
+   "type": "uint8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19172": [],
+ "19175": [],
+ "19176": [
+  {
+   "name": "rank_type",
+   "type": "int8"
+  }
+ ],
+ "19177": [
+  {
+   "name": "rank_type",
+   "type": "int8"
+  }
+ ],
+ "19180": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19181": [
+  {
+   "name": "day",
+   "type": "int8"
+  }
+ ],
+ "19201": [],
+ "19202": [
+  {
+   "name": "opera_type",
+   "type": "int8"
+  },
+  {
+   "name": "buff_id",
+   "type": "int32"
+  }
+ ],
+ "19203": [
+  {
+   "name": "buff_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "19205": [],
+ "19206": [],
+ "19207": [],
+ "19208": [],
+ "19221": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19222": [],
+ "19223": [
+  {
+   "name": "selected_wish",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "19224": [
+  {
+   "name": "index",
+   "type": "int8"
+  }
+ ],
+ "19225": [],
+ "19226": [
+  {
+   "name": "layer_lower",
+   "type": "int32"
+  },
+  {
+   "name": "layer_upper",
+   "type": "int32"
+  }
+ ],
+ "19227": [
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "19228": [],
+ "19229": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19230": [],
+ "19232": [],
+ "19233": [],
+ "19301": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19305": [],
+ "19306": [],
+ "19307": [
+  {
+   "name": "wish_show_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "lib_id",
+     "type": "int32"
+    },
+    {
+     "name": "base_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "19308": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19309": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19310": [],
+ "19313": [],
+ "19314": [],
+ "19315": [],
+ "19316": [],
+ "19317": [
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19325": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19327": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "cost",
+   "type": "int32"
+  }
+ ],
+ "19328": [],
+ "19329": [],
+ "19331": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "19336": [],
+ "19340": [],
+ "19341": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19342": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  }
+ ],
+ "19343": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19350": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19351": [],
+ "19352": [
+  {
+   "name": "day",
+   "type": "int8"
+  }
+ ],
+ "19354": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19355": [
+  {
+   "name": "reward_num",
+   "type": "uint16"
+  }
+ ],
+ "19360": [],
+ "19361": [],
+ "19370": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19371": [
+  {
+   "name": "target",
+   "type": "int16"
+  }
+ ],
+ "19380": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19381": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  }
+ ],
+ "19382": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19383": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19385": [],
+ "19390": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19391": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19392": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "19401": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19403": [],
+ "19404": [
+  {
+   "name": "charge_id",
+   "type": "int32"
+  },
+  {
+   "name": "gird_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "index",
+     "type": "int16"
+    },
+    {
+     "name": "select_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "19410": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19412": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19413": [
+  {
+   "name": "reward_num",
+   "type": "uint16"
+  }
+ ],
+ "19420": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19421": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19425": [],
+ "19426": [
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "19430": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19431": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "19432": [],
+ "19433": [
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "19434": [],
+ "19436": [
+  {
+   "name": "id",
+   "type": "int8"
+  }
+ ],
+ "19441": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19442": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "star",
+   "type": "int8"
+  }
+ ],
+ "19444": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19451": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  }
+ ],
+ "19452": [
+  {
+   "name": "activity_id",
+   "type": "int32"
+  },
+  {
+   "name": "chapter_id",
+   "type": "int8"
+  }
+ ],
+ "19453": [
+  {
+   "name": "chapter_id",
+   "type": "int8"
+  }
+ ],
+ "19454": [
+  {
+   "name": "chapter_id",
+   "type": "int8"
+  }
+ ],
+ "19455": [
+  {
+   "name": "chapter_id",
+   "type": "int8"
+  },
+  {
+   "name": "pos_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "19501": [],
+ "19502": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19505": [
+  {
+   "name": "lev",
+   "type": "int8"
+  }
+ ],
+ "19510": [],
+ "19511": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "19512": [],
+ "19514": [
+  {
+   "name": "charge_id",
+   "type": "int32"
+  },
+  {
+   "name": "gird_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "index",
+     "type": "int16"
+    },
+    {
+     "name": "select_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "19515": [],
+ "19516": [],
+ "20000": [],
+ "20001": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "20004": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "20005": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "20006": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "loss_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array",
+     "fields": [
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    },
+    {
+     "name": "item_ids",
+     "type": "array",
+     "fields": [
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "20007": [],
+ "20008": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "stage",
+   "type": "uint8"
+  }
+ ],
+ "20009": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "star",
+   "type": "uint8"
+  }
+ ],
+ "20010": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  }
+ ],
+ "20011": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "eqm_id",
+   "type": "int32"
+  }
+ ],
+ "20012": [
+  {
+   "name": "ids",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20013": [],
+ "20014": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "status",
+   "type": "int8"
+  }
+ ],
+ "20015": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "loss_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array",
+     "fields": [
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    },
+    {
+     "name": "item_ids",
+     "type": "array",
+     "fields": [
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "20016": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "20020": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  }
+ ],
+ "20021": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20022": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20023": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    },
+    {
+     "name": "num",
+     "type": "int16"
+    }
+   ]
+  }
+ ],
+ "20030": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  }
+ ],
+ "20031": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20032": [
+  {
+   "name": "src_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "src_pos",
+   "type": "int32"
+  },
+  {
+   "name": "tar_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "tar_pos",
+   "type": "int32"
+  }
+ ],
+ "20033": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20034": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int32"
+  }
+ ],
+ "20035": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int32"
+  }
+ ],
+ "20036": [],
+ "20037": [
+  {
+   "name": "skill_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "skill_id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20038": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "20040": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  }
+ ],
+ "20041": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20042": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "up_num",
+   "type": "int16"
+  }
+ ],
+ "20043": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20044": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    },
+    {
+     "name": "num",
+     "type": "int16"
+    }
+   ]
+  }
+ ],
+ "20045": [
+  {
+   "name": "hero_base_id",
+   "type": "int32"
+  }
+ ],
+ "20046": [
+  {
+   "name": "hero_base_id",
+   "type": "int32"
+  },
+  {
+   "name": "skin_id",
+   "type": "int8"
+  }
+ ],
+ "20048": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "obj_base_id",
+   "type": "int32"
+  },
+  {
+   "name": "consume_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20050": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  }
+ ],
+ "20051": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20052": [
+  {
+   "name": "src_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "src_pos",
+   "type": "int32"
+  },
+  {
+   "name": "tar_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "tar_pos",
+   "type": "int32"
+  }
+ ],
+ "20053": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20054": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "item_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "uint32"
+    },
+    {
+     "name": "num",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20055": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  }
+ ],
+ "20056": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20057": [
+  {
+   "name": "src_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "src_pos",
+   "type": "int32"
+  },
+  {
+   "name": "tar_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "tar_pos",
+   "type": "int32"
+  }
+ ],
+ "20058": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "20059": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20060": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20061": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    },
+    {
+     "name": "num",
+     "type": "int16"
+    }
+   ]
+  }
+ ],
+ "20062": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    },
+    {
+     "name": "num",
+     "type": "int16"
+    }
+   ]
+  }
+ ],
+ "20063": [],
+ "20064": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "20065": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "up_num",
+   "type": "int16"
+  }
+ ],
+ "20070": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20071": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20072": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "item_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "uint32"
+    },
+    {
+     "name": "num",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20073": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20074": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "20080": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "link_hero_id",
+   "type": "int32"
+  }
+ ],
+ "20081": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20090": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20091": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "loss_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array",
+     "fields": [
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    },
+    {
+     "name": "item_ids",
+     "type": "array",
+     "fields": [
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "20101": [],
+ "20102": [
+  {
+   "name": "shovel_id",
+   "type": "uint32"
+  },
+  {
+   "name": "id",
+   "type": "uint8"
+  }
+ ],
+ "20103": [
+  {
+   "name": "id",
+   "type": "uint8"
+  }
+ ],
+ "20104": [
+  {
+   "name": "id",
+   "type": "uint8"
+  }
+ ],
+ "20105": [],
+ "20106": [],
+ "20110": [],
+ "20112": [
+  {
+   "name": "count",
+   "type": "int16"
+  }
+ ],
+ "20201": [],
+ "20202": [
+  {
+   "name": "index",
+   "type": "int16"
+  },
+  {
+   "name": "op_type",
+   "type": "int8"
+  },
+  {
+   "name": "arg_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "arg",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20203": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "20204": [
+  {
+   "name": "is_diff",
+   "type": "int8"
+  }
+ ],
+ "20205": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "20206": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "20207": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "20210": [
+  {
+   "name": "index",
+   "type": "int8"
+  }
+ ],
+ "20212": [
+  {
+   "name": "index",
+   "type": "int8"
+  },
+  {
+   "name": "relic_index",
+   "type": "int8"
+  }
+ ],
+ "20213": [
+  {
+   "name": "index",
+   "type": "int8"
+  }
+ ],
+ "20214": [
+  {
+   "name": "index",
+   "type": "int8"
+  },
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "20215": [
+  {
+   "name": "index",
+   "type": "int16"
+  },
+  {
+   "name": "use",
+   "type": "int8"
+  }
+ ],
+ "20216": [
+  {
+   "name": "embattle_rent_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "pos",
+     "type": "int8"
+    },
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "20217": [],
+ "20218": [],
+ "20219": [],
+ "20220": [],
+ "20230": [],
+ "20232": [
+  {
+   "name": "exp",
+   "type": "int32"
+  }
+ ],
+ "20301": [],
+ "20303": [
+  {
+   "name": "gift_id",
+   "type": "int32"
+  }
+ ],
+ "20305": [],
+ "20401": [],
+ "20501": [],
+ "20502": [],
+ "20503": [],
+ "20601": [],
+ "20603": [
+  {
+   "name": "diff",
+   "type": "uint8"
+  }
+ ],
+ "20604": [
+  {
+   "name": "select_award",
+   "type": "uint8"
+  }
+ ],
+ "20605": [
+  {
+   "name": "index",
+   "type": "int16"
+  },
+  {
+   "name": "op_type",
+   "type": "int8"
+  }
+ ],
+ "20607": [],
+ "20608": [
+  {
+   "name": "index",
+   "type": "int16"
+  }
+ ],
+ "20609": [
+  {
+   "name": "reset_type",
+   "type": "int8"
+  }
+ ],
+ "20610": [],
+ "20611": [],
+ "20612": [],
+ "20613": [
+  {
+   "name": "shop_id",
+   "type": "int32"
+  },
+  {
+   "name": "num",
+   "type": "int32"
+  }
+ ],
+ "20614": [],
+ "20615": [],
+ "20700": [],
+ "20701": [
+  {
+   "name": "soul_id",
+   "type": "int32"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20703": [],
+ "20704": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20800": [],
+ "20802": [
+  {
+   "name": "group_id",
+   "type": "int16"
+  },
+  {
+   "name": "soul_id",
+   "type": "int16"
+  }
+ ],
+ "20803": [
+  {
+   "name": "group_id",
+   "type": "int16"
+  },
+  {
+   "name": "soul_id",
+   "type": "int16"
+  }
+ ],
+ "20804": [
+  {
+   "name": "group_id",
+   "type": "int16"
+  },
+  {
+   "name": "skill_id",
+   "type": "int16"
+  }
+ ],
+ "20805": [
+  {
+   "name": "group_id",
+   "type": "int16"
+  },
+  {
+   "name": "skill_id",
+   "type": "int16"
+  }
+ ],
+ "20806": [
+  {
+   "name": "group_id",
+   "type": "int16"
+  }
+ ],
+ "20807": [
+  {
+   "name": "group_id",
+   "type": "int16"
+  },
+  {
+   "name": "soul_id",
+   "type": "int16"
+  },
+  {
+   "name": "type",
+   "type": "int16"
+  }
+ ],
+ "20901": [],
+ "20902": [],
+ "20903": [
+  {
+   "name": "rune_id",
+   "type": "int32"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20904": [
+  {
+   "name": "src_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "tar_hero_id",
+   "type": "int32"
+  }
+ ],
+ "20905": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "20906": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20907": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "20908": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20909": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20910": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  }
+ ],
+ "20911": [
+  {
+   "name": "page",
+   "type": "int8"
+  },
+  {
+   "name": "hero_id",
+   "type": "int32"
+  }
+ ],
+ "20912": [
+  {
+   "name": "hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int8"
+  }
+ ],
+ "20913": [
+  {
+   "name": "src_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "src_pos",
+   "type": "int32"
+  },
+  {
+   "name": "tar_hero_id",
+   "type": "int32"
+  },
+  {
+   "name": "tar_pos",
+   "type": "int32"
+  }
+ ],
+ "20920": [],
+ "20922": [
+  {
+   "name": "exp",
+   "type": "int32"
+  }
+ ],
+ "21101": [],
+ "21102": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "30002": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "30004": [],
+ "30007": [],
+ "30011": [],
+ "30013": [
+  {
+   "name": "chapter_id",
+   "type": "int8"
+  }
+ ],
+ "30015": [
+  {
+   "name": "chapter_id",
+   "type": "int8"
+  }
+ ],
+ "30017": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  },
+  {
+   "name": "rate",
+   "type": "int8"
+  }
+ ],
+ "30018": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "30019": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "30020": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "30024": [],
+ "30031": [
+  {
+   "name": "id",
+   "type": "int16"
+  }
+ ],
+ "30032": [],
+ "30033": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  },
+  {
+   "name": "item_ids",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "30101": [],
+ "30102": [],
+ "30103": [],
+ "30104": [],
+ "30105": [],
+ "30107": [
+  {
+   "name": "card_id",
+   "type": "uint32"
+  }
+ ],
+ "30108": [],
+ "30110": [],
+ "30111": [
+  {
+   "name": "ol_gift_id",
+   "type": "uint32"
+  }
+ ],
+ "30112": [],
+ "30114": [
+  {
+   "name": "fund_id",
+   "type": "uint32"
+  }
+ ],
+ "30115": [],
+ "30116": [],
+ "30117": [
+  {
+   "name": "gift_id",
+   "type": "uint32"
+  }
+ ],
+ "30118": [],
+ "30119": [
+  {
+   "name": "gift_id",
+   "type": "uint32"
+  }
+ ],
+ "30201": [],
+ "30202": [
+  {
+   "name": "id",
+   "type": "uint16"
+  },
+  {
+   "name": "hero_id_list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "uint32"
+    }
+   ]
+  }
+ ],
+ "30203": [
+  {
+   "name": "id",
+   "type": "uint16"
+  }
+ ],
+ "30204": [],
+ "30205": [],
+ "30301": [
+  {
+   "name": "realm_id",
+   "type": "uint8"
+  },
+  {
+   "name": "times",
+   "type": "int16"
+  }
+ ],
+ "30302": [],
+ "30303": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "30304": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "30305": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "30310": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "30401": [],
+ "30402": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "30501": [],
+ "30503": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "30504": [
+  {
+   "name": "index",
+   "type": "uint8"
+  }
+ ],
+ "30601": [],
+ "30602": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "num_type",
+   "type": "int8"
+  }
+ ],
+ "30603": [
+  {
+   "name": "luck_id",
+   "type": "int32"
+  }
+ ],
+ "30604": [
+  {
+   "name": "type",
+   "type": "int32"
+  }
+ ],
+ "30607": [],
+ "30608": [
+  {
+   "name": "base_id",
+   "type": "int32"
+  }
+ ],
+ "30609": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "30610": [],
+ "30611": [],
+ "30612": [
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "30613": [
+  {
+   "name": "stage",
+   "type": "int32"
+  }
+ ],
+ "30701": [],
+ "30702": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "30801": [],
+ "30802": [
+  {
+   "name": "day",
+   "type": "uint8"
+  }
+ ],
+ "30901": [],
+ "30904": [
+  {
+   "name": "task_id",
+   "type": "int32"
+  }
+ ],
+ "30905": [
+  {
+   "name": "treasure_id",
+   "type": "int32"
+  }
+ ],
+ "30906": [
+  {
+   "name": "gift_id",
+   "type": "int32"
+  }
+ ],
+ "31001": [],
+ "31002": [
+  {
+   "name": "gift_id",
+   "type": "int32"
+  }
+ ],
+ "31005": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31006": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31007": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31101": [],
+ "31104": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31105": [],
+ "31201": [],
+ "31202": [],
+ "31203": [],
+ "31204": [],
+ "31205": [],
+ "31206": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31207": [],
+ "31208": [],
+ "31210": [],
+ "31211": [],
+ "31213": [],
+ "31301": [],
+ "31302": [],
+ "31303": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "to_lev",
+   "type": "int16"
+  }
+ ],
+ "31304": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31305": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "id",
+     "type": "int32"
+    }
+   ]
+  }
+ ],
+ "31306": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31307": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "pos",
+   "type": "int32"
+  }
+ ],
+ "31308": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31309": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31310": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31311": [
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31312": [
+  {
+   "name": "pos",
+   "type": "int32"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31401": [],
+ "31402": [
+  {
+   "name": "type",
+   "type": "uint8"
+  },
+  {
+   "name": "times",
+   "type": "uint8"
+  }
+ ],
+ "31501": [],
+ "31502": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31601": [],
+ "31700": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31701": [],
+ "31702": [
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31703": [],
+ "31704": [
+  {
+   "name": "item_id",
+   "type": "int32"
+  },
+  {
+   "name": "mark",
+   "type": "string"
+  }
+ ],
+ "31705": [],
+ "31801": [],
+ "31802": [
+  {
+   "name": "order",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31804": [],
+ "31806": [
+  {
+   "name": "num",
+   "type": "int16"
+  }
+ ],
+ "31808": [],
+ "31809": [],
+ "31810": [
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31811": [],
+ "31812": [
+  {
+   "name": "rank",
+   "type": "int16"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31813": [],
+ "31814": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31815": [
+  {
+   "name": "type",
+   "type": "int8"
+  },
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    },
+    {
+     "name": "is_hide",
+     "type": "int8"
+    }
+   ]
+  }
+ ],
+ "31817": [
+  {
+   "name": "type1",
+   "type": "int8"
+  },
+  {
+   "name": "type2",
+   "type": "int8"
+  }
+ ],
+ "31819": [
+  {
+   "name": "order",
+   "type": "int8"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31820": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31851": [
+  {
+   "name": "is_join",
+   "type": "int8"
+  }
+ ],
+ "31853": [],
+ "31854": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "cli_flag",
+   "type": "int16"
+  }
+ ],
+ "31855": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31856": [
+  {
+   "name": "id",
+   "type": "int32"
+  },
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "buy_num",
+   "type": "int16"
+  }
+ ],
+ "31858": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31859": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31860": [
+  {
+   "name": "log_type",
+   "type": "int8"
+  }
+ ],
+ "31861": [],
+ "31862": [],
+ "31863": [],
+ "31864": [],
+ "31869": [],
+ "31881": [],
+ "31882": [],
+ "31886": [
+  {
+   "name": "num",
+   "type": "uint16"
+  }
+ ],
+ "31887": [],
+ "31888": [],
+ "31889": [
+  {
+   "name": "lev",
+   "type": "int16"
+  }
+ ],
+ "31890": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31891": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31892": [
+  {
+   "name": "id",
+   "type": "int32"
+  }
+ ],
+ "31901": [
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31902": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "cli_flag",
+   "type": "int16"
+  }
+ ],
+ "31903": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "combat_seq",
+   "type": "int32"
+  }
+ ],
+ "31904": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31905": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31906": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  }
+ ],
+ "31907": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "id",
+   "type": "int64"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31908": [],
+ "31909": [],
+ "31910": [],
+ "31911": [
+  {
+   "name": "list",
+   "type": "array",
+   "fields": [
+    {
+     "name": "type",
+     "type": "int8"
+    },
+    {
+     "name": "pos_list",
+     "type": "array",
+     "fields": [
+      {
+       "name": "pos",
+       "type": "int8"
+      },
+      {
+       "name": "id",
+       "type": "int32"
+      }
+     ]
+    },
+    {
+     "name": "city_id",
+     "type": "int16"
+    }
+   ]
+  }
+ ],
+ "31912": [],
+ "31913": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31914": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "type",
+   "type": "int8"
+  }
+ ],
+ "31916": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31917": [],
+ "31918": [
+  {
+   "name": "min_lev",
+   "type": "int16"
+  },
+  {
+   "name": "min_fc",
+   "type": "int64"
+  }
+ ],
+ "31919": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  },
+  {
+   "name": "flag",
+   "type": "int8"
+  }
+ ],
+ "31921": [
+  {
+   "name": "annoucement",
+   "type": "string"
+  }
+ ],
+ "31923": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31925": [
+  {
+   "name": "city_id",
+   "type": "int16"
+  }
+ ],
+ "31928": []
+}

@@ -1,0 +1,13 @@
+{"file":"expNum.png","frames":{
+"3":{"x":39,"y":165,"w":35,"h":52,"offX":1,"offY":0,"sourceW":38,"sourceH":52},
+"4":{"x":1,"y":58,"w":38,"h":51,"offX":0,"offY":0,"sourceW":38,"sourceH":52},
+"5":{"x":39,"y":112,"w":36,"h":51,"offX":1,"offY":0,"sourceW":38,"sourceH":52},
+"6":{"x":1,"y":111,"w":36,"h":52,"offX":1,"offY":0,"sourceW":38,"sourceH":52},
+"7":{"x":93,"y":1,"w":33,"h":51,"offX":2,"offY":0,"sourceW":38,"sourceH":52},
+"8":{"x":41,"y":58,"w":36,"h":52,"offX":1,"offY":0,"sourceW":38,"sourceH":52},
+"9":{"x":55,"y":1,"w":36,"h":52,"offX":1,"offY":0,"sourceW":38,"sourceH":52},
+"%":{"x":1,"y":1,"w":52,"h":55,"offX":0,"offY":0,"sourceW":52,"sourceH":55},
+"+":{"x":77,"y":112,"w":36,"h":40,"offX":0,"offY":7,"sourceW":36,"sourceH":52},
+"0":{"x":79,"y":55,"w":35,"h":52,"offX":1,"offY":0,"sourceW":38,"sourceH":52},
+"1":{"x":76,"y":165,"w":26,"h":51,"offX":6,"offY":0,"sourceW":38,"sourceH":52},
+"2":{"x":1,"y":165,"w":36,"h":52,"offX":1,"offY":0,"sourceW":38,"sourceH":52}}}

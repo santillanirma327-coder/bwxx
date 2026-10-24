@@ -1,0 +1,146 @@
+group,file,bytes,shape,sheet_count,record_count,global_field_count,field_occurrences,sheets_detail
+game,unit_data.json,3342933,sheet_wrapped,2,41006,7,226596,unit:record_map:6480r/3f | hero:record_map:34526r/6f
+game,activity_east_han_data.json,3051202,sheet_wrapped,6,18222,37,141031,1:record_map:85r/15f | 2:record_map:508r/12f | 3:record_map:7673r/9f | 4:record_map:5r/2f | 5:record_map:5064r/6f | 6:record_map:4887r/7f
+game,activity_data.json,1848441,sheet_wrapped,3,7666,14,35772,1:record_map:68r/2f | 2:record_map:2044r/12f | 3:record_map:5554r/2f
+game,activity_famous_call_data.json,621903,sheet_wrapped,3,6146,27,33986,1:record_map:74r/14f | 2:record_map:370r/12f | 5:record_map:5702r/5f
+game,activity_artifact_choose_data.json,678361,sheet_wrapped,4,5185,21,41088,1:record_map:49r/8f | 2:record_map:40r/8f | 5:record_map:4900r/8f | 6:record_map:196r/6f
+game,role_base_exp_data.json,112205,sheet_wrapped,8,4792,7,5787,guild_boss:record_map:199r/1f | hotspring:record_map:199r/4f | taofa_task:record_map:999r/1f | xuanshang_task:record_map:999r/1f | guild_task:record_map:999r/1f | tjhc:record_map:199r/1f | zf:record_map:199r/3f | arena:record_map:999r/1f
+game,dungeon_data.json,2450239,sheet_wrapped,3,3724,29,70215,baseConfig:record_map:3685r/19f | typeConfig:record_map:11r/8f | costConfig:record_map:28r/4f
+game,hero_data.json,761971,sheet_wrapped,15,3514,63,18532,13:record_map:8r/6f | heroBase:record_map:100r/20f | heroQuality:record_map:266r/5f | model:record_map:266r/4f | stage:record_map:7r/2f | star:record_map:15r/5f | careerstar:record_map:44r/5f | lev:record_map:2400r/5f | careerstage:record_map:28r/5f | hangupModel:record_map:104r/3f | hangupSkill:record_map:100r/3f | lev_limit:record_map:119r/5f | halo:record_map:6r/5f | heroStrategy:record_map:50r/8f | heroWake:record_map:1r/4f
+game,hero_soul_book_data.json,883284,sheet_wrapped,6,2510,22,18596,groupInfo:record_map:4r/6f | starInfo:record_map:1986r/8f | constInfo:record_map:4r/1f | skillInfo:record_map:32r/9f | cbInfo:record_map:470r/5f | searchInfo:record_map:14r/3f
+game,effect_data.json,223866,sheet_wrapped,4,2084,14,12751,skillEffectData:record_map:865r/13f | aniData:record_map:1167r/1f | cityEffectData:record_map:25r/6f | hangupmapEffectData:record_map:27r/7f
+game,item_data.json,853068,sheet_wrapped,2,1777,32,48127,2:record_map:232r/1f | get_data:record_map:1545r/31f
+game,maze_data.json,165495,sheet_wrapped,9,1594,37,6924,maze_data:record_map:17r/3f | maze_event_create:record_map:73r/8f | maze_event_data:record_map:89r/10f | maze_event_type:record_map:10r/4f | maze_drop_group:record_map:764r/3f | maze_drop_limit:record_map:81r/2f | maze_drop_data:record_map:135r/13f | maze_shop:record_map:300r/3f | maze_map:record_map:125r/2f
+game,activity_new_hero_choose_data.json,136155,sheet_wrapped,4,1352,18,8168,1:record_map:4r/8f | 2:record_map:80r/7f | 5:record_map:1252r/6f | 6:record_map:16r/4f
+game,hard_tower_data.json,346945,sheet_wrapped,3,1323,11,9846,2:record_map:1200r/8f | 3:record_map:120r/2f | 4:record_map:3r/2f
+root,default.thm.json,73480,sheet_wrapped,5,1221,7,920,skins:flat_constants:13r/1f | styles:record_map:193r/6f | autoGenerateExmlsList:scalar:0r/0f | exmls:array:1015r/0f | path:scalar:0r/0f
+game,trial_data.json,181102,sheet_wrapped,3,1206,6,4218,2:record_map:1000r/4f | 3:record_map:200r/1f | 4:record_map:6r/3f
+game,hero_talent_data.json,435107,sheet_wrapped,2,1086,11,9144,talent:record_map:981r/9f | talent_level:record_map:105r/3f
+game,god_animal_data.json,258578,sheet_wrapped,9,1072,33,5403,1:record_map:11r/9f | 2:record_map:16r/5f | 3:record_map:900r/5f | 4:record_map:20r/8f | 5:record_map:6r/1f | 6:record_map:80r/5f | 7:record_map:18r/3f | 9:record_map:1r/4f | 10:record_map:20r/5f
+game,hero_jade_data.json,96840,sheet_wrapped,13,949,24,4103,7:record_map:4r/2f | 8:record_map:20r/3f | 10:record_map:51r/1f | 11:record_map:5r/1f | 12:record_map:5r/1f | 13:record_map:510r/3f | 14:record_map:4r/1f | hero_jade_data:record_map:248r/8f | hero_jade_pos:record_map:8r/4f | hero_jade_lev:record_map:50r/6f | hero_jade_type:record_map:8r/2f | hero_jade_limit:record_map:28r/3f | hero_jade_exp:record_map:8r/3f
+game,activity_new_hero_call_data.json,111147,sheet_wrapped,4,888,34,5922,1:record_map:14r/15f | 2:record_map:70r/12f | 5:record_map:756r/6f | 6:record_map:48r/7f
+game,activity_shu_treasure_data.json,126775,sheet_wrapped,3,815,11,3430,1:record_map:20r/7f | 3:record_map:685r/4f | 4:record_map:110r/5f
+game,hero_horse_data.json,119533,sheet_wrapped,10,771,38,3875,hero_horse_data:record_map:15r/7f | hero_horse_lev_attr:record_map:303r/4f | hero_horse_skill:record_map:60r/6f | hero_horse_wear:record_map:15r/3f | hero_horse_lev_data:record_map:303r/5f | hero_horse_star:record_map:39r/13f | hero_horse_handbook:record_map:12r/6f | hero_horse_key:record_map:7r/3f | hero_horse_unlock:record_map:2r/4f | hero_horse_piece:record_map:15r/2f
+game,hero_seal_data.json,199697,sheet_wrapped,6,767,16,4194,1:record_map:40r/4f | 2:record_map:310r/6f | 3:record_map:190r/8f | 4:record_map:16r/2f | 5:record_map:11r/2f | 6:record_map:200r/3f
+game,main_guard_data.json,850831,sheet_wrapped,3,741,30,10195,stageData:record_map:601r/15f | chapterData:record_map:60r/9f | bossAwardData:record_map:80r/8f
+game,language.json,79173,sheet_wrapped,1,709,1,709,chinese:record_map:709r/1f
+game,activity_luck_beast_data.json,140509,sheet_wrapped,5,649,23,3662,1:record_map:1r/9f | 2:record_map:68r/4f | 4:record_map:99r/5f | 5:record_map:150r/6f | 6:record_map:331r/6f
+game,tax_data.json,71234,sheet_wrapped,2,603,9,3015,1:record_map:3r/5f | 2:record_map:600r/5f
+game,hero_seal_destiny_data.json,214225,sheet_wrapped,3,590,10,3520,2:record_map:80r/6f | 3:record_map:505r/6f | 4:record_map:5r/2f
+game,kfdan_data.json,37273,sheet_wrapped,4,548,12,1224,1:record_map:16r/1f | 2:record_map:22r/9f | 3:record_map:10r/1f | 5:record_map:500r/2f
+game,comb_data.json,82292,sheet_wrapped,10,544,24,2360,1:record_map:120r/10f | 2:record_map:111r/2f | 5:record_map:34r/4f | 6:record_map:12r/2f | 7:record_map:15r/2f | 8:record_map:1r/3f | 9:record_map:3r/3f | 10:record_map:4r/1f | 11:record_map:24r/3f | 12:record_map:220r/3f
+game,act_kfdan_data.json,24876,sheet_wrapped,4,542,10,1132,1:record_map:17r/1f | 2:record_map:15r/7f | 3:record_map:10r/1f | 5:record_map:500r/2f
+game,charge_fund_data.json,80216,sheet_wrapped,2,542,11,3254,1:record_map:2r/7f | 2:record_map:540r/6f
+game,guild_dungeon_data.json,86374,sheet_wrapped,3,524,11,2214,1:record_map:65r/6f | 2:record_map:455r/4f | 3:record_map:4r/1f
+game,skill_buff_data.json,60491,sheet_wrapped,1,518,5,2590,buffData:record_map:518r/5f
+game,guild_skill_data.json,66338,sheet_wrapped,3,504,7,1272,1:record_map:24r/3f | 2:record_map:240r/4f | 3:record_map:240r/1f
+game,city_data.json,32183,sheet_wrapped,1,476,4,1904,1:record_map:476r/4f
+game,activity_artifact_data.json,64920,sheet_wrapped,4,420,33,3822,1:record_map:7r/16f | 2:record_map:35r/13f | 3:record_map:203r/10f | 5:record_map:175r/7f
+game,horse_draw_data.json,42735,sheet_wrapped,4,409,21,2895,1:record_map:6r/7f | 2:record_map:30r/9f | 5:record_map:366r/7f | 6:record_map:7r/3f
+game,achieve_data.json,75404,sheet_wrapped,1,397,5,1985,achieve:record_map:397r/5f
+game,hero_method_data.json,83055,sheet_wrapped,4,370,14,2536,1:record_map:1r/1f | 2:record_map:3r/6f | 3:record_map:351r/7f | 4:record_map:15r/4f
+game,point_hero_data.json,39722,sheet_wrapped,4,367,22,2620,1:record_map:5r/8f | 2:record_map:35r/9f | 5:record_map:321r/7f | 6:record_map:6r/3f
+game,dragon_vein_data.json,47519,sheet_wrapped,5,345,16,797,base:record_map:10r/3f | update:record_map:270r/2f | levelLimit:record_map:6r/5f | slotExtend:record_map:39r/3f | cdLoss:record_map:20r/4f
+root,default.res.json,60123,sheet_wrapped,2,333,0,0,groups:array:6r/0f | resources:array:327r/0f
+game,error_code_data.json,11734,flat_constants,1,330,1,330,(top):flat_constants:330r/1f
+game,activity_jade_draw_data.json,34710,sheet_wrapped,4,328,23,2016,1:record_map:4r/2f | 2:record_map:7r/10f | 3:record_map:9r/10f | 6:record_map:308r/6f
+game,vip_data.json,43746,sheet_wrapped,4,319,22,2132,1:record_map:14r/5f | 2:record_map:239r/6f | 3:record_map:52r/11f | 4:record_map:14r/4f
+game,hero_jinnang_data.json,62201,sheet_wrapped,6,316,16,1330,infoBase:record_map:85r/5f | pos:record_map:12r/3f | desc:record_map:133r/3f | skillCfg:record_map:64r/7f | spSilkAttr:record_map:16r/1f | costCfg:record_map:6r/1f
+game,charge_data.json,29122,sheet_wrapped,1,292,7,2044,product:record_map:292r/7f
+game,skill_data.json,123922,sheet_wrapped,1,286,14,4004,skillData:record_map:286r/14f
+game,activity_active_task_data.json,74550,sheet_wrapped,1,275,12,3300,1:record_map:275r/12f
+game,hero_rune_data.json,41437,sheet_wrapped,5,274,18,2039,1:record_map:3r/1f | 2:record_map:24r/7f | 3:record_map:18r/4f | 4:record_map:9r/4f | 5:record_map:220r/8f
+game,guild_boss_data.json,67370,sheet_wrapped,4,273,31,1425,1:record_map:1r/24f | 2:record_map:144r/7f | 3:record_map:9r/4f | 4:record_map:119r/3f
+game,hero_brave_soul_data.json,46689,sheet_wrapped,4,272,13,1430,soul_info:record_map:6r/1f | soul_data:record_map:50r/4f | soul_buff:record_map:72r/3f | soul_str:record_map:144r/7f
+game,shop_data.json,126405,sheet_wrapped,2,272,25,6136,1:record_map:266r/23f | refresh_shop:record_map:6r/3f
+game,hero_weapon_data.json,47109,sheet_wrapped,4,253,8,688,base_info:record_map:66r/2f | strengthen:record_map:101r/4f | strengthen_talent:record_map:66r/2f | talent_info:record_map:20r/1f
+game,DynamicConfig.json,4238,sheet_wrapped,37,242,0,0,resPath:scalar:0r/0f | platformEx:scalar:0r/0f | bigItemCount:scalar:0r/0f | bigNameCount:scalar:0r/0f | scale1:scalar:0r/0f | scale5:scalar:0r/0f | guide:scalar:0r/0f | serverNameGroup:array:14r/0f | ml200260041:array:14r/0f | ml200260036:array:7r/0f | ml200260055:array:10r/0f | ml200260054:array:4r/0f | ml200260541:array:10r/0f | ml200260554:array:10r/0f | ml200260009:array:10r/0f | ml200260011:array:10r/0f | ml200260012:array:10r/0f | ml200260007:array:10r/0f | ml200260021:array:10r/0f | ml200260013:array:10r/0f | ml200260027:array:10r/0f | ml200260558:array:2r/0f | ml200260557:array:10r/0f | ml200260001:array:10r/0f | ml200260154:array:1r/0f | ml200260654:array:4r/0f | ml200261555:array:10r/0f | ml200260555:array:10r/0f | ml200260060:array:10r/0f | ml200260062:array:2r/0f | ml200260063:array:10r/0f | ml200260565:array:10r/0f | ml200260064:array:10r/0f | ml200260162:array:1r/0f | ml200260067:array:10r/0f | ml200263036:array:2r/0f | ml200261302:array:1r/0f
+game,treasure_data.json,21760,sheet_wrapped,5,229,24,1193,1:record_map:5r/13f | 2:record_map:10r/4f | 3:record_map:49r/2f | 4:record_map:40r/6f | 5:record_map:125r/6f
+game,guide_data.json,50519,sheet_wrapped,3,228,24,2574,1:record_map:31r/5f | 2:record_map:130r/15f | 3:record_map:67r/7f
+game,exp_data.json,9360,sheet_wrapped,2,225,8,550,1:record_map:200r/2f | 2:record_map:25r/6f
+game,siege_order_data.json,35938,sheet_wrapped,3,225,16,1803,2:record_map:3r/9f | 4:record_map:195r/8f | 5:record_map:27r/8f
+game,guild_war_new_data.json,27053,sheet_wrapped,6,223,18,875,guild_newwar_basic:record_map:13r/3f | guild_newwar_city:record_map:10r/5f | guild_newwar_awardtype:record_map:1r/4f | guild_newwar_award:record_map:189r/4f | guild_newwar_crossaward:record_map:4r/2f | guild_newwar_rankaward:record_map:6r/3f
+game,welfare_data.json,53434,sheet_wrapped,6,203,23,1591,1:record_map:34r/6f | 2:record_map:2r/5f | 3:record_map:102r/10f | 4:record_map:12r/5f | 5:record_map:46r/6f | 6:record_map:7r/3f
+game,dungeon_rune_data.json,76080,sheet_wrapped,5,197,13,758,baseCfg:record_map:9r/1f | infoCfg:record_map:168r/4f | rkCfg:record_map:11r/4f | titCfg:record_map:6r/5f | buyCfg:record_map:3r/1f
+game,jade_mine_data.json,14220,sheet_wrapped,5,197,13,917,1:record_map:7r/1f | 2:record_map:8r/4f | 3:record_map:6r/2f | 4:record_map:162r/5f | 5:record_map:14r/4f
+game,travel_world_data.json,27168,sheet_wrapped,7,191,21,1116,1:record_map:10r/2f | 2:record_map:3r/2f | 3:record_map:75r/10f | 4:record_map:3r/5f | 5:record_map:5r/3f | 6:record_map:70r/3f | 7:record_map:25r/4f
+game,hero_sbk_draw_data.json,30535,sheet_wrapped,4,189,21,1230,1:record_map:1r/9f | 2:record_map:3r/6f | 5:record_map:92r/6f | 6:record_map:93r/7f
+game,activity_exchange_data.json,28604,sheet_wrapped,2,177,14,1072,1:record_map:5r/8f | 2:record_map:172r/6f
+game,tactics_data.json,34938,sheet_wrapped,6,174,24,1103,base_data:record_map:7r/3f | tactics_data:record_map:50r/9f | tactics_lock:record_map:3r/4f | tactics_wake:record_map:50r/6f | tactics_room:record_map:50r/5f | tactics_book:record_map:14r/5f
+game,war_order_data.json,26941,sheet_wrapped,5,170,24,1123,2:record_map:3r/9f | 4:record_map:87r/8f | 5:record_map:29r/8f | 6:record_map:48r/3f | 7:record_map:3r/8f
+game,hero_attic_data.json,17791,sheet_wrapped,5,141,13,859,attic_lev:record_map:20r/4f | attic_type:record_map:16r/4f | attic_star:record_map:20r/7f | attic_value:record_map:80r/7f | attic_common:record_map:5r/3f
+game,hero_eqm_data.json,7013,sheet_wrapped,3,136,7,323,suitBase:record_map:17r/3f | suitMap:record_map:68r/1f | suitAttr:record_map:51r/4f
+game,image_data.json,20608,sheet_wrapped,1,132,6,792,1:record_map:132r/6f
+game,figure_data.json,43951,sheet_wrapped,1,130,10,1300,1:record_map:130r/10f
+game,seven_day_goal_data.json,42016,sheet_wrapped,4,130,25,1475,1:record_map:7r/6f | 2:record_map:98r/13f | 3:record_map:21r/7f | 4:record_map:4r/3f
+game,service_tips_data.json,15957,sheet_wrapped,4,125,10,398,service:record_map:74r/4f | fqa:record_map:10r/2f | regulations:record_map:40r/2f | newyeargift:record_map:1r/2f
+game,dungeon_flame_path_data.json,25699,sheet_wrapped,3,121,16,604,2:record_map:30r/4f | 3:record_map:30r/8f | 4:record_map:61r/4f
+game,item_gift_data.json,53923,sheet_wrapped,1,119,7,833,@1:record_map:119r/7f
+game,designation_data.json,24559,sheet_wrapped,1,117,10,1170,1:record_map:117r/10f
+game,year_beast_data.json,17971,sheet_wrapped,5,108,24,689,base:record_map:20r/2f | buff:record_map:42r/10f | scoreBox:record_map:30r/5f | rank:record_map:15r/5f | buy:record_map:1r/4f
+game,search_artifact_data.json,13076,sheet_wrapped,2,104,20,742,1:record_map:2r/14f | 4:record_map:102r/7f
+game,client_data.json,5755,sheet_wrapped,1,100,3,300,1:record_map:100r/3f
+game,open_gift_data.json,22767,sheet_wrapped,1,98,16,1568,1:record_map:98r/16f
+game,general_data.json,6911,sheet_wrapped,3,97,7,465,1:record_map:4r/2f | 5:record_map:91r/5f | 6:record_map:2r/1f
+game,maze_order_data.json,27331,sheet_wrapped,2,96,10,483,order_days:record_map:3r/6f | order_award:record_map:93r/5f
+game,duan_war_order_data.json,22085,sheet_wrapped,2,90,8,446,phase:record_map:4r/4f | award:record_map:86r/5f
+game,gm_data.json,10544,sheet_wrapped,1,90,5,450,data:record_map:90r/5f
+game,hero_skin_data.json,17735,sheet_wrapped,1,90,9,810,skin:record_map:90r/9f
+game,activity_boss_data.json,11700,sheet_wrapped,5,82,19,440,base:record_map:12r/2f | activity:record_map:1r/6f | shop:record_map:33r/7f | dmg:record_map:35r/5f | buyLoss:record_map:1r/4f
+game,jade_mine_order_data.json,17990,sheet_wrapped,2,78,8,315,yszlinfo:record_map:3r/5f | yszlreward:record_map:75r/4f
+game,world_level_data.json,1696,sheet_wrapped,1,78,1,78,1:record_map:78r/1f
+game,activity_arrow_data.json,15475,sheet_wrapped,3,66,11,276,1:record_map:6r/7f | 3:record_map:54r/4f | 4:record_map:6r/3f
+game,expedition_data.json,14083,sheet_wrapped,3,63,9,432,2:record_map:45r/8f | 3:record_map:15r/4f | 5:record_map:3r/4f
+game,assets_data.json,3460,sheet_wrapped,1,59,3,177,type:record_map:59r/3f
+game,notice_data.json,3437,sheet_wrapped,5,59,11,185,2:record_map:1r/3f | 3:record_map:25r/2f | get_notice_type_data:record_map:18r/4f | get_notice_style_data:record_map:11r/4f | get_notice_mid_style_data:record_map:4r/4f
+game,guild_active_data.json,8514,sheet_wrapped,2,58,7,181,1:record_map:7r/4f | 2:record_map:51r/3f
+game,travel_data.json,4942,sheet_wrapped,4,57,20,237,1:record_map:6r/10f | 2:record_map:36r/3f | 3:record_map:6r/4f | 4:record_map:9r/5f
+game,face_data.json,2845,sheet_wrapped,1,51,4,204,1:record_map:51r/4f
+game,guild_data.json,2166,sheet_wrapped,2,51,4,102,4:record_map:30r/2f | cfg:record_map:21r/2f
+game,bubble_data.json,6216,sheet_wrapped,1,43,6,258,1:record_map:43r/6f
+game,system_data.json,4698,sheet_wrapped,1,42,8,336,system_icon:record_map:42r/8f
+game,hero_change_data.json,5636,sheet_wrapped,1,40,6,240,hero_change_data:record_map:40r/6f
+game,skin_effect_data.json,5799,sheet_wrapped,1,40,1,40,skinEffect:record_map:40r/1f
+game,kf_multiarena_data.json,4473,sheet_wrapped,3,37,5,83,key:record_map:22r/2f | rankreward:record_map:12r/3f | targetreward:record_map:3r/1f
+game,ip_data.json,1791,sheet_wrapped,1,34,2,68,1:record_map:34r/2f
+game,kf_arena_data.json,3687,sheet_wrapped,3,34,9,102,primary:record_map:17r/2f | rank:record_map:12r/4f | buy:record_map:5r/4f
+game,rune_order_data.json,6485,sheet_wrapped,2,32,10,161,order_days:record_map:1r/6f | order_award:record_map:31r/5f
+game,arena_data.json,3718,sheet_wrapped,3,31,3,79,rankreward:record_map:12r/3f | seasonreward:record_map:12r/3f | targetreward:record_map:7r/1f
+game,kf_city_data.json,7746,sheet_wrapped,2,30,10,146,info:record_map:17r/4f | rankInfo:record_map:13r/6f
+game,activity_acc_charge_data.json,7034,sheet_wrapped,2,28,9,147,1:record_map:7r/6f | 2:record_map:21r/5f
+game,grow_gift_data.json,13643,sheet_wrapped,1,28,13,364,1:record_map:28r/13f
+game,activity_gift_snap_up_data.json,10672,sheet_wrapped,2,27,15,272,1:record_map:5r/6f | 2:record_map:22r/11f
+game,image_frame_data.json,3587,sheet_wrapped,1,25,7,175,1:record_map:25r/7f
+game,animal_soul_data.json,2945,sheet_wrapped,3,22,11,113,1:record_map:1r/1f | 2:record_map:7r/6f | 3:record_map:14r/5f
+game,seven_day_login_data.json,4302,sheet_wrapped,3,22,6,88,1:record_map:7r/2f | 2:record_map:8r/4f | 3:record_map:7r/6f
+game,tips.json,1747,sheet_wrapped,1,22,1,22,tips:record_map:22r/1f
+game,video_data.json,1303,sheet_wrapped,1,22,4,88,video:record_map:22r/4f
+game,activity_tg_bless_data.json,1777,sheet_wrapped,1,21,4,84,task_id:record_map:21r/4f
+game,base_data.json,1395,sheet_wrapped,1,21,2,42,1:record_map:21r/2f
+game,daily_task_data.json,4013,sheet_wrapped,2,20,6,76,daily_task:record_map:16r/4f | task_preview:record_map:4r/3f
+game,activity_tax_data.json,4925,sheet_wrapped,3,19,13,105,1:record_map:1r/6f | 2:record_map:9r/7f | 3:record_map:9r/4f
+game,charge_time_limit_gift_data.json,9962,sheet_wrapped,1,17,9,153,1:record_map:17r/9f
+game,luoyang_data.json,8873,sheet_wrapped,1,16,13,208,luoyang_basic:record_map:16r/13f
+game,acc_day_charge_data.json,4275,sheet_wrapped,1,15,5,75,1:record_map:15r/5f
+game,activity_luoyang_pawn_data.json,4983,sheet_wrapped,1,13,8,104,luoyang_data:record_map:13r/8f
+game,warlords_data.json,4114,sheet_wrapped,1,11,6,66,2:record_map:11r/6f
+game,adventure_data.json,2058,sheet_wrapped,1,10,3,30,target:record_map:10r/3f
+game,charge_first_acc_data.json,1669,sheet_wrapped,2,10,9,46,1:record_map:3r/6f | 2:record_map:7r/4f
+game,fairyland_data.json,1594,sheet_wrapped,2,10,10,46,secretArea:record_map:4r/7f | secretAreaRank:record_map:6r/3f
+game,fight_scene_data.json,473,sheet_wrapped,1,9,2,18,fight_scene:record_map:9r/2f
+game,kfwarlords_data.json,1853,sheet_wrapped,1,9,4,36,2:record_map:9r/4f
+game,privilege_data.json,3029,sheet_wrapped,1,7,12,84,1:record_map:7r/12f
+game,guild_fete_data.json,685,sheet_wrapped,2,6,5,15,1:record_map:3r/3f | 2:record_map:3r/2f
+game,op_lev_award_data.json,1898,sheet_wrapped,1,6,3,18,1:record_map:6r/3f
+game,relics_adv_data.json,424,sheet_wrapped,1,6,4,24,relicsAdv:record_map:6r/4f
+game,crossfight_data.json,1042,sheet_wrapped,1,5,9,45,crossfight:record_map:5r/9f
+game,lilian_data.json,310,sheet_wrapped,1,5,3,15,lilian:record_map:5r/3f
+game,new_data.json,800,sheet_wrapped,2,4,12,29,1:record_map:1r/5f | 2:record_map:3r/8f
+game,description.json,215,array,1,3,0,0,(top):array:3r/0f
+game,hongbao_data.json,155,sheet_wrapped,1,3,2,6,primary:record_map:3r/2f
+game,one_gold_gift_data.json,1660,sheet_wrapped,1,3,13,39,luoyang_basic:record_map:3r/13f
+game,data_protocol.json,421136,sheet_wrapped,2,2,1253,2200,GProtoSendMsg:single_record:1r/994f | GProtoRecvMsg:single_record:1r/1206f
+game,scene_data.json,839,sheet_wrapped,1,2,25,50,@1:record_map:2r/25f
+game,InsideListConfig.json,367,sheet_wrapped,2,1,2,2,success:scalar:0r/0f | message:single_record:1r/2f
+game,rand_name_data.json,14526,sheet_wrapped,1,1,4,4,1:record_map:1r/4f
+game,task_data.json,2,flat_constants,1,0,0,0,(top):flat_constants:0r/0f

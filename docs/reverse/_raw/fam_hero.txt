@@ -1,0 +1,984 @@
+### file: hero_data.json  size: 761971
+SHAPE: sheet_wrapped sheets=15 keys=["13","heroBase","heroQuality","model","stage","star","careerstar","lev","careerstage","hangupModel","hangupSkill","lev_limit","halo","heroStrategy","heroWake"]
+--- sheet [13] RECORD_MAP records=8 fields=6 keyRange=1..8
+      key                   int:8           n=8      min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      id                    int:8           n=8      min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      number                int:8           n=8      min=1 max=2               vals=[1,2]
+          ex: 1
+      array_id              int:8           n=8      min=1 max=6               vals=[6,2,4,1]
+          ex: 6
+      name                  string:8        n=8                                vals=["一统三国","统率三军","名扬四海","三分天下"]
+          ex: "一统三国"
+      array                 string:8        n=8                                vals=["105070,105080,105060,105050,105040,105010","205040,205080,205030,205010,205070,205050","305020,305010,305030,305070,305050,305060","405010,405060,405020,405080,405030,405070","305020,105010,105130,305050,205050,105040","405080,205130,305050,205010,205050,205060","305020,305130,305050,205050,205060,105040","305020,405080,305050,405030,205050,205060"]
+          ex: "105070,105080,105060,105050,105040,105010"
+--- sheet [heroBase] RECORD_MAP records=100 fields=20 keyRange=101010..506030
+      name                  string:100      n=100                              distinct=100
+          ex: "曹休"
+      realm                 int:100         n=100    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      career                int:100         n=100    min=1 max=4               vals=[1,4,3,2]
+          ex: 1
+      position              string:100      n=100                              vals=["输出","辅助","治疗（辅助）","肉盾","控制","输出 联动","燃烧（辅助）"]
+          ex: "输出"
+      position2             string:100      n=100                              distinct=67
+          ex: ""
+      position3             string:100      n=100                              distinct=64
+          ex: ""
+      star                  int:100         n=100    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      max_star              int:100         n=100    min=1 max=15              vals=[1,2,3,5,15,9,10]
+          ex: 1
+      wake_lev              int:100         n=100    min=0 max=1               vals=[0,1]
+          ex: 0
+      point_hero            string:37,int:63n=100    min=104010 max=405120     distinct=33
+          ex: ""
+      manual                int:100         n=100    min=0 max=1               vals=[1,0]
+          ex: 1
+      normal_skill          int:100         n=100    min=1010101 max=5060301   distinct=100
+          ex: 1010101
+      anger_skill           int:100         n=100    min=1010102 max=5060302   distinct=100
+          ex: 1010102
+      combo_skill           string:100      n=100                              vals=[""]
+          ex: ""
+      attr                  object:100      n=100                              vals=["{\"11\":\"1600\",\"13\":\"240\",\"29\":\"80\",\"30\":\"80\"}","{\"11\":\"2000\",\"13\":\"300\",\"29\":\"100\",\"30\":\"100\"}","{\"11\":\"2400\",\"13\":\"360\",\"29\":\"120\",\"30\":\"120\"}","{\"11\":\"3000\",\"13\":\"450\",\"29\":\"150\",\"30\":\"150\"}","{\"11\":\"3000\",\"13\":\"450\",\"29\":\"151\",\"30\":\"150\"}","{\"11\":\"3000\",\"13\":\"450\",\"29\":\"151\",\"30\":\"151\"}"]
+          ex: {"11":"1600","13":"240","29":"80","30":"80"}
+      hangup_skill          int:100         n=100    min=1010104 max=5060304   distinct=100
+          ex: 1010104
+      hangup_modelId        int:100         n=100    min=101010 max=506030     distinct=100
+          ex: 101010
+      combination           string:68,int:32n=100    min=104010 max=405120     distinct=29
+          ex: ""
+      hangup_atk            int:100         n=100    min=1 max=2               vals=[1,2]
+          ex: 1
+      is_hidden             int:95,string:5 n=100    min=0 max=1               vals=[0,"",1]
+          ex: 0
+--- sheet [heroQuality] RECORD_MAP records=266 fields=5 keyRange=10101001..50603003
+      icon                  int:266         n=266    min=10101001 max=50603003 distinct=264
+          ex: 10101001
+      modelId               int:266         n=266    min=10101001 max=50603003 distinct=266
+          ex: 10101001
+      fly_params            string:266      n=266                              vals=["80;433"]
+          ex: "80;433"
+      air_params            string:266      n=266                              vals=["110;500"]
+          ex: "110;500"
+      die_params            string:266      n=266                              vals=["90;433"]
+          ex: "90;433"
+--- sheet [model] RECORD_MAP records=266 fields=4 keyRange=10101001..50603003
+      filePath              string:266      n=266                              distinct=132
+          ex: "hero/101010"
+      scale                 int:266         n=266    min=1 max=1               vals=[1]
+          ex: 1
+      rect                  string:266      n=266                              distinct=30
+          ex: "-85;0;170;118"
+      free_effects          string:266      n=266                              vals=["","1050100601;1050100602","1050200601;1050200602","2050100601;2050100602;2050100603","3050300601;3050300602","4050200601;4050200602;4050200603;4050200604","4050600601;4050600602;4050600603"]
+          ex: ""
+--- sheet [stage] RECORD_MAP records=7 fields=2 keyRange=0..6
+      need_lev              int:7           n=7      min=30 max=999999         vals=[30,40,50,60,80,100,999999]
+          ex: 30
+      lev_limit             int:7           n=7      min=30 max=330            vals=[30,40,50,60,80,100,330]
+          ex: 30
+--- sheet [star] RECORD_MAP records=15 fields=5 keyRange=1..15
+      stage_limit           int:15          n=15     min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1
+      lev_limit             int:15          n=15     min=0 max=999             vals=[0,150,999]
+          ex: 0
+      loss                  string:15       n=15                               vals=["","{self,2},{realm_rand,4,5},{realm_rand,3,4}","{self,1},{realm_point,5,1},{realm_rand,5,3}","{realm_rand,5,4}","{realm_rand,5,3},{realm_rand,6,1}","{self,1},{realm_rand,5,2},{realm_rand,6,1}","{self,2},{realm_rand,6,1},{rand,9,1}","{self_point,6,1},{realm_rand,6,1},{rand,6,1}"]
+          ex: ""
+      item_loss             string:6,object:9n=15                               vals=["","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: ""
+      decompose             object:15       n=15                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":2}…
+--- sheet [careerstar] RECORD_MAP records=44 fields=5 keyRange=1..44
+      career                int:44          n=44     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      star                  int:44          n=44     min=5 max=15              distinct=11
+          ex: 5
+      attr                  object:44       n=44                               distinct=11
+          ex: {"11":"1000","13":"150","29":"50","30":"50"}
+      hp                    int:44          n=44     min=0 max=20000           distinct=11
+          ex: 0
+      dmg                   int:44          n=44     min=0 max=20000           distinct=11
+          ex: 0
+--- sheet [lev] RECORD_MAP records=2400 fields=5 keyRange=10001..40600
+      career                int:2400        n=2400   min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      lev                   int:2400        n=2400   min=1 max=600             distinct=400
+          ex: 1
+      loss                  object:1316,string:1084n=2400                             distinct=330
+          ex: {"0":{"type":"loss","label":"hero_exp","num":12},"1":{"type":"loss","l…
+      return                string:1081,object:1319n=2400                             distinct=331
+          ex: ""
+      attr                  string:4,object:2396n=2400                             distinct=400
+          ex: ""
+--- sheet [careerstage] RECORD_MAP records=28 fields=5 keyRange=1..28
+      career                int:28          n=28     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      stage                 int:28          n=28     min=0 max=6               vals=[0,1,2,3,4,5,6]
+          ex: 0
+      loss                  object:24,string:4n=28                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":10000},\"1\":{\"type\":…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":20000},\"1\":{\"type\":…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":40000},\"1\":{\"type\":…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":100000},\"1\":{\"type\"…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":200000},\"1\":{\"type\"…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":500000},\"1\":{\"type\"…",""]
+          ex: {"0":{"type":"loss","label":"coin","num":10000},"1":{"type":"loss","la…
+      return                string:4,object:24n=28                               vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":10000},\"1\":{\"type\":…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":30000},\"1\":{\"type\":…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":70000},\"1\":{\"type\":…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":170000},\"1\":{\"type\"…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":370000},\"1\":{\"type\"…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":870000},\"1\":{\"type\"…"]
+          ex: ""
+      attr                  object:28       n=28                               vals=["{\"11\":\"0\",\"13\":\"0\",\"29\":\"0\",\"30\":\"0\"}","{\"11\":\"2000\",\"13\":\"300\",\"29\":\"100\",\"30\":\"100\"}","{\"11\":\"5000\",\"13\":\"750\",\"29\":\"250\",\"30\":\"250\"}","{\"11\":\"9400\",\"13\":\"1410\",\"29\":\"470\",\"30\":\"470\"}","{\"11\":\"15600\",\"13\":\"2340\",\"29\":\"780\",\"30\":\"780\"}","{\"11\":\"25100\",\"13\":\"3770\",\"29\":\"1260\",\"30\":\"1260\"}","{\"11\":\"39200\",\"13\":\"5880\",\"29\":\"1970\",\"30\":\"1970\"}"]
+          ex: {"11":"0","13":"0","29":"0","30":"0"}
+--- sheet [hangupModel] RECORD_MAP records=104 fields=3 keyRange=101010..800040
+      front_path            string:104      n=104                              distinct=104
+          ex: "hangup/front/101010"
+      back_path             string:104      n=104                              distinct=104
+          ex: "hangup/back/b101010"
+      scale                 int:104         n=104    min=1 max=1               vals=[1]
+          ex: 1
+--- sheet [hangupSkill] RECORD_MAP records=100 fields=3 keyRange=1010104..5060304
+      distance              int:100         n=100    min=90 max=240            vals=[240,90]
+          ex: 240
+      fly_effect            string:100      n=100                              distinct=34
+          ex: "1010100501"
+      down_fix_pos          string:100      n=100                              vals=["10;10","","0;0","25;25","40;40","0,0"]
+          ex: "10;10"
+--- sheet [lev_limit] RECORD_MAP records=119 fields=5 keyRange=1..119
+      stage                 int:119         n=119    min=0 max=6               vals=[0,1,2,3,4,5,6]
+          ex: 0
+      star                  int:119         n=119    min=0 max=15              distinct=16
+          ex: 0
+      wake_lev              int:119         n=119    min=0 max=1               vals=[0,1]
+          ex: 0
+      lev_limit             int:119         n=119    min=30 max=330            distinct=12
+          ex: 30
+      star_lev_limit        int:119         n=119    min=30 max=330            distinct=12
+          ex: 30
+--- sheet [halo] RECORD_MAP records=6 fields=5 keyRange=1..6
+      id                    int:6           n=6      min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1
+      name                  string:6        n=6                                vals=["三分天下","统率三军","当世英雄","名扬四海","安平五路","一统三国"]
+          ex: "三分天下"
+      desc                  string:6        n=6                                vals=["上阵<font color=#8bff70>3</font>个不同国家的各<font color=#8bff70>2</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>3</font>名武将，全体上阵武将可获得强大的属性加成：","上阵<font color=#8bff70>2</font>个不同国家的各<font color=#8bff70>3</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>4</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>5</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>6</font>名武将，全体上阵武将可获得强大的属性加成："]
+          ex: "上阵<font color=#8bff70>3</font>个不同国家的各<font color=#8bff70>2</font>名武将，…
+      compose               string:6        n=6                                vals=["2#2#2","3","3#3","4","5","6"]
+          ex: "2#2#2"
+      buff_desc             string:6        n=6                                vals=["生命+9%   攻击+6%","生命+12%   攻击+8%","生命+15%   攻击+10%","生命+18%   攻击+12%","生命+21%   攻击+14%   伤害减免+5%","生命+30%   攻击+20%   伤害减免+10%"]
+          ex: "生命+9%   攻击+6%"
+--- sheet [heroStrategy] RECORD_MAP records=50 fields=8 keyRange=105010..506030
+      id                    int:50          n=50     min=105010 max=506030     distinct=50
+          ex: 105010
+      hero_loc              string:50       n=50                               distinct=49
+          ex: "群体 爆发 追技"
+      hero_fea              string:50       n=50                               distinct=50
+          ex: "<font color=#da720d>六星</font>：直接伤害击杀敌方武将后，自己怒气增加2点\n<font color=#da72…
+      bat_1                 string:50       n=50                               distinct=24
+          ex: "输出国家队;105030,张辽|105060,夏侯惇|105050,荀彧|105010,司马懿|105040,张郃|105020,曹操;【…
+      bat_2                 string:50       n=50                               distinct=17
+          ex: "极限司马流;305050,小乔|105010,司马懿|405060,貂蝉|105040,张郃|205060,黄月英|205050,黄忠;【…
+      bat_3                 string:50       n=50                               vals=["魏国混搭队;305020,周瑜|105010,司马懿|105130,曹植|305050,小乔|205050,黄忠|105040,张郃;【一号位 周瑜】：燃烧、封无敌\n【二号位 司马懿】：群体伤害、爆发输出\n【三号位 曹植】：爆发、收割、追击\n【四号位 小乔】：无敌盾、回怒、攻击光环\n【五号位 黄忠】：攻击光环、回怒\n【六号位 张郃】：攻击光环、回怒、无敌盾","","蜀国混搭队;405080,华雄|205130,刘禅|305050,小乔|205010,赵云|205050,黄忠|205060,黄月英;【一号位 华雄】：中毒、封疗、无视防御伤害\n【二号位 刘禅】：承伤反击、暴力输出\n【三号位 小乔】：无敌盾、回怒、攻击光环\n【四号位 赵云】：持续输出、收割\n【五号位 黄忠】：攻击光环、回怒\n【六号位 黄月英】：减伤光环、回怒、治疗队友","吴国混搭队;305020,周瑜|305130,张昭|305050,小乔|205050,黄忠|205060,黄月英|105040,张郃;【一号位 周瑜】：燃烧、封无敌\n【二号位 张昭】：收割、斩杀\n【三号位 小乔】：无敌盾、回怒、攻击光环\n【四号位 黄忠】：攻击光环、回怒\n【五号位 黄月英】：减伤光环、回怒、治疗队友\n【六号位 张郃】：攻击光环、回怒、无敌盾","群雄混搭队;305020,周瑜|405080,华雄|305050,小乔|405030,华佗|205050,黄忠|205060,黄月英;【一号位 周瑜】：燃烧、封无敌\n【二号位 华雄】：中毒、封疗、无视防御伤害\n【三号位 小乔】：无敌盾、回怒、攻击光环\n【四号位 华佗】：全体治疗、复活\n【五号位 黄忠】：攻击光环、回怒\n【六号位 黄月英】：减伤光环、回怒、治疗队友"]
+          ex: "魏国混搭队;305020,周瑜|105010,司马懿|105130,曹植|305050,小乔|205050,黄忠|105040,张郃;【一…
+      bat_4                 string:50       n=50                               vals=[""]
+          ex: ""
+      bat_5                 string:50       n=50                               vals=[""]
+          ex: ""
+--- sheet [heroWake] RECORD_MAP records=1 fields=4 keyRange=1..1
+      lev                   int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      wake_item_loss        object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000050,"bind":1,"num":20…
+      wake_hero_loss        string:1        n=1                                vals=["{self_point,6,1},{rand,9,1}"]
+          ex: "{self_point,6,1},{rand,9,1}"
+      decompose             object:1        n=1                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":20…
+
+### file: hero_method_data.json  size: 83055
+SHAPE: sheet_wrapped sheets=4 keys=["1","2","3","4"]
+--- sheet [1] RECORD_MAP records=1 fields=1 keyRange=open_level..open_level
+      val                   int:1           n=1      min=185 max=185           vals=[185]
+          ex: 185
+--- sheet [2] RECORD_MAP records=3 fields=6 keyRange=1..3
+      id                    int:3           n=3      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      name                  string:3        n=3                                vals=["以逸待劳","釜底抽薪","借刀杀人"]
+          ex: "以逸待劳"
+      type                  int:3           n=3      min=1 max=1               vals=[1]
+          ex: 1
+      open_star             int:3           n=3      min=0 max=1               vals=[0,1]
+          ex: 0
+      max_star              int:3           n=3      min=5 max=5               vals=[5]
+          ex: 5
+      desc                  string:3        n=3                                vals=["","以逸待劳达到1星解锁","釜底抽薪达到1星解锁"]
+          ex: ""
+--- sheet [3] RECORD_MAP records=351 fields=7 keyRange=100000..105000
+      type                  int:351         n=351    min=1 max=1               vals=[1]
+          ex: 1
+      star                  int:351         n=351    min=0 max=5               vals=[0,1,2,3,4,5]
+          ex: 0
+      step                  int:351         n=351    min=0 max=9               distinct=10
+          ex: 0
+      level                 int:351         n=351    min=0 max=6               vals=[0,1,2,3,4,5,6]
+          ex: 0
+      cost                  object:350,string:1n=351                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000140,\"bind\":…",""]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000140,"bind":1,"num":45…
+      attr                  object:351      n=351                              distinct=351
+          ex: {"11":"0","13":"0","29":"0","30":"0"}
+      cli_attr              object:350,string:1n=351                              distinct=196
+          ex: {"13":"60"}
+--- sheet [4] RECORD_MAP records=15 fields=4 keyRange=101..305
+      id                    int:15          n=15     min=1 max=3               vals=[1,2,3]
+          ex: 1
+      star                  int:15          n=15     min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      attr                  object:15       n=15                               distinct=15
+          ex: {"158":"11301"}
+      dec                   string:15       n=15                               distinct=15
+          ex: "【1星激活】回合结束时，我方所有武将受到的伤害降低8%+(2%*N)，持续1回合 （N为我方阵亡武将数量）"
+
+### file: hero_eqm_data.json  size: 7013
+SHAPE: sheet_wrapped sheets=3 keys=["suitBase","suitMap","suitAttr"]
+--- sheet [suitBase] RECORD_MAP records=17 fields=3 keyRange=101..117
+      name                  string:17       n=17                               distinct=17
+          ex: "袞银雪羽套"
+      color                 int:17          n=17     min=3 max=6               vals=[3,4,5,6]
+          ex: 3
+      star                  int:17          n=17     min=1 max=6               vals=[3,1,2,4,5,6]
+          ex: 3
+--- sheet [suitMap] RECORD_MAP records=68 fields=1 keyRange=5007010..5023040
+      suit_id               int:68          n=68     min=101 max=117           distinct=17
+          ex: 101
+--- sheet [suitAttr] RECORD_MAP records=51 fields=4 keyRange=1..51
+      suit_id               int:51          n=51     min=101 max=117           distinct=17
+          ex: 101
+      num                   int:51          n=51     min=2 max=4               vals=[2,3,4]
+          ex: 2
+      attr                  object:51       n=51                               distinct=42
+          ex: {"51":"200"}
+      desc                  string:51       n=51                               distinct=13
+          ex: ""
+
+### file: hero_horse_data.json  size: 119533
+SHAPE: sheet_wrapped sheets=10 keys=["hero_horse_data","hero_horse_lev_attr","hero_horse_skill","hero_horse_wear","hero_horse_lev_data","hero_horse_star","hero_horse_handbook","hero_horse_key","hero_horse_unlock","hero_horse_piece"]
+--- sheet [hero_horse_data] RECORD_MAP records=15 fields=7 keyRange=7000101..7000307
+      horse_id              int:15          n=15     min=7000101 max=7000307   distinct=15
+          ex: 7000101
+      name                  string:15       n=15                               distinct=15
+          ex: "惊帆"
+      type                  string:15       n=15                               vals=["所有武将可穿戴","辅助(治疗、纵火除外)武将可穿戴","输出武将可穿戴","治疗武将可穿戴","辅助(治疗、纵火除外)和控制武将可骑乘","肉盾武将可穿戴","纵火武将可穿戴"]
+          ex: "所有武将可穿戴"
+      max_lev               int:15          n=15     min=100 max=100           vals=[100]
+          ex: 100
+      decompose_return      object:15       n=15                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":74,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":74,"bind":1,"num":120}}
+      reborn_return         object:15       n=15                               distinct=15
+          ex: {"0":{"type":"gain","label":"item","base_id":7001101,"bind":1,"num":20…
+      base_attr             string:15       n=15                               vals=[""]
+          ex: ""
+--- sheet [hero_horse_lev_attr] RECORD_MAP records=303 fields=4 keyRange=2000..4100
+      id                    int:303         n=303    min=2000 max=4100         distinct=303
+          ex: 2000
+      horse_id              string:303      n=303                              vals=[""]
+          ex: ""
+      lev                   int:303         n=303    min=0 max=100             distinct=101
+          ex: 0
+      attr                  object:303      n=303                              distinct=303
+          ex: {"11":"4000","13":"400","78":"400","79":"400"}
+--- sheet [hero_horse_skill] RECORD_MAP records=60 fields=6 keyRange=700010100..700030703
+      id                    int:60          n=60     min=700010100 max=700030703 distinct=60
+          ex: 700010100
+      horse_id              int:60          n=60     min=7000101 max=7000307   distinct=15
+          ex: 7000101
+      star                  int:60          n=60     min=0 max=3               vals=[0,1,2,3]
+          ex: 0
+      skill_id              string:60       n=60                               vals=[""]
+          ex: ""
+      talent_id             string:33,int:27n=60     min=4011 max=4074         distinct=28
+          ex: ""
+      skill_desc            string:60       n=60                               distinct=59
+          ex: "骑乘武将攻击+1%"
+--- sheet [hero_horse_wear] RECORD_MAP records=15 fields=3 keyRange=7000101..7000307
+      horse_id              int:15          n=15     min=7000101 max=7000307   distinct=15
+          ex: 7000101
+      suit_hero             string:15       n=15                               vals=["","105020,105040,105120,105150,205050,205060,305050,305150,405050,405060,506020,506030","105010,105030,105130,105140,105160,105090,105100,105110,205010,205070,205080,205130,205140,205150,205160,205090,205100,305010,305070,305130,305140,305160,305100,305110,405020,405080,405130,405150,405090,405120","105050,205030,305030,405030","105020,105040,105070,105080,105120,105150,205050,205060,205020,205110,205120,305050,305120,305150,405050,405060,305060,405010,405070,405100,405110,405140,506010,506020,506030","105060,205040,305040,405040","305020,305080,305090"]
+          ex: ""
+      wear_num              int:15          n=15     min=0 max=0               vals=[0]
+          ex: 0
+--- sheet [hero_horse_lev_data] RECORD_MAP records=303 fields=5 keyRange=2000..4100
+      id                    int:303         n=303    min=2000 max=4100         distinct=303
+          ex: 2000
+      color                 int:303         n=303    min=2 max=4               vals=[2,3,4]
+          ex: 2
+      lev                   int:303         n=303    min=0 max=100             distinct=101
+          ex: 0
+      item_loss             object:300,string:3n=303                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":75,\"bind\":1,\"nu…",""]
+          ex: {"0":{"type":"loss","label":"item","base_id":75,"bind":1,"num":6000}}
+      return                string:3,object:300n=303                              vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":75,\"bind\":1,\"nu…"]
+          ex: ""
+--- sheet [hero_horse_star] RECORD_MAP records=39 fields=13 keyRange=2000..4300
+      id                    int:39          n=39     min=2000 max=4300         distinct=39
+          ex: 2000
+      color                 int:39          n=39     min=2 max=4               vals=[2,3,4]
+          ex: 2
+      star                  int:39          n=39     min=0 max=3               vals=[0,1,2,3]
+          ex: 0
+      stage                 int:39          n=39     min=0 max=9               distinct=10
+          ex: 0
+      lev_limit             int:39          n=39     min=0 max=0               vals=[0]
+          ex: 0
+      item_loss             string:39       n=39                               vals=[""]
+          ex: ""
+      loss_other            object:36,string:3n=39                               distinct=18
+          ex: {"pieces":"20"}
+      fc                    int:39          n=39     min=12000 max=300000      distinct=37
+          ex: 12000
+      attr                  object:39       n=39                               distinct=38
+          ex: {"11":"3200","13":"320"}
+      attr_per_1            int:39          n=39     min=0 max=48000           distinct=31
+          ex: 0
+      attr_per_2            int:39          n=39     min=0 max=15000           distinct=31
+          ex: 0
+      return                string:39       n=39                               vals=[""]
+          ex: ""
+      reborn_return_num     int:39          n=39     min=20 max=560            distinct=38
+          ex: 20
+--- sheet [hero_horse_handbook] RECORD_MAP records=12 fields=6 keyRange=1..12
+      handbook_id           int:12          n=12     min=1 max=12              distinct=12
+          ex: 1
+      horse_id1             int:12          n=12     min=7000101 max=7000304   distinct=10
+          ex: 7000101
+      horse_id2             int:12          n=12     min=7000102 max=7000307   distinct=11
+          ex: 7000102
+      title                 string:12       n=12                               distinct=12
+          ex: "沉帆尽墨"
+      attr                  object:12       n=12                               vals=["{\"11\":\"5000\",\"13\":\"500\"}","{\"11\":\"10000\",\"13\":\"1000\",\"86\":\"600\"}","{\"11\":\"10000\",\"13\":\"1000\",\"87\":\"600\"}","{\"11\":\"15000\",\"13\":\"1500\",\"86\":\"800\"}","{\"11\":\"15000\",\"13\":\"1500\",\"87\":\"800\"}","{\"11\":\"20000\",\"13\":\"2000\",\"22\":\"1000\"}","{\"11\":\"20000\",\"13\":\"2000\",\"23\":\"1000\"}"]
+          ex: {"11":"5000","13":"500"}
+      power                 int:12          n=12     min=3000 max=48000        vals=[3000,12000,24000,48000]
+          ex: 3000
+--- sheet [hero_horse_key] RECORD_MAP records=7 fields=3 keyRange=open_lev..second_hero_star
+      key                   string:7        n=7                                vals=["open_lev","max_wear_num","reborn_gold","notice_id","max_star","second_open_lev","second_hero_star"]
+          ex: "open_lev"
+      val                   int:6,string:1  n=7      min=2 max=150             vals=[140,2,50,"{350, [1,2,3]}",3,150,12]
+          ex: 140
+      desc                  string:7        n=7                                vals=["战马系统开启等级","最多佩戴战马数量","重生消耗元宝数量","战马升星传闻ID与对应星级","战马最高星数","战马二号位开启等级","战马二号位开启星级"]
+          ex: "战马系统开启等级"
+--- sheet [hero_horse_unlock] RECORD_MAP records=2 fields=4 keyRange=140..150
+      lev                   int:2           n=2      min=140 max=150           vals=[140,150]
+          ex: 140
+      star                  int:2           n=2      min=0 max=15              vals=[0,15]
+          ex: 0
+      wake_lev              int:2           n=2      min=0 max=1               vals=[0,1]
+          ex: 0
+      unlock_num            int:2           n=2      min=1 max=2               vals=[1,2]
+          ex: 1
+--- sheet [hero_horse_piece] RECORD_MAP records=15 fields=2 keyRange=7001101..7001307
+      item_id               int:15          n=15     min=7001101 max=7001307   distinct=15
+          ex: 7001101
+      award                 object:15       n=15                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":74,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":74,"bind":1,"num":6}}
+
+### file: hero_jade_data.json  size: 96840
+SHAPE: sheet_wrapped sheets=13 keys=["7","8","10","11","12","13","14","hero_jade_data","hero_jade_pos","hero_jade_lev","hero_jade_type","hero_jade_limit","hero_jade_exp"]
+--- sheet [7] RECORD_MAP records=4 fields=2 keyRange=4000105..4000405
+      id2                   int:4           n=4      min=4000106 max=4000406   vals=[4000106,4000206,4000306,4000406]
+          ex: 4000106
+      loss                  object:4        n=4                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000105,\"bind\":…","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000205,\"bind\":…","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000305,\"bind\":…","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000405,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":4000105,"bind":1,"num":1}…
+--- sheet [8] RECORD_MAP records=20 fields=3 keyRange=101..405
+      type                  int:20          n=20     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      stage                 int:20          n=20     min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      loss                  object:16,string:4n=20                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000205,\"bind\":…","","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000105,\"bind\":…","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000305,\"bind\":…","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4000405,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":4000205,"bind":1,"num":1}…
+--- sheet [10] RECORD_MAP records=51 fields=1 keyRange=0..50
+      exp                   int:51          n=51     min=40 max=999999999999   distinct=12
+          ex: 40
+--- sheet [11] RECORD_MAP records=5 fields=1 keyRange=1..5
+      extract_lev           int:5           n=5      min=10 max=50             vals=[10,20,30,40,50]
+          ex: 10
+--- sheet [12] RECORD_MAP records=5 fields=1 keyRange=1..5
+      loss                  object:5        n=5                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":2,"bind":1,"num":200}}
+--- sheet [13] RECORD_MAP records=510 fields=3 keyRange=100001..105010
+      extract_lev           int:510         n=510    min=0 max=50              distinct=51
+          ex: 0
+      type                  int:510         n=510    min=1 max=10              distinct=10
+          ex: 1
+      attr                  object:510      n=510                              distinct=400
+          ex: {"13":"5000"}
+--- sheet [14] RECORD_MAP records=4 fields=1 keyRange=4001001..4001004
+      exp                   int:4           n=4      min=10 max=250            vals=[10,40,100,250]
+          ex: 10
+--- sheet [hero_jade_data] RECORD_MAP records=248 fields=8 keyRange=400010100..400084103
+      id                    int:248         n=248    min=400010100 max=400084103 distinct=248
+          ex: 400010100
+      item_id               int:248         n=248    min=4000101 max=4000841   distinct=40
+          ex: 4000101
+      lev                   int:248         n=248    min=0 max=10              distinct=11
+          ex: 0
+      fc                    int:248         n=248    min=20000 max=300000      distinct=19
+          ex: 20000
+      attr                  object:184,string:64n=248                              distinct=77
+          ex: {"53":"400"}
+      talent_list           string:184,int:64n=248    min=3011 max=3164         distinct=65
+          ex: ""
+      desc2                 string:248      n=248                              distinct=204
+          ex: "【0星属性】攻击+4%"
+      desc                  string:248      n=248                              distinct=204
+          ex: "【0星属性】攻击+4%"
+--- sheet [hero_jade_pos] RECORD_MAP records=8 fields=4 keyRange=1..8
+      pos                   int:8           n=8      min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      need_type             int:8           n=8      min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      need_star             int:8           n=8      min=1 max=1               vals=[1]
+          ex: 1
+      need_role_lev         int:8           n=8      min=125 max=125           vals=[125]
+          ex: 125
+--- sheet [hero_jade_lev] RECORD_MAP records=50 fields=6 keyRange=1100..2503
+      num                   int:50          n=50     min=1100 max=2503         distinct=50
+          ex: 1100
+      jade_type             int:50          n=50     min=1 max=2               vals=[1,2]
+          ex: 1
+      color                 int:50          n=50     min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1
+      lev                   int:50          n=50     min=0 max=10              distinct=11
+          ex: 0
+      exp                   int:50          n=50     min=20 max=999999         distinct=12
+          ex: 20
+      back_exp              int:50          n=50     min=10 max=10380          distinct=34
+          ex: 10
+--- sheet [hero_jade_type] RECORD_MAP records=8 fields=2 keyRange=1..8
+      type                  int:8           n=8      min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      jade_type             int:8           n=8      min=1 max=2               vals=[1,2]
+          ex: 1
+--- sheet [hero_jade_limit] RECORD_MAP records=28 fields=3 keyRange=1102..8503
+      type                  int:28          n=28     min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      color                 int:28          n=28     min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1
+      stren_lev             int:28          n=28     min=2 max=10              vals=[2,4,6,8,10,3]
+          ex: 2
+--- sheet [hero_jade_exp] RECORD_MAP records=8 fields=3 keyRange=4000901..4000908
+      exp_id                int:8           n=8      min=4000901 max=4000908   vals=[4000901,4000902,4000903,4000904,4000905,4000906,4000907,4000908]
+          ex: 4000901
+      exp                   int:8           n=8      min=10 max=10             vals=[10]
+          ex: 10
+      type                  int:8           n=8      min=1 max=8               vals=[2,1,3,4,5,6,7,8]
+          ex: 2
+
+### file: hero_jinnang_data.json  size: 62201
+SHAPE: sheet_wrapped sheets=6 keys=["infoBase","pos","desc","skillCfg","spSilkAttr","costCfg"]
+--- sheet [infoBase] RECORD_MAP records=85 fields=5 keyRange=9030010..9070020
+      limit                 object:85       n=85                               distinct=36
+          ex: {}
+      type                  int:85          n=85     min=1 max=2               vals=[1,2]
+          ex: 1
+      fc                    int:85          n=85     min=7200 max=216000       vals=[7200,24000,72000,216000,144000,36000]
+          ex: 7200
+      desc                  string:85       n=85                               distinct=84
+          ex: "暴击伤害+5%"
+      desc2                 string:85       n=85                               distinct=82
+          ex: "暴击伤害+5%"
+--- sheet [pos] RECORD_MAP records=12 fields=3 keyRange=1..12
+      need_star             int:12          n=12     min=6 max=15              vals=[6,13,15]
+          ex: 6
+      need_role_lev         int:12          n=12     min=56 max=190            distinct=9
+          ex: 56
+      type                  int:12          n=12     min=1 max=2               vals=[1,2]
+          ex: 1
+--- sheet [desc] RECORD_MAP records=133 fields=3 keyRange=1..133
+      item_id               int:133         n=133    min=9040010 max=9060260   distinct=57
+          ex: 9060010
+      hero                  object:133      n=133                              distinct=80
+          ex: {"0":"105030","1":"105090","2":"105100","3":"105130","4":"105140","5":…
+      desc                  string:133      n=133                              distinct=80
+          ex: "直接伤害攻击敌方武将时，如果该伤害被分摊，则分摊比例降低50%"
+--- sheet [skillCfg] RECORD_MAP records=64 fields=7 keyRange=1011..1322
+      skill_id              int:64          n=64     min=101 max=132           distinct=32
+          ex: 101
+      lev                   int:64          n=64     min=1 max=2               vals=[1,2]
+          ex: 1
+      name                  string:64       n=64                               distinct=64
+          ex: "非攻"
+      icon                  int:64          n=64     min=101 max=232           distinct=64
+          ex: 101
+      sgin                  int:64          n=64     min=0 max=1               vals=[0,1]
+          ex: 0
+      desc                  string:64       n=64                               distinct=64
+          ex: "生命提升20%，攻击降低10%"
+      fc                    int:64          n=64     min=36000 max=144000      vals=[36000,144000]
+          ex: 36000
+--- sheet [spSilkAttr] RECORD_MAP records=16 fields=1 keyRange=1..16
+      attr                  object:16       n=16                               distinct=16
+          ex: {"53":"600"}
+--- sheet [costCfg] RECORD_MAP records=6 fields=1 keyRange=special_red_recast_loss..hero_jinnang_special_recast_free
+      val                   object:4,string:1,int:1n=6      min=0 max=0               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":17,\"bind\":1,\"nu…","{3,10},{4,20}",0]
+          ex: {"0":{"type":"loss","label":"item","base_id":17,"bind":1,"num":300},"1…
+
+### file: hero_rune_data.json  size: 41437
+SHAPE: sheet_wrapped sheets=5 keys=["1","2","3","4","5"]
+--- sheet [1] RECORD_MAP records=3 fields=1 keyRange=open_lev..hero_star_limit
+      val                   int:3           n=3      min=8 max=175             vals=[175,8,10]
+          ex: 175
+--- sheet [2] RECORD_MAP records=24 fields=7 keyRange=9003001..9006006
+      rune_id               int:24          n=24     min=9003001 max=9006006   distinct=24
+          ex: 9003001
+      quality               int:24          n=24     min=3 max=6               vals=[3,4,5,6]
+          ex: 3
+      name                  string:24       n=24                               distinct=24
+          ex: "庶兽符"
+      pos_realm_cond        string:24       n=24                               distinct=24
+          ex: "0,1,2"
+      fight                 int:24          n=24     min=120000 max=960000     vals=[120000,240000,480000,960000]
+          ex: 120000
+      attr                  object:24       n=24                               distinct=21
+          ex: {"54":"600"}
+      skill                 string:24       n=24                               distinct=13
+          ex: ""
+--- sheet [3] RECORD_MAP records=18 fields=4 keyRange=2001..2018
+      skill_id              int:18          n=18     min=2001 max=2018         distinct=18
+          ex: 2001
+      name                  string:18       n=18                               distinct=18
+          ex: "绝地反击"
+      desc                  string:18       n=18                               distinct=18
+          ex: "当自身生命小于50%时，会获得无敌状态，持续1回合，同时使自身伤害提升30%，持续2回合（冷却5回合）"
+      fc                    string:18       n=18                               vals=[""]
+          ex: ""
+--- sheet [4] RECORD_MAP records=9 fields=4 keyRange=1..9
+      handbook_name         string:9        n=9                                distinct=9
+          ex: "游鱼走兽"
+      rune_id_list          string:9        n=9                                distinct=9
+          ex: "9003001,9003002"
+      attr                  object:9        n=9                                vals=["{\"11\":\"20000\",\"13\":\"2000\"}","{\"11\":\"20000\",\"13\":\"2000\",\"86\":\"500\"}","{\"11\":\"20000\",\"13\":\"2000\",\"87\":\"500\"}","{\"11\":\"30000\",\"13\":\"3000\",\"86\":\"800\"}","{\"11\":\"30000\",\"13\":\"3000\",\"87\":\"800\"}","{\"11\":\"40000\",\"13\":\"4000\",\"86\":\"1000\"}","{\"11\":\"40000\",\"13\":\"4000\",\"87\":\"1000\"}"]
+          ex: {"11":"20000","13":"2000"}
+      power                 int:9           n=9      min=16000 max=144000      vals=[16000,48000,96000,144000]
+          ex: 16000
+--- sheet [5] RECORD_MAP records=220 fields=8 keyRange=8110101..8240508
+      soul_id               int:220         n=220    min=8110101 max=8240508   distinct=220
+          ex: 8110101
+      group                 int:220         n=220    min=1101 max=2405         distinct=32
+          ex: 1101
+      level                 int:220         n=220    min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      name                  string:220      n=220                              distinct=220
+          ex: "玄·璞石(1级)"
+      quality               int:220         n=220    min=1 max=2               vals=[1,2]
+          ex: 1
+      attr                  object:220      n=220                              distinct=220
+          ex: {"142":"300"}
+      realm                 int:220         n=220    min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      power                 int:220         n=220    min=15000 max=250000      distinct=10
+          ex: 15000
+
+### file: hero_sbk_draw_data.json  size: 30535
+SHAPE: sheet_wrapped sheets=4 keys=["1","2","5","6"]
+--- sheet [1] RECORD_MAP records=1 fields=9 keyRange=1..1
+      id                    int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      unique_id             int:1           n=1      min=1998001 max=1998001   vals=[1998001]
+          ex: 1998001
+      normal_group          int:1           n=1      min=100101 max=100101     vals=[100101]
+          ex: 100101
+      single_gold_loss      object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":2,"bind":1,"num":220}}
+      multi_gold_loss       object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":2,"bind":1,"num":2000}}
+      single_item_loss      object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000530,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000530,"bind":1,"num":1}…
+      multi_item_loss       object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000530,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000530,"bind":1,"num":10…
+      desc                  string:1        n=1                                vals=["1.活动期间，参与朔月观星可以获得将星。\n2.每天最多可使用元宝进行<font color=#ce4848>20次</font>观星，使用观星盘进行观星<font color=#ce4848>不限次数</font>。\n3.每次10连观星必定获得<font color=#ce4848>紫色或以上将星</font>\n4.每次参与朔月观星获得<font color=#ce4848>1点观星积分</font>，观星积分可在<font color=#ce4848>观星商城</font>购买指定将星。"]
+          ex: "1.活动期间，参与朔月观星可以获得将星。\n2.每天最多可使用元宝进行<font color=#ce4848>20次</font>观星，使…
+      show_item             string:1        n=1                                vals=["2000148,2000149,2000150"]
+          ex: "2000148,2000149,2000150"
+--- sheet [2] RECORD_MAP records=3 fields=6 keyRange=1..3
+      id                    int:3           n=3      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      group                 int:3           n=3      min=100101 max=100101     vals=[100101]
+          ex: 100101
+      weight                int:3           n=3      min=2000 max=4000         vals=[4000,2000]
+          ex: 4000
+      is_up                 string:3        n=3                                vals=[""]
+          ex: ""
+      type                  int:3           n=3      min=1 max=3               vals=[3,2,1]
+          ex: 3
+      dec                   string:3        n=3                                vals=["蓝色将星","紫色将星","橙色将星"]
+          ex: "蓝色将星"
+--- sheet [5] RECORD_MAP records=92 fields=6 keyRange=1..92
+      id                    int:92          n=92     min=1 max=92              distinct=92
+          ex: 1
+      unique_id             int:92          n=92     min=1998001 max=1998001   vals=[1998001]
+          ex: 1998001
+      type                  int:92          n=92     min=1 max=3               vals=[3,2,1]
+          ex: 3
+      item_id               int:92          n=92     min=3101010 max=3405150   distinct=92
+          ex: 3103010
+      prob                  string:92       n=92                               vals=["2.5%","0.333%"]
+          ex: "2.5%"
+      is_up                 int:92          n=92     min=0 max=0               vals=[0]
+          ex: 0
+--- sheet [6] RECORD_MAP records=93 fields=7 keyRange=1..93
+      id                    int:93          n=93     min=1 max=93              distinct=93
+          ex: 1
+      unique_id             int:93          n=93     min=1998001 max=1998001   vals=[1998001]
+          ex: 1998001
+      price                 object:93       n=93                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":86,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":86,"bind":1,"num":100}}
+      purchase_times        int:93          n=93     min=0 max=0               vals=[0]
+          ex: 0
+      value                 int:93          n=93     min=0 max=0               vals=[0]
+          ex: 0
+      award                 object:93       n=93                               distinct=93
+          ex: {"0":{"type":"gain","label":"item","base_id":8001003,"bind":1,"num":1}…
+      level                 int:93          n=93     min=1 max=1               vals=[1]
+          ex: 1
+
+### file: hero_seal_data.json  size: 199697
+SHAPE: sheet_wrapped sheets=6 keys=["1","2","3","4","5","6"]
+--- sheet [1] RECORD_MAP records=40 fields=4 keyRange=6001010..6005080
+      country_type          int:40          n=40     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      resolve_soul          int:40          n=40     min=500 max=10000         vals=[500,2000,4000,6500,10000]
+          ex: 500
+      max_lev               int:40          n=40     min=10 max=50             vals=[10,20,30,40,50]
+          ex: 10
+      max_refine_lev        int:40          n=40     min=6 max=30              vals=[6,12,18,24,30]
+          ex: 6
+--- sheet [2] RECORD_MAP records=310 fields=6 keyRange=11000..25050
+      type                  int:310         n=310    min=1 max=2               vals=[1,2]
+          ex: 1
+      color                 int:310         n=310    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      lev                   int:310         n=310    min=0 max=50              distinct=51
+          ex: 0
+      loss                  object:300,string:10n=310                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":20,\"bind\":1,\"nu…",""]
+          ex: {"0":{"type":"loss","label":"item","base_id":20,"bind":1,"num":500},"1…
+      attr                  object:310      n=310                              distinct=102
+          ex: {"11":"0"}
+      back                  string:10,object:300n=310                              vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":20,\"bind\":1,\"nu…"]
+          ex: ""
+--- sheet [3] RECORD_MAP records=190 fields=8 keyRange=11000..25030
+      type                  int:190         n=190    min=1 max=2               vals=[1,2]
+          ex: 1
+      color                 int:190         n=190    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      refine_lev            int:190         n=190    min=0 max=30              distinct=31
+          ex: 0
+      num                   string:190      n=190                              distinct=31
+          ex: "{1,1}"
+      loss                  object:180,string:10n=190                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000230,\"bind\":…",""]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000230,"bind":1,"num":5}…
+      attr                  object:190      n=190                              distinct=62
+          ex: {"11":"0","77":"0"}
+      return_num            string:190      n=190                              distinct=31
+          ex: ""
+      back                  string:10,object:180n=190                              vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000230,\"bind\":…"]
+          ex: ""
+--- sheet [4] RECORD_MAP records=16 fields=2 keyRange=0..15
+      refine_lev            int:16          n=16     min=0 max=30              distinct=16
+          ex: 0
+      attr                  object:16       n=16                               distinct=16
+          ex: {"22":"0","23":"0"}
+--- sheet [5] RECORD_MAP records=11 fields=2 keyRange=0..10
+      stren_lev             int:11          n=11     min=0 max=50              distinct=11
+          ex: 0
+      attr                  object:11       n=11                               distinct=11
+          ex: {"11":"0","13":"0"}
+--- sheet [6] RECORD_MAP records=200 fields=3 keyRange=60010101..60050805
+      seal_bid              int:200         n=200    min=6001010 max=6005080   distinct=40
+          ex: 6001010
+      color                 int:200         n=200    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      to_bid                int:200         n=200    min=6001010 max=6005080   distinct=40
+          ex: 6001010
+
+### file: hero_seal_destiny_data.json  size: 214225
+SHAPE: sheet_wrapped sheets=3 keys=["2","3","4"]
+--- sheet [2] RECORD_MAP records=80 fields=6 keyRange=10010..52000
+      id                    int:80          n=80     min=10010 max=52000       distinct=80
+          ex: 10010
+      color                 int:80          n=80     min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      min_sum_pass_fb       int:80          n=80     min=10 max=2000           distinct=16
+          ex: 10
+      max_sum_pass_fb       int:80          n=80     min=29 max=9999           distinct=16
+          ex: 29
+      attr                  object:80       n=80                               distinct=65
+          ex: {"13":"1800"}
+      desc                  string:80       n=80                               distinct=16
+          ex: "攻击"
+--- sheet [3] RECORD_MAP records=505 fields=6 keyRange=10000..50100
+      id                    int:505         n=505    min=10000 max=50100       distinct=400
+          ex: 10000
+      color                 int:505         n=505    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      lev                   int:505         n=505    min=0 max=100             distinct=101
+          ex: 0
+      loss                  object:500,string:5n=505                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":76,\"bind\":1,\"nu…",""]
+          ex: {"0":{"type":"loss","label":"item","base_id":76,"bind":1,"num":36}}
+      return                string:5,object:500n=505                              vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":76,\"bind\":1,\"nu…"]
+          ex: ""
+      attr                  string:5,object:500n=505                              distinct=400
+          ex: ""
+--- sheet [4] RECORD_MAP records=5 fields=2 keyRange=1..5
+      color                 int:5           n=5      min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      lev_max               int:5           n=5      min=100 max=100           vals=[100]
+          ex: 100
+
+### file: hero_skin_data.json  size: 17735
+SHAPE: sheet_wrapped sheets=1 keys=["skin"]
+--- sheet [skin] RECORD_MAP records=90 fields=9 keyRange=100001..4050822
+      id                    int:90          n=90     min=100001 max=4050822    distinct=90
+          ex: 100001
+      hero_id               int:90          n=90     min=105010 max=405080     distinct=26
+          ex: 405080
+      skin_id               int:90          n=90     min=0 max=2               vals=[0,1,2]
+          ex: 0
+      name                  string:90       n=90                               distinct=33
+          ex: "默认"
+      title_name            string:90       n=90                               distinct=58
+          ex: "关西悍将 华雄"
+      item_id               string:26,int:64n=90     min=23000010 max=23000331 distinct=65
+          ex: ""
+      time                  int:90          n=90     min=0 max=604799          vals=[0,604799]
+          ex: 0
+      att_txt               string:90       n=90                               vals=["无属性加成","属性加成：生命+2%,攻击+2%,闪避+2%","属性加成：生命+2%,攻击+2%,命中+2%","属性加成：生命+2%,攻击+2%,暴击+2%","属性加成：生命+2%,攻击+2%,抗暴+2%"]
+          ex: "无属性加成"
+      link                  string:90       n=90                               vals=["","运营活动获得"]
+          ex: ""
+
+### file: hero_soul_book_data.json  size: 883284
+SHAPE: sheet_wrapped sheets=6 keys=["groupInfo","starInfo","constInfo","skillInfo","cbInfo","searchInfo"]
+--- sheet [groupInfo] RECORD_MAP records=4 fields=6 keyRange=1..4
+      group_id              int:4           n=4      min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      id_list               string:4        n=4                                vals=["1,4,7,10,13,16,19,22,25,28,31,34,37,40,43,46,49,52,55,58,61,64,67,70,73,76,79,82,85,88,91,94,97,100,103,106,109,112,115,118,121,124,127,130,133,136,139,142,145,148,151,154,157,160,163,166,169,172,175,178,181,184,187,190,193,196,199,202,205,208,211,214,217,220,223,226,229,232,235,238,241,244,247,250,253,256,259,262,265,268,271,274,277,280,283,286,289,292,295,298,301,304,307,310,313,316,319,322,325,328,331,334,337,340,343,346,349,352,355,358,361,364","2,5,8,11,14,17,20,23,26,29,32,35,38,41,44,47,50,53,56,59,62,65,68,71,74,77,80,83,86,89,92,95,98,101,104,107,110,113,116,119,122,125,128,131,134,137,140,143,146,149,152,155,158,161,164,167,170,173,176,179,182,185,188,191,194,197,200,203,206,209,212,215,218,221,224,227,230,233,236,239,242,245,248,251,254,257,260,263,266,269,272,275,278,281,284,287,290,293,296,299,302,305,308,311,314,317,320,323,326,329,332,335,338,341,344,347,350,353,356,359,362,365","3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,48,51,54,57,60,63,66,69,72,75,78,81,84,87,90,93,96,99,102,105,108,111,114,117,120,123,126,129,132,135,138,141,144,147,150,153,156,159,162,165,168,171,174,177,180,183,186,189,192,195,198,201,204,207,210,213,216,219,222,225,228,231,234,237,240,243,246,249,252,255,258,261,264,267,270,273,276,279,282,285,288,291,294,297,300,303,306,309,312,315,318,321,324,327,330,333,336,339,342,345,348,351,354,357,360,363,366,367,368,369,370","371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470"]
+          ex: "1,4,7,10,13,16,19,22,25,28,31,34,37,40,43,46,49,52,55,58,61,64,67,70,…
+      name                  string:4        n=4                                vals=["大乱初起","群雄割据","三分天下","赤壁激战"]
+          ex: "大乱初起"
+      skill_list            string:4        n=4                                vals=["1,2","3,4","5,6","7,8"]
+          ex: "1,2"
+      group_num             int:4           n=4      min=1048 max=1248         vals=[1048,1055,1147,1248]
+          ex: 1048
+      open_soul             int:4           n=4      min=0 max=1500            vals=[0,1500]
+          ex: 0
+--- sheet [starInfo] RECORD_MAP records=1986 fields=8 keyRange=1000..470003
+      id                    int:1986        n=1986   min=1 max=470             distinct=400
+          ex: 1
+      star                  int:1986        n=1986   min=0 max=4               vals=[0,1,2,3,4]
+          ex: 0
+      attr                  object:1986     n=1986                             distinct=400
+          ex: {"11":"300"}
+      attr_star             object:1986     n=1986                             distinct=400
+          ex: {"11":"300"}
+      soul_value            int:1986        n=1986   min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      return                object:1986     n=1986                             distinct=92
+          ex: {"0":{"type":"gain","label":"item","base_id":3103010,"bind":1,"num":1}…
+      att_list              string:1986     n=1986                             distinct=27
+          ex: "11"
+      pic_type              string:1986     n=1986                             distinct=9
+          ex: "0,0"
+--- sheet [constInfo] RECORD_MAP records=4 fields=1 keyRange=open_level..open_star_soul
+      val                   int:4           n=4      min=0 max=95              vals=[95,3,0]
+          ex: 95
+--- sheet [skillInfo] RECORD_MAP records=32 fields=9 keyRange=1001..8004
+      skill_id              int:32          n=32     min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1
+      step                  int:32          n=32     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      attr                  object:32       n=32                               distinct=32
+          ex: {"11":"9000","13":"1200","29":"600","30":"600","51":"500","53":"500"}
+      soul_value            int:32          n=32     min=30 max=540            vals=[30,120,270,450,60,180,360,540]
+          ex: 30
+      loss                  object:32       n=32                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":8001003,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":8001003,"bind":1,"num":1}…
+      return                object:32       n=32                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":8001003,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":8001003,"bind":1,"num":1}…
+      name                  string:32       n=32                               vals=["英魂护体","重于泰山","不动如山","固若金汤","战意勃发","一鼓作气","坚石壁垒","气贯长虹"]
+          ex: "英魂护体"
+      desc                  string:32       n=32                               distinct=32
+          ex: "全体武将攻击提升5%，生命提升5%"
+      other_need_step       int:32          n=32     min=0 max=4               vals=[0,1,2,3,4]
+          ex: 0
+--- sheet [cbInfo] RECORD_MAP records=470 fields=5 keyRange=1001..4470
+      id                    int:470         n=470    min=1 max=470             distinct=400
+          ex: 1
+      name                  string:470      n=470                              distinct=400
+          ex: "谋定后动"
+      step_max              int:470         n=470    min=3 max=4               vals=[4,3]
+          ex: 4
+      group_id              int:470         n=470    min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      loss                  object:470      n=470                              distinct=92
+          ex: {"0":{"type":"loss","label":"item","base_id":3103010,"bind":1,"num":1}…
+--- sheet [searchInfo] RECORD_MAP records=14 fields=3 keyRange=1..14
+      id                    int:14          n=14     min=1 max=14              distinct=14
+          ex: 1
+      type                  int:14          n=14     min=0 max=9999            distinct=14
+          ex: 0
+      name                  string:14       n=14                               distinct=14
+          ex: "全部"
+
+### file: hero_talent_data.json  size: 435107
+SHAPE: sheet_wrapped sheets=2 keys=["talent","talent_level"]
+--- sheet [talent] RECORD_MAP records=981 fields=9 keyRange=10401001..50603015
+      base_id               int:981         n=981    min=104010 max=506030     distinct=83
+          ex: 104010
+      level                 int:981         n=981    min=1 max=15              distinct=15
+          ex: 1
+      lev_limit             string:731,int:250n=981    min=150 max=150           vals=["",150]
+          ex: ""
+      performance           int:981         n=981    min=0 max=1               vals=[0,1]
+          ex: 0
+      attr                  object:979,string:2n=981                              distinct=159
+          ex: {"13":"150"}
+      wake_attr             object:979,string:2n=981                              distinct=229
+          ex: {"13":"150"}
+      dec                   string:981      n=981                              distinct=232
+          ex: "一阶激活：攻击+150"
+      wake_dec              string:981      n=981                              distinct=290
+          ex: "一阶激活：攻击+150"
+      waked_dec             string:981      n=981                              distinct=290
+          ex: "一阶激活：攻击+150"
+--- sheet [talent_level] RECORD_MAP records=105 fields=3 keyRange=10..156
+      star                  int:105         n=105    min=1 max=15              distinct=15
+          ex: 1
+      stage                 int:105         n=105    min=0 max=6               vals=[0,1,2,3,4,5,6]
+          ex: 0
+      level                 int:105         n=105    min=0 max=15              distinct=16
+          ex: 0
+
+### file: hero_weapon_data.json  size: 47109
+SHAPE: sheet_wrapped sheets=4 keys=["base_info","strengthen","strengthen_talent","talent_info"]
+--- sheet [base_info] RECORD_MAP records=66 fields=2 keyRange=105010..506030
+      weapon_id             int:66          n=66     min=11105010 max=11506030 distinct=66
+          ex: 11105010
+      need_star             int:66          n=66     min=6 max=6               vals=[6]
+          ex: 6
+--- sheet [strengthen] RECORD_MAP records=101 fields=4 keyRange=0..100
+      num                   int:101         n=101    min=0 max=18              distinct=19
+          ex: 0
+      loss                  object:100,string:1n=101                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":4,\"bind\":1,\"num…",""]
+          ex: {"0":{"type":"loss","label":"item","base_id":4,"bind":1,"num":4000}}
+      attr                  string:1,object:100n=101                              distinct=101
+          ex: ""
+      back                  object:101      n=101                              vals=["{\"0\":{\"type\":\"gain\",\"label\":\"artifact_soul\",\"num\":4500}}","{\"0\":{\"type\":\"gain\",\"label\":\"artifact_soul\",\"num\":4500},\"1\":…"]
+          ex: {"0":{"type":"gain","label":"artifact_soul","num":4500}}
+--- sheet [strengthen_talent] RECORD_MAP records=66 fields=2 keyRange=11105010..11506030
+      lev                   int:66          n=66     min=25 max=25             vals=[25]
+          ex: 25
+      desc                  string:66       n=66                               distinct=56
+          ex: "【+25激活】施放技能之后，有40%概率施放第2次技能，使对方全体受到41%法术伤害（再次施放的技能不会触发特性）"
+--- sheet [talent_info] RECORD_MAP records=20 fields=1 keyRange=5..100
+      desc                  string:20       n=20                               distinct=20
+          ex: "【+5激活】攻击+600"
+
+### file: hero_attic_data.json  size: 17791
+SHAPE: sheet_wrapped sheets=5 keys=["attic_lev","attic_type","attic_star","attic_value","attic_common"]
+--- sheet [attic_lev] RECORD_MAP records=20 fields=4 keyRange=101..405
+      id                    int:20          n=20     min=101 max=405           distinct=20
+          ex: 101
+      type_id               string:20       n=20                               vals=[""]
+          ex: ""
+      star                  int:20          n=20     min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      loss                  object:20       n=20                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":8001001,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":8001001,"bind":1,"num":4}…
+--- sheet [attic_type] RECORD_MAP records=16 fields=4 keyRange=101..404
+      id                    int:16          n=16     min=101 max=404           distinct=16
+          ex: 101
+      attic_id              int:16          n=16     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      type                  int:16          n=16     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      name                  string:16       n=16                               distinct=16
+          ex: "输出武将攻击"
+--- sheet [attic_star] RECORD_MAP records=20 fields=7 keyRange=101..405
+      id                    int:20          n=20     min=101 max=405           distinct=20
+          ex: 101
+      type_id               string:20       n=20                               vals=[""]
+          ex: ""
+      star                  int:20          n=20     min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      loss                  object:20       n=20                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":8001002,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":8001002,"bind":1,"num":30…
+      attr                  object:20       n=20                               distinct=20
+          ex: {"82":"500"}
+      talent_id             string:20       n=20                               vals=[""]
+          ex: ""
+      desc                  string:20       n=20                               distinct=20
+          ex: "全体上阵武将命中概率+5%"
+--- sheet [attic_value] RECORD_MAP records=80 fields=7 keyRange=1101..4504
+      id                    int:80          n=80     min=1101 max=4504         distinct=80
+          ex: 1101
+      type_id               string:80       n=80                               vals=[""]
+          ex: ""
+      star                  int:80          n=80     min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      type                  int:80          n=80     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      attr_lable            string:80       n=80                               vals=["dmg","hp_max","phy_def","spell_def"]
+          ex: "dmg"
+      max                   int:80          n=80     min=150 max=1100          vals=[150,250,400,700,1100]
+          ex: 150
+      unit_value            int:80          n=80     min=40 max=400            vals=[60,400,40]
+          ex: 60
+--- sheet [attic_common] RECORD_MAP records=5 fields=3 keyRange=1..5
+      id                    int:5           n=5      min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      star                  int:5           n=5      min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1
+      attr                  object:5        n=5                                vals=["{\"27\":\"1000\",\"28\":\"1000\",\"51\":\"1000\",\"53\":\"1000\"}","{\"27\":\"2500\",\"28\":\"2500\",\"51\":\"2500\",\"53\":\"2500\"}","{\"27\":\"4500\",\"28\":\"4500\",\"51\":\"4500\",\"53\":\"4500\"}","{\"27\":\"7000\",\"28\":\"7000\",\"51\":\"7000\",\"53\":\"7000\"}","{\"27\":\"10000\",\"28\":\"10000\",\"51\":\"10000\",\"53\":\"10000\"}"]
+          ex: {"27":"1000","28":"1000","51":"1000","53":"1000"}
+
+### file: hero_brave_soul_data.json  size: 46689
+SHAPE: sheet_wrapped sheets=4 keys=["soul_info","soul_data","soul_buff","soul_str"]
+--- sheet [soul_info] RECORD_MAP records=6 fields=1 keyRange=unlock_role_lev..talent_lev_list
+      val                   int:5,string:1  n=6      min=1 max=110             vals=[110,15,30,1,10,"10,20,30,35"]
+          ex: 110
+--- sheet [soul_data] RECORD_MAP records=50 fields=4 keyRange=105010..506030
+      name                  string:50       n=50                               distinct=50
+          ex: "司马懿英魂"
+      is_open               int:50          n=50     min=1 max=2               vals=[1,2]
+          ex: 1
+      loss                  object:50       n=50                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000600,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000600,"bind":1,"num":50…
+      icon                  int:50          n=50     min=1050101 max=9000000   distinct=19
+          ex: 1050101
+--- sheet [soul_buff] RECORD_MAP records=72 fields=3 keyRange=10501010..50603035
+      id                    int:72          n=72     min=105010 max=506030     distinct=18
+          ex: 105010
+      lev                   int:72          n=72     min=10 max=35             vals=[10,20,30,35]
+          ex: 10
+      desc                  string:72       n=72                               distinct=59
+          ex: "【+10激活】“幽枉炼狱”技能伤害系数由97%提高至120%"
+--- sheet [soul_str] RECORD_MAP records=144 fields=7 keyRange=1000..4035
+      career                int:144         n=144    min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      lev                   int:144         n=144    min=0 max=35              distinct=36
+          ex: 0
+      star                  int:140,string:4n=144    min=10 max=15             vals=[10,15,""]
+          ex: 10
+      attr                  object:144      n=144                              distinct=144
+          ex: {"27":"200","28":"200","51":"250","53":"350","77":"400"}
+      power                 int:144         n=144    min=0 max=5000            vals=[0,1000,2200,3600,5000]
+          ex: 0
+      loss_hero_num         int:140,string:4n=144    min=0 max=2               vals=[0,1,2,""]
+          ex: 0
+      loss                  object:124,string:20n=144                              vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000600,\"bind\":…","","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000610,\"bind\":…","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000620,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000600,"bind":1,"num":60…
+
+### file: hero_change_data.json  size: 5636
+SHAPE: sheet_wrapped sheets=1 keys=["hero_change_data"]
+--- sheet [hero_change_data] RECORD_MAP records=40 fields=6 keyRange=1..40
+      id                    int:40          n=40     min=1 max=40              distinct=40
+          ex: 1
+      realm                 int:40          n=40     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      star                  int:40          n=40     min=7 max=15              distinct=9
+          ex: 7
+      wake_lev              int:40          n=40     min=0 max=1               vals=[0,1]
+          ex: 0
+      five_num              int:40          n=40     min=2 max=17              distinct=9
+          ex: 2
+      loss                  object:40       n=40                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1001120,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1001120,"bind":1,"num":4}…

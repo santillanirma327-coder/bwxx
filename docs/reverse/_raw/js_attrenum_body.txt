@@ -1,0 +1,30 @@
+@3468300 | d(NCityConst.EActivityId.propitiousActivity,i)}else CityCtrl.gInst().delAcivityBtn(NCityConst.EActivityId.propitiousActivity)},e}(ModelBase);__reflect
+@3468450 | (PropitiousActivityModel.prototype,"PropitiousActivityModel");var AttrNameConst;!function(t){t.Player_Gold=-3,t.Player_Coin=-2,t.Player_Exp=-1,t.Playe
+@3468600 | r_Level=-10,t.Player_Max_Exp=-11,t.Player_Fc=-21,t.Player_Hero_Energy=-26,t.Player_VipLv=-32,t.Player_GuildId=-36,t.Player_GuildName=-37,t.Player_Guil
+@3468750 | dPos=-38,t.Player_Hero_Soul=-45,t.Player_Prestige=-46,t.Player_Exploit=-47,t.Player_Explore=-48,t.Player_Contribution=-49,t.Player_Hero_Exp=-50,t.Play
+@3468900 | er_Travel=-51,t.Player_Artifact_Soul=-53,t.Player_Strategy=-54,t.Player_jade=-55,t.Player_active=-56,t.recruid_point=-57,t.recruid_point_max=-58,t.PLA
+@3469050 | YER_MONEY=-59,t.EveryDay_CHARGE=-61,t.PLAYER_NAME=-66,t.PLAYER_RENAME_CNT=-69,t.PLAYER_PROVINCE=-70,t.PLAYER_CITY=-71,t.PLAYER_SECRET=-74,t.PLAYER_DEV
+@3469200 | OTE_SCORE=-75,t.PLAYER_WARLORDS_SCORE=-79,t.PLAYER_ANCIENT_IRON=-80,t.PLAYER_WARE_SOUL=-76,t.PLAYER_KNIFE_STONE=-77,t.PLAYER_LOL_HONOUR=-78,t.PLAYER_C
+@3469350 | LOTH=-81,t.PLAYER_SWD=-82,t.PLAYER_DZR=-83,t.PLAYER_HRS=-84,t.PLAYER_HRS_EXP=-85,t.PLAYER_SEAL_DESTINY=-86,t.PLAYER_PASS_NUM=-87,t.PLAYER_HELP_POINT=-
+@3469500 | 88,t.PLAYER_SIEGE=-89,t.PLAYER_STAR_GAZE=-90,t.PLAYER_NETHER_FRUIT=-91,t.PLAYER_CRUSHED_STONE=-92,t.PLAYER_METHOD1=-93,t.PLAYER_METHOD2=-94,t.PLAYER_V
+@3469650 | IP_EXP=-109,t.Player_hp_max=11,t.Player_dmg=13,t.Player_critdmg=18,t.Player_dmg_enhance=22,t.Player_dmg_reduce=23,t.Player_phy_def_per=27,t.Player_spe
+@3469800 | ll_def_per=28,t.Player_phy_def=29,t.Player_spell_def=30,t.Player_hp_max_per=51,t.Player_dmg_per=53,t.Player_defence_per=54,t.Player_critdmg_reduce=70,
+@3469950 | t.Player_crit_pro_per=77,t.Player_again_crit_per=78,t.Player_evasion_pro_per=79,t.Player_hit_pro_per=80,t.Player_block_pro_per=81,t.Player_hitrate_pro
+@3470100 | _per=82,t.Player_cure_pro_per=84,t.Player_dosis_curativa_per=85,t.Player_pvp_dmg_enhance=86,t.Player_pvp_dmg_reduce=87,t.Player_fight_dmg_per=89,t.Pla
+@3470250 | yer_kill_wei=142,t.Player_kang_wei=143,t.Player_kill_shu=144,t.Player_kang_shu=145,t.Player_kill_wu=146,t.Player_kang_wu=147,t.Player_kill_qun=148,t.P
+@3470400 | layer_kang_qun=149,t.Player_guild_shuchu_lev=1000001,t.Player_guild_kongzhi_lev=1000002,t.Player_guild_roudun_lev=1000003,t.Player_guild_fuzhu_lev=100
+@3470550 | 0004,t.roleConst=(e={},e[t.Player_Exp]="exp",e[t.Player_Max_Exp]="exp_max",e[t.Player_Gold]="gold",e[t.Player_Coin]="coin",e[t.Player_Hero_Soul]="hero
+@3470700 | _soul",e[t.Player_Prestige]="prestige",e[t.Player_Exploit]="exploit",e[t.Player_Explore]="explore",e[t.Player_Contribution]="contribution",e[t.Player_
+@3470850 | Hero_Energy]="energy",e[t.Player_Hero_Exp]="hero_exp",e[t.Player_Travel]="travel",e[t.Player_Artifact_Soul]="artifact_soul",e[t.Player_Strategy]="stra
+@3471000 | tegy",e[t.EveryDay_CHARGE]="every_day_charge",e[t.Player_VipLv]="vip_lev",e[t.PLAYER_VIP_EXP]="vip_exp",e[t.Player_GuildId]="guild_id",e[t.Player_Guil
+@3471150 | dName]="guild_name",e[t.Player_GuildPos]="guild_job",e[t.Player_Fc]="fc",e[t.Player_Level]="lev",e[t.PLAYER_NAME]="name",e[t.Player_jade]="jade",e[t.P
+@3471300 | layer_active]="active",e[t.recruid_point]="call_score",e[t.recruid_point_max]="call_score_max",e[t.PLAYER_MONEY]="money",e[t.PLAYER_RENAME_CNT]="renam
+@3471450 | e_cnt",e[t.PLAYER_PROVINCE]="attr_role_province",e[t.PLAYER_CITY]="attr_role_city",e[t.PLAYER_SECRET]="attr_assets_secret",e[t.PLAYER_DEVOTE_SCORE]="a
+@3471600 | ttr_assets_devote_score",e[t.PLAYER_WARLORDS_SCORE]="attr_assets_zl_score",e[t.PLAYER_WARE_SOUL]="ware_soul",e[t.PLAYER_ANCIENT_IRON]="attr_assets_anc
+@3471750 | ient_iron",e[t.PLAYER_KNIFE_STONE]="knife_stone",e[t.PLAYER_LOL_HONOUR]="honour",e[t.PLAYER_CLOTH]="attr_assets_cloth",e[t.PLAYER_SWD]="attr_swd",e[t.
+@3471900 | PLAYER_DZR]="reputation",e[t.PLAYER_HRS]="attr_hrs",e[t.PLAYER_HRS_EXP]="attr_hrs_exp",e[t.PLAYER_SEAL_DESTINY]="destiny",e[t.PLAYER_PASS_NUM]="countr
+@3472050 | y_pass_sum",e[t.PLAYER_HELP_POINT]="help_point",e[t.PLAYER_SIEGE]="military_exploit",e[t.PLAYER_STAR_GAZE]="stargaze_score",e[t.PLAYER_NETHER_FRUIT]="
+@3472200 | nether_fruit",e[t.PLAYER_CRUSHED_STONE]="crushed_stone",e[t.PLAYER_METHOD1]="method_1",e[t.PLAYER_METHOD2]="method_2",e),t.GETATTRNAME=function(e){var
+@3472350 |  i="";
+return e==t.Player_hp_max?i="13101":e==t.Player_dmg?i="13102":e==t.Player_phy_def?i="13103":e==t.Player_spell_def?i="13104":e==t.Player_hp_max
+@3472500 | _per?i="13105":e==t.Player_dmg_per?i="13106":e==t.Player_defence_per?i="13138":e==t.Player_crit_pro_

@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-24",
+  "currentUnitRegression": {
+    "command": "node --test tests/*.test.ts",
+    "node": "v24.22.1",
+    "pass": 1045,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 46559.9584
+  },
+  "historicalNativeEvidence": [
+    {
+      "originalPath": "server/data/runtime-verification/hero-handbook-browser-1792742754218/report.json",
+      "backupPath": "moved/server/data/runtime-verification/hero-handbook-browser-1792742754218/report.json",
+      "sha256": "2432448618b7351a2e978f8f4ece22ba82968260f54d2292f74a549f9608b34b",
+      "passed": true,
+      "errors": 0,
+      "failedRequests": 0,
+      "checkCount": 7,
+      "boundary": "历史原生结果；未在本次清理重跑，不覆盖之后新增原生断言。"
+    },
+    {
+      "originalPath": "server/data/runtime-verification/jinnang-economy-browser-1792743703644/report.json",
+      "backupPath": "moved/server/data/runtime-verification/jinnang-economy-browser-1792743703644/report.json",
+      "sha256": "588842ee4c4213d2f7fd509be4f01284b6224719c2e33fa778ea629c5ebba807",
+      "passed": true,
+      "errors": 0,
+      "failedRequests": 0,
+      "checkCount": 3,
+      "boundary": "历史原生结果；未在本次清理重跑，不覆盖之后新增原生断言。"
+    },
+    {
+      "originalPath": "server/data/runtime-verification/battle-browser-1792743632187/report.json",
+      "backupPath": "moved/server/data/runtime-verification/battle-browser-1792743632187/report.json",
+      "sha256": "79605776c7f3e465789a99a159fe2ba299b665a2ec4bddb3bc32725c8b42ac45",
+      "passed": true,
+      "errors": 0,
+      "failedRequests": 0,
+      "checkCount": 2,
+      "boundary": "历史原生结果；未在本次清理重跑，不覆盖之后新增原生断言。"
+    }
+  ]
+}

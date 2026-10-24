@@ -1,0 +1,239 @@
+/** 世界: 在线会话管理、全服广播、定时落盘 */
+import type { ServerConfig } from '../core/config.ts';
+import type { ProtocolRegistry } from '../net/protocol.ts';
+import type { Repo } from '../db/repo.ts';
+import type { RankEntry } from './modules/rank.ts';
+import { computeFightCapacity } from './modules/role.ts';
+import { getHangup } from './modules/hangup.ts';
+import { getArenaSave } from './modules/arena.ts';
+import { getDungeonSave } from './modules/dungeon.ts';
+import { clearedEndlessFloors } from './services/progress.ts';
+import { getRgmanSave } from './modules/rgman.ts';
+import { settleGuildBoss } from './modules/boss.ts';
+import { settleActBs } from './modules/actBs.ts';
+import { refreshSiege } from './modules/siege.ts';
+import { settleOnlineGift } from './modules/olgift.ts';
+import { settleTrialRanking } from './services/trialRanking.ts';
+import { settleSwordSeason } from './services/swordState.ts';
+import { settleDragonSeason } from './services/dragonArenaState.ts';
+import { settleQuickActivity } from './services/quickActivity.ts';
+import type { GameData } from '../data/configLoader.ts';
+import type { Session } from './session.ts';
+import type { GameModule } from './types.ts';
+import { Player } from './player.ts';
+import { pushMailList } from './modules/mail.ts';
+import { createLogger } from '../core/log.ts';
+
+export interface WorldDeps {
+  config: ServerConfig;
+  protocol: ProtocolRegistry;
+  repo: Repo;
+  data: GameData;
+}
+
+export class World {
+  readonly sessions = new Map<string, Session>();
+  readonly onlineByRid = new Map<number, Session>();
+  private unsavedPlayers = new Map<number, Player>();
+  readonly log = createLogger('world');
+  readonly startedAt = Date.now();
+  /** 已装载的业务模块（进场时按顺序下发初始数据） */
+  modules: GameModule[] = [];
+  /** 服务器时间偏移（秒），GM 的「设服务器时间」指令会改它 */
+  timeOffset = 0;
+  private timer: NodeJS.Timeout | null = null;
+
+  /** 服务器当前时间（秒，含 GM 偏移） */
+  now(): number {
+    return Math.floor(Date.now() / 1000) + this.timeOffset;
+  }
+
+  readonly deps: WorldDeps;
+
+  constructor(deps: WorldDeps) {
+    this.deps = deps;
+  }
+
+  get onlineCount(): number {
+    return this.onlineByRid.size;
+  }
+
+  addSession(s: Session): void {
+    this.sessions.set(s.id, s);
+  }
+
+  removeSession(s: Session): void {
+    this.sessions.delete(s.id);
+  }
+
+  addOnline(s: Session): void {
+    if (s.player) this.onlineByRid.set(s.player.rid, s);
+  }
+
+  removeOnline(s: Session): void {
+    if (s.player) {
+      const cur = this.onlineByRid.get(s.player.rid);
+      if (cur === s) this.onlineByRid.delete(s.player.rid);
+    }
+    this.removeSession(s);
+  }
+
+  getOnline(rid: number): Session | undefined {
+    return this.onlineByRid.get(rid);
+  }
+
+  isOnline(rid: number): boolean {
+    return this.onlineByRid.has(rid);
+  }
+
+  /** 广播给所有在线玩家（可过滤） */
+  broadcast(cmd: number, data: Record<string, unknown> = {}, filter?: (s: Session) => boolean): number {
+    let n = 0;
+    for (const s of this.onlineByRid.values()) {
+      if (s.isClosed) continue;
+      if (filter && !filter(s)) continue;
+      s.send(cmd, data);
+      n++;
+    }
+    return n;
+  }
+
+  /** 给某个玩家发系统邮件 */
+  sendSystemMail(rid: number, title: string, content: string, items: unknown[] = [], keepDays = 30): number {
+    const now = Math.floor(this.now());
+    const mailId = this.deps.repo.addMail({
+      rid,
+      title,
+      content,
+      sender: '系统',
+      items: JSON.stringify(items),
+      status: 0,
+      created_at: now,
+      expire_at: now + keepDays * 86400,
+    });
+    pushMailList(this,rid);
+    return mailId;
+  }
+
+  /** 邮件行 -> 客户端结构（字段名按 19121/19123 等协议对齐，后续按协议表微调） */
+  mailToProto(mailId: number): Record<string, unknown> {
+    const m = this.deps.repo.getMail(mailId, 0) ?? null;
+    return m ? { id: m.id, title: m.title, content: m.content, status: m.status, time: m.created_at } : { id: mailId };
+  }
+
+  start(): void {
+    try { settleQuickActivity(this); }
+    catch (error) { this.log.error('速战达人结算失败，将重试: '+String(error)); }
+    if (this.timer) return;
+    try { settleTrialRanking(this); }
+    catch (error) { this.log.error(`守卫荆州排行启动结算失败，将重试: ${String(error)}`); }
+    try { settleSwordSeason(this); }
+    catch (error) { this.log.error(`剑门赛期启动结算失败，将重试: ${String(error)}`); }
+    try { settleDragonSeason(this); }
+    catch (error) { this.log.error('龙战赛期启动结算失败，将重试: '+String(error)); }
+    this.timer = setInterval(() => this.tick(), 10_000);
+    this.log.info('世界心跳启动');
+  }
+
+  stop(): boolean {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    for (const s of this.sessions.values()) s.cleanup();
+    this.retrySaves();
+    if (this.unsavedPlayers.size) this.log.error(`停服时仍有 ${this.unsavedPlayers.size} 个角色未保存`);
+    return this.unsavedPlayers.size === 0;
+  }
+
+  private tick(): void {
+    try { settleQuickActivity(this); }
+    catch (error) { this.log.error('速战达人结算失败，将重试: '+String(error)); }
+    try { settleDragonSeason(this); }
+    catch (error) { this.log.error('龙战赛期结算失败，将重试: '+String(error)); }
+    try { settleTrialRanking(this); }
+    catch (error) { this.log.error(`守卫荆州排行每日结算失败，将重试: ${String(error)}`); }
+    try { settleSwordSeason(this); }
+    catch (error) { this.log.error(`剑门赛期结算失败，将重试: ${String(error)}`); }
+    try { settleGuildBoss(this); }
+    catch (error) { this.log.error(`军团BOSS定时结算失败，将重试: ${String(error)}`); }
+    try { settleActBs(this); }
+    catch (error) { this.log.error(`单骑救主定时结算失败，将重试: ${String(error)}`); }
+    try { refreshSiege(this); }
+    catch (error) { this.log.error(`攻城指挥者每日更新失败，将重试: ${String(error)}`); }
+    for (const s of this.sessions.values()) {
+      if (s.player) { getDungeonSave(s.player, this.now()); settleOnlineGift(s.player, this.now()); }
+      s.player?.flush();
+    }
+    this.retrySaves();
+  }
+
+  retainUnsavedPlayer(player: Player): void {
+    this.unsavedPlayers.set(player.rid, player);
+  }
+
+  private retrySaves(): void {
+    for (const [rid, player] of this.unsavedPlayers) {
+      if (player.flush(true)) this.unsavedPlayers.delete(rid);
+    }
+  }
+
+  /** 新建玩家对象 */
+  createPlayer(row: import('../db/repo.ts').RoleRow): Player {
+    const pending = this.unsavedPlayers.get(row.rid);
+    if (pending) {
+      return pending;
+    }
+    return new Player(this.deps.repo, row);
+  }
+
+  /** 排行榜快照（含离线玩家），带 30 秒缓存，避免每翻一页都扫全表 */
+  private rankCache: { at: number; list: RankEntry[] } | null = null;
+
+  rankEntries(): RankEntry[] {
+    const now = Date.now();
+    if (this.rankCache && now - this.rankCache.at < 30_000) return this.rankCache.list;
+
+    const rows = this.deps.repo.allRoles(this.deps.config.zoneId);
+    const list: RankEntry[] = [];
+    for (const row of rows) {
+      // 在线玩家直接复用会话里的对象（保证脏数据已加载）
+      const online = this.onlineByRid.get(row.rid)?.player;
+      const player = online ?? this.createPlayer(row);
+      try {
+        const fc = computeFightCapacity(player, this.deps.data);
+        const hang = getHangup(player);
+        const arena = getArenaSave(player);
+        const dungeon = getDungeonSave(player);
+        list.push({
+          player,
+          fc,
+          stage: Number(hang.cur_id ?? 1),
+          arenaPoint: Number(arena.point ?? 0),
+          /**
+           * ★ 过关斩将的层数（榜单 type=4/5/25 用）。
+           *   普通 = `dungeon` 里 type=1（1010001~1011200）**通关的最高层** —— 层数是连续的，
+           *   所以"最高层"就等于"已通关层数"；困难 = `rgman.hard_pass`。
+           *   注意这两个读取对**离线玩家**是新建的临时 Player，只在内存里算，不会落盘。
+           */
+          runningMan: clearedEndlessFloors(player),
+          trialBest: dungeon.trial.best,
+          ggzj: Number(getRgmanSave(player).hard_pass ?? 0),
+        });
+      } catch {
+        // 单个玩家数据损坏不影响整张榜
+      }
+    }
+    this.rankCache = { at: now, list };
+    return list;
+  }
+
+  /** Fresh collection ownership; online objects include pending cultivation changes. */
+  crossRankPlayers(): Player[] {
+    return this.deps.repo.crossRankRoles().map(row =>
+      this.onlineByRid.get(row.rid)?.player ?? this.createPlayer(row));
+  }
+
+  /** 数据变化后让榜单缓存失效（升级/通关/擂台得分时调用） */
+  invalidateRank(): void {
+    this.rankCache = null;
+  }
+}

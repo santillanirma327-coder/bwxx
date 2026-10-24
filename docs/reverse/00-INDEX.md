@@ -1,0 +1,57 @@
+# 逆向工程资料索引
+
+> 协议/配置/动画消费的独有资料。旧报告的完成状态、处理器数量、数值与路径是历史快照；当前工作状态只读 [唯一流水](../项目评估与实施计划.md)。运行与开发入口见 [README](../../README.md)。旧from-friend中独有机制说明已整合至 [历史机制与迁移参考](../历史机制与迁移参考.md)，精确重复的B8/B9只保留一份正文。
+
+| 文件 | 内容 |
+|---|---|
+| [adventure-autopen.md](adventure-autopen.md) | 大汉皇陵「每次登录都自动弹出」 |
+| [ancient-adventure.md](ancient-adventure.md) | 古迹冒险：大汉皇陵 |
+| [apk-mining.md](apk-mining.md) | 霸王雄心.apk 挖掘结论 |
+| [apk-old-versions.md](apk-old-versions.md) | 老版本 APK 盘点（1.00.54 / 1.00.87） |
+| [artifact-tactics.md](artifact-tactics.md) | 神器搜寻 / 战法 —— 从"一片空白"到可用 |
+| [battle-balance.md](battle-balance.md) | 主线战斗难度平衡（实测） |
+| [battle-fields.md](battle-fields.md) | 战报（14002）字段消费对照表 |
+| [battle-p0-fixes.md](battle-p0-fixes.md) | ★★ 战斗播放引擎规格 —— P0 修复记录 |
+| [battle-playback-spec.md](battle-playback-spec.md) | 战报播放引擎规格（协议 14002）—— 客户端消费规则全表 |
+| [battle-record.md](battle-record.md) | 战报回放（协议 14002）—— 客户端播放机制与正确写法 |
+| [boot-sequence.md](boot-sequence.md) | 《霸王雄心》1.01.92 客户端进场自动请求链路 — 服务端实现规格 |
+| [buffs.md](buffs.md) | 增益（Buff）系统 —— 从配置挖到战斗落地 |
+| [charge-type-map.md](charge-type-map.md) | `charge_data.type` → 内容表 映射 |
+| [config-tables-appendix.md](config-tables-appendix.md) | 附录：配置表完整结构清单（自动生成） |
+| [config-tables.md](config-tables.md) | 《霸王雄心》1.01.92 客户端配置表清单与关键表结构 |
+| [daily-task.md](daily-task.md) | 日常任务 |
+| [dungeons.md](dungeons.md) | 副本系统（dungeon_data）—— 11 种副本现状 |
+| [endless-dungeon.md](endless-dungeon.md) | 过关斩将（无尽副本）面板 —— 协议 11030 |
+| [endless-entry.md](endless-entry.md) | 过关斩将（试练塔）入口问题 —— 结论 |
+| [equipment.md](equipment.md) | 装备（神兵）系统 —— 穿戴/卸下 |
+| [fight-capacity.md](fight-capacity.md) | 战力（fc）计算 —— 客户端逆向笔记 |
+| [gain-popup.md](gain-popup.md) | 「恭喜获得」弹窗 |
+| [guild-boss.md](guild-boss.md) | 军团 BOSS（`31201~31213`） |
+| [guild-donate.md](guild-donate.md) | 军团捐献 + 技能树 |
+| [guild-dungeon.md](guild-dungeon.md) | 军团副本 + 军团 BOSS |
+| [guild.md](guild.md) | 军团系统（18xxx）—— 基础部分 |
+| [help-protocols.md](help-protocols.md) | 助战（help）协议规格 —— 守卫荆州 / 单骑救主 / 远征的"借将" |
+| [hero-advance.md](hero-advance.md) | 武将进阶 / 突破（advancement）—— 配置与待办 |
+| [hero-levelup.md](hero-levelup.md) | 武将培养（升级 / 进阶 / 升星）协议语义与等级上限 |
+| [horse-protocols.md](horse-protocols.md) | 战马（horse）协议与配置规格 |
+| [jade-protocols.md](jade-protocols.md) | 玉石系统（强化 / 升阶 / 提炼 / 洗炼）协议与配置逆向规格 |
+| [jinnang-protocols.md](jinnang-protocols.md) | 锦囊（silk / jinnang）系统协议与配置规格 |
+| [jiuzhou.md](jiuzhou.md) | 古迹冒险：九州秘境 |
+| [market.md](market.md) | 集市（12110/12111/12112）—— 类型映射修正 |
+| [ported-systems.md](ported-systems.md) | 泛游现有系统移植（擂台 / 日常任务 / 成就） |
+| [protocol-files.md](protocol-files.md) | ★★ 协议表有两份，服务器只读其中一份（踩过的大坑） |
+| [protocol-gaps.md](protocol-gaps.md) | 协议缺口清单（客户端真的有发送点、服务端未注册） |
+| [recharge-vip.md](recharge-vip.md) | 充值 + VIP + 特权商城 |
+| [recharge-welfare.md](recharge-welfare.md) | 充值系统 + 福利面板 |
+| [role-level-curve.md](role-level-curve.md) | ★ 结论（2026-10-01 已修复） |
+| [seal-protocols.md](seal-protocols.md) | 命格（宝器）系统协议与配置规格 |
+| [self-audit.md](self-audit.md) | 自查报告 —— 2026-10-01 夜 |
+| [skin-protocols.md](skin-protocols.md) | 武将时装（皮肤）协议规格 |
+| [system-sync.md](system-sync.md) | 系统状态自动同步（「拿了东西立刻可见」） |
+| [wallet-sync.md](wallet-sync.md) | 资源栏同步（顶部元宝/铜钱/经验） |
+| [weapon-protocols.md](weapon-protocols.md) | 神兵（weapon）与武将觉醒协议规格 |
+| [战斗动画问题诊断.md](战斗动画问题诊断.md) | FIX-1 战斗动画问题诊断与交付报告 |
+| [攻城略地协议清单.md](攻城略地协议清单.md) | 攻城略地协议清单（Python 46 个 → TypeScript 34 个处理器） |
+| [活动系统协议清单.md](活动系统协议清单.md) | 活动系统协议清单（Python → TypeScript） |
+
+`_raw/`保留离线分析提取物，`config-*.json/csv`保留配置字段映射，均为机制分析辅助，不含账号数据库。

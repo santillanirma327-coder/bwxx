@@ -1,0 +1,14 @@
+﻿unit_data.hero rows with lev>600: 7761  max lev: 999
+lev histogram(by 100): {"0":2365,"100":6194,"200":7224,"300":3632,"400":3313,"500":4000,"600":4000,"700":3664,"800":127,"900":7}
+hero_data.lev max lev: 600  per career: {"1":600,"2":600,"3":600,"4":600}
+hero_data.lev_limit max lev_limit: 330
+hero_data.star stage_limit max: 6  star keys count: 15
+=== main_guard stageData fields ===
+["name","chapter","lev_limit","reward","show_reward","pm_role_exp","pm_hero_exp","pm_coin","pm_info","mon_dmg","mon_warehouse","monster_count","we_shout","enemy_shout","city_mon"]
+sample stage1: {"name":"桃园结义1","chapter":1,"lev_limit":1,"reward":{"0":{"type":"gain","label":"item","base_id":1,"bind":1,"num":200},"1":{"type":"gain","label":"item","base_id":13,"bind":1,"num":10},"2":{"type":"gain","label":"item","base_id":4,"bind":1,"num":2000},"3":{"type":"gain","label":"item","base_id":14,"bind":1,"num":100}},"show_reward":{"0":{"type":"gain","label":"item","base_id":100020,"bind":1,"num":1},"1":{"type":"gain","label":"item","base_id":1,"bind":1,"num":1},"2":{"type":"gain","label":"item","base_id":14,"bind":1,"num":1},"3":{"type":"gain","label":"item","base_id":5001010,"bind":1,"num":1},"4":{"type":"gain","label":"item","base_id":5001020,"bind":1,"num":1},"5":{"type":"gain","label":"item","base_id":5001030,"bind":1,"num":1},"6":{"type":"gain","label":"item","base_id":5001040,"bind":1,"num":1},"7":{"type":"gain","label":"item","base_id":13,"bind":1,"num":1},"8":{"type":"gain","lab
+=== chapterData fields ===
+["name","scene","mon_point","adj_point","born_point","list","atk_city_points","bg_index","scene_effect"]
+=== bossAwardData fields ===
+["stage_id","reward","reward_2","show_sign","show_type","show_res","show_title","show_name"]
+bossAward sample: {"stage_id":1,"reward":{"0":{"type":"gain","label":"item","base_id":5001010,"bind":1,"num":1},"1":{"type":"gain","label":"item","base_id":5001040,"bind":1,"num":1}},"reward_2":"","show_sign":0,"show_type":"","show_res":"","show_title":"","show_name":""}
+stage lev_limit max: 201

@@ -1,0 +1,1062 @@
+// Native-client playback of generated fixtures; never changes account progression or storage.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+
+async function main() {
+  const { GameData } = await import('../src/data/configLoader.ts');
+  const { createHero } = await import('../src/game/modules/hero.ts');
+  const { makeBattleRecord, ourUnits, enemyUnitsFromBriefs } = await import('../src/game/services/battle.ts');
+  const { applyMazeRelics } = await import('../src/game/services/mazeRelics.ts');
+  const { battleTalentsOf } = await import('../src/game/services/battleTalents.ts');
+  const { silkEffectsOf } = await import('../src/game/services/jinnangSkills.ts');
+  const { encodeFrame } = await import('../src/net/codec.ts');
+  const { WORLD_DEPS } = await import('./testEnv.ts');
+  const data = new GameData(path.resolve(__dirname, '../data/config'));
+  const schema = JSON.parse(await fs.readFile(path.resolve(__dirname, '../../protocol/recv.json')))[14002];
+  const output = path.resolve(__dirname, '../data/runtime-verification', `battle-browser-${Date.now()}`);
+  await fs.mkdir(output, { recursive: true });
+  const origin = process.env.BROWSER_ORIGIN || 'http://127.0.0.1:19000';
+  const account = process.env.BROWSER_ACCOUNT || 'hero_loop_20261018_003';
+  const report = { account, origin, fixturePlaybackOnly: true, errors: [], failedRequests: [], cases: [] };
+  const recordExpectations = new WeakMap();
+  function generate(ids, foes, options = {}) {
+    const heroes = ids.map((id, i) => {
+      const h = createHero(id, i + 1, 100, options.stars?.[i] ?? 10); h.stage = 5;
+      h.wake_lev = options.wake ?? 0;
+      if (options.silks?.[i]) h.jinnang_list = Array.from({ length: Math.ceil(options.silks[i].length / 2) }, (_, pos) => ({
+        id: 1000 + i * 2 + pos, base_id: 9070010, pos: 11 + pos,
+        exattr: options.silks[i].slice(pos * 2, pos * 2 + 2).map((value, n) => ({ type: 34 + n, value, target: 0, desc: '' })) }));
+      if (options.weaponLev) h.weapon_list.push({ id: 100 + i, pos: 1, lev: options.weaponLev,
+        base_id: +data.record('hero_weapon_data', 'base_info', id).weapon_id });
+      return h;
+    });
+    const modules = { hero: { heroes, next_id: 100, max_num: 100, buy_count: 0 },
+      formation: { pos: Object.fromEntries(heroes.map(h => [h.id, h.id])) } };
+    if (options.tactics) modules.tactics = { activated: Object.fromEntries(options.tactics.flat().map(id => [id, 1])),
+      wear: Object.fromEntries(options.tactics.map((ids, i) => [i + 1, Object.fromEntries(ids.map((id, pos) => [pos + 1, id]))])),
+      activeByColor: {}, bookTaken: {} };
+    if (options.artifacts) modules.artifact = { owned: Object.fromEntries(options.artifacts.map(id => [id, 1])),
+      equips: Object.fromEntries(options.artifacts.map((id, i) => {
+        const changed = options.transformed && data.record('god_animal_data', '1', id)?.can_change;
+        return [i + 1, { id, help_id: 0, lev: 100, star: Math.min(changed ? 7 : 5, options.artifactStars?.[i] ?? 0), change_lev: changed ? 1 : 0 }];
+      })) };
+    const player = { rid: 1, name: 'Talent playback', row: { rid: 1, lev: options.artifacts ? 160 : 150, gold: 0 },
+      get(key, init) { return modules[key] ??= init(); }, markDirty() {} };
+    const deps = WORLD_DEPS(data);
+    deps.config.newbieProtection = { enabled: false };
+    deps.config.battle = { damageScale: options.damageScale ?? 5, critRateBase: 0 };
+    const world = { deps }; const ctx = { world, session: { player, world, send() {} } };
+    const briefs = foes.map((base_id, i) => ({ base_id, lev: 100, star: 10, pos: i + 1, anger: 4, wake_lev: options.foeWake ?? 0 }));
+    const extra = {};
+    if (options.foeArtifacts) {
+      const defenderModules = { artifact: { owned: Object.fromEntries(options.foeArtifacts.map(id => [id, 1])),
+        equips: Object.fromEntries(options.foeArtifacts.map((id, i) => {
+          const changed = options.transformed && data.record('god_animal_data', '1', id)?.can_change;
+          return [i + 1, { id, help_id: 0, lev: 100, star: Math.min(changed ? 7 : 5, options.artifactStars?.[i] ?? 0), change_lev: changed ? 1 : 0 }];
+        })) } };
+      extra.foePlayer = { row: { lev: 160 }, get(key, init) { return defenderModules[key] ??= init(); }, markDirty() {} };
+    }
+    if (options.relics || options.prepare) {
+      extra.ourUnits = ourUnits(ctx, player);
+      extra.foeUnits = enemyUnitsFromBriefs(ctx, briefs, heroes.length, extra.ourUnits.reduce((s, u) => s + u.hp_max, 0),
+        extra.ourUnits.reduce((s, u) => s + u.atk, 0) / heroes.length);
+      for (const u of extra.ourUnits) if (options.ourHp?.[u.id] !== undefined) u.hp = options.ourHp[u.id];
+      options.prepare?.(extra.ourUnits, extra.foeUnits);
+      if (options.relics) applyMazeRelics(data, { relics: options.relics, relic_wins: {}, wins: 0, layer: 1, potions: 0 }, extra.ourUnits, extra.foeUnits);
+      extra.ourHp = Object.fromEntries(extra.ourUnits.map(u => [u.id, u.hp]));
+    }
+    const record = makeBattleRecord(ctx, player, { type: options.relics ? 22 : 7, stageId: 0, sceneId: 101,
+      foeName: 'Talent fixture', ourHp: options.ourHp, maxRounds: options.maxRounds, foes: briefs, ...extra });
+    if (extra.ourUnits && extra.foeUnits) recordExpectations.set(record, [...extra.ourUnits, ...extra.foeUnits].map(unit =>
+      ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger })));
+    return record;
+  }
+  const fixtures = [
+    { name: 'silk-shield-healing-status', viewport: { width: 900, height: 1000 },
+      record: generate([105010,105010], [105010,105010], {
+        stars: [5,5], silks: [[1272,1162,1302,1312],[1082,1242]], maxRounds: 3, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp_max = 1000000; u.hp = i < 2 ? 600000 : 1000000;
+            u.atk = 8000; u.def = u.spellDef = 0; u.speed = i < 2 ? 200 : 100; u.anger = 4;
+            u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1,
+              pickCount: 1, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+          foes[0].openingShieldPct = 30;
+          foes[0].silk = silkEffectsOf(data, [{ base_id: 9070010, exattr: [{type:34,value:1092},{type:35,value:1322}] }]);
+          Object.assign(ours[0].normal_info, {buffId:201,buffChance:100,buffRounds:2});
+          Object.assign(ours[0].anger_info, {buffId:601,buffChance:100,buffRounds:2});
+        } }) },
+    { name: 'silk-death-revival', viewport: { width: 390, height: 844 },
+      record: generate([105010,105010,105010], [105010,105010], {
+        stars: [5,5,5], silks: [[1142,1152,1202,1212],[],[1162,1222]], maxRounds: 3, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp_max = 1000000; u.hp = i === 0 ? 1 : i === 2 ? 600000 : 1000000;
+            u.atk = 10000; u.def = u.spellDef = 0; u.speed = i < 3 ? 100 : 200; u.anger = 4;
+            u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1,
+              pickCount: 1, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+          ours[1].talents.revivePct = ours[1].talents.reviveRealmPct = 50;
+        } }) },
+    {name:'sunluban-exile-female-support',viewport:{width:900,height:1000},
+      record:generate([305140,105010,105030,105020],[305030,305050],{wake:1,foeWake:1,maxRounds:1,damageScale:1,prepare(ours,foes){
+        for(const [i,u]of ours.entries()){u.hp=[300000,1,100000,200000][i];u.hp_max=1000000;u.atk=1000;u.anger=4;u.speed=100000-i*100;u.critRateBonus=-100000;}
+        ours[1].buffs.set(1331,{src:foes[0],left:20,duration:20,roundEnd:20,autoId:700});
+        for(const u of ours.slice(1))u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:701+u.id});
+        for(const u of foes){u.hp=u.hp_max=1000000;u.atk=100;u.anger=0;u.critRateBonus=-100000;}
+      }})},
+    {name:'support-exile-buff-selection',viewport:{width:900,height:1000},
+      record:generate([105020,105040,506020,305140,105010,205060],[105020,105040,506020,305140,105010,205060],{wake:1,foeWake:1,maxRounds:1,damageScale:1,prepare(ours,foes){
+        for(const side of[ours,foes])for(const [i,u]of side.entries()){
+          u.hp=[200000,100000,300000,50000,1,400000][i];u.hp_max=1000000;u.atk=i===4?30000:1000;u.anger=4;u.speed=200000-i*100;
+          u.def=u.spellDef=0;u.dmgCut=0;u.combatAttrs=new Map();u.critRateBonus=-100000;
+          if(i===4)u.buffs.set(1331,{src:u,left:20,duration:20,roundEnd:20,autoId:side===ours?700:701});
+        }
+      }})},
+    {name:'healer-exile-target-selection',viewport:{width:900,height:1000},
+      record:generate([205060,205030,305030,105050,205010,105010],[205060,205030,305030,105050,205010,105010],{wake:1,foeWake:1,maxRounds:1,damageScale:1,prepare(ours,foes){
+        for(const side of[ours,foes])for(const [i,u]of side.entries()){
+          u.hp=[900000,100000,200000,300000,1,400000][i];u.hp_max=1000000;u.atk=1000;u.anger=4;u.speed=200000-i*100;
+          u.def=u.spellDef=0;u.dmgCut=0;u.combatAttrs=new Map();u.critRateBonus=-100000;
+          if(i===4)u.buffs.set(1331,{src:u,left:20,duration:20,roundEnd:20,autoId:side===ours?700:701});
+        }
+      }})},
+    { name:'healer-zero-effective-actions',viewport:{width:900,height:1000},
+      record:generate([205030,305030,405030],[205030,305030,405030],{stars:[9,9,9],wake:1,foeWake:1,maxRounds:3,damageScale:1,prepare(ours,foes){
+        for(const u of [...ours,...foes]){u.hp=500000;u.hp_max=1000000;u.atk=1000;u.anger=0;u.combatAttrs=new Map([[85,-10000]]);
+          u.talents=battleTalentsOf(data,{base_id:u.base_id,star:9,stage:5,wake_lev:1});}
+      }})},
+    ...[false,true].map(burning=>({ name:`sunquan-awake-link-${burning?'burning':'ordinary'}`, viewport:{width:900,height:1000},
+      record:generate([305070],[105010,105020,405130],{stars:[6],wake:1,foeWake:1,maxRounds:1,damageScale:1,prepare(ours,foes){
+        const u=ours[0];u.anger=4;u.atk=10000;u.hp=u.hp_max=1000000;u.speed=100000;u.critRateBonus=-100000;u.combatAttrs=new Map();
+        for(const [i,e]of foes.entries()){e.pos=[4,1,2][i];e.hp=e.hp_max=1000000;e.atk=100;e.anger=0;e.def=e.spellDef=0;e.dmgCut=0;e.combatAttrs=new Map();e.critRateBonus=-100000;}
+        assert.equal(foes[2].talents.linkSharePct,80);
+        for(const [i,e]of foes.slice(1).entries())e.buffs.set(1701,{src:foes[2],left:20,duration:20,autoId:700+i});
+        if(burning)foes[0].buffs.set(801,{src:u,left:20,duration:20,autoId:702});
+      }})})),
+    { name: 'liubei-awake-normal-anger-cycle', viewport: { width: 900, height: 1000 },
+      record: generate([205030], [205030], { stars:[9], wake:1, foeWake:1, maxRounds:4, damageScale:1, prepare(ours,foes){
+        for(const u of [...ours,...foes]){u.hp=900000;u.hp_max=1000000;u.atk=1000;u.anger=0;u.critRateBonus=-100000;
+          u.talents=battleTalentsOf(data,{base_id:205030,star:9,stage:5,wake_lev:1});}
+      } }) },
+    { name: 'zhangchunhua-awake-two-round-hit-window', viewport: { width: 900, height: 1000 },
+      record: generate([105160], [105160], { stars:[6], wake:1, foeWake:1, maxRounds:4, damageScale:1, prepare(ours,foes){
+        for(const u of [...ours,...foes]){u.hp=u.hp_max=1000000;u.atk=1000;u.anger=20;u.critRateBonus=-100000;u.combatAttrs=new Map([[79,1000000]]);
+          u.talents=battleTalentsOf(data,{base_id:105160,star:6,stage:5,wake_lev:1});}
+      } }) },
+    { name: 'simayi-awake-weapon-repeat-bonus', viewport: { width: 900, height: 1000 },
+      record: generate([105010], [105010,105020], { wake: 1, weaponLev: 25, maxRounds: 6, damageScale: 1, prepare(ours,foes) {
+        const u=ours[0];u.atk=1000;u.anger=20;u.speed=100000;u.critRateBonus=-100000;u.combatAttrs=new Map();
+        u.hp=u.hp_max=1000000;
+        assert.equal(u.talents.weaponFollowSkill.chance,40);assert.equal(u.talents.repeatSkillBonusPct,24);
+        for(const e of foes){e.hp=e.hp_max=1000000;e.atk=100;e.anger=0;e.def=e.spellDef=0;e.dmgCut=0;e.combatAttrs=new Map();e.critRateBonus=-100000;}
+      } }) },
+    { name: 'sunquan-awake-kill-pursuit', viewport: { width: 900, height: 1000 },
+      record: generate([305070], [105010,105020], { stars: [9], wake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        ours[0].atk=15000;ours[0].def=ours[0].spellDef=0;ours[0].hp=ours[0].hp_max=600000;ours[0].anger=4;
+        ours[0].speed=100000;ours[0].critRateBonus=-10000;
+        for(const [i,u] of foes.entries()){u.hp_max=1000000;u.hp=i===0?1:900000;u.atk=1000;u.def=u.spellDef=0;u.anger=0;u.critRateBonus=-10000;}
+      } }) },
+    { name: 'sunjian-awake-burning-adjacent-cleanse', viewport: { width: 900, height: 1000 },
+      record: generate([305040,305020,305080,105010,305010,305090], [105070,405070,305020], { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for(const [i,u] of [...ours,...foes].entries()){
+          u.atk=ours.includes(u)?3000:1000;u.def=u.spellDef=0;u.hp=u.hp_max=1000000;u.anger=20;
+          u.speed=ours.includes(u)?1000+i*10:100000-i*100;u.critRateBonus=-10000;
+        }
+        ours[0].pos=2;ours[1].pos=1;ours[2].pos=5;ours[3].pos=3;ours[4].pos=4;ours[5].pos=6;
+      } }) },
+    ...[0,1].map(wake => ({ name: `wu-burning-source-immunity-${wake ? 'awake' : 'ordinary'}`, viewport: { width: 900, height: 1000 },
+      record: generate([305020,305080], [405080,105070,405070], { wake, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for(const [i,u] of [...ours,...foes].entries()) {
+          u.atk=ours.includes(u)?500:1500;u.def=u.spellDef=0;u.hp=u.hp_max=1000000;u.anger=20;
+          u.speed=ours.includes(u)?1000-i*100:100000-i*100;u.critRateBonus=-10000;
+        }
+        for(const u of foes)u.buffs.set(801,{src:ours[0],left:20,duration:20,autoId:100000+u.id});
+      } }) })),
+    { name: 'huangzhong-awake-lowest-drain', viewport: { width: 900, height: 1000 },
+      record: generate([205050,105010,105020], [205050,105010,105020], { stars: [9,5,5], wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        for(const [i,u] of [...ours,...foes].entries()) {
+          u.talents=battleTalentsOf(data,{...u,star:u.base_id===205050?9:5});u.atk=10000;u.def=u.spellDef=0;
+          u.hp_max=600000;u.hp=u.base_id===205050?450000:u.base_id===105010?150000:250000;u.anger=4;
+          u.speed=10000-i*100;u.critRateBonus=-10000;
+        }
+      } }) },
+    { name: 'xushu-awake-shield-bypass', viewport: { width: 900, height: 1000 },
+      record: generate([205140,506020], [205140,506020], { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for(const [i,u] of [...ours,...foes].entries()) {
+          u.atk=8000;u.def=u.spellDef=0;u.hp=u.hp_max=600000;u.anger=4;u.speed=10000-i*100;u.critRateBonus=-10000;
+        }
+      } }) },
+    { name: 'caozhi-awake-next-round-crit', viewport: { width: 900, height: 1000 },
+      record: generate([105130], [105010,105020], { stars: [9], wake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        ours[0].atk=20000;ours[0].def=ours[0].spellDef=0;ours[0].hp=ours[0].hp_max=600000;ours[0].anger=4;
+        ours[0].speed=100000;ours[0].critRateBonus=-10000;ours[0].combatAttrs=new Map();
+        for(const [i,u] of foes.entries()) {u.atk=1000;u.hp_max=1000000;u.hp=i===0?1:900000;u.def=u.spellDef=0;u.anger=0;u.critRateBonus=-10000;}
+      } }) },
+    { name: 'demon-intimidation-dianwei-overflow', viewport: { width: 900, height: 1000 },
+      record: generate([105030], [506010,105010,105020], { stars: [6], wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        ours[0].atk = 50000; ours[0].hp_max = 1000000; ours[0].hp = 900000; ours[0].def = ours[0].spellDef = 0;
+        ours[0].anger = 4; ours[0].speed = 100000; ours[0].critRateBonus = -10000;
+        ours[0].combatAttrs = new Map();
+        for (const [i,u] of foes.entries()) {
+          u.atk = 3000; u.hp_max = 600000; u.hp = i === 2 ? 1 : i === 1 ? 500000 : 300000;
+          u.def = u.spellDef = 0; u.pos = i === 2 ? 4 : i+1; u.anger = 0; u.speed = 5000-i*100; u.critRateBonus = -10000;
+          u.dmgCut = 0; u.combatAttrs = new Map();
+        }
+      } }) },
+    { name: 'demon-zhangfei-awake-receive-sleep', viewport: { width: 900, height: 1000 },
+      record: generate([506010,105010], [506010,105010], { stars: [6,5], wake: 1, foeWake: 1, maxRounds: 6, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours,...foes].entries()) {
+          unit.talents = battleTalentsOf(data, { ...unit, star: unit.base_id === 506010 ? 6 : 5 });
+          unit.atk = 3000; unit.def = unit.spellDef = 0; unit.hp_max = 1000000; unit.hp = 900000;
+          unit.anger = 0; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'demon-zhangfei-awake-death-sleep', viewport: { width: 900, height: 1000 },
+      record: generate([506010,105010,105020], [506010,105010,105020], { wake: 1, foeWake: 1, maxRounds: 5, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours,...foes].entries()) {
+          unit.atk = unit.base_id === 506010 ? 15000 : 12000; unit.def = unit.spellDef = 0; unit.hp_max = 600000;
+          unit.hp = unit.base_id === 506010 ? 500000 : 65000; unit.anger = 4; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'demon-zhangfei-awake-sleep-intimidation', viewport: { width: 900, height: 1000 },
+      record: generate([506010,105010,105020], [506010,105010,105020], { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours,...foes].entries()) {
+          unit.atk = unit.base_id === 506010 ? 15000 : 12000; unit.def = unit.spellDef = 0; unit.hp_max = 600000; unit.hp = 500000;
+          unit.anger = 4; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'guojia-awake-silence-fury', viewport: { width: 900, height: 1000 },
+      record: generate([105010,105070], [105010,105070], { wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 2400; unit.def = unit.spellDef = 0; unit.hp_max = 300000; unit.hp = 150000;
+          unit.pos = unit.base_id === 105070 ? 4 : 1;
+          unit.anger = 20; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'dongzhuo-awake-receive-drain', viewport: { width: 900, height: 1000 },
+      record: generate([405040,105010], [405040,105010], { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 6000; unit.def = unit.spellDef = 0; unit.hp_max = 300000; unit.hp = 150000;
+          unit.anger = unit.base_id === 405040 ? 4 : 0; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'yuanshao-awake-self-drain', viewport: { width: 900, height: 1000 },
+      record: generate([405070], [405070], { wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 6000; unit.def = unit.spellDef = 0; unit.hp_max = 300000; unit.hp = 150000;
+          unit.anger = 20; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'wu-awake-burning-fury', viewport: { width: 900, height: 1000 },
+      record: generate([305090,305040,105020,305080], [305090,305040,105020,305080],
+        { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+          for (const [i, unit] of [...ours, ...foes].entries()) {
+            unit.atk = 1800; unit.def = unit.spellDef = 0; unit.hp_max = 800000; unit.hp = 400000;
+            unit.anger = 20; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+          }
+          for (const [i, unit] of ours.entries()) unit.speed = 11000 - i * 200;
+          for (const [i, unit] of foes.entries()) unit.speed = 10900 - i * 200;
+        } }) },
+    { name: 'taishici-awake-burning-normal-stun', viewport: { width: 900, height: 1000 },
+      record: generate([305090,305060], [305090,305060], { wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 1200; unit.def = unit.spellDef = 0; unit.hp_max = 800000; unit.hp = 400000;
+          unit.anger = unit.base_id === 305060 ? 0 : 4; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+          if (unit.base_id === 305060) unit.pos = 4;
+        }
+        ours[0].speed = 10400; foes[0].speed = 10300; ours[1].speed = 10200; foes[1].speed = 10100;
+      } }) },
+    { name: 'zuoci-awake-demon-cleanse-anger', viewport: { width: 900, height: 1000 },
+      record: generate([105010,105060,105020,405010,506020], [105010,105060,105020,405010,506020],
+        { wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+          for (const [i, unit] of [...ours, ...foes].entries()) {
+            unit.atk = 1200; unit.def = unit.spellDef = 0; unit.hp_max = 800000; unit.hp = 400000;
+            unit.anger = 30; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+          }
+          ours[3].speed = 10600; foes[3].speed = 10500;
+        } }) },
+    { name: 'zhangfei-awake-bounded-damage', viewport: { width: 900, height: 1000 },
+      record: generate([205080,405030], [205080,405030], { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = unit.base_id === 405030 ? 150000 : 2000; unit.def = unit.spellDef = 0; unit.hp_max = unit.hp = 300000;
+          unit.pos = unit.base_id === 205080 ? 4 : 1;
+          unit.anger = 20; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000; unit.combatAttrs = new Map();
+        }
+        ours[0].speed = 10400; foes[0].speed = 10300; ours[1].speed = 10200; foes[1].speed = 10100;
+      } }) },
+    { name: 'zuoci-yuanshao-awake-control-anger', viewport: { width: 900, height: 1000 },
+      record: generate([105010,105060,105020,405010,405070], [105010,105060,105020,405010,405070], { wake: 1, foeWake: 1, maxRounds: 5, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 2000; unit.def = unit.spellDef = 0; unit.hp_max = 300000; unit.hp = 150000;
+          // Extra initial anger keeps end-of-stun loss observable after both real skills drain it.
+          unit.anger = 30; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+        ours[3].speed = 10600; foes[3].speed = 10500;
+      } }) },
+    { name: 'sunjian-awake-invincibility-renewal', viewport: { width: 900, height: 1000 },
+      record: generate([105010,305040], [105010,305040], { wake: 1, foeWake: 1, maxRounds: 4, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 1200; unit.def = unit.spellDef = 0; unit.hp_max = 180000; unit.hp = 30000;
+          unit.anger = 4; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'zhanghe-awake-shield-removal-heal', viewport: { width: 900, height: 1000 },
+      record: generate([105040,105010], [105040,105010], { wake: 1, foeWake: 1, maxRounds: 3, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 1200; unit.def = unit.spellDef = 0; unit.hp_max = 180000; unit.hp = 30000;
+          unit.anger = 4; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'realm-auras-awakened-enemies', viewport: { width: 900, height: 1000 },
+      record: generate([105040,205050,405060], [105040,205050,405060], { wake: 1, foeWake: 1, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          assert.equal(unit.wake_lev, 1);
+          assert.ok((unit.combatAttrs.get(unit.realm === 2 ? 23 : 22) ?? 0) >= 1200);
+          unit.atk = 28000; unit.def = unit.spellDef = 0; unit.hp = unit.hp_max = 180000;
+          unit.anger = 4; unit.speed = 10000 - i * 100; unit.critRateBonus = -10000;
+        }
+      } }) },
+    { name: 'awake-xushu-death-pursuit', viewport: { width: 900, height: 1000 },
+      record: generate([205140,105010,205090], [205140,105010,205090,405050], { wake: 1, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 14000; unit.def = unit.spellDef = 0; unit.hp = unit.hp_max = 180000; unit.anger = 4;
+          unit.speed = 10000 - i * 100; unit.critRateBonus = -10000; unit.combatAttrs = new Map();
+          unit.talents = battleTalentsOf(data, { base_id: unit.base_id, star: 10, stage: 5, wake_lev: 1 });
+        }
+        ours[1].speed = 12000; foes[1].speed = 11000;
+        ours[2].hp = 4000; foes[2].hp = 4000;
+      } }) },
+    { name: 'awake-xusheng-fatigue', viewport: { width: 900, height: 1000 },
+      record: generate([305150,305080,305030], [305150,305080,405050], { wake: 1, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 24000; unit.def = unit.spellDef = 0; unit.hp = unit.hp_max = 260000; unit.anger = 4;
+          unit.speed = 10000 - i * 100; unit.critRateBonus = -10000; unit.combatAttrs = new Map();
+          unit.talents = battleTalentsOf(data, { base_id: unit.base_id, star: 10, stage: 5, wake_lev: 1 });
+          if (unit.base_id === 305080) { unit.talents.receiveStatus[0].chance = 100; unit.anger = 0;
+            Object.assign(unit.normal_info, { buffId: 801, buffChance: 100, buffRounds: 2, scope: 6, pickCount: 6 }); }
+        }
+        ours[0].speed = 10500; ours[1].speed = 11000; foes[0].speed = 10300; foes[1].speed = 10800;
+      } }) },
+    { name: 'awake-retaliation-anger', viewport: { width: 900, height: 1000 },
+      record: generate([405050,405080,305080], [405050,405080,305080,105010], { wake: 1, damageScale: 1, prepare(ours, foes) {
+        for (const [i, unit] of [...ours, ...foes].entries()) {
+          unit.atk = 40000; unit.def = unit.spellDef = 0; unit.hp = unit.hp_max = 110000; unit.anger = 8;
+          unit.speed = 10000 - i * 100; unit.critRateBonus = -10000; unit.combatAttrs = new Map();
+          unit.talents = battleTalentsOf(data, { base_id: unit.base_id, star: 10, stage: 5, wake_lev: 1 });
+          if (unit.base_id === 305080) unit.talents.receiveStatus[0].chance = 100;
+        }
+      } }) },
+    { name: 'tactics-final-status-events', viewport: { width: 900, height: 1000 },
+      record: generate([105070,105020,105060,105050,405080], [105010,105160,105060,105070,105050], { damageScale: 1, stars: [5,5,5,5,5],
+        tactics: [[8000102,8000210,8000207],[8000213,8000108,8000320],[8000311,8000309,8000307],[8000106,8000212],[8000306,8000316]],
+        foeArtifacts: [13020010,13040040,13040020], artifactStars: [2,2,2], prepare(ours, foes) {
+          for (const unit of [...ours, ...foes]) { unit.atk=16000; unit.def=unit.spellDef=0; unit.hp=unit.hp_max=130000;
+            unit.anger=4; unit.critRateBonus=-10000; unit.combatAttrs=new Map(); }
+          for (const unit of foes) { unit.talents=battleTalentsOf(data,{base_id:0});
+            for(const info of [unit.normal_info,unit.anger_info])Object.assign(info,{rate:10000,buffId:0,scope:6,pickCount:6}); }
+          ours[0].anger_info.buffId=101; ours[0].anger_info.buffChance=0; ours[0].speed=100005;
+          foes[0].anger_info.buffId=801; foes[0].anger_info.buffChance=100; foes[0].anger_info.buffRounds=2;
+          foes[0].speed=100004; foes[0].openingShieldPct=20; foes[1].speed=100003;
+          foes[2].talents.tacticsCopyBarrierPct=25;
+          foes[4].hp=100000; foes[4].talents.tacticsSkillCleanseLowest=true;
+          ours[1].talents.tacticsReceiveReactivate.chance=100;
+          ours[3].talents.tacticsHotAnger.chance=100;
+          // Real skill paths create status instances; initial hidden buffs would lack native add frames.
+          ours[3].talents.skillHotPct=20;
+          ours[4].normal_info.buffId=201; ours[4].normal_info.buffChance=100;
+          ours[4].anger_info.buffId=201; ours[4].anger_info.buffChance=100;
+        } }) },
+    { name: 'tactics-pierce-borrow-overheal', viewport: { width: 900, height: 1000 },
+      record: generate([105010,105050,105020,105160], [105010,105160,105010,105160], { damageScale: 1, stars: [5,5,5,5],
+        tactics: [[8000313,8000315,8000304],[8000302,8000307,8000214],[8000319,8000321,8000322],[8000314,8000303]],
+        prepare(ours, foes) {
+          for (const u of [...ours,...foes]) { u.atk = 21000; u.def = u.spellDef = 0; u.hp = u.hp_max = 90000;
+            u.anger = 4; u.combatAttrs = new Map(); u.critRateBonus = -10000; }
+          for (const u of foes) { u.talents = battleTalentsOf(data,{base_id:0});
+            for(const info of [u.normal_info,u.anger_info]) Object.assign(info,{rate:10000,buffId:0}); }
+          ours[0].anger=1; ours[0].speed=100002; ours[1].anger=8; ours[1].speed=100001;
+          ours[0].talents.extraNormal=true;
+          ours[2].talents.tacticsCritTeamBarrier.chance=100;
+          foes[0].talents.alwaysCrit=true;
+          foes[0].openingShieldPct=100/3;
+        } }) },
+    { name: 'tactics-status-barriers', viewport: { width: 390, height: 844 },
+      record: generate([105010,105050,105020], [105060,105160,105060], { damageScale: 1, stars: [5,5,5],
+        tactics: [[8000317,8000307,8000318],[8000308,8000303,8000206],[8000211,8000310,8000212]], prepare(ours, foes) {
+          for (const u of [...ours, ...foes]) {
+            u.atk = 18000; u.def = u.spellDef = 0; u.hp = u.hp_max = 95000; u.anger = 0;
+            u.critRateBonus = -10000; u.combatAttrs = new Map();
+          }
+          for (const u of foes) { u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info,{rate:10000,buffId:0,scope:6,pickCount:6}); }
+          ours[0].anger = 4; ours[1].anger = 1; ours[2].hp = 52000;
+          foes[0].anger = 4; foes[0].speed = 100001;
+          ours[2].buffs.set(801,{src:foes[0],left:20,duration:20,value:1});
+        } }) },
+    { name: 'tactics-round-death-anger', viewport: { width: 900, height: 1000 },
+      record: generate([105010,105020,105070,105060,105060,105060], [105060,105160,105060,105060,105060,105060],
+        { damageScale: 1, stars: [5,5,5,5,5,5], tactics: [[8000105,8000114,8000312],[8000109,8000208],[8000201,8000301],
+          [8000110,8000113,8000209],[8000107],[8000202]], prepare(ours, foes) {
+          for (const u of [...ours, ...foes]) {
+            u.atk = 11000; u.def = u.spellDef = 0; u.hp = u.hp_max = 125000; u.anger = 2;
+            u.critRateBonus = -10000; u.combatAttrs = new Map();
+            for (const info of [u.normal_info, u.anger_info]) Object.assign(info, { rate: 10000, buffId: 0, scope: 1, pickCount: 1 });
+          }
+          for (const u of foes) u.talents = battleTalentsOf(data, { base_id: 0 });
+          ours[0].anger = 1; ours[1].hp = 100; ours[1].anger = 3; ours[1].speed = -100;
+          ours[2].anger = 4; ours[3].hp = 58000;
+          foes[0].anger = 4; foes[0].speed = 100001; foes[0].anger_info.scope = 6; foes[0].anger_info.pickCount = 6;
+          foes[0].talents.extraNormal = true;
+        } }) },
+    { name: 'tactics-anger-followup-heal', viewport: { width: 390, height: 844 },
+      record: generate([105010,105060,305020], [105060,105060,105060], { damageScale: 1, stars: [5,5,5],
+        tactics: [[8000101,8000104,8000112],[8000202,8000111,8000205],[8000103]],
+        prepare(ours, foes) {
+          for (const u of [...ours, ...foes]) {
+            u.atk = 18000; u.def = u.spellDef = 0; u.hp = u.hp_max = 110000;
+            u.critRateBonus = -10000; u.combatAttrs = new Map();
+            for (const info of [u.normal_info, u.anger_info]) { info.rate = 10000; info.buffId = 0; }
+          }
+          for (const u of foes) { u.talents = battleTalentsOf(data, { base_id: 0 }); u.anger_info.scope = 1; u.anger_info.pickCount = 1; }
+          ours[0].talents.extraNormal = true; ours[0].anger = 4; ours[0].speed = 100000;
+          ours[1].hp = 65000; foes[0].speed = 100001;
+          ours[2].anger_info.buffId = 801; ours[2].anger_info.buffChance = 100;
+        } }) },
+    ...[true, false].map(deathSkill => ({ name: `artifact-lethal-${deathSkill ? 'death-skill' : 'revival'}`, viewport: { width: 390, height: 844 },
+      record: generate([105060,105060,105060,105060,105060,105060],
+        [305060,405030,105060,105060,105060,105060], { damageScale: 1, stars: [5,5,5,5,5,5],
+          artifacts: [13040020], artifactStars: [5], prepare(ours, foes) {
+            for (const u of [...ours,...foes]) {
+              u.atk = 1; u.def = u.spellDef = 0; u.hp = u.hp_max = 100000000;
+              u.talents = battleTalentsOf(data, { base_id: 0 });
+              u.combatAttrs = new Map(); u.critRateBonus = -10000;
+              for (const info of [u.normal_info, u.anger_info]) { info.rate = 1; info.buffId = 0; }
+            }
+            for (const u of foes) { u.hp = 10000; u.talents.deathSkill = deathSkill;
+              u.talents.revivePct = deathSkill ? 0 : 20; }
+          } }) })),
+    ...[false, true].map(transformed => ({ name: `artifact-dual-side-${transformed ? 'transformed' : 'ordinary'}`, viewport: { width: 900, height: 1000 },
+      record: generate([305020,105060,105060,105060,105060,105060],
+        [305020,105060,105060,105060,105060,105060], { damageScale: 1, stars: [5,5,5,5,5,5], transformed,
+          artifacts: [13040020,13040050,13040040,13040030,13020020,13040060],
+          foeArtifacts: [13040020,13040050,13040040,13040030,13020020,13040060],
+          artifactStars: transformed ? [7,7,7,7,7,7] : [4,3,5,4,5,4], prepare(ours, foes) {
+            for (const u of [...ours,...foes]) { u.atk = 14000; u.def = u.spellDef = 0; u.hp = u.hp_max = 300000; }
+            ours[0].hp = foes[0].hp = 100000;
+            for (const u of [ours[0], foes[0]]) u.anger_info.buffChance = 100;
+          } }) })),
+    { name: 'artifact-transformed-marks-barriers', viewport: { width: 390, height: 844 },
+      record: generate([105060,105060,105060,105060,105060,105060],
+        [105060,105060,105060,105060,105060,105060], { damageScale: 1, stars: [5,5,5,5,5,5], transformed: true,
+          artifacts: [13040030,13040040,13040060,13040020], artifactStars: [7,7,7,7],
+          prepare(ours, foes) {
+            for (const u of [...ours,...foes]) { u.atk = 16000; u.def = u.spellDef = 0; u.hp = u.hp_max = 220000; }
+            ours[0].hp = 120000;
+          } }) },
+    { name: 'artifact-transformed-exile-execute', viewport: { width: 900, height: 1000 },
+      record: generate([305020,105060,105060,105060,105060,105060],
+        [105060,105060,105060,105060,105060,105060], { damageScale: 1, stars: [5,5,5,5,5,5], transformed: true,
+          artifacts: [13040010,13040050,13040070], artifactStars: [7,7,7],
+          prepare(ours, foes) {
+            for (const u of [...ours,...foes]) { u.atk = 8000; u.def = u.spellDef = 0; u.hp = u.hp_max = 220000; }
+            ours[0].hp = 1; foes[0].speed = 100000;
+            for (const u of foes) u.buffs.set(801, { src: ours[0], left: 20, duration: 20, value: 1 });
+          } }) },
+    { name: 'artifact-marks-burn-execute', viewport: { width: 390, height: 844 },
+      record: generate([305020, 105060, 105060, 105060, 105060, 105060],
+        [105060, 105060, 105060, 105060, 105060, 105060], { damageScale: 1, stars: [5, 5, 5, 5, 5, 5],
+          artifacts: [13040020, 13040050, 13040070, 13020020], artifactStars: [4, 3, 5, 5],
+          prepare(ours, foes) {
+            for (const u of [...ours, ...foes]) { u.atk = 10000; u.def = u.spellDef = 0; u.hp = u.hp_max = 300000; }
+            for (const u of ours) u.hp = 180000;
+            ours[0].speed = 100000; ours[0].anger_info.buffChance = 100;
+          } }) },
+    { name: 'artifact-exile-once-per-enemy', viewport: { width: 900, height: 1000 },
+      record: generate([105060, 105060, 105060, 105060, 105060, 105060],
+        [105060, 105060, 105060, 105060, 105060, 105060], { damageScale: 1, stars: [5, 5, 5, 5, 5, 5],
+          artifacts: [13040010, 13020010, 13020020], artifactStars: [5, 2, 5],
+          prepare(ours, foes) {
+            for (const u of [...ours, ...foes]) { u.atk = 15000; u.def = u.spellDef = 0; u.hp = u.hp_max = 180000; }
+            for (const u of ours) u.hp = 100000;
+            foes.forEach((u, i) => { u.atk += 1000 * (6 - i); });
+          } }) },
+    { name: 'artifact-damage-heal-anger-shield', viewport: { width: 390, height: 844 },
+      record: generate([105060, 105060, 105060, 105060, 105060, 105060],
+        [105060, 105060, 105060, 105060, 105060, 105060], { damageScale: 1, stars: [5, 5, 5, 5, 5, 5],
+          artifacts: [13020010, 13020020, 13030010, 13030020, 13040030, 13040060], artifactStars: [2, 5, 2, 2, 4, 4],
+          prepare(ours, foes) {
+            for (const u of [...ours, ...foes]) { u.atk = 10000; u.def = u.spellDef = 0; u.hp = u.hp_max = 200000; }
+            for (const u of ours) u.hp = 30000;
+          } }) },
+    { name: 'artifact-opening-anger', viewport: { width: 900, height: 1000 },
+      record: generate([105060, 105060, 105060, 105060, 105060, 105060],
+        [105060, 105060, 105060, 105060, 105060, 105060], { damageScale: 1, stars: [5, 5, 5, 5, 5, 5], artifacts: [13040040, 13040030, 13020020, 13040060],
+          artifactStars: [5, 2, 3, 2], prepare(ours, foes) {
+            for (const u of [...ours, ...foes]) { u.atk = 10000; u.def = u.spellDef = 0; u.hp = u.hp_max = 100000; }
+            ours[0].hp = 1;
+          } }) },
+    { name: 'awakened-suppression-critical-stun', viewport: { width: 390, height: 844 },
+      record: generate([405140, 105080, 105130, 105010, 105020, 105150],
+        [105010, 105060, 205040, 405030, 205010, 305020], { wake: 1, damageScale: .8,
+          prepare(ours, foes) {
+            ours[0].speed = 1000000; foes[0].hp = 1;
+            foes[0].buffs.set(2301, { src: ours[0], left: 3, duration: 3, autoId: 200000 });
+            for (const u of foes.slice(1)) u.buffs.set(1701, { src: ours[0], left: 3, duration: 3, autoId: 100000 + u.id });
+          } }) },
+    { name: 'awakened-overflow', viewport: { width: 390, height: 844 },
+      record: generate([105030, 305010, 405150, 105020, 205010, 305030],
+        [105010, 105060, 305020, 205010, 105030, 405020], { wake: 1, damageScale: 1,
+          prepare(ours, foes) {
+            ours[0].speed = 1000000; foes[0].hp = 1;
+            for (const u of foes.slice(1)) u.buffs.set(1701, { src: ours[2], left: 3, duration: 3, autoId: 100000 + u.id });
+          } }) },
+    { name: 'awakened-execution-team-stacks', viewport: { width: 390, height: 844 },
+      record: generate([305130, 305010, 506030, 305030, 205030, 105050],
+        [105010, 105060, 305030, 205030, 105050, 405040], { wake: 1, damageScale: .45,
+          prepare(ours, foes) {
+            ours[0].speed = 1000000; ours[0].anger = 8;
+            for (const u of ours) u.hp = Math.round(u.hp_max * .5);
+            foes[0].hp = Math.round(foes[0].hp_max * .15);
+            ours[0].anger_info.burnExecuteChance = 100;
+            for (const u of foes) {
+              u.buffs.set(801, { src: ours[0], left: 3, duration: 3, autoId: 100000 + u.id });
+              u.buffs.set(10971, { src: ours[2], left: 3, duration: 3, autoId: 200000 + u.id });
+            }
+          } }) },
+    { name: 'awakened-stealth-pursuit-gender', viewport: { width: 390, height: 844 },
+      record: generate([105150, 205010, 305140, 305160, 305030, 205030],
+        [305030, 105160, 205060, 305050, 405060, 405150], { wake: 1, damageScale: 2,
+          prepare(ours, foes) {
+            ours[0].speed = 1000000;
+            for (const u of ours) u.hp = Math.round(u.hp_max * .3);
+            for (const u of foes) u.buffs.set(801, { src: ours[2], left: 3, duration: 3, autoId: 100000 + u.id });
+          } }) },
+    { name: 'awakened-anger-links-control', viewport: { width: 390, height: 844 },
+      record: generate([205020, 105140, 205070, 405050, 305030, 205010],
+        [305030, 405030, 405130, 105160, 205060, 305140], { wake: 1, damageScale: 3,
+          prepare(ours, foes) {
+            for (const u of ours) u.hp = Math.round(u.hp_max * .2);
+            ours[0].speed = 1000000;
+            for (const u of foes) {
+              u.buffs.set(10501, { src: u, left: 2, duration: 2, autoId: 100000 + u.id });
+              if (u.pos <= 3) u.buffs.set(1701, { src: foes[2], left: 3, duration: 3, autoId: 200000 + u.id });
+            }
+          } }) },
+    { name: 'yinping-torn-counters', viewport: { width: 390, height: 844 },
+      record: generate([205160, 205010, 205030, 205040, 205060, 305030],
+        [305010, 105010, 405010, 305020, 105060, 305140], { wake: 1, damageScale: 2,
+          prepare(ours, foes) {
+            for (const u of ours) u.hp = Math.round(u.hp_max * .2);
+            for (const u of foes) u.buffs.set(2551, { left: 2, duration: 2, src: ours[0], autoId: 900 + u.id });
+          } }) },
+    { name: 'awakened-heal-control', viewport: { width: 390, height: 844 },
+      record: generate([105020, 105050, 205030, 205060, 305030, 205040],
+        [205160, 105010, 405010, 305020, 105060, 305140], { wake: 1, damageScale: 3,
+          prepare(ours) { for (const u of ours) u.hp = Math.round(u.hp_max * .1); } }) },
+    { name: 'father-dot-expiry', viewport: { width: 390, height: 844 },
+      record: generate([205130, 405150, 405030, 105010, 305030, 405040],
+        [305030, 506010, 506020, 405040, 105060, 305140], { wake: 1, damageScale: 1, ourHp: { '1': 1 },
+          prepare(ours, foes) {
+            ours[0].speed = 1000000;
+            ours[0].buffs.set(801, { left: 3, duration: 3, src: foes[0], autoId: 888 });
+            for (const u of foes) u.buffs.set(1701, { left: 20, duration: 20, src: ours[1], autoId: 900 + u.id });
+          } }) },
+    { name: 'maze-guardian-shields', viewport: { width: 390, height: 844 },
+      record: generate([105050, 205010, 305010, 405010, 305030, 205030],
+        [305030, 506010, 506020, 405040, 105060, 305140], { ourHp: { '1': 1, '2': 1 }, weaponLev: 100,
+          relics: { '1261': 1, '1452': 1, '1073': 1, '1293': 1, '1323': 1, '1372': 1, '1382': 1 } }) },
+    { name: 'maze-poison-chain', viewport: { width: 390, height: 844 },
+      record: generate([105010, 205010, 305010, 405010, 305030, 205030],
+        [305030, 506010, 506020, 405040, 105060, 305140], { damageScale: 1,
+          relics: { '1231': 1, '1241': 1, '1251': 1, '1342': 1, '1352': 1, '1362': 1, '1442': 1 } }) },
+    { name: 'desktop-talents', viewport: { width: 900, height: 1000 },
+      record: generate([105060, 105050, 105040, 105010, 105020, 105030], [105010, 105030, 105060, 105050, 205040, 305020]) },
+    { name: 'mobile-healing', viewport: { width: 390, height: 844 },
+      record: generate([405040, 305030, 205040, 205010, 305020, 205050], [105030, 105010, 305020, 405080, 105060, 105050]) },
+    { name: 'mobile-shields-multiround', viewport: { width: 390, height: 844 },
+      record: generate([305040, 305140, 405130, 105060, 105050, 305030],
+        [305040, 305070, 105060, 305020, 405080, 105010], { weaponLev: 100 }) },
+    { name: 'weapon-followups', viewport: { width: 900, height: 1000 },
+      record: generate([105140, 205100, 405030, 305030, 305160, 305100],
+        [305030, 506010, 506020, 405040, 105060, 305140], { weaponLev: 25 }) },
+    { name: 'cooperation-critical-events', viewport: { width: 390, height: 844 },
+      record: generate([105160, 105020, 105030, 105040, 205150, 205080],
+        [305030, 506010, 506020, 405040, 105060, 305140], { weaponLev: 25 }) },
+    { name: 'death-revival-events', viewport: { width: 390, height: 844 },
+      record: generate([305060, 405030, 405150, 405120, 405040, 405010],
+        [305030, 506010, 506020, 405040, 105060, 305140], { weaponLev: 25, wake: 1, ourHp: { '1': 1, '2': 1 } }) },
+    { name: 'demon-mechanisms', viewport: { width: 390, height: 844 },
+      record: generate([506010, 506020, 305050, 305140, 105130, 105010],
+        [305030, 506010, 506020, 405040, 105060, 305140], { weaponLev: 100 }) },
+    { name: 'father-protection', viewport: { width: 390, height: 844 },
+      record: generate([205130, 405030, 305060, 105010, 305030, 405040],
+        [305030, 506010, 506020, 405040, 105060, 305140], { wake: 1, ourHp: { '1': 1 } }) },
+    { name: 'awake-reactivation', viewport: { width: 390, height: 844 },
+      record: generate([305050, 305160, 305030, 105160, 205150, 506020],
+        [305030, 506010, 506020, 405040, 105060, 305140], { wake: 1, weaponLev: 25 }) },
+  ];
+  const browser = await chromium.launch({ channel: 'msedge', headless: true,
+    args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+  try {
+    for (const fixture of fixtures) {
+      if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
+      await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if (fixture.name === 'silk-shield-healing-status') {
+        const actions = fixture.record.round_list[0].skill_action_list;
+        const shieldBreak = actions.find(a => a.skill_play_list.some(p => p.self_group === 1 && p.self_id === 1 &&
+          p.target_change_effs.some(e => e.key === 44 && e.val === -200000)));
+        const cast = actions.find(a => a.skill_play_list.some(p => p.self_group === 1 && p.self_id === 1 && p.skill_id > 0));
+        assert.ok(shieldBreak && cast && shieldBreak.order < cast.order, 'Missing pre-skill silk barrier removal');
+        assert.ok(actions.some(a => a.skill_play_list.some(p => !p.skill_id && p.target_group === 1 && p.target_id === 1 &&
+          p.target_change_effs.some(e => e.key === 5 && e.val === 200000))), 'Missing actual round-end silk healing');
+        assert.ok(fixture.record.round_list[0].buff_action_list.some(a => a.buff_play_list.some(p =>
+          p.buff_id === 601 && p.action_type === 1 && p.caster_group === 1)), 'Missing actual silence application');
+      }
+      if (fixture.name === 'silk-death-revival') {
+        const plays = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list));
+        assert.ok(plays.some(p => p.target_group === 1 && p.target_id === 1 && p.target_change_effs.some(e => e.key === 11)),
+          'Missing actual revival for silk wielder');
+        assert.ok(fixture.record.round_list[1].skill_action_list.some(a => a.skill_play_list.some(p =>
+          p.target_group === 1 && p.target_id === 1 && p.target_change_effs.some(e => e.key === 1))), 'Missing post-revival silk evasion');
+      }
+      if(fixture.name==='sunluban-exile-female-support'){
+        const buffs=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list);
+        assert.deepEqual(buffs.filter(p=>p.caster_group===1&&p.caster_id===1&&p.buff_id===1513&&p.action_type===1).map(p=>p.target_id).sort(),[3,4]);
+        assert.ok(!buffs.some(p=>p.target_group===1&&p.target_id===2&&p.buff_id===101&&p.action_type===0),'Sun Luban cleansed the exiled ally');
+      }
+      if(fixture.name==='support-exile-buff-selection'){
+        const buffs=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list);
+        for(const [group,id]of[[1,5],[2,90004]]){
+          assert.ok(!buffs.some(p=>p.target_group===group&&p.target_id===id&&p.action_type===1&&[909,702,309,1513,10501].includes(p.buff_id)),'Support attached a new ally buff to exile');
+          for(const bid of[909,702,309])assert.ok(buffs.some(p=>p.target_group===group&&p.buff_id===bid&&p.action_type===1),'Missing actual eligible ally support buff '+bid);
+        }
+      }
+      if(fixture.name==='healer-exile-target-selection'){
+        const round=fixture.record.round_list[0];
+        for(const [group,id]of[[1,5],[2,90004]]){
+          assert.ok(!round.skill_action_list.flatMap(a=>a.skill_play_list).some(p=>p.target_group===group&&p.target_id===id&&p.skill_id>0),'Healer selected the exiled ally');
+          assert.ok(!round.buff_action_list.flatMap(a=>a.buff_play_list).some(p=>p.target_group===group&&p.target_id===id&&p.action_type===1&&[401,402,403,404,10501].includes(p.buff_id)),'Healer attached HOT or control shield to exile');
+        }
+        assert.ok(round.skill_action_list.flatMap(a=>a.skill_play_list).some(p=>p.self_group===1&&p.skill_id===2050602&&p.target_group===1&&p.target_change_effs.some(e=>e.key===5&&e.val>0)),'Missing actual eligible damage-drain healing');
+      }
+      if(fixture.name==='healer-zero-effective-actions')for(const [i,round]of fixture.record.round_list.entries())for(const group of[1,2]){
+        const plays=round.skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===group);
+        for(const hero of[205030,305030,405030])assert.ok(plays.some(p=>p.skill_id===hero*10+(i===2?2:1)),'Suppressed healing lost a real cast or anger cycle');
+        assert.ok(plays.every(p=>p.target_change_effs.every(e=>e.key!==5||e.val<=0)),'Fully suppressed healing restored health');
+      }
+      if(fixture.name.startsWith('sunquan-awake-link-')){
+        const burning=fixture.name.endsWith('-burning'),round=fixture.record.round_list[0];
+        const attacks=round.skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&[3050701,3050702].includes(p.skill_id)&&p.target_id===90000);
+        assert.ok(attacks.some(p=>p.skill_id===3050702)&&attacks.some(p=>p.skill_id===3050701),'Missing real skill and traitless normal follow');
+        const expected=attacks.reduce((s,p)=>{const damage=-p.target_change_effs.find(e=>[2,3].includes(e.key)).val;
+          return s+2*Math.round(damage*.8*(burning && p.skill_id===3050702 ? .5 : 1)/2);},0);
+        const loss=round.buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===1701&&p.action_type===2)
+          .flatMap(p=>p.target_change_effs).filter(e=>[5,27].includes(e.key)).reduce((s,e)=>s-e.val,0);
+        assert.equal(loss,expected,'Sun Quan applied burning skill link reduction to the wrong hit');
+      }
+      if(fixture.name==='liubei-awake-normal-anger-cycle')for(const [i,round] of fixture.record.round_list.entries())for(const group of [1,2]){
+        const plays=round.skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===group);
+        const skill=i===2?2050302:2050301;assert.ok(plays.some(p=>p.skill_id===skill),'Liu Bei lost the normal-normal-skill-normal anger cycle');
+        const extra=plays.filter(p=>p.skill_id===0&&p.target_group===group).flatMap(p=>p.target_change_effs).filter(e=>e.key===4).reduce((s,e)=>s+e.val,0);
+        assert.equal(extra,i===2?0:1,'Liu Bei lost the stated extra normal anger');
+      }
+      if(fixture.name==='zhangchunhua-awake-two-round-hit-window')for(const [i,round] of fixture.record.round_list.entries())for(const group of [1,2]){
+        const cast=round.skill_action_list.flatMap(a=>a.skill_play_list).find(p=>p.self_group===group&&p.skill_id===1051602);
+        assert.ok(cast,'Missing real skill cast in hit-window fixture');
+        assert.equal(cast.target_change_effs.some(e=>e.key===1),i>=2,'Limited skill guarantee leaked beyond two rounds');
+      }
+      if(fixture.name==='simayi-awake-weapon-repeat-bonus'){
+        let repeats=0;
+        for(const round of fixture.record.round_list){
+          const casts=round.skill_action_list.filter(a=>a.skill_play_list[0]?.self_group===1&&a.skill_play_list[0]?.skill_id===1050102);
+          for(const cast of casts.slice(1)){
+            repeats++;assert.ok(cast.skill_play_list.every(p=>p.self_change_effs.every(e=>e.val===0)),'Weapon repeat triggered anger traits');
+            const damage=cast.skill_play_list.filter(p=>p.target_group===2).flatMap(p=>p.target_change_effs).filter(e=>[2,3].includes(e.key));
+            assert.equal(damage.length,2);assert.ok(damage.every(e=>e.val===-508),'Missing flat awakened twenty-four percent repeat bonus');
+          }
+        }
+        assert.ok(repeats>0,'Real forty percent weapon chance never triggered');
+      }
+      if(fixture.name==='sunquan-awake-kill-pursuit'){
+        const plays=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list);
+        const pursuit=plays.filter(p=>p.self_group===1&&p.skill_id===3050701);
+        assert.equal(pursuit.length,1,'Missing actual Sun Quan kill pursuit');
+        assert.ok(pursuit.every(p=>p.self_change_effs.every(e=>e.key!==9||e.val===0)),'Pursuit gained natural normal anger');
+      }
+      if(fixture.name==='sunjian-awake-burning-adjacent-cleanse'){
+        const found=fixture.record.round_list.some(r=>r.buff_action_list.some(clear=>clear.buff_play_list.some(p=>
+          p.action_type===0&&p.target_group===1&&[2,3].includes(p.target_id)&&[101,601,501,1901].includes(p.buff_id)&&
+          r.buff_action_list.some(add=>add.order<clear.order&&add.buff_play_list.some(a=>a.action_type===1&&a.auto_id===p.auto_id))&&
+          r.skill_action_list.filter(a=>a.order<clear.order&&a.skill_play_list.some(s=>s.skill_id>0)).sort((a,b)=>b.order-a.order)[0]?.skill_play_list.some(s=>s.self_group===1&&s.self_id===1&&s.skill_id===3050402))));
+        assert.ok(found,'Missing real same-round adjacent Wu control cleanse immediately after Sun Jian skill');
+      }
+      if (fixture.name.startsWith('wu-burning-source-immunity-')) {
+        const awake=fixture.name.endsWith('-awake');
+        const buffs=fixture.record.round_list.flatMap(r=>r.buff_action_list.flatMap(a=>a.buff_play_list)).filter(p=>p.caster_group===2&&p.target_group===1&&p.action_type===1);
+        const silence=buffs.filter(p=>p.target_id===1&&p.buff_id===601);
+        const poison=buffs.filter(p=>p.target_id===2&&[201,202,203,204].includes(p.buff_id));
+        if(awake){assert.equal(silence.length,0,'Burning caster silenced awakened Zhou Yu');assert.equal(poison.length,0,'Burning caster poisoned awakened Sun Shangxiang');}
+        else{assert.ok(silence.length>0,'Ordinary control fixture never applied real silence');assert.ok(poison.length>0,'Ordinary control fixture never applied real poison');}
+        const angerLoss=fixture.record.round_list.flatMap(r=>r.skill_action_list.flatMap(a=>a.skill_play_list)).filter(p=>
+          p.self_group===2&&p.target_group===1&&p.target_id===1&&p.skill_id>0).flatMap(p=>p.target_change_effs).filter(e=>e.key===4&&e.val<0);
+        if(awake)assert.equal(angerLoss.length,0,'Burning caster reduced awakened Zhou Yu anger');
+        else assert.ok(angerLoss.length>0,'Ordinary control fixture never applied real anger reduction');
+      }
+      if (fixture.name === 'huangzhong-awake-lowest-drain') for(const [group,id] of [[1,1],[2,90000]]) {
+        const plays=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_id===id&&p.self_group===group&&p.skill_id===2050502);
+        const damage=plays.filter(p=>p.target_group!==group).flatMap(p=>p.target_change_effs).filter(e=>[2,3].includes(e.key)).reduce((n,e)=>n-e.val,0);
+        const heal=plays.filter(p=>p.target_group===group).flatMap(p=>p.target_change_effs).filter(e=>e.key===5&&e.val>0);
+        assert.equal(heal.length,1);assert.equal(heal[0].val,Math.round(damage*.3));
+      }
+      if (fixture.name === 'xushu-awake-shield-bypass') for(const [group,id] of [[1,1],[2,90000]]) {
+        assert.ok(fixture.record.round_list.some(r=>r.skill_action_list.some(a=>a.skill_play_list.some(p=>p.self_group===group&&p.self_id===id&&
+          p.skill_id===0&&p.target_group!==group&&p.target_change_effs.some(e=>e.key===5&&e.val<0)&&p.target_change_effs.some(e=>e.key===44&&e.val<0)))),
+          `Missing actual shield bypass on team ${group}`);
+      }
+      if (fixture.name === 'caozhi-awake-next-round-crit') {
+        const hits=fixture.record.round_list.map(r=>r.skill_action_list.flatMap(a=>a.skill_play_list).find(p=>p.self_group===1&&p.skill_id>0&&p.target_id===90001));
+        assert.ok(hits[0].target_change_effs.some(e=>e.key===3&&e.val<0));
+        assert.ok(hits[1].target_change_effs.some(e=>e.key===3&&e.val<0),'Missing real next-round guaranteed critical');
+        assert.ok(hits[2].target_change_effs.some(e=>e.key===2&&e.val<0),'Guaranteed critical persisted beyond next round');
+      }
+      if (fixture.name === 'demon-intimidation-dianwei-overflow') {
+        const casts = fixture.record.round_list[0].skill_action_list.filter(a => a.skill_play_list[0]?.self_group === 1 && a.skill_play_list[0]?.skill_id === 1050302);
+        assert.equal(casts.length,2,'Missing real Dian Wei initial cast and overflow');
+        const overflow = -casts[1].skill_play_list[0].target_change_effs.find(e => e.key === 2).val;
+        assert.equal(overflow,Math.round((Math.round(50000 * 1.63 * .5)-1)*.5), 'Intimidation reapplied to resolved overkill');
+      }
+      if (fixture.name === 'demon-zhangfei-awake-receive-sleep') {
+        for (const group of [1,2]) {
+          const found = fixture.record.round_list.some(r => r.buff_action_list.some(a => {
+            const previous = r.skill_action_list.filter(action => action.order < a.order && action.skill_play_list.some(play => play.skill_id > 0))
+              .sort((left,right) => right.order-left.order)[0];
+            return a.buff_play_list.some(p => p.caster_group === group && p.buff_id === 10901 && p.action_type === 1 && p.duration === 1 &&
+              previous?.skill_play_list.some(play => play.self_group !== group && play.self_id === p.target_id &&
+                play.target_id === p.caster_id && play.target_group === group && play.target_change_effs.some(e => [2,3].includes(e.key) && e.val < 0)));
+          }));
+          assert.ok(found, `Missing actual direct-hit sleep retaliation on team ${group}`);
+        }
+      }
+      if (fixture.name === 'demon-zhangfei-awake-death-sleep') {
+        const hp = new Map(fixture.record.role_list.flatMap((role,i) => role.hero_list.map(h => [`${i+1}:${h.id}`,h.hp])));
+        const sleeping = new Set(); let deaths = []; let transfers = 0;
+        for (const round of fixture.record.round_list) for (const frame of [...round.skill_action_list,...round.buff_action_list].sort((a,b) => a.order-b.order)) {
+          if (frame.skill_play_list?.some(p => p.skill_id > 0)) deaths = [];
+          for (const p of frame.buff_play_list || []) {
+            const key = `${p.target_group}:${p.target_id}`;
+            if (p.buff_id === 10901) {
+              if (p.action_type === 1) {
+                if (!sleeping.has(key) && hp.get(key) > 0 && deaths.some(dead => dead.group === p.target_group && dead.asleep && dead.id !== p.target_id &&
+                  dead.killerGroup === p.caster_group && dead.killerId !== p.caster_id)) transfers++;
+                sleeping.add(key);
+              } else if (p.action_type === 0) sleeping.delete(key);
+            }
+          }
+          for (const p of frame.skill_play_list || frame.buff_play_list || []) {
+            const key = `${p.target_group}:${p.target_id}`;
+            for (const e of p.target_change_effs) if ([2,3,5,26,27,31,41].includes(e.key) && e.val) {
+              const before = hp.get(key) ?? 0; const after = Math.max(0,before+e.val); hp.set(key,after);
+              if (before > 0 && after === 0) deaths.push({group:p.target_group,id:p.target_id,asleep:sleeping.has(key),
+                killerGroup:p.self_group ?? p.caster_group,killerId:p.self_id ?? p.caster_id});
+            }
+          }
+        }
+        assert.ok(transfers > 0, 'Missing independently verified sleeping-death transfer to a living nonsleeping enemy');
+      }
+      if (fixture.name === 'demon-zhangfei-awake-sleep-intimidation') {
+        const buffs = fixture.record.round_list.flatMap(r => r.buff_action_list.flatMap(a => a.buff_play_list));
+        for (const [group,id] of [[1,1],[2,90000]]) {
+          assert.ok(buffs.some(p => p.caster_group === group && p.caster_id === id && p.buff_id === 10951 && p.action_type === 1),
+            `Missing actual opening intimidation on team ${group}`);
+          assert.ok(buffs.some(p => p.caster_group === group && p.caster_id === id && p.buff_id === 10901 && p.action_type === 1 && p.duration === 1),
+            `Missing actual awakened one-turn sleep on team ${group}`);
+          assert.ok(buffs.some(p => p.target_group !== group && p.buff_id === 10951 && p.action_type === 0),
+            `Missing actual intimidation expiration on team ${group}`);
+        }
+      }
+      if (fixture.name === 'guojia-awake-silence-fury') {
+        for (const [group,id] of [[1,2],[2,90001]]) {
+          const applied = fixture.record.round_list.flatMap(r => r.buff_action_list.flatMap(a => a.buff_play_list))
+            .filter(p => p.caster_group === group && p.caster_id === id && p.buff_id === 601 && p.action_type === 1).length;
+          assert.ok(applied > 0, `Missing actual Guo Jia silence on team ${group}`);
+          const skills = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list))
+            .filter(p => p.self_group === group && p.self_id === id && p.skill_id === 1050702).length;
+          const gains = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list))
+            .filter(p => p.self_group === group && p.self_id === id && p.skill_id === 0 && p.target_group === group && p.target_id === id)
+            .flatMap(p => p.target_change_effs).filter(e => e.key === 4 && e.val > 0).reduce((sum,e) => sum+e.val,0);
+          assert.equal(gains, skills + applied, `Guo Jia successful-silence fury ledger mismatch on team ${group}`);
+        }
+      }
+      if (fixture.name === 'dongzhuo-awake-receive-drain') {
+        for (const [group, id] of [[1,1],[2,90000]]) {
+          const rounds = fixture.record.round_list;
+          const plays = rounds.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list));
+          for (const skill of [4050401,4050402]) assert.ok(plays.some(p => p.self_group !== group && p.target_group === group &&
+            p.target_id === id && p.skill_id === skill), `Missing incoming ${skill} to Dong Zhuo on team ${group}`);
+          assert.ok(plays.some(p => p.self_group === group && p.self_id === id && p.skill_id === 0 &&
+            p.target_group === group && p.target_id === id && p.target_change_effs.some(e => e.key === 5 && e.val > 0)),
+            `Missing actual Dong Zhuo recovery on team ${group}`);
+        }
+      }
+      if (fixture.name === 'yuanshao-awake-self-drain') {
+        for (const [group, id] of [[1, 1], [2, 90000]])
+          assert.ok(fixture.record.round_list.some(r => r.skill_action_list.some(a => a.skill_play_list.some(p =>
+            p.self_group === group && p.self_id === id && p.target_group === group && p.target_id === id &&
+            p.target_change_effs.some(e => e.key === 5 && e.val > 0)))), `Missing actual Yuan Shao self drain on team ${group}`);
+      }
+      if (fixture.name === 'wu-awake-burning-fury') {
+        for (const [group, sunjian, shangxiang] of [[1,2,4],[2,90001,90003]]) {
+          const plays = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list));
+          assert.ok(plays.some(p => p.skill_id === 0 && p.self_group === group && p.self_id === sunjian &&
+            p.target_group === group && p.target_id === sunjian && p.target_change_effs.some(e => e.key === 4 && e.val === 1)),
+            `Missing actual Sun Jian burning-hit fury on team ${group}`);
+          assert.ok(fixture.record.round_list.some(r => r.skill_action_list.some(a => a.skill_play_list
+            .filter(p => p.skill_id === 0 && p.self_group === group && p.self_id === shangxiang && p.target_id === shangxiang)
+            .flatMap(p => p.target_change_effs).filter(e => e.key === 4 && e.val > 0).reduce((sum,e) => sum+e.val,0) === 2)),
+            `Missing actual Sun Shangxiang conditional fury on team ${group}`);
+        }
+      }
+      if (fixture.name === 'taishici-awake-burning-normal-stun') {
+        for (const [group, id] of [[1, 2], [2, 90001]]) {
+          assert.ok(fixture.record.round_list.some(r => r.buff_action_list.some(a => a.buff_play_list.some(p =>
+            p.caster_group === group && p.caster_id === id && p.buff_id === 101 && p.action_type === 1 &&
+            r.skill_action_list.filter(action => action.order < a.order && action.skill_play_list.some(play => play.skill_id > 0))
+              .sort((left, right) => right.order - left.order)[0]?.skill_play_list.some(play =>
+                play.self_group === group && play.self_id === id && play.target_id === p.target_id && play.skill_id === 3050601)))),
+            `Missing actual burning-target normal stun on team ${group}`);
+        }
+      }
+      if (fixture.name === 'zuoci-awake-demon-cleanse-anger') {
+        for (const group of [1, 2]) assert.ok(fixture.record.round_list.some(r => {
+          const buffs = r.buff_action_list.flatMap(a => a.buff_play_list.map(p => ({ ...p, order: a.order })));
+          return buffs.some(clear => clear.buff_id === 101 && clear.action_type === 0 && clear.target_group === group &&
+            buffs.some(add => add.buff_id === 101 && add.action_type === 1 && add.auto_id === clear.auto_id && add.order < clear.order) &&
+            r.skill_action_list.some(a => a.order > clear.order && a.skill_play_list.some(p => p.skill_id === 0 &&
+              p.self_id === clear.caster_id && p.target_id === clear.target_id && p.target_group === group &&
+              p.target_change_effs.some(e => e.key === 4 && e.val === -1))));
+        }), `Missing actual same-round stun cleanse anger loss on team ${group}`);
+      }
+      if (fixture.name === 'zhangfei-awake-bounded-damage') {
+        for (const group of [1, 2]) {
+          const damages = fixture.record.round_list.map(r => {
+            const p = r.skill_action_list.flatMap(a => a.skill_play_list).find(p => p.self_group === group && p.skill_id === 2050802);
+            return -p.target_change_effs.find(e => [2, 3].includes(e.key)).val;
+          });
+          assert.ok(damages[1] > damages[0] && damages[2] > damages[1], `Missing Zhang Fei skill stacks on team ${group}`);
+          assert.equal(damages[3], damages[2], `Zhang Fei exceeded two stacks on team ${group}`);
+          const pursuit = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list))
+            .filter(p => p.self_group === group && p.self_id === (group === 1 ? 1 : 90000) && p.skill_id === 0 && p.target_group !== group &&
+              p.target_change_effs.some(e => e.key === 5 && e.val === -90000));
+          assert.equal(pursuit.length, 4, `Missing skill-born thirty-percent pursuit on team ${group}`);
+        }
+      }
+      if (fixture.name === 'zuoci-yuanshao-awake-control-anger') {
+        const plays = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list));
+        for (const [group, source] of [[1, 4], [2, 90003]])
+          assert.ok(plays.some(p => p.self_group === group && p.self_id === source && p.skill_id === 0 && p.target_group !== group &&
+            p.target_change_effs.some(e => e.key === 4 && e.val === -1)), `Missing Zuo Ci stun-end anger loss on team ${group}`);
+        assert.ok(plays.some(p => [4050102,4050702].includes(p.skill_id) && p.target_change_effs.some(e => e.key === 4 && e.val === -2)),
+          'Missing actual control-conditional skill anger loss');
+      }
+      if (fixture.name === 'sunjian-awake-invincibility-renewal') {
+        const buffs = fixture.record.round_list.flatMap(r => r.buff_action_list.flatMap(a => a.buff_play_list));
+        for (const [group, id] of [[1, 2], [2, 90001]])
+          assert.ok(buffs.filter(p => p.target_group === group && p.target_id === id && p.buff_id === 10201 && p.action_type === 1).length >= 2,
+            `Missing awakened Sun Jian renewal on team ${group}`);
+      }
+      if (fixture.name === 'zhanghe-awake-shield-removal-heal') {
+        const grants = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list)
+          .filter(p => p.skill_id === 0 && p.target_change_effs.some(e => e.key === 4 && e.val === 1));
+        for (const [group, source, target] of [[1, 1, 2], [2, 90000, 90001]]) for (const recipient of [source,target])
+          assert.ok(grants.some(p => p.self_group === group && p.self_id === source && p.target_group === group && p.target_id === recipient),
+            `Missing awakened shield fury on team ${group}, recipient ${recipient}`);
+        const heals = fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list))
+          .filter(p => p.skill_id === 0 && p.target_change_effs.some(e => e.key === 5 && e.val > 0));
+        for (const [group, source] of [[1, 1], [2, 90000]])
+          assert.ok(heals.some(p => p.self_group === group && p.self_id === source && p.target_group === group),
+            `Missing Zhang He shield-removal heal on team ${group}`);
+      }
+      if (fixture.name.startsWith('artifact-lethal-')) {
+        const key = fixture.name.endsWith('death-skill') ? 14 : 40;
+        assert.ok(fixture.record.round_list.flatMap(r => r.skill_action_list.flatMap(a => a.skill_play_list))
+          .some(p => p.self_type === 2 && p.target_change_effs.some(e => e.key === 26 && e.val < 0)
+            && p.target_change_effs.some(e => e.key === key && e.val === 1)), 'Missing lethal artifact protection fixture');
+      }
+      const context = await browser.newContext({ viewport: fixture.viewport });
+      const page = await context.newPage();
+      let progressTimer;
+      try {
+      page.on('pageerror', e => report.errors.push({ name: fixture.name, message: e.stack || e.message }));
+      page.on('requestfailed', r => report.failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
+      page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
+      await page.goto(origin + '/index.html');
+      await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
+      await page.evaluate(account => LoginCtrl.gInst().startLogin(account), account);
+      await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
+      await page.evaluate(() => LoginCtrl.gInst().connectServer());
+      await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo() && HangupCtrl.gInst().m_curStageId > 0);
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => { const c = GlobalCtrl.gInst(); c.curSpeedIndex = c.maxSpeedIndex; });
+      const bytes = Array.from(encodeFrame(14002, schema, fixture.record, { strict: true }).subarray(6));
+      await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      const started = await page.evaluate(bytes => {
+        const stream = new egret.ByteArray(new Uint8Array(bytes).buffer);
+        stream.endian = egret.Endian.LITTLE_ENDIAN;
+        const record = StreamParse.decode(GProtoRecvMsg[14002], stream);
+        const mgr = EntityMgr.gInst();
+        globalThis.__fixtureFinished = null;
+        globalThis.__fixtureTrace = [];
+        globalThis.__fixtureEvents = [];
+        globalThis.__fixtureLastCursor = null;
+        globalThis.__fixtureLastProgress = Date.now();
+        globalThis.__fixtureStalled = null;
+        const ai = RoundFightAiMgr.gInst();
+        const event = (kind, extra = {}) => {
+          __fixtureEvents.push({ time: performance.now(), kind, round: mgr.m_curRoundIndex,
+            order: mgr.m_curFrameParentIndex, sub: mgr.m_curFrameChildIndex, status: ai.m_status,
+            skill: ai.m_frameAttkInfo?.skillId, actor: ai.m_frameAttkInfo?.atkId, ...extra });
+          if (__fixtureEvents.length > 2500) __fixtureEvents.shift();
+        };
+        for (const name of ['executeOneFrame', 'resetMgr', 'changeState', 'executeFrameFloat']) {
+          const original = ai[name];
+          ai[name] = function(...args) {
+            event(name, name === 'changeState' ? { next: args[0] } : {});
+            return original.apply(this, args);
+          };
+        }
+        const tweenCall = egret.Tween.prototype.call;
+        egret.Tween.prototype.call = function(callback, scope, params) {
+          if (this._target !== ai) return tweenCall.call(this, callback, scope, params);
+          const stack = new Error().stack?.split('\n').slice(2, 5);
+          event('schedule', { callback: callback?.name, stack });
+          return tweenCall.call(this, function(...args) {
+            event('callback', { callback: callback?.name, stack });
+            return callback.apply(this, args);
+          }, scope, params);
+        };
+        const snapshot = () => record.role_list.flatMap((r, i) => r.hero_list.map(h => {
+          const a = mgr.getHeroById(h.id, i + 1); const hp = a?.getFightAttri('curHp');
+          const shield = a?.getFightAttri('yujia');
+          const anger = a?.getFightAttri('anger');
+          return { group: i + 1, id: h.id, hp: Number(hp?.dataNum ?? hp ?? 0),
+            anger: Number(anger?.dataNum ?? anger ?? 0),
+            shield: Number(shield?.dataNum ?? shield ?? 0), dead: !a || a.getIsDead(),
+            deathSkill: !!a?.isDeadUseSkill, revival: !!a?.isBlh, unyield: !!a?.isUnyield };
+        }));
+        const advance = mgr.executeRemainFrames;
+        mgr.executeRemainFrames = function(...args) {
+          event('advance');
+          __fixtureTrace.push({ round: this.m_curRoundIndex, order: this.m_curFrameParentIndex,
+            sub: this.m_curFrameChildIndex, actors: snapshot() });
+          return advance.apply(this, args);
+        };
+        const finish = mgr.finishRoundFight;
+        mgr.finishRoundFight = function(...args) {
+          if (this.getIsFighting()) {
+            __fixtureFinished = { round: this.m_curRoundIndex, actors: record.role_list.flatMap((r, i) =>
+              r.hero_list.map(h => { const a = this.getHeroById(h.id, i + 1);
+                const hp = a?.getFightAttri('curHp');
+                const anger = a?.getFightAttri('anger');
+                return { group: i + 1, id: h.id, hp: Number(hp?.dataNum ?? hp ?? 0), anger: Number(anger?.dataNum ?? anger ?? 0), dead: !a || a.getIsDead() };
+              })) };
+          }
+          return finish.apply(this, args);
+        };
+        FightCtrl.gInst().recvFightFrame({ netData: record });
+        return { active: mgr.getIsFighting(), heroes: record.role_list.map(r => r.hero_list.length) };
+      }, bytes);
+      assert.ok(started.active); assert.deepEqual(started.heroes, fixture.record.role_list.map(role => role.hero_list.length));
+      // The client's round cursor is zero-based; the first round is already playing at 0.
+      await page.waitForFunction(() => !!EntityMgr.gInst().m_roundFrameData || !!globalThis.__fixtureFinished, null, { timeout: 20000 });
+      await page.screenshot({ path: path.join(output, fixture.name + '-playing.png') });
+      progressTimer = setInterval(async () => {
+        try {
+          const progress = await page.evaluate(() => {
+            const mgr = EntityMgr.gInst(), ai = RoundFightAiMgr.gInst();
+            return { time: Date.now(), round: mgr.m_curRoundIndex, order: mgr.m_curFrameParentIndex,
+              sub: mgr.m_curFrameChildIndex, status: ai.m_status, events: __fixtureEvents.slice(-12) };
+          });
+          await fs.writeFile(path.join(output, fixture.name + '-progress.json'), JSON.stringify(progress, null, 2));
+          console.log(JSON.stringify({ progress: fixture.name, round: progress.round, order: progress.order, sub: progress.sub }));
+        } catch {}
+      }, 15000);
+      await page.waitForFunction(() => {
+        const mgr = EntityMgr.gInst();
+        if (globalThis.__fixtureFinished && !mgr.getIsFighting()) return true;
+        const cursor = [mgr.m_curRoundIndex, mgr.m_curFrameParentIndex, mgr.m_curFrameChildIndex].join(':');
+        if (globalThis.__fixtureLastCursor !== cursor) {
+          globalThis.__fixtureLastCursor = cursor; globalThis.__fixtureLastProgress = Date.now();
+        } else if (Date.now() - globalThis.__fixtureLastProgress > 60000) {
+          globalThis.__fixtureStalled = cursor; return true;
+        }
+        return false;
+      }, null,
+        { timeout: Math.max(180000, fixture.record.round_list.reduce((n, r) => n + r.skill_action_list.length, 0) * 6500) });
+      assert.equal(await page.evaluate(() => globalThis.__fixtureStalled ?? null), null, 'Native playback stalled for sixty seconds');
+      const finished = await page.evaluate(() => __fixtureFinished);
+      await fs.writeFile(path.join(output, fixture.name + '-trace.json'), JSON.stringify(await page.evaluate(() => __fixtureTrace), null, 2));
+      assert.ok(finished.round >= fixture.record.round_list.length);
+      for (const stat of fixture.record.hero_stat.filter(s => s.id)) {
+        const actor = finished.actors.find(a => a.group === stat.group && a.id === stat.id);
+        assert.ok(actor, 'Missing final actor');
+        assert.equal(actor.dead, !!stat.is_die, `Native death differs for ${stat.group}:${stat.id}`);
+      }
+      for (const [id, hp] of Object.entries(fixture.record.our_hp_left)) {
+        assert.equal(finished.actors.find(a => a.group === 1 && a.id === +id)?.hp, hp, `Native HP differs for ${id}`);
+      }
+      for (const [id, hp] of Object.entries(fixture.record.foe_hp_left)) {
+        assert.equal(finished.actors.find(a => a.group === 2 && a.id === +id)?.hp, hp, `Native defender HP differs for ${id}`);
+      }
+      for (const expected of recordExpectations.get(fixture.record) ?? []) {
+        const actor = finished.actors.find(a => a.group === expected.group && a.id === expected.id);
+        if (actor && !actor.dead) assert.equal(actor.anger, expected.anger, `Native anger differs for ${expected.group}:${expected.id}`);
+      }
+      await page.screenshot({ path: path.join(output, fixture.name + '-finished.png') });
+      await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      report.cases.push({ name: fixture.name, result: fixture.record.result, rounds: fixture.record.round_list.length, finished });
+      console.log(JSON.stringify({ completed: fixture.name, rounds: fixture.record.round_list.length }));
+      } catch (error) {
+        await fs.writeFile(path.join(output, fixture.name + '-trace.json'), JSON.stringify(await page.evaluate(() => globalThis.__fixtureTrace || []).catch(() => []), null, 2));
+        await fs.writeFile(path.join(output, fixture.name + '-events.json'), JSON.stringify(await page.evaluate(() => globalThis.__fixtureEvents || []).catch(() => []), null, 2));
+        const state = await page.evaluate(() => {
+          const mgr = globalThis.EntityMgr?.gInst();
+          const ai = globalThis.RoundFightAiMgr?.gInst();
+          const summarize = obj => Object.fromEntries(Object.entries(obj || {}).map(([key, value]) =>
+            [key, value == null || ['number', 'string', 'boolean'].includes(typeof value) ? value
+              : Array.isArray(value) ? { length: value.length } : { type: value.constructor?.name, keys: Object.keys(value).slice(0, 20) }]));
+          return { mgr: summarize(mgr), ai: summarize(ai), finished: globalThis.__fixtureFinished,
+            aiTweens: (egret.Tween._tweens || []).filter(t => t._target === ai).map(t => ({
+              state: summarize(t), steps: t._steps?.map(s => ({ type: s.type, t: s.t, d: s.d,
+                callback: s.f?.name, source: s.f && String(s.f), scope: s.o?.constructor?.name })) })),
+            bodies: [...(mgr?.m_roundFightNode?.m_bonesActorGroup || []), ...(mgr?.m_roundFightNode?.m_artifactGroup || [])]
+              .filter(Boolean).map(a => ({ id: a.getFightAttri('baseId'), skin: a.getFightAttri('skinId'),
+                loaded: a.getBodyIsLoaded(), body: summarize(a.m_body),
+                model: a.getFightAttri('baseId') > 13000000 ? GlobalCtrl.gInst().getArtifactModelInfo(a.getFightAttri('baseId'), !!a.getFightAttri('skinId')) : null })),
+            waitingSkills: mgr?.m_waitLoadSkillGroup?.slice(0, 8),
+            resources: performance.getEntriesByType('resource').slice(-16).map(r => ({ name: r.name, duration: r.duration })) };
+        }).catch(() => null);
+        report.cases.push({ name: fixture.name, failure: error.stack || String(error), state });
+        await page.screenshot({ path: path.join(output, fixture.name + '-failed.png') }).catch(() => {});
+        throw error;
+      } finally {
+      clearInterval(progressTimer);
+      await context.close();
+      }
+    }
+    assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []);
+    report.passed = true;
+  } finally {
+    await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+    await browser.close();
+  }
+  console.log(JSON.stringify({ output, ...report }));
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

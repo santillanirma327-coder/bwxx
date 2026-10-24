@@ -1,0 +1,8 @@
+{
+  "siege": {
+    "1": {"level":100,"star":5,"wake_lev":0,"hpPct":500,"atkPct":0},
+    "2": {"level":160,"star":6,"wake_lev":0,"hpPct":900,"atkPct":10},
+    "3": {"level":240,"star":8,"wake_lev":0,"hpPct":1400,"atkPct":20},
+    "4": {"level":320,"star":10,"wake_lev":0,"hpPct":1900,"atkPct":30}
+  }
+}

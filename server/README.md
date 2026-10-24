@@ -1,0 +1,39 @@
+# TypeScript 服务端
+
+完整启动、仓库工作方式和文档导航见 [根 README](../README.md)。本目录是唯一运行服务端；`reference/python-server` 仅为历史参考。
+
+## 架构
+
+| 路径 | 职责 |
+|---|---|
+| `src/main.ts` | 读取配置、初始化数据库/配置表/模块、启动 HTTP 与 WS |
+| `src/core/config.ts` | 配置文件与环境变量，路径相对 `server/` 解析 |
+| `src/db/` | 内置 SQLite、角色模块持久化及事务 |
+| `src/net/` | WebSocket、协议编解码、网关派发 |
+| `src/data/` | 客户端原配置加载 |
+| `src/game/modules/` | 各玩法协议处理器 |
+| `src/game/services/` | 战斗、属性、经济、奖励、状态同步等共享逻辑 |
+| `src/http/httpServer.ts` | 列表、登录、GM、H5 托管及资源兜底 |
+| `tests/`、`tools/` | 单元/集成、联网与原生客户端验收 |
+
+## 本机启动与测试
+
+```powershell
+cd server
+node src/main.ts
+# 另开终端，在server目录
+node --test tests/*.test.ts
+```
+
+配置依赖 `../client`、`../resources-merged` 和 `data/` 中的运行资料，不能只复制 `src/` 启动。HTTP 9000/WS9001 是默认本地服，批量验收需使用 [隔离流程](../docs/开发与验证.md)。
+
+## 不应回退的协议约定
+
+- 运行协议默认读取 `data/protocol/`，不是仓库根 `protocol/`；修改表需核对两处。
+- `S12066` 通过 `R12011` 下发完整角色数据；属性增量必须在模型初始化后。
+- `byte` 的客户端发送/接收编码并不对称，保留 `src/net/codec.ts` 与现有测试的真实口径。
+- 经济变更和持久化同事务；失败不发成功包。成功后确保背包、货币、武将和成就能被原生模型即时看见。
+- `defaultReply` 当前为 `false`，不能用安全默认成功包掩盖未实现玩法。
+- 战斗入场快照、结算 HP 与客户端播放账本分离，不能为了显示而改结算数据。
+
+具体 wire 结构及消费规则查 [逆向资料索引](../docs/reverse/00-INDEX.md)，当前缺口与验收边界查 [唯一流水](../docs/项目评估与实施计划.md)。

@@ -1,0 +1,27 @@
+﻿### file: general_data.json  size: 6911
+top-level keys ( 3 ): ["1","5","6"]
+
+--- sheet [1] type=object RECORD_MAP n=4
+    records=4 fields=2 idRange=1..4
+      loss                  object:4        n=4                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000120,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000120,"bind":1,"num":1}…
+      award                 object:4        n=4                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000130,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000130,"bind":1,"num":20…
+
+--- sheet [5] type=object RECORD_MAP n=91
+    records=91 fields=5 idRange=1..91
+      id                    int:91          n=91     min=1 max=91              distinct=91
+          ex: 1 | 2 | 3
+      realm                 int:91          n=91     min=1 max=4               vals=[1,2,3,4]
+          ex: 1 | 2 | 3
+      item_id               int:91          n=91     min=100030 max=405150     distinct=83
+          ex: 100030 | 104010 | 104020
+      number                int:91          n=91     min=15 max=50             vals=[15,20,25,30,50]
+          ex: 15 | 20 | 25
+      tex                   int:91          n=91     min=30 max=1727           vals=[600,800,1720,30,100,40,1727]
+          ex: 600 | 800 | 1720
+
+--- sheet [6] type=object RECORD_MAP n=2
+    records=2 fields=1 idRange=4..5
+      loss                  object:2        n=2                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000130,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000130,"bind":1,"num":20… | {"0":{"type":"loss","label":"item","base_id":1000130,"bind":1,"num":10…

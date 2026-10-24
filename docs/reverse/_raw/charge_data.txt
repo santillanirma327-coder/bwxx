@@ -1,0 +1,19 @@
+﻿### file: charge_data.json  size: 29122
+top-level keys ( 1 ): ["product"]
+
+--- sheet [product] type=object RECORD_MAP n=292
+    records=292 fields=7 idRange=1..10004
+      id                    int:292         n=292    min=1 max=10004           distinct=292
+          ex: 1 | 2 | 3
+      price                 int:292         n=292    min=1 max=648             distinct=14
+          ex: 6 | 30 | 68
+      gift                  int:292         n=292    min=0 max=1298            vals=[6,58,138,258,398,658,1298,0]
+          ex: 6 | 58 | 138
+      gold                  int:292         n=292    min=0 max=6480            distinct=13
+          ex: 60 | 300 | 680
+      name                  string:292      n=292                              distinct=164
+          ex: "普通充值(6元)" | "普通充值(30元)" | "普通充值(68元)"
+      type                  int:292         n=292    min=0 max=40              distinct=37
+          ex: 0 | 1 | 2
+      ios_id                int:292         n=292    min=1 max=15              distinct=14
+          ex: 1 | 2 | 3

@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// Check current entry documents and required source assets, never historical counts.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const docs = ['README.md', 'server/README.md', 'docs/开发与验证.md', 'docs/继续开发提示词.md',
+  'docs/仓库整理与交付.md', 'docs/reverse/00-INDEX.md'];
+const required = ['server/src/main.ts', 'server/config.json', 'server/package.json',
+  'server/data/config', 'server/data/local-gameplay', 'server/data/placeholders',
+  'server/data/protocol/recv.json', 'server/data/protocol/send.json',
+  'server/data/acceptance-client/js/main.min_e2686cb9.js',
+  'server/data/acceptance-client/resource/config/d1d02e59.json',
+  'client/index.html', 'client/manifest.json', 'resources-merged/assets',
+  'resources-merged/config', 'reference/third-party/main.beautified.js',
+  'reference/third-party/8827wan_main.beautified.js', 'reference/third-party/protocol_8827wan.json',
+  'docs/项目评估与实施计划.md', 'docs/文档清理清单.csv'];
+const failures = [];
+let checked = 0;
+for (const file of [...docs, ...required]) {
+  checked++;
+  if (!fs.existsSync(path.join(root, file))) failures.push(`Missing: ${file}`);
+}
+for (const file of docs) {
+  const absolute = path.join(root, file);
+  if (!fs.existsSync(absolute)) continue;
+  const text = fs.readFileSync(absolute, 'utf8').replace(/```[\s\S]*?```/g, '');
+  for (const match of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    const link = match[1].replace(/^<|>$/g, '').split('#')[0];
+    if (!link || /^[a-z][a-z\d+.-]*:/i.test(link) || link.startsWith('//')) continue;
+    checked++;
+    if (!fs.existsSync(path.resolve(path.dirname(absolute), decodeURIComponent(link)))) {
+      failures.push(`Broken link: ${file} -> ${link}`);
+    }
+  }
+}
+const manifestPath = path.join(root, 'client/manifest.json');
+if (fs.existsSync(manifestPath)) {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  for (const file of [...manifest.initial, ...manifest.game]) {
+    checked++;
+    if (!fs.existsSync(path.join(root, 'client', file))) failures.push(`Manifest asset missing: ${file}`);
+  }
+}
+for (const file of ['send.json', 'recv.json']) {
+  const source = JSON.parse(fs.readFileSync(path.join(root, 'protocol', file), 'utf8'));
+  const runtime = JSON.parse(fs.readFileSync(path.join(root, 'server/data/protocol', file), 'utf8'));
+  checked++;
+  if (JSON.stringify(source) !== JSON.stringify(runtime)) failures.push(`Protocol source/runtime mismatch: ${file}`);
+}
+failures.forEach(message => console.error(message));
+console.log(`Repository documentation/assets: ${checked} checked, ${failures.length} failed.`);
+process.exitCode = failures.length ? 1 : 0;

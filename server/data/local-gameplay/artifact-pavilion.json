@@ -1,0 +1,13 @@
+{
+  "source": "Local restoration: original activity dates expired and cumulative reward rules are absent. Pool, costs, models and 100-draw ancient artifact guarantee use BWXX configuration.",
+  "weeklyAnchor": "2026-10-19T00:00:00+08:00",
+  "freeCooldownSeconds": 86400,
+  "dailyDrawLimit": 1000,
+  "stages": [
+    { "stage": 10, "items": [{ "base_id": 1000270, "quantity": 2 }] },
+    { "stage": 30, "items": [{ "base_id": 63, "quantity": 50000 }] },
+    { "stage": 60, "items": [{ "base_id": 1000270, "quantity": 5 }] },
+    { "stage": 100, "items": [{ "base_id": 1000260, "quantity": 20 }] },
+    { "stage": 150, "items": [{ "base_id": 1000270, "quantity": 10 }] }
+  ]
+}

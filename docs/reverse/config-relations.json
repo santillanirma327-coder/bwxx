@@ -1,0 +1,5345 @@
+{
+ "generated_at_utc": "2026-10-01T05:06:49.705Z",
+ "note": "外键推断基于「业务主键集合」与「名字像 id 的字段取值」的命中率(>=0.5)。命中不代表一定有关联，需人工确认。",
+ "id_spaces": {
+  "item": {
+   "desc": "道具/货币 base_id",
+   "file": "item_data.json",
+   "sheet": "get_data",
+   "count": 1545,
+   "min": 1,
+   "max": 1170100039,
+   "sample": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12"
+   ]
+  },
+  "hero": {
+   "desc": "武将 base_id",
+   "file": "hero_data.json",
+   "sheet": "heroBase",
+   "count": 100,
+   "min": 101010,
+   "max": 506030,
+   "sample": [
+    "101010",
+    "102010",
+    "103010",
+    "103020",
+    "104010",
+    "104020",
+    "104030",
+    "104040",
+    "105010",
+    "105020",
+    "105030",
+    "105040"
+   ]
+  },
+  "skill": {
+   "desc": "技能 id",
+   "file": "skill_data.json",
+   "sheet": "skillData",
+   "count": 286,
+   "min": 1010101,
+   "max": 5060302,
+   "sample": [
+    "1010101",
+    "1010102",
+    "1020101",
+    "1020102",
+    "1030101",
+    "1030102",
+    "1030201",
+    "1030202",
+    "1040101",
+    "1040102",
+    "1040201",
+    "1040202"
+   ]
+  },
+  "buff": {
+   "desc": "buff id",
+   "file": "skill_buff_data.json",
+   "sheet": "buffData",
+   "count": 518,
+   "min": 101,
+   "max": 40999,
+   "sample": [
+    "101",
+    "201",
+    "202",
+    "203",
+    "204",
+    "205",
+    "206",
+    "207",
+    "208",
+    "301",
+    "302",
+    "303"
+   ]
+  },
+  "dungeon": {
+   "desc": "关卡/副本 id",
+   "file": "dungeon_data.json",
+   "sheet": "baseConfig",
+   "count": 3685,
+   "min": 1010001,
+   "max": 1110600,
+   "sample": [
+    "1010001",
+    "1010002",
+    "1010003",
+    "1010004",
+    "1010005",
+    "1010006",
+    "1010007",
+    "1010008",
+    "1010009",
+    "1010010",
+    "1010011",
+    "1010012"
+   ]
+  },
+  "unit": {
+   "desc": "战斗单位 id",
+   "file": "unit_data.json",
+   "sheet": "unit",
+   "count": 6480,
+   "min": 10001,
+   "max": 901020,
+   "sample": [
+    "10001",
+    "10002",
+    "10003",
+    "10004",
+    "10005",
+    "10006",
+    "10007",
+    "10008",
+    "10009",
+    "10010",
+    "10011",
+    "10012"
+   ]
+  },
+  "ani": {
+   "desc": "特效动画 id",
+   "file": "effect_data.json",
+   "sheet": "aniData",
+   "count": 1167,
+   "min": 1000001,
+   "max": 130400710602,
+   "sample": [
+    "1000001",
+    "1000003",
+    "1000004",
+    "1000005",
+    "1000006",
+    "1000007",
+    "1000008",
+    "1000009",
+    "1000010",
+    "1000011",
+    "1000012",
+    "1000013"
+   ]
+  },
+  "heroQuality": {
+   "desc": "武将皮肤/品质模型 id",
+   "file": "hero_data.json",
+   "sheet": "heroQuality",
+   "count": 266,
+   "min": 10101001,
+   "max": 50603003,
+   "sample": [
+    "10101001",
+    "10201001",
+    "10301001",
+    "10302001",
+    "10401001",
+    "10402001",
+    "10403001",
+    "10404001",
+    "10501001",
+    "10501002",
+    "10501003",
+    "10501021"
+   ]
+  },
+  "picture": {
+   "desc": "头像/立绘 id",
+   "file": "image_data.json",
+   "sheet": "(top)",
+   "count": 1,
+   "min": 1,
+   "max": 1,
+   "sample": [
+    "1"
+   ]
+  }
+ },
+ "fk_candidates": [
+  {
+   "field": "unit_data.json|hero|hero_base_id",
+   "distinct": 91,
+   "occurrences": 34526,
+   "matches": {
+    "item": {
+     "hit": 81,
+     "rate": 0.89
+    },
+    "hero": {
+     "hit": 91,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "unit_data.json|hero|id",
+   "distinct": 4001,
+   "occurrences": 19694,
+   "matches": {
+    "unit": {
+     "hit": 4001,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_east_han_data.json|3|item_id",
+   "distinct": 71,
+   "occurrences": 7673,
+   "matches": {
+    "item": {
+     "hit": 71,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "unit_data.json|unit|hero_base_id",
+   "distinct": 90,
+   "occurrences": 6480,
+   "matches": {
+    "item": {
+     "hit": 81,
+     "rate": 0.9
+    },
+    "hero": {
+     "hit": 90,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_famous_call_data.json|5|hero_id",
+   "distinct": 86,
+   "occurrences": 5702,
+   "matches": {
+    "item": {
+     "hit": 86,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 86,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_east_han_data.json|5|item_id",
+   "distinct": 71,
+   "occurrences": 5064,
+   "matches": {
+    "item": {
+     "hit": 71,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_choose_data.json|5|artifact_id",
+   "distinct": 8,
+   "occurrences": 4900,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_choose_data.json|5|item_id",
+   "distinct": 27,
+   "occurrences": 4900,
+   "matches": {
+    "item": {
+     "hit": 27,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "unit_data.json|unit|id",
+   "distinct": 4001,
+   "occurrences": 4001,
+   "matches": {
+    "unit": {
+     "hit": 4001,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_data.json|baseConfig|id",
+   "distinct": 3685,
+   "occurrences": 3685,
+   "matches": {
+    "dungeon": {
+     "hit": 3685,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_data.json|baseConfig|pre_id",
+   "distinct": 3672,
+   "occurrences": 3685,
+   "matches": {
+    "dungeon": {
+     "hit": 3671,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_data.json|baseConfig|next_id",
+   "distinct": 3672,
+   "occurrences": 3685,
+   "matches": {
+    "dungeon": {
+     "hit": 3671,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_data.json|baseConfig|unit_id",
+   "distinct": 3685,
+   "occurrences": 3685,
+   "matches": {
+    "unit": {
+     "hit": 3685,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_choose_data.json|5|uphero_id",
+   "distinct": 7,
+   "occurrences": 1252,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_choose_data.json|5|hero_id",
+   "distinct": 80,
+   "occurrences": 1252,
+   "matches": {
+    "item": {
+     "hit": 80,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 80,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "trial_data.json|2|unit_id",
+   "distinct": 1000,
+   "occurrences": 1000,
+   "matches": {
+    "unit": {
+     "hit": 1000,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_talent_data.json|talent|base_id",
+   "distinct": 83,
+   "occurrences": 981,
+   "matches": {
+    "item": {
+     "hit": 82,
+     "rate": 0.988
+    },
+    "hero": {
+     "hit": 83,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "effect_data.json|skillEffectData|ani_id",
+   "distinct": 859,
+   "occurrences": 865,
+   "matches": {
+    "ani": {
+     "hit": 859,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_call_data.json|5|item_id",
+   "distinct": 117,
+   "occurrences": 756,
+   "matches": {
+    "item": {
+     "hit": 117,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 86,
+     "rate": 0.735
+    }
+   }
+  },
+  {
+   "field": "tactics_data.json|tactics_data|suit_hero",
+   "distinct": 66,
+   "occurrences": 541,
+   "matches": {
+    "item": {
+     "hit": 66,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 66,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "charge_fund_data.json|2|fund_id",
+   "distinct": 2,
+   "occurrences": 540,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_soul_book_data.json|cbInfo|group_id",
+   "distinct": 4,
+   "occurrences": 470,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_east_han_data.json|1|show_item",
+   "distinct": 22,
+   "occurrences": 425,
+   "matches": {
+    "item": {
+     "hit": 22,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "horse_draw_data.json|5|term_id",
+   "distinct": 6,
+   "occurrences": 366,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "horse_draw_data.json|5|item_id",
+   "distinct": 32,
+   "occurrences": 366,
+   "matches": {
+    "item": {
+     "hit": 32,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "point_hero_data.json|5|term_id",
+   "distinct": 5,
+   "occurrences": 321,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "point_hero_data.json|5|item_id",
+   "distinct": 84,
+   "occurrences": 321,
+   "matches": {
+    "item": {
+     "hit": 84,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_jade_draw_data.json|6|item_id",
+   "distinct": 36,
+   "occurrences": 308,
+   "matches": {
+    "item": {
+     "hit": 36,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "charge_data.json|product|ios_id",
+   "distinct": 14,
+   "occurrences": 292,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "skill_data.json|skillData|icon",
+   "distinct": 217,
+   "occurrences": 286,
+   "matches": {
+    "skill": {
+     "hit": 217,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|heroQuality|icon",
+   "distinct": 264,
+   "occurrences": 266,
+   "matches": {
+    "heroQuality": {
+     "hit": 264,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|heroQuality|modelId",
+   "distinct": 266,
+   "occurrences": 266,
+   "matches": {
+    "heroQuality": {
+     "hit": 266,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "shop_data.json|1|base_id",
+   "distinct": 190,
+   "occurrences": 266,
+   "matches": {
+    "item": {
+     "hit": 190,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_jade_data.json|hero_jade_data|item_id",
+   "distinct": 40,
+   "occurrences": 248,
+   "matches": {
+    "item": {
+     "hit": 40,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_rune_data.json|5|soul_id",
+   "distinct": 220,
+   "occurrences": 220,
+   "matches": {
+    "item": {
+     "hit": 220,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_data.json|3|item_id",
+   "distinct": 25,
+   "occurrences": 203,
+   "matches": {
+    "item": {
+     "hit": 25,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_choose_data.json|6|artifact_id",
+   "distinct": 8,
+   "occurrences": 196,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_data.json|5|item_id",
+   "distinct": 25,
+   "occurrences": 175,
+   "matches": {
+    "item": {
+     "hit": 25,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|4|min_id",
+   "distinct": 2,
+   "occurrences": 162,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|4|max_id",
+   "distinct": 2,
+   "occurrences": 162,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|4|shovel_id",
+   "distinct": 6,
+   "occurrences": 162,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|4|item_id",
+   "distinct": 40,
+   "occurrences": 162,
+   "matches": {
+    "item": {
+     "hit": 40,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_boss_data.json|2|unit_id",
+   "distinct": 12,
+   "occurrences": 144,
+   "matches": {
+    "buff": {
+     "hit": 10,
+     "rate": 0.833
+    },
+    "unit": {
+     "hit": 12,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "maze_data.json|maze_drop_data|type_icon",
+   "distinct": 35,
+   "occurrences": 135,
+   "matches": {
+    "item": {
+     "hit": 35,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 34,
+     "rate": 0.971
+    }
+   }
+  },
+  {
+   "field": "hero_jinnang_data.json|desc|item_id",
+   "distinct": 57,
+   "occurrences": 133,
+   "matches": {
+    "item": {
+     "hit": 57,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "figure_data.json|1|id",
+   "distinct": 130,
+   "occurrences": 130,
+   "matches": {
+    "heroQuality": {
+     "hit": 130,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guide_data.json|2|id",
+   "distinct": 31,
+   "occurrences": 130,
+   "matches": {
+    "item": {
+     "hit": 17,
+     "rate": 0.548
+    },
+    "unit": {
+     "hit": 31,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "search_artifact_data.json|4|unique_id",
+   "distinct": 2,
+   "occurrences": 102,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "search_artifact_data.json|4|item_id",
+   "distinct": 27,
+   "occurrences": 102,
+   "matches": {
+    "item": {
+     "hit": 27,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "maze_order_data.json|order_award|term_id",
+   "distinct": 3,
+   "occurrences": 93,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_sbk_draw_data.json|5|item_id",
+   "distinct": 92,
+   "occurrences": 92,
+   "matches": {
+    "item": {
+     "hit": 92,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "general_data.json|5|item_id",
+   "distinct": 83,
+   "occurrences": 91,
+   "matches": {
+    "item": {
+     "hit": 83,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 79,
+     "rate": 0.952
+    }
+   }
+  },
+  {
+   "field": "comb_data.json|2|hero_id",
+   "distinct": 90,
+   "occurrences": 90,
+   "matches": {
+    "item": {
+     "hit": 90,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 90,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_skin_data.json|skin|hero_id",
+   "distinct": 26,
+   "occurrences": 90,
+   "matches": {
+    "item": {
+     "hit": 26,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 26,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|4|id",
+   "distinct": 3,
+   "occurrences": 87,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "duan_war_order_data.json|award|term_id",
+   "distinct": 4,
+   "occurrences": 86,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "god_animal_data.json|6|god_animal_id",
+   "distinct": 11,
+   "occurrences": 80,
+   "matches": {
+    "item": {
+     "hit": 11,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "god_animal_data.json|6|skill_id",
+   "distinct": 80,
+   "occurrences": 80,
+   "matches": {
+    "skill": {
+     "hit": 80,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_horse_data.json|hero_horse_wear|suit_hero",
+   "distinct": 66,
+   "occurrences": 78,
+   "matches": {
+    "item": {
+     "hit": 66,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 66,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_order_data.json|yszlreward|term_id",
+   "distinct": 3,
+   "occurrences": 75,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|3|maze_id",
+   "distinct": 3,
+   "occurrences": 75,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_brave_soul_data.json|soul_buff|id",
+   "distinct": 18,
+   "occurrences": 72,
+   "matches": {
+    "item": {
+     "hit": 18,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 18,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guide_data.json|3|txt_id",
+   "distinct": 4,
+   "occurrences": 67,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_gift_snap_up_data.json|1|gift_id_list",
+   "distinct": 22,
+   "occurrences": 66,
+   "matches": {
+    "unit": {
+     "hit": 22,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_weapon_data.json|base_info|weapon_id",
+   "distinct": 66,
+   "occurrences": 66,
+   "matches": {
+    "item": {
+     "hit": 66,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_dungeon_data.json|1|unit_id",
+   "distinct": 65,
+   "occurrences": 65,
+   "matches": {
+    "unit": {
+     "hit": 65,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_skin_data.json|skin|item_id",
+   "distinct": 64,
+   "occurrences": 64,
+   "matches": {
+    "item": {
+     "hit": 64,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_horse_data.json|hero_horse_skill|horse_id",
+   "distinct": 15,
+   "occurrences": 60,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "assets_data.json|type|item_id",
+   "distinct": 59,
+   "occurrences": 59,
+   "matches": {
+    "item": {
+     "hit": 59,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|heroStrategy|id",
+   "distinct": 50,
+   "occurrences": 50,
+   "matches": {
+    "item": {
+     "hit": 50,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 50,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "tactics_data.json|tactics_data|tactics_id",
+   "distinct": 50,
+   "occurrences": 50,
+   "matches": {
+    "item": {
+     "hit": 50,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "tactics_data.json|tactics_room|tactics_id",
+   "distinct": 50,
+   "occurrences": 50,
+   "matches": {
+    "item": {
+     "hit": 50,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "tactics_data.json|tactics_book|tactics_id_list",
+   "distinct": 50,
+   "occurrences": 50,
+   "matches": {
+    "item": {
+     "hit": 50,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "treasure_data.json|3|base_id",
+   "distinct": 49,
+   "occurrences": 49,
+   "matches": {
+    "item": {
+     "hit": 49,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|13|array",
+   "distinct": 28,
+   "occurrences": 48,
+   "matches": {
+    "item": {
+     "hit": 28,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 28,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|6|id",
+   "distinct": 3,
+   "occurrences": 48,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|6|task_id",
+   "distinct": 16,
+   "occurrences": 48,
+   "matches": {
+    "item": {
+     "hit": 16,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "expedition_data.json|2|id",
+   "distinct": 15,
+   "occurrences": 45,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "travel_data.json|2|base_id",
+   "distinct": 36,
+   "occurrences": 36,
+   "matches": {
+    "unit": {
+     "hit": 36,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "travel_data.json|2|rare_id",
+   "distinct": 6,
+   "occurrences": 36,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "welfare_data.json|1|id",
+   "distinct": 34,
+   "occurrences": 34,
+   "matches": {
+    "unit": {
+     "hit": 34,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_soul_book_data.json|skillInfo|skill_id",
+   "distinct": 8,
+   "occurrences": 32,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|2|shovel_list",
+   "distinct": 6,
+   "occurrences": 32,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guide_data.json|1|id",
+   "distinct": 31,
+   "occurrences": 31,
+   "matches": {
+    "item": {
+     "hit": 17,
+     "rate": 0.548
+    },
+    "unit": {
+     "hit": 31,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "rune_order_data.json|order_award|term_id",
+   "distinct": 1,
+   "occurrences": 31,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|5|id",
+   "distinct": 3,
+   "occurrences": 29,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "grow_gift_data.json|1|id",
+   "distinct": 28,
+   "occurrences": 28,
+   "matches": {
+    "unit": {
+     "hit": 28,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "effect_data.json|hangupmapEffectData|ani_id",
+   "distinct": 9,
+   "occurrences": 27,
+   "matches": {
+    "ani": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "siege_order_data.json|5|id",
+   "distinct": 3,
+   "occurrences": 27,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "effect_data.json|cityEffectData|ani_id",
+   "distinct": 24,
+   "occurrences": 25,
+   "matches": {
+    "ani": {
+     "hit": 24,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "image_frame_data.json|1|id",
+   "distinct": 25,
+   "occurrences": 25,
+   "matches": {
+    "ani": {
+     "hit": 25,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_rune_data.json|2|rune_id",
+   "distinct": 24,
+   "occurrences": 24,
+   "matches": {
+    "item": {
+     "hit": 24,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_rune_data.json|4|rune_id_list",
+   "distinct": 24,
+   "occurrences": 24,
+   "matches": {
+    "item": {
+     "hit": 24,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_gift_snap_up_data.json|2|id",
+   "distinct": 22,
+   "occurrences": 22,
+   "matches": {
+    "unit": {
+     "hit": 22,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_gift_snap_up_data.json|2|activity_id",
+   "distinct": 1,
+   "occurrences": 22,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_acc_charge_data.json|1|task_id_list",
+   "distinct": 21,
+   "occurrences": 21,
+   "matches": {
+    "unit": {
+     "hit": 21,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_acc_charge_data.json|2|id",
+   "distinct": 21,
+   "occurrences": 21,
+   "matches": {
+    "unit": {
+     "hit": 21,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_acc_charge_data.json|2|activity_id",
+   "distinct": 1,
+   "occurrences": 21,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|1|gift_list",
+   "distinct": 21,
+   "occurrences": 21,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|3|gift_id",
+   "distinct": 21,
+   "occurrences": 21,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_shu_treasure_data.json|1|item_id",
+   "distinct": 2,
+   "occurrences": 20,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    },
+    "ani": {
+     "hit": 1,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "activity_shu_treasure_data.json|1|base_id",
+   "distinct": 2,
+   "occurrences": 20,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    },
+    "ani": {
+     "hit": 1,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "dragon_vein_data.json|cdLoss|id",
+   "distinct": 20,
+   "occurrences": 20,
+   "matches": {
+    "item": {
+     "hit": 20,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "charge_time_limit_gift_data.json|1|gift_id",
+   "distinct": 17,
+   "occurrences": 17,
+   "matches": {
+    "item": {
+     "hit": 17,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "kf_city_data.json|info|city_id",
+   "distinct": 17,
+   "occurrences": 17,
+   "matches": {
+    "item": {
+     "hit": 17,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_choose_data.json|6|id",
+   "distinct": 16,
+   "occurrences": 16,
+   "matches": {
+    "item": {
+     "hit": 16,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_choose_data.json|6|uphero_id",
+   "distinct": 7,
+   "occurrences": 16,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "daily_task_data.json|daily_task|task_id",
+   "distinct": 16,
+   "occurrences": 16,
+   "matches": {
+    "item": {
+     "hit": 16,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_attic_data.json|attic_type|attic_id",
+   "distinct": 4,
+   "occurrences": 16,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "luoyang_data.json|luoyang_basic|gift_id",
+   "distinct": 16,
+   "occurrences": 16,
+   "matches": {
+    "item": {
+     "hit": 16,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "acc_day_charge_data.json|1|id",
+   "distinct": 15,
+   "occurrences": 15,
+   "matches": {
+    "unit": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "comb_data.json|7|horse_id",
+   "distinct": 15,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "expedition_data.json|3|id",
+   "distinct": 5,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_horse_data.json|hero_horse_data|horse_id",
+   "distinct": 15,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_horse_data.json|hero_horse_wear|horse_id",
+   "distinct": 15,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_horse_data.json|hero_horse_piece|item_id",
+   "distinct": 15,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_method_data.json|4|id",
+   "distinct": 3,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "year_beast_data.json|rank|id",
+   "distinct": 15,
+   "occurrences": 15,
+   "matches": {
+    "item": {
+     "hit": 15,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_call_data.json|1|id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "animal_soul_data.json|3|id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "animal_soul_data.json|3|soul_id",
+   "distinct": 7,
+   "occurrences": 14,
+   "matches": {
+    "ani": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "animal_soul_data.json|3|item_id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_soul_book_data.json|searchInfo|id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|5|id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "tactics_data.json|tactics_book|handbook_id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "vip_data.json|4|gift_id",
+   "distinct": 14,
+   "occurrences": 14,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_luoyang_pawn_data.json|luoyang_data|id",
+   "distinct": 13,
+   "occurrences": 13,
+   "matches": {
+    "item": {
+     "hit": 13,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "kf_city_data.json|rankInfo|id",
+   "distinct": 13,
+   "occurrences": 13,
+   "matches": {
+    "item": {
+     "hit": 13,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "comb_data.json|6|god_animal_id",
+   "distinct": 12,
+   "occurrences": 12,
+   "matches": {
+    "item": {
+     "hit": 12,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_horse_data.json|hero_horse_handbook|handbook_id",
+   "distinct": 12,
+   "occurrences": 12,
+   "matches": {
+    "item": {
+     "hit": 12,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "kf_arena_data.json|rank|id",
+   "distinct": 12,
+   "occurrences": 12,
+   "matches": {
+    "item": {
+     "hit": 12,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "welfare_data.json|4|id",
+   "distinct": 12,
+   "occurrences": 12,
+   "matches": {
+    "unit": {
+     "hit": 12,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_rune_data.json|rkCfg|id",
+   "distinct": 11,
+   "occurrences": 11,
+   "matches": {
+    "item": {
+     "hit": 11,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "warlords_data.json|2|id",
+   "distinct": 11,
+   "occurrences": 11,
+   "matches": {
+    "item": {
+     "hit": 11,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_call_data.json|1|hero_id",
+   "distinct": 10,
+   "occurrences": 10,
+   "matches": {
+    "item": {
+     "hit": 10,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 10,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_war_new_data.json|guild_newwar_city|city_id",
+   "distinct": 10,
+   "occurrences": 10,
+   "matches": {
+    "item": {
+     "hit": 10,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_war_new_data.json|guild_newwar_city|city_icon",
+   "distinct": 3,
+   "occurrences": 10,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "treasure_data.json|2|id",
+   "distinct": 10,
+   "occurrences": 10,
+   "matches": {
+    "item": {
+     "hit": 10,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_jade_draw_data.json|3|id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|1|task_id_list",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "unit": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|2|id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "unit": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|2|activity_id",
+   "distinct": 1,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|3|id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_boss_data.json|3|id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "kfwarlords_data.json|2|id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "travel_data.json|4|condition_id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 9,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|13|id",
+   "distinct": 4,
+   "occurrences": 8,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|13|array_id",
+   "distinct": 4,
+   "occurrences": 8,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_jade_data.json|hero_jade_exp|exp_id",
+   "distinct": 8,
+   "occurrences": 8,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_soul_book_data.json|groupInfo|skill_list",
+   "distinct": 8,
+   "occurrences": 8,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|2|id",
+   "distinct": 8,
+   "occurrences": 8,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_acc_charge_data.json|1|activity_id",
+   "distinct": 1,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_data.json|1|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_jade_draw_data.json|2|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "animal_soul_data.json|2|soul_id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "ani": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "animal_soul_data.json|2|sort_id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "buff": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "animal_soul_data.json|2|ani_id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "ani": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "charge_first_acc_data.json|2|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "horse_draw_data.json|6|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_login_data.json|3|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "welfare_data.json|6|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_arrow_data.json|1|id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_arrow_data.json|1|item_id",
+   "distinct": 1,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "ani": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dragon_vein_data.json|levelLimit|id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_rune_data.json|titCfg|id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "dungeon_rune_data.json|titCfg|designation_id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|halo|id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "horse_draw_data.json|1|term_id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_data.json|3|shovel_id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "point_hero_data.json|6|id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|1|icon_id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    },
+    "ani": {
+     "hit": 4,
+     "rate": 0.667
+    }
+   }
+  },
+  {
+   "field": "travel_data.json|1|rare_id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "travel_data.json|3|id",
+   "distinct": 6,
+   "occurrences": 6,
+   "matches": {
+    "item": {
+     "hit": 6,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_exchange_data.json|1|item_id",
+   "distinct": 5,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_gift_snap_up_data.json|1|activity_id",
+   "distinct": 1,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_attic_data.json|attic_common|id",
+   "distinct": 5,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "kf_arena_data.json|buy|id",
+   "distinct": 5,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "point_hero_data.json|1|term_id",
+   "distinct": 5,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "treasure_data.json|1|id",
+   "distinct": 5,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "treasure_data.json|1|notice_id",
+   "distinct": 1,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_jade_draw_data.json|1|id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_choose_data.json|1|id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "daily_task_data.json|task_preview|id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "duan_war_order_data.json|phase|term_id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "duan_war_order_data.json|phase|charge_id",
+   "distinct": 1,
+   "occurrences": 4,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "fairyland_data.json|secretArea|skill1_id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "skill": {
+     "hit": 4,
+     "rate": 1
+    },
+    "dungeon": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_soul_book_data.json|groupInfo|group_id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "notice_data.json|get_notice_mid_style_data|id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|4|id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "warlords_data.json|2|designation_id",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_method_data.json|2|id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_sbk_draw_data.json|1|show_item",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_sbk_draw_data.json|2|id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_order_data.json|yszlinfo|term_id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "jade_mine_order_data.json|yszlinfo|charge_id",
+   "distinct": 1,
+   "occurrences": 3,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "maze_order_data.json|order_days|term_id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "maze_order_data.json|order_days|charge_id",
+   "distinct": 1,
+   "occurrences": 3,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "one_gold_gift_data.json|luoyang_basic|gift_id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_login_data.json|2|effect_id",
+   "distinct": 1,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "ani": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "siege_order_data.json|2|id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "siege_order_data.json|2|charge_id",
+   "distinct": 1,
+   "occurrences": 3,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "siege_order_data.json|2|exp_item_id",
+   "distinct": 1,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|2|maze_id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|2|id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|2|charge_id",
+   "distinct": 1,
+   "occurrences": 3,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "war_order_data.json|2|exp_item_id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "item": {
+     "hit": 3,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "charge_fund_data.json|1|fund_id",
+   "distinct": 2,
+   "occurrences": 2,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "charge_fund_data.json|1|month_id",
+   "distinct": 1,
+   "occurrences": 2,
+   "matches": {
+    "unit": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "search_artifact_data.json|1|id",
+   "distinct": 2,
+   "occurrences": 2,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "search_artifact_data.json|1|god_animal_id",
+   "distinct": 1,
+   "occurrences": 2,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "seven_day_login_data.json|3|effect_id",
+   "distinct": 1,
+   "occurrences": 2,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "ani": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "welfare_data.json|2|month_id",
+   "distinct": 2,
+   "occurrences": 2,
+   "matches": {
+    "unit": {
+     "hit": 2,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "welfare_data.json|4|item_id",
+   "distinct": 2,
+   "occurrences": 2,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "welfare_data.json|4|hero_id",
+   "distinct": 2,
+   "occurrences": 2,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 1
+    },
+    "hero": {
+     "hit": 2,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_boss_data.json|activity|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_boss_data.json|buyLoss|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_luck_beast_data.json|1|activity_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|1|activity_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|1|rank_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "activity_tax_data.json|1|mail_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "comb_data.json|8|comb_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_boss_data.json|1|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "guild_boss_data.json|1|screen_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "hero_sbk_draw_data.json|1|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "new_data.json|1|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "notice_data.json|2|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "rand_name_data.json|1|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "rune_order_data.json|order_days|term_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "rune_order_data.json|order_days|charge_id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "buff": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "year_beast_data.json|buy|id",
+   "distinct": 1,
+   "occurrences": 1,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 1
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 1
+    }
+   }
+  },
+  {
+   "field": "item_data.json|get_data|icon",
+   "distinct": 1117,
+   "occurrences": 1545,
+   "matches": {
+    "item": {
+     "hit": 1113,
+     "rate": 0.996
+    }
+   }
+  },
+  {
+   "field": "comb_data.json|12|comb_soul_id",
+   "distinct": 189,
+   "occurrences": 220,
+   "matches": {
+    "item": {
+     "hit": 188,
+     "rate": 0.995
+    }
+   }
+  },
+  {
+   "field": "image_data.json|1|id",
+   "distinct": 132,
+   "occurrences": 132,
+   "matches": {
+    "unit": {
+     "hit": 131,
+     "rate": 0.992
+    }
+   }
+  },
+  {
+   "field": "hero_data.json|heroBase|hangup_modelId",
+   "distinct": 100,
+   "occurrences": 100,
+   "matches": {
+    "item": {
+     "hit": 90,
+     "rate": 0.9
+    },
+    "hero": {
+     "hit": 99,
+     "rate": 0.99
+    }
+   }
+  },
+  {
+   "field": "bubble_data.json|1|id",
+   "distinct": 43,
+   "occurrences": 43,
+   "matches": {
+    "item": {
+     "hit": 42,
+     "rate": 0.977
+    }
+   }
+  },
+  {
+   "field": "year_beast_data.json|buff|buff_id",
+   "distinct": 28,
+   "occurrences": 42,
+   "matches": {
+    "buff": {
+     "hit": 27,
+     "rate": 0.964
+    }
+   }
+  },
+  {
+   "field": "video_data.json|video|id",
+   "distinct": 22,
+   "occurrences": 22,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.955
+    }
+   }
+  },
+  {
+   "field": "hero_brave_soul_data.json|soul_data|icon",
+   "distinct": 19,
+   "occurrences": 50,
+   "matches": {
+    "skill": {
+     "hit": 18,
+     "rate": 0.947
+    }
+   }
+  },
+  {
+   "field": "guide_data.json|2|next_id",
+   "distinct": 12,
+   "occurrences": 130,
+   "matches": {
+    "item": {
+     "hit": 11,
+     "rate": 0.917
+    }
+   }
+  },
+  {
+   "field": "year_beast_data.json|buff|buff_icon",
+   "distinct": 11,
+   "occurrences": 42,
+   "matches": {
+    "item": {
+     "hit": 10,
+     "rate": 0.909
+    }
+   }
+  },
+  {
+   "field": "dungeon_data.json|typeConfig|first_dun_id",
+   "distinct": 11,
+   "occurrences": 11,
+   "matches": {
+    "dungeon": {
+     "hit": 10,
+     "rate": 0.909
+    }
+   }
+  },
+  {
+   "field": "charge_fund_data.json|2|term_id",
+   "distinct": 9,
+   "occurrences": 540,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 0.889
+    }
+   }
+  },
+  {
+   "field": "designation_data.json|1|id",
+   "distinct": 117,
+   "occurrences": 117,
+   "matches": {
+    "item": {
+     "hit": 99,
+     "rate": 0.846
+    }
+   }
+  },
+  {
+   "field": "notice_data.json|3|id",
+   "distinct": 25,
+   "occurrences": 25,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.84
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|7|id",
+   "distinct": 25,
+   "occurrences": 25,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.84
+    }
+   }
+  },
+  {
+   "field": "horse_draw_data.json|2|lib_id",
+   "distinct": 30,
+   "occurrences": 30,
+   "matches": {
+    "unit": {
+     "hit": 25,
+     "rate": 0.833
+    }
+   }
+  },
+  {
+   "field": "hero_attic_data.json|attic_type|id",
+   "distinct": 16,
+   "occurrences": 16,
+   "matches": {
+    "buff": {
+     "hit": 13,
+     "rate": 0.813
+    }
+   }
+  },
+  {
+   "field": "act_kfdan_data.json|5|icon",
+   "distinct": 26,
+   "occurrences": 500,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.808
+    }
+   }
+  },
+  {
+   "field": "kfdan_data.json|5|icon",
+   "distinct": 26,
+   "occurrences": 500,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.808
+    }
+   }
+  },
+  {
+   "field": "hero_soul_book_data.json|starInfo|pic_type",
+   "distinct": 5,
+   "occurrences": 3972,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 0.8
+    }
+   }
+  },
+  {
+   "field": "hero_rune_data.json|2|pos_realm_cond",
+   "distinct": 5,
+   "occurrences": 144,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 0.8
+    }
+   }
+  },
+  {
+   "field": "notice_data.json|get_notice_type_data|center_style_id",
+   "distinct": 5,
+   "occurrences": 18,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 0.8
+    }
+   }
+  },
+  {
+   "field": "base_data.json|1|value",
+   "distinct": 5,
+   "occurrences": 5,
+   "matches": {
+    "item": {
+     "hit": 4,
+     "rate": 0.8
+    }
+   }
+  },
+  {
+   "field": "notice_data.json|get_notice_type_data|id",
+   "distinct": 18,
+   "occurrences": 18,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 0.778
+    }
+   }
+  },
+  {
+   "field": "charge_first_acc_data.json|1|award_id",
+   "distinct": 9,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 7,
+     "rate": 0.778
+    }
+   }
+  },
+  {
+   "field": "figure_data.json|1|base_id",
+   "distinct": 130,
+   "occurrences": 130,
+   "matches": {
+    "item": {
+     "hit": 90,
+     "rate": 0.692
+    },
+    "hero": {
+     "hit": 98,
+     "rate": 0.754
+    }
+   }
+  },
+  {
+   "field": "figure_data.json|1|icon",
+   "distinct": 130,
+   "occurrences": 130,
+   "matches": {
+    "item": {
+     "hit": 90,
+     "rate": 0.692
+    },
+    "hero": {
+     "hit": 98,
+     "rate": 0.754
+    }
+   }
+  },
+  {
+   "field": "hero_attic_data.json|attic_lev|id",
+   "distinct": 20,
+   "occurrences": 20,
+   "matches": {
+    "buff": {
+     "hit": 15,
+     "rate": 0.75
+    }
+   }
+  },
+  {
+   "field": "hero_attic_data.json|attic_star|id",
+   "distinct": 20,
+   "occurrences": 20,
+   "matches": {
+    "buff": {
+     "hit": 15,
+     "rate": 0.75
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|4|group",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "buff": {
+     "hit": 3,
+     "rate": 0.75
+    }
+   }
+  },
+  {
+   "field": "image_data.json|1|icon",
+   "distinct": 132,
+   "occurrences": 132,
+   "matches": {
+    "item": {
+     "hit": 91,
+     "rate": 0.689
+    },
+    "hero": {
+     "hit": 98,
+     "rate": 0.742
+    }
+   }
+  },
+  {
+   "field": "activity_exchange_data.json|1|show_id",
+   "distinct": 19,
+   "occurrences": 25,
+   "matches": {
+    "item": {
+     "hit": 14,
+     "rate": 0.737
+    },
+    "hero": {
+     "hit": 11,
+     "rate": 0.579
+    }
+   }
+  },
+  {
+   "field": "privilege_data.json|1|id",
+   "distinct": 7,
+   "occurrences": 7,
+   "matches": {
+    "item": {
+     "hit": 5,
+     "rate": 0.714
+    }
+   }
+  },
+  {
+   "field": "activity_famous_call_data.json|1|id",
+   "distinct": 74,
+   "occurrences": 74,
+   "matches": {
+    "item": {
+     "hit": 52,
+     "rate": 0.703
+    }
+   }
+  },
+  {
+   "field": "horse_draw_data.json|2|id",
+   "distinct": 30,
+   "occurrences": 30,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.7
+    }
+   }
+  },
+  {
+   "field": "maze_data.json|maze_event_data|id",
+   "distinct": 89,
+   "occurrences": 89,
+   "matches": {
+    "item": {
+     "hit": 61,
+     "rate": 0.685
+    }
+   }
+  },
+  {
+   "field": "general_data.json|5|id",
+   "distinct": 91,
+   "occurrences": 91,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.681
+    }
+   }
+  },
+  {
+   "field": "rune_order_data.json|order_award|unique_id",
+   "distinct": 31,
+   "occurrences": 31,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.677
+    }
+   }
+  },
+  {
+   "field": "hero_sbk_draw_data.json|5|id",
+   "distinct": 92,
+   "occurrences": 92,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.674
+    }
+   }
+  },
+  {
+   "field": "guide_data.json|3|id",
+   "distinct": 67,
+   "occurrences": 67,
+   "matches": {
+    "item": {
+     "hit": 45,
+     "rate": 0.672
+    }
+   }
+  },
+  {
+   "field": "activity_east_han_data.json|1|id",
+   "distinct": 85,
+   "occurrences": 85,
+   "matches": {
+    "item": {
+     "hit": 57,
+     "rate": 0.671
+    }
+   }
+  },
+  {
+   "field": "hero_sbk_draw_data.json|6|id",
+   "distinct": 93,
+   "occurrences": 93,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.667
+    }
+   }
+  },
+  {
+   "field": "maze_order_data.json|order_award|unique_id",
+   "distinct": 93,
+   "occurrences": 93,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.667
+    }
+   }
+  },
+  {
+   "field": "hero_skin_data.json|skin|skin_id",
+   "distinct": 3,
+   "occurrences": 90,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 0.667
+    }
+   }
+  },
+  {
+   "field": "tax_data.json|1|hour",
+   "distinct": 3,
+   "occurrences": 9,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 0.667
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|4|id",
+   "distinct": 3,
+   "occurrences": 3,
+   "matches": {
+    "buff": {
+     "hit": 2,
+     "rate": 0.667
+    }
+   }
+  },
+  {
+   "field": "maze_data.json|maze_event_create|id",
+   "distinct": 73,
+   "occurrences": 73,
+   "matches": {
+    "item": {
+     "hit": 48,
+     "rate": 0.658
+    }
+   }
+  },
+  {
+   "field": "maze_data.json|maze_drop_limit|id",
+   "distinct": 81,
+   "occurrences": 81,
+   "matches": {
+    "item": {
+     "hit": 53,
+     "rate": 0.654
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_choose_data.json|2|id",
+   "distinct": 80,
+   "occurrences": 80,
+   "matches": {
+    "item": {
+     "hit": 52,
+     "rate": 0.65
+    }
+   }
+  },
+  {
+   "field": "activity_boss_data.json|shop|id",
+   "distinct": 33,
+   "occurrences": 33,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.636
+    }
+   }
+  },
+  {
+   "field": "activity_boss_data.json|shop|shop_id",
+   "distinct": 33,
+   "occurrences": 33,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.636
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|1|task_list",
+   "distinct": 98,
+   "occurrences": 98,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.633
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|2|task_id",
+   "distinct": 98,
+   "occurrences": 98,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.633
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|2|pre_id",
+   "distinct": 70,
+   "occurrences": 70,
+   "matches": {
+    "item": {
+     "hit": 44,
+     "rate": 0.629
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|3|id",
+   "distinct": 75,
+   "occurrences": 75,
+   "matches": {
+    "item": {
+     "hit": 47,
+     "rate": 0.627
+    }
+   }
+  },
+  {
+   "field": "seven_day_goal_data.json|2|after_id",
+   "distinct": 70,
+   "occurrences": 70,
+   "matches": {
+    "item": {
+     "hit": 43,
+     "rate": 0.614
+    }
+   }
+  },
+  {
+   "field": "search_artifact_data.json|4|id",
+   "distinct": 102,
+   "occurrences": 102,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.608
+    }
+   }
+  },
+  {
+   "field": "activity_new_hero_call_data.json|2|id",
+   "distinct": 70,
+   "occurrences": 70,
+   "matches": {
+    "item": {
+     "hit": 42,
+     "rate": 0.6
+    }
+   }
+  },
+  {
+   "field": "travel_world_data.json|6|id",
+   "distinct": 70,
+   "occurrences": 70,
+   "matches": {
+    "item": {
+     "hit": 42,
+     "rate": 0.6
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_data.json|2|id",
+   "distinct": 35,
+   "occurrences": 35,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.6
+    }
+   }
+  },
+  {
+   "field": "activity_boss_data.json|dmg|id",
+   "distinct": 35,
+   "occurrences": 35,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.6
+    }
+   }
+  },
+  {
+   "field": "point_hero_data.json|2|id",
+   "distinct": 35,
+   "occurrences": 35,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.6
+    }
+   }
+  },
+  {
+   "field": "maze_data.json|maze_event_create|appear",
+   "distinct": 14,
+   "occurrences": 26,
+   "matches": {
+    "item": {
+     "hit": 8,
+     "rate": 0.571
+    }
+   }
+  },
+  {
+   "field": "guild_dungeon_data.json|2|dungeon_id",
+   "distinct": 65,
+   "occurrences": 455,
+   "matches": {
+    "item": {
+     "hit": 37,
+     "rate": 0.569
+    }
+   }
+  },
+  {
+   "field": "guild_dungeon_data.json|1|id",
+   "distinct": 65,
+   "occurrences": 65,
+   "matches": {
+    "item": {
+     "hit": 37,
+     "rate": 0.569
+    }
+   }
+  },
+  {
+   "field": "activity_shu_treasure_data.json|4|id",
+   "distinct": 110,
+   "occurrences": 110,
+   "matches": {
+    "item": {
+     "hit": 62,
+     "rate": 0.564
+    }
+   }
+  },
+  {
+   "field": "point_hero_data.json|2|lib_id",
+   "distinct": 11,
+   "occurrences": 35,
+   "matches": {
+    "unit": {
+     "hit": 6,
+     "rate": 0.545
+    }
+   }
+  },
+  {
+   "field": "activity_artifact_choose_data.json|2|id",
+   "distinct": 40,
+   "occurrences": 40,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.525
+    }
+   }
+  },
+  {
+   "field": "hero_change_data.json|hero_change_data|id",
+   "distinct": 40,
+   "occurrences": 40,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.525
+    }
+   }
+  },
+  {
+   "field": "treasure_data.json|4|id",
+   "distinct": 40,
+   "occurrences": 40,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.525
+    }
+   }
+  },
+  {
+   "field": "system_data.json|system_icon|id",
+   "distinct": 42,
+   "occurrences": 42,
+   "matches": {
+    "item": {
+     "hit": 21,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "activity_boss_data.json|dmg|box_icon",
+   "distinct": 6,
+   "occurrences": 35,
+   "matches": {
+    "buff": {
+     "hit": 3,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "year_beast_data.json|scoreBox|box_icon",
+   "distinct": 6,
+   "occurrences": 30,
+   "matches": {
+    "buff": {
+     "hit": 3,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "notice_data.json|get_notice_type_data|low_stype_id",
+   "distinct": 2,
+   "occurrences": 18,
+   "matches": {
+    "item": {
+     "hit": 1,
+     "rate": 0.5
+    },
+    "picture": {
+     "hit": 1,
+     "rate": 0.5
+    }
+   }
+  },
+  {
+   "field": "hero_brave_soul_data.json|soul_info|val",
+   "distinct": 4,
+   "occurrences": 4,
+   "matches": {
+    "item": {
+     "hit": 2,
+     "rate": 0.5
+    }
+   }
+  }
+ ],
+ "global_field_frequency": {},
+ "global_field_top": [
+  [
+   "0",
+   [
+    "id",
+    100004
+   ]
+  ],
+  [
+   "1",
+   [
+    "lev",
+    42933
+   ]
+  ],
+  [
+   "2",
+   [
+    "hero_base_id",
+    41006
+   ]
+  ],
+  [
+   "3",
+   [
+    "star",
+    39347
+   ]
+  ],
+  [
+   "4",
+   [
+    "pos",
+    34923
+   ]
+  ],
+  [
+   "5",
+   [
+    "wake_lev",
+    34793
+   ]
+  ],
+  [
+   "6",
+   [
+    "type",
+    33012
+   ]
+  ],
+  [
+   "7",
+   [
+    "unique_id",
+    25533
+   ]
+  ],
+  [
+   "8",
+   [
+    "award",
+    22287
+   ]
+  ],
+  [
+   "9",
+   [
+    "name",
+    21874
+   ]
+  ],
+  [
+   "10",
+   [
+    "item_id",
+    20815
+   ]
+  ],
+  [
+   "11",
+   [
+    "prob",
+    19113
+   ]
+  ],
+  [
+   "12",
+   [
+    "is_up",
+    12301
+   ]
+  ],
+  [
+   "13",
+   [
+    "attr",
+    11672
+   ]
+  ],
+  [
+   "14",
+   [
+    "limit",
+    9468
+   ]
+  ],
+  [
+   "15",
+   [
+    "weight",
+    9250
+   ]
+  ],
+  [
+   "16",
+   [
+    "lib_id",
+    9053
+   ]
+  ],
+  [
+   "17",
+   [
+    "first_limit",
+    8983
+   ]
+  ],
+  [
+   "18",
+   [
+    "item_name",
+    8001
+   ]
+  ],
+  [
+   "19",
+   [
+    "weight_ensure",
+    7876
+   ]
+  ],
+  [
+   "20",
+   [
+    "is_notice",
+    7876
+   ]
+  ],
+  [
+   "21",
+   [
+    "level",
+    7677
+   ]
+  ],
+  [
+   "22",
+   [
+    "hero_id",
+    7181
+   ]
+  ],
+  [
+   "23",
+   [
+    "return",
+    6722
+   ]
+  ],
+  [
+   "24",
+   [
+    "value",
+    6542
+   ]
+  ],
+  [
+   "25",
+   [
+    "price",
+    5997
+   ]
+  ],
+  [
+   "26",
+   [
+    "loss",
+    5833
+   ]
+  ],
+  [
+   "27",
+   [
+    "icon",
+    5652
+   ]
+  ],
+  [
+   "28",
+   [
+    "number",
+    5603
+   ]
+  ],
+  [
+   "29",
+   [
+    "purchase_times",
+    5200
+   ]
+  ],
+  [
+   "30",
+   [
+    "artifact_id",
+    5096
+   ]
+  ],
+  [
+   "31",
+   [
+    "desc",
+    5008
+   ]
+  ],
+  [
+   "32",
+   [
+    "exp",
+    4987
+   ]
+  ],
+  [
+   "33",
+   [
+    "unit_id",
+    4983
+   ]
+  ],
+  [
+   "34",
+   [
+    "first_award",
+    4885
+   ]
+  ],
+  [
+   "35",
+   [
+    "color",
+    4564
+   ]
+  ],
+  [
+   "36",
+   [
+    "career",
+    4285
+   ]
+  ],
+  [
+   "37",
+   [
+    "fc",
+    4142
+   ]
+  ],
+  [
+   "38",
+   [
+    "group",
+    3971
+   ]
+  ],
+  [
+   "39",
+   [
+    "pre_id",
+    3881
+   ]
+  ],
+  [
+   "40",
+   [
+    "next_id",
+    3815
+   ]
+  ],
+  [
+   "41",
+   [
+    "show_award",
+    3794
+   ]
+  ],
+  [
+   "42",
+   [
+    "pass",
+    3758
+   ]
+  ],
+  [
+   "43",
+   [
+    "diff",
+    3748
+   ]
+  ],
+  [
+   "44",
+   [
+    "pass_award",
+    3715
+   ]
+  ],
+  [
+   "45",
+   [
+    "condition",
+    3706
+   ]
+  ],
+  [
+   "46",
+   [
+    "diff_lv",
+    3685
+   ]
+  ],
+  [
+   "47",
+   [
+    "round",
+    3685
+   ]
+  ],
+  [
+   "48",
+   [
+    "enter_conds",
+    3685
+   ]
+  ],
+  [
+   "49",
+   [
+    "auto_conds",
+    3685
+   ]
+  ],
+  [
+   "50",
+   [
+    "zero_reset",
+    3685
+   ]
+  ],
+  [
+   "51",
+   [
+    "first_show_award",
+    3685
+   ]
+  ],
+  [
+   "52",
+   [
+    "sort",
+    2538
+   ]
+  ],
+  [
+   "53",
+   [
+    "activity_id",
+    2361
+   ]
+  ],
+  [
+   "54",
+   [
+    "link",
+    2270
+   ]
+  ],
+  [
+   "55",
+   [
+    "dec",
+    2237
+   ]
+  ],
+  [
+   "56",
+   [
+    "rules",
+    2044
+   ]
+  ],
+  [
+   "57",
+   [
+    "rules2",
+    2044
+   ]
+  ],
+  [
+   "58",
+   [
+    "entrance",
+    2044
+   ]
+  ],
+  [
+   "59",
+   [
+    "path",
+    2044
+   ]
+  ],
+  [
+   "60",
+   [
+    "start_time",
+    2044
+   ]
+  ],
+  [
+   "61",
+   [
+    "end_time",
+    2044
+   ]
+  ],
+  [
+   "62",
+   [
+    "soul_value",
+    2018
+   ]
+  ],
+  [
+   "63",
+   [
+    "realm",
+    2005
+   ]
+  ],
+  [
+   "64",
+   [
+    "attr_star",
+    1986
+   ]
+  ],
+  [
+   "65",
+   [
+    "att_list",
+    1986
+   ]
+  ],
+  [
+   "66",
+   [
+    "pic_type",
+    1986
+   ]
+  ],
+  [
+   "67",
+   [
+    "lev_limit",
+    1790
+   ]
+  ],
+  [
+   "68",
+   [
+    "effect",
+    1773
+   ]
+  ],
+  [
+   "69",
+   [
+    "overlap",
+    1545
+   ]
+  ],
+  [
+   "70",
+   [
+    "use_type",
+    1545
+   ]
+  ],
+  [
+   "71",
+   [
+    "drop",
+    1545
+   ]
+  ],
+  [
+   "72",
+   [
+    "smelt",
+    1545
+   ]
+  ],
+  [
+   "73",
+   [
+    "career_subtype",
+    1545
+   ]
+  ],
+  [
+   "74",
+   [
+    "sex",
+    1545
+   ]
+  ],
+  [
+   "75",
+   [
+    "extra",
+    1545
+   ]
+  ],
+  [
+   "76",
+   [
+    "rand_attr",
+    1545
+   ]
+  ],
+  [
+   "77",
+   [
+    "can_sell",
+    1545
+   ]
+  ],
+  [
+   "78",
+   [
+    "sell_prize",
+    1545
+   ]
+  ],
+  [
+   "79",
+   [
+    "desc_output",
+    1545
+   ]
+  ],
+  [
+   "80",
+   [
+    "openview",
+    1545
+   ]
+  ],
+  [
+   "81",
+   [
+    "isuseall",
+    1545
+   ]
+  ],
+  [
+   "82",
+   [
+    "isredpoint",
+    1545
+   ]
+  ],
+  [
+   "83",
+   [
+    "treasure_effect",
+    1545
+   ]
+  ],
+  [
+   "84",
+   [
+    "select_items",
+    1545
+   ]
+  ],
+  [
+   "85",
+   [
+    "term_id",
+    1534
+   ]
+  ],
+  [
+   "86",
+   [
+    "base_id",
+    1482
+   ]
+  ],
+  [
+   "87",
+   [
+    "item_num",
+    1443
+   ]
+  ],
+  [
+   "88",
+   [
+    "uphero_id",
+    1268
+   ]
+  ],
+  [
+   "89",
+   [
+    "unit_id_1",
+    1230
+   ]
+  ],
+  [
+   "90",
+   [
+    "unit_id_2",
+    1230
+   ]
+  ],
+  [
+   "91",
+   [
+    "fc_1",
+    1200
+   ]
+  ],
+  [
+   "92",
+   [
+    "fc_2",
+    1200
+   ]
+  ],
+  [
+   "93",
+   [
+    "res_path",
+    1167
+   ]
+  ],
+  [
+   "94",
+   [
+    "num",
+    1065
+   ]
+  ],
+  [
+   "95",
+   [
+    "server_every",
+    983
+   ]
+  ],
+  [
+   "96",
+   [
+    "first_ensure",
+    983
+   ]
+  ],
+  [
+   "97",
+   [
+    "every_ensure",
+    983
+   ]
+  ],
+  [
+   "98",
+   [
+    "performance",
+    981
+   ]
+  ],
+  [
+   "99",
+   [
+    "wake_attr",
+    981
+   ]
+  ],
+  [
+   "100",
+   [
+    "wake_dec",
+    981
+   ]
+  ],
+  [
+   "101",
+   [
+    "waked_dec",
+    981
+   ]
+  ],
+  [
+   "102",
+   [
+    "ani_id",
+    924
+   ]
+  ],
+  [
+   "103",
+   [
+    "scaleX",
+    917
+   ]
+  ],
+  [
+   "104",
+   [
+    "scaleY",
+    917
+   ]
+  ],
+  [
+   "105",
+   [
+    "offsetX",
+    917
+   ]
+  ],
+  [
+   "106",
+   [
+    "offsetY",
+    917
+   ]
+  ],
+  [
+   "107",
+   [
+    "blend_type",
+    917
+   ]
+  ],
+  [
+   "108",
+   [
+    "times",
+    901
+   ]
+  ],
+  [
+   "109",
+   [
+    "item_cost",
+    900
+   ]
+  ],
+  [
+   "110",
+   [
+    "angle",
+    892
+   ]
+  ],
+  [
+   "111",
+   [
+    "delay",
+    883
+   ]
+  ],
+  [
+   "112",
+   [
+    "bind_type",
+    865
+   ]
+  ],
+  [
+   "113",
+   [
+    "floor_type",
+    865
+   ]
+  ],
+  [
+   "114",
+   [
+    "node_type",
+    865
+   ]
+  ],
+  [
+   "115",
+   [
+    "tween",
+    865
+   ]
+  ],
+  [
+   "116",
+   [
+    "attack_type",
+    865
+   ]
+  ],
+  [
+   "117",
+   [
+    "client_value",
+    831
+   ]
+  ],
+  [
+   "118",
+   [
+    "task_id",
+    827
+   ]
+  ],
+  [
+   "119",
+   [
+    "drop_id",
+    764
+   ]
+  ],
+  [
+   "120",
+   [
+    "relic_id",
+    764
+   ]
+  ],
+  [
+   "121",
+   [
+    "level_lower",
+    730
+   ]
+  ],
+  [
+   "122",
+   [
+    "level_upper",
+    730
+   ]
+  ],
+  [
+   "123",
+   [
+    "des",
+    709
+   ]
+  ],
+  [
+   "124",
+   [
+    "title",
+    690
+   ]
+  ],
+  [
+   "125",
+   [
+    "reward",
+    686
+   ]
+  ],
+  [
+   "126",
+   [
+    "gold",
+    672
+   ]
+  ],
+  [
+   "127",
+   [
+    "day",
+    655
+   ]
+  ],
+  [
+   "128",
+   [
+    "max",
+    631
+   ]
+  ],
+  [
+   "129",
+   [
+    "back",
+    601
+   ]
+  ],
+  [
+   "130",
+   [
+    "chapter",
+    601
+   ]
+  ],
+  [
+   "131",
+   [
+    "show_reward",
+    601
+   ]
+  ],
+  [
+   "132",
+   [
+    "pm_role_exp",
+    601
+   ]
+  ],
+  [
+   "133",
+   [
+    "pm_hero_exp",
+    601
+   ]
+  ],
+  [
+   "134",
+   [
+    "pm_coin",
+    601
+   ]
+  ],
+  [
+   "135",
+   [
+    "pm_info",
+    601
+   ]
+  ],
+  [
+   "136",
+   [
+    "mon_dmg",
+    601
+   ]
+  ],
+  [
+   "137",
+   [
+    "mon_warehouse",
+    601
+   ]
+  ],
+  [
+   "138",
+   [
+    "monster_count",
+    601
+   ]
+  ],
+  [
+   "139",
+   [
+    "we_shout",
+    601
+   ]
+  ],
+  [
+   "140",
+   [
+    "enemy_shout",
+    601
+   ]
+  ],
+  [
+   "141",
+   [
+    "city_mon",
+    601
+   ]
+  ],
+  [
+   "142",
+   [
+    "key",
+    598
+   ]
+  ],
+  [
+   "143",
+   [
+    "time",
+    570
+   ]
+  ],
+  [
+   "144",
+   [
+    "min",
+    551
+   ]
+  ],
+  [
+   "145",
+   [
+    "fund_id",
+    549
+   ]
+  ],
+  [
+   "146",
+   [
+    "preview_award",
+    540
+   ]
+  ],
+  [
+   "147",
+   [
+    "eft_group",
+    518
+   ]
+  ],
+  [
+   "148",
+   [
+    "eff_type",
+    518
+   ]
+  ],
+  [
+   "149",
+   [
+    "caster_eff",
+    518
+   ]
+  ],
+  [
+   "150",
+   [
+    "extract_lev",
+    515
+   ]
+  ],
+  [
+   "151",
+   [
+    "group_id",
+    493
+   ]
+  ],
+  [
+   "152",
+   [
+    "cid",
+    476
+   ]
+  ],
+  [
+   "153",
+   [
+    "pid",
+    476
+   ]
+  ],
+  [
+   "154",
+   [
+    "province",
+    476
+   ]
+  ],
+  [
+   "155",
+   [
+    "city",
+    476
+   ]
+  ],
+  [
+   "156",
+   [
+    "step_max",
+    470
+   ]
+  ],
+  [
+   "157",
+   [
+    "power",
+    465
+   ]
+  ],
+  [
+   "158",
+   [
+    "layer",
+    462
+   ]
+  ],
+  [
+   "159",
+   [
+    "dungeon_id",
+    455
+   ]
+  ],
+  [
+   "160",
+   [
+    "lower",
+    443
+   ]
+  ],
+  [
+   "161",
+   [
+    "upper",
+    443
+   ]
+  ],
+  [
+   "162",
+   [
+    "desc2",
+    427
+   ]
+  ],
+  [
+   "163",
+   [
+    "normal_group",
+    411
+   ]
+  ],
+  [
+   "164",
+   [
+    "horse_id",
+    408
+   ]
+  ],
+  [
+   "165",
+   [
+    "gift",
+    390
+   ]
+  ],
+  [
+   "166",
+   [
+    "scale",
+    388
+   ]
+  ],
+  [
+   "167",
+   [
+    "step",
+    383
+   ]
+  ],
+  [
+   "168",
+   [
+    "item_loss",
+    378
+   ]
+  ],
+  [
+   "169",
+   [
+    "change_desc",
+    366
+   ]
+  ],
+  [
+   "170",
+   [
+    "shop_id",
+    364
+   ]
+  ],
+  [
+   "171",
+   [
+    "limit_num",
+    364
+   ]
+  ],
+  [
+   "172",
+   [
+    "remark",
+    359
+   ]
+  ],
+  [
+   "173",
+   [
+    "cost",
+    352
+   ]
+  ],
+  [
+   "174",
+   [
+    "cli_attr",
+    351
+   ]
+  ],
+  [
+   "175",
+   [
+    "cost_score",
+    331
+   ]
+  ],
+  [
+   "176",
+   [
+    "stage",
+    311
+   ]
+  ],
+  [
+   "177",
+   [
+    "show_item",
+    294
+   ]
+  ],
+  [
+   "178",
+   [
+    "ios_id",
+    292
+   ]
+  ],
+  [
+   "179",
+   [
+    "act_type",
+    286
+   ]
+  ],
+  [
+   "180",
+   [
+    "act_offset",
+    286
+   ]
+  ],
+  [
+   "181",
+   [
+    "atk_eft_group",
+    286
+   ]
+  ],
+  [
+   "182",
+   [
+    "hit_eft_group",
+    286
+   ]
+  ],
+  [
+   "183",
+   [
+    "skill_act",
+    286
+   ]
+  ],
+  [
+   "184",
+   [
+    "voice_time",
+    286
+   ]
+  ],
+  [
+   "185",
+   [
+    "frame_count",
+    286
+   ]
+  ],
+  [
+   "186",
+   [
+    "frame_type",
+    286
+   ]
+  ],
+  [
+   "187",
+   [
+    "frame_param",
+    286
+   ]
+  ],
+  [
+   "188",
+   [
+    "award2",
+    285
+   ]
+  ],
+  [
+   "189",
+   [
+    "filePath",
+    284
+   ]
+  ],
+  [
+   "190",
+   [
+    "modelId",
+    277
+   ]
+  ],
+  [
+   "191",
+   [
+    "txt",
+    276
+   ]
+  ],
+  [
+   "192",
+   [
+    "day_start",
+    275
+   ]
+  ],
+  [
+   "193",
+   [
+    "day_end",
+    275
+   ]
+  ],
+  [
+   "194",
+   [
+    "shop_type",
+    272
+   ]
+  ],
+  [
+   "195",
+   [
+    "upgrade_loss",
+    270
+   ]
+  ],
+  [
+   "196",
+   [
+    "cond1",
+    267
+   ]
+  ],
+  [
+   "197",
+   [
+    "fly_params",
+    266
+   ]
+  ],
+  [
+   "198",
+   [
+    "air_params",
+    266
+   ]
+  ],
+  [
+   "199",
+   [
+    "die_params",
+    266
+   ]
+  ]
+ ],
+ "global_field_total_distinct": 2021,
+ "reward_descriptor": {
+  "occurrences": 94220,
+  "type_values": {
+   "gain": 62431,
+   "loss": 16697,
+   "cond": 15092
+  },
+  "label_values": {
+   "item": 65001,
+   "coin": 7073,
+   "hero_exp": 5137,
+   "contribution": 1133,
+   "gold": 293,
+   "artifact_soul": 102,
+   "strategy": 84,
+   "jade": 78,
+   "prestige": 35,
+   "cloth": 29,
+   "nether_fruit": 26,
+   "honour": 21,
+   "ancient_iron": 20,
+   "hero_soul": 17,
+   "exploit": 15,
+   "reputation": 14,
+   "military_exploit": 14,
+   "sword_door_score": 11,
+   "horse_soul": 8,
+   "zl_score": 7,
+   "explore": 6,
+   "vip_exp": 3,
+   "crushed_stone": 1
+  },
+  "cond_label_values": {
+   "lev": 7423,
+   "week_day": 4840,
+   "realm_equal": 2400,
+   "hero_guide": 98,
+   "active_hero": 98,
+   "fight_capacity": 80,
+   "unlock_skin": 64,
+   "realm": 40,
+   "dungeon_rune_week_score": 26,
+   "kfdan_level": 21,
+   "active_image": 2
+  },
+  "key_combos": {
+   "base_id+bind+label+num+type": 65001,
+   "label+num+type": 14127,
+   "label+target_value+type": 12490,
+   "label+target+target_value+type": 2602
+  },
+  "object_keys": {
+   "type": 94220,
+   "label": 94220,
+   "num": 79128,
+   "base_id": 65001,
+   "bind": 65001,
+   "target_value": 15092,
+   "target": 2602
+  },
+  "sample_by_label": {
+   "item": {
+    "at": "acc_day_charge_data.json:1.award",
+    "sample": "{\"type\":\"gain\",\"label\":\"item\",\"base_id\":4,\"bind\":1,\"num\":200000}"
+   },
+   "gold": {
+    "at": "activity_arrow_data.json:4.gold_loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"gold\",\"num\":10}"
+   },
+   "prestige": {
+    "at": "arena_data.json:rankreward.award",
+    "sample": "{\"type\":\"gain\",\"label\":\"prestige\",\"num\":500}"
+   },
+   "coin": {
+    "at": "comb_data.json:1.currency_loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"coin\",\"num\":1056}"
+   },
+   "hero_exp": {
+    "at": "comb_data.json:9.gain",
+    "sample": "{\"type\":\"gain\",\"label\":\"hero_exp\",\"num\":25}"
+   },
+   "hero_soul": {
+    "at": "comb_data.json:9.gain",
+    "sample": "{\"type\":\"gain\",\"label\":\"hero_soul\",\"num\":1}"
+   },
+   "lev": {
+    "at": "dungeon_data.json:baseConfig.enter_conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"lev\",\"target_value\":\"16\"}"
+   },
+   "fight_capacity": {
+    "at": "dungeon_data.json:baseConfig.enter_conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"fight_capacity\",\"target_value\":\"40000\"}"
+   },
+   "week_day": {
+    "at": "dungeon_data.json:baseConfig.enter_conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"week_day\",\"target_value\":\"[1,5,7]\"}"
+   },
+   "realm": {
+    "at": "dungeon_data.json:baseConfig.enter_conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"realm\",\"target\":\"16\",\"target_value\":\"[{2,1}]\"}"
+   },
+   "realm_equal": {
+    "at": "dungeon_data.json:baseConfig.enter_conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"realm_equal\",\"target\":\"32\",\"target_value\":\"1\"}"
+   },
+   "exploit": {
+    "at": "expedition_data.json:5.award",
+    "sample": "{\"type\":\"gain\",\"label\":\"exploit\",\"num\":2025}"
+   },
+   "hero_guide": {
+    "at": "figure_data.json:1.cond1",
+    "sample": "{\"type\":\"cond\",\"label\":\"hero_guide\",\"target\":\"101010\",\"target_value\":\"1\"}"
+   },
+   "unlock_skin": {
+    "at": "figure_data.json:1.cond1",
+    "sample": "{\"type\":\"cond\",\"label\":\"unlock_skin\",\"target\":\"105010\",\"target_value\":\"1\"}"
+   },
+   "contribution": {
+    "at": "guild_active_data.json:2.award",
+    "sample": "{\"type\":\"gain\",\"label\":\"contribution\",\"num\":100}"
+   },
+   "artifact_soul": {
+    "at": "hero_weapon_data.json:strengthen.back",
+    "sample": "{\"type\":\"gain\",\"label\":\"artifact_soul\",\"num\":4500}"
+   },
+   "active_hero": {
+    "at": "image_data.json:1.cond1",
+    "sample": "{\"type\":\"cond\",\"label\":\"active_hero\",\"target_value\":\"105010\"}"
+   },
+   "active_image": {
+    "at": "image_data.json:1.cond1",
+    "sample": "{\"type\":\"cond\",\"label\":\"active_image\",\"target_value\":\"109999\"}"
+   },
+   "strategy": {
+    "at": "item_data.json:get_data.sell_prize",
+    "sample": "{\"type\":\"gain\",\"label\":\"strategy\",\"num\":480}"
+   },
+   "ancient_iron": {
+    "at": "item_data.json:get_data.sell_prize",
+    "sample": "{\"type\":\"gain\",\"label\":\"ancient_iron\",\"num\":6}"
+   },
+   "vip_exp": {
+    "at": "open_gift_data.json:1.gift",
+    "sample": "{\"type\":\"gain\",\"label\":\"vip_exp\",\"num\":1}"
+   },
+   "jade": {
+    "at": "shop_data.json:1.today_buy_loss.46.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"jade\",\"num\":45}"
+   },
+   "zl_score": {
+    "at": "shop_data.json:1.today_buy_loss.125.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"zl_score\",\"num\":14500}"
+   },
+   "kfdan_level": {
+    "at": "shop_data.json:1.conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"kfdan_level\",\"target_value\":\"0\"}"
+   },
+   "honour": {
+    "at": "shop_data.json:1.today_buy_loss.141.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"honour\",\"num\":40000}"
+   },
+   "cloth": {
+    "at": "shop_data.json:1.today_buy_loss.162.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"cloth\",\"num\":20}"
+   },
+   "sword_door_score": {
+    "at": "shop_data.json:1.today_buy_loss.191.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"sword_door_score\",\"num\":45000}"
+   },
+   "reputation": {
+    "at": "shop_data.json:1.today_buy_loss.204.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"reputation\",\"num\":40000}"
+   },
+   "horse_soul": {
+    "at": "shop_data.json:1.today_buy_loss.218.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"horse_soul\",\"num\":100}"
+   },
+   "military_exploit": {
+    "at": "shop_data.json:1.today_buy_loss.227.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"military_exploit\",\"num\":5000}"
+   },
+   "dungeon_rune_week_score": {
+    "at": "shop_data.json:1.conds",
+    "sample": "{\"type\":\"cond\",\"label\":\"dungeon_rune_week_score\",\"target_value\":\"0\"}"
+   },
+   "nether_fruit": {
+    "at": "shop_data.json:1.today_buy_loss.241.loss",
+    "sample": "{\"type\":\"loss\",\"label\":\"nether_fruit\",\"num\":200}"
+   },
+   "explore": {
+    "at": "shop_data.json:refresh_shop.refresh_loss_1",
+    "sample": "{\"type\":\"loss\",\"label\":\"explore\",\"num\":50}"
+   },
+   "crushed_stone": {
+    "at": "shop_data.json:refresh_shop.refresh_loss_1",
+    "sample": "{\"type\":\"loss\",\"label\":\"crushed_stone\",\"num\":10}"
+   }
+  }
+ }
+}

@@ -1,0 +1,66 @@
+﻿### file: vip_data.json  size: 43746
+top-level keys ( 4 ): ["1","2","3","4"]
+
+--- sheet [1] type=object RECORD_MAP n=14
+    records=14 fields=5 idRange=0..13
+      lev                   int:14          n=14     min=0 max=13              distinct=14
+          ex: 0 | 1 | 2
+      attr                  string:1,object:13n=14                               distinct=14
+          ex: "" | {"11":"900","13":"90"} | {"11":"1800","13":"180"}
+      task_num              int:13,string:1 n=14     min=4 max=4               vals=[4,""]
+          ex: 4 | ""
+      task_list             string:14       n=14                               distinct=14
+          ex: "1,14,27,40" | "2,15,28,41" | "3,16,29,42"
+      desc                  string:14       n=14                               vals=[""]
+          ex: ""
+
+--- sheet [2] type=object RECORD_MAP n=239
+    records=239 fields=6 idRange=1..239
+      key                   int:239         n=239    min=1 max=239             distinct=239
+          ex: 1 | 2 | 3
+      lev                   int:239         n=239    min=0 max=13              distinct=14
+          ex: 1 | 2 | 3
+      remark                string:239      n=239                              distinct=75
+          ex: "全体攻击<font color=#8bff70>+90</font>\n全体生命<font color=#8bff70>+900</fon… | "全体攻击<font color=#8bff70>+180</font>\n全体生命<font color=#8bff70>+1800</f… | "全体攻击<font color=#8bff70>+300</font>\n全体生命<font color=#8bff70>+3000</f…
+      type                  string:239      n=239                              distinct=16
+          ex: "" | "exp_dungeon_buy" | "gold_dungeon_buy"
+      value                 string:29,int:210n=239    min=0 max=22000           distinct=45
+          ex: "" | 0 | 1
+      logo                  int:239         n=239    min=0 max=1               vals=[1,0]
+          ex: 1 | 0
+
+--- sheet [3] type=object RECORD_MAP n=52
+    records=52 fields=11 idRange=1..52
+      task_id               int:52          n=52     min=1 max=52              distinct=52
+          ex: 1 | 2 | 3
+      type                  int:52          n=52     min=1 max=29              distinct=10
+          ex: 22 | 1 | 23
+      trigger_type          int:52          n=52     min=9 max=138             distinct=10
+          ex: 138 | 9 | 131
+      name                  string:52       n=52                               distinct=52
+          ex: "通关征战关卡3关" | "通关征战关卡20关" | "通关征战关卡70关"
+      unlock_role_lv        string:52       n=52                               vals=[""]
+          ex: ""
+      update_type           int:52          n=52     min=1 max=2               vals=[2,1]
+          ex: 2 | 1
+      sort                  string:52       n=52                               vals=[""]
+          ex: ""
+      target                string:39,int:13n=52     min=3 max=20              vals=["",5,20,3]
+          ex: "" | 5 | 20
+      value                 int:52          n=52     min=1 max=7700000         distinct=41
+          ex: 3 | 20 | 70
+      client_value          int:52          n=52     min=1 max=570             distinct=31
+          ex: 3 | 20 | 70
+      award                 object:52       n=52                               distinct=9
+          ex: {"0":{"type":"gain","label":"gold","num":20}} | {"0":{"type":"gain","label":"gold","num":30}} | {"0":{"type":"gain","label":"gold","num":40}}
+
+--- sheet [4] type=object RECORD_MAP n=14
+    records=14 fields=4 idRange=1..14
+      gift_id               int:14          n=14     min=1 max=14              distinct=14
+          ex: 1 | 2 | 3
+      vip_lev               int:14          n=14     min=0 max=13              distinct=14
+          ex: 0 | 1 | 2
+      loss                  object:14       n=14                               distinct=14
+          ex: {"0":{"type":"loss","label":"gold","num":238}} | {"0":{"type":"loss","label":"gold","num":288}} | {"0":{"type":"loss","label":"gold","num":688}}
+      award                 object:14       n=14                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":4,\"bind\":1,\"num…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":13,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":4,"bind":1,"num":200000},… | {"0":{"type":"gain","label":"item","base_id":4,"bind":1,"num":2000000}… | {"0":{"type":"gain","label":"item","base_id":13,"bind":1,"num":2000000…

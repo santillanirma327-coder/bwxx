@@ -1,0 +1,15 @@
+{
+ "source":"Restored current BWXX item/fragment new hero page2801. Original pools,250/2500 costs,quantities,experience,100draw UP50fragment guarantee. Weekly schedule,level,free cooldown,daily caps and stages are local values.",
+ "weeklyAnchor":"2026-10-19T00:00:00+08:00",
+ "minimumLevel":30,
+ "freeCooldownSeconds":86400,
+ "dailyDrawLimit":1000,
+ "dailyGoldDrawLimit":20,
+ "stages":[
+  {"stage":10,"items":[{"base_id":1000290,"quantity":2}]},
+  {"stage":30,"items":[{"base_id":13,"quantity":500000}]},
+  {"stage":60,"items":[{"base_id":1000290,"quantity":5}]},
+  {"stage":100,"items":[{"base_id":1000120,"quantity":10}]},
+  {"stage":150,"items":[{"base_id":1000290,"quantity":10}]}
+ ]
+}

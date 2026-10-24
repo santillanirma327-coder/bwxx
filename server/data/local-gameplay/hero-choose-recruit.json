@@ -1,0 +1,12 @@
+{
+ "source":"BWXX current19340-19344 complete hero choice. Original four UP lists, per-choice pools,220/2000 fees and100 selected UP guarantee. Weekly schedule,30level,24h free,1000daily and five cumulative tiers are local values; switching retains accumulated draws and pity.",
+ "weeklyAnchor":"2026-10-19T00:00:00+08:00",
+ "minimumLevel":30,"freeCooldownSeconds":86400,"dailyDrawLimit":1000,"experiencePerDraw":5000,
+ "stages":[
+  {"stage":10,"base_id":1000290,"quantity":2},
+  {"stage":30,"selectedFragments":5},
+  {"stage":60,"base_id":1000290,"quantity":5},
+  {"stage":100,"selectedFragments":10},
+  {"stage":150,"base_id":1000290,"quantity":10}
+ ]
+}

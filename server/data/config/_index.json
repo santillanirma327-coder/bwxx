@@ -1,0 +1,3387 @@
+{
+ "tables": {
+  "game/new_data.json": {
+   "file": "config/new_data.json",
+   "hash": "106ccf2",
+   "bytes": 800
+  },
+  "game/hero_method_data.json": {
+   "file": "config/hero_method_data.json",
+   "hash": "12b96c3c",
+   "bytes": 83055
+  },
+  "game/effect_data.json": {
+   "file": "config/effect_data.json",
+   "hash": "197505c",
+   "bytes": 223866
+  },
+  "game/tips.json": {
+   "file": "config/tips.json",
+   "hash": "1c998ba8",
+   "bytes": 1747
+  },
+  "game/search_artifact_data.json": {
+   "file": "config/search_artifact_data.json",
+   "hash": "1ce4d9bc",
+   "bytes": 13076
+  },
+  "game/achieve_data.json": {
+   "file": "config/achieve_data.json",
+   "hash": "204541c1",
+   "bytes": 75404
+  },
+  "game/exp_data.json": {
+   "file": "config/exp_data.json",
+   "hash": "2171fa7c",
+   "bytes": 9360
+  },
+  "game/skin_effect_data.json": {
+   "file": "config/skin_effect_data.json",
+   "hash": "226fbbb2",
+   "bytes": 5799
+  },
+  "game/general_data.json": {
+   "file": "config/general_data.json",
+   "hash": "2452b5db",
+   "bytes": 6911
+  },
+  "game/crossfight_data.json": {
+   "file": "config/crossfight_data.json",
+   "hash": "24e02395",
+   "bytes": 1042
+  },
+  "game/jade_mine_order_data.json": {
+   "file": "config/jade_mine_order_data.json",
+   "hash": "262116b5",
+   "bytes": 17990
+  },
+  "game/activity_active_task_data.json": {
+   "file": "config/activity_active_task_data.json",
+   "hash": "27bf01bb",
+   "bytes": 74550
+  },
+  "game/activity_arrow_data.json": {
+   "file": "config/activity_arrow_data.json",
+   "hash": "27ca5496",
+   "bytes": 15475
+  },
+  "game/kf_multiarena_data.json": {
+   "file": "config/kf_multiarena_data.json",
+   "hash": "2862277a",
+   "bytes": 4473
+  },
+  "game/notice_data.json": {
+   "file": "config/notice_data.json",
+   "hash": "2b54345d",
+   "bytes": 3437
+  },
+  "game/rand_name_data.json": {
+   "file": "config/rand_name_data.json",
+   "hash": "2d52eb2f",
+   "bytes": 14526
+  },
+  "game/guild_active_data.json": {
+   "file": "config/guild_active_data.json",
+   "hash": "2f7f14cd",
+   "bytes": 8514
+  },
+  "global/DynamicConfig.json": {
+   "file": "config/DynamicConfig.json",
+   "hash": "2fa64823",
+   "bytes": 4238
+  },
+  "game/siege_order_data.json": {
+   "file": "config/siege_order_data.json",
+   "hash": "306b88b4",
+   "bytes": 35938
+  },
+  "game/gm_data.json": {
+   "file": "config/gm_data.json",
+   "hash": "30e5ef5a",
+   "bytes": 10544
+  },
+  "game/activity_new_hero_choose_data.json": {
+   "file": "config/activity_new_hero_choose_data.json",
+   "hash": "331aa348",
+   "bytes": 136155
+  },
+  "game/hero_brave_soul_data.json": {
+   "file": "config/hero_brave_soul_data.json",
+   "hash": "35b0d8de",
+   "bytes": 46689
+  },
+  "game/guide_data.json": {
+   "file": "config/guide_data.json",
+   "hash": "35d29a97",
+   "bytes": 50519
+  },
+  "game/activity_new_hero_call_data.json": {
+   "file": "config/activity_new_hero_call_data.json",
+   "hash": "35df6028",
+   "bytes": 111147
+  },
+  "game/activity_artifact_data.json": {
+   "file": "config/activity_artifact_data.json",
+   "hash": "3ad8b823",
+   "bytes": 64920
+  },
+  "game/charge_first_acc_data.json": {
+   "file": "config/charge_first_acc_data.json",
+   "hash": "3b4dbf43",
+   "bytes": 1669
+  },
+  "game/warlords_data.json": {
+   "file": "config/warlords_data.json",
+   "hash": "3f106709",
+   "bytes": 4114
+  },
+  "game/activity_jade_draw_data.json": {
+   "file": "config/activity_jade_draw_data.json",
+   "hash": "43553b3b",
+   "bytes": 34710
+  },
+  "game/war_order_data.json": {
+   "file": "config/war_order_data.json",
+   "hash": "441e21f4",
+   "bytes": 26941
+  },
+  "description.json": {
+   "file": "config/description.json",
+   "hash": "449ca930",
+   "bytes": 215
+  },
+  "game/guild_data.json": {
+   "file": "config/guild_data.json",
+   "hash": "45bd8b0d",
+   "bytes": 2166
+  },
+  "game/travel_data.json": {
+   "file": "config/travel_data.json",
+   "hash": "45efe61e",
+   "bytes": 4942
+  },
+  "game/activity_tax_data.json": {
+   "file": "config/activity_tax_data.json",
+   "hash": "478058f0",
+   "bytes": 4925
+  },
+  "game/maze_data.json": {
+   "file": "config/maze_data.json",
+   "hash": "4790afb3",
+   "bytes": 165495
+  },
+  "game/duan_war_order_data.json": {
+   "file": "config/duan_war_order_data.json",
+   "hash": "49bfb526",
+   "bytes": 22085
+  },
+  "game/expedition_data.json": {
+   "file": "config/expedition_data.json",
+   "hash": "4dc5f72",
+   "bytes": 14083
+  },
+  "game/hero_change_data.json": {
+   "file": "config/hero_change_data.json",
+   "hash": "4e0dcf25",
+   "bytes": 5636
+  },
+  "game/activity_tg_bless_data.json": {
+   "file": "config/activity_tg_bless_data.json",
+   "hash": "4f2e550e",
+   "bytes": 1777
+  },
+  "game/kf_arena_data.json": {
+   "file": "config/kf_arena_data.json",
+   "hash": "508fb4ca",
+   "bytes": 3687
+  },
+  "game/point_hero_data.json": {
+   "file": "config/point_hero_data.json",
+   "hash": "5843fe49",
+   "bytes": 39722
+  },
+  "game/client_data.json": {
+   "file": "config/client_data.json",
+   "hash": "592d0b73",
+   "bytes": 5755
+  },
+  "game/activity_artifact_choose_data.json": {
+   "file": "config/activity_artifact_choose_data.json",
+   "hash": "5cf1e9c6",
+   "bytes": 678361
+  },
+  "game/activity_luck_beast_data.json": {
+   "file": "config/activity_luck_beast_data.json",
+   "hash": "5d459d67",
+   "bytes": 140509
+  },
+  "game/activity_acc_charge_data.json": {
+   "file": "config/activity_acc_charge_data.json",
+   "hash": "5db00ad4",
+   "bytes": 7034
+  },
+  "game/seven_day_login_data.json": {
+   "file": "config/seven_day_login_data.json",
+   "hash": "5dbc3758",
+   "bytes": 4302
+  },
+  "game/jade_mine_data.json": {
+   "file": "config/jade_mine_data.json",
+   "hash": "5dc3b830",
+   "bytes": 14220
+  },
+  "game/city_data.json": {
+   "file": "config/city_data.json",
+   "hash": "5ef6e0ec",
+   "bytes": 32183
+  },
+  "game/hero_data.json": {
+   "file": "config/hero_data.json",
+   "hash": "5f4516ec",
+   "bytes": 761971
+  },
+  "game/service_tips_data.json": {
+   "file": "config/service_tips_data.json",
+   "hash": "60aa8e6f",
+   "bytes": 15957
+  },
+  "game/hero_talent_data.json": {
+   "file": "config/hero_talent_data.json",
+   "hash": "60fcec49",
+   "bytes": 435107
+  },
+  "game/year_beast_data.json": {
+   "file": "config/year_beast_data.json",
+   "hash": "61e63dea",
+   "bytes": 17971
+  },
+  "game/assets_data.json": {
+   "file": "config/assets_data.json",
+   "hash": "65f3050d",
+   "bytes": 3460
+  },
+  "game/hero_rune_data.json": {
+   "file": "config/hero_rune_data.json",
+   "hash": "67e1a6a9",
+   "bytes": 41437
+  },
+  "game/shop_data.json": {
+   "file": "config/shop_data.json",
+   "hash": "6821d662",
+   "bytes": 126405
+  },
+  "game/guild_fete_data.json": {
+   "file": "config/guild_fete_data.json",
+   "hash": "6a76b76f",
+   "bytes": 685
+  },
+  "game/hongbao_data.json": {
+   "file": "config/hongbao_data.json",
+   "hash": "6d81e326",
+   "bytes": 155
+  },
+  "game/error_code_data.json": {
+   "file": "config/error_code_data.json",
+   "hash": "6e304874",
+   "bytes": 11734
+  },
+  "game/grow_gift_data.json": {
+   "file": "config/grow_gift_data.json",
+   "hash": "71648166",
+   "bytes": 13643
+  },
+  "game/hero_seal_data.json": {
+   "file": "config/hero_seal_data.json",
+   "hash": "71b52bec",
+   "bytes": 199697
+  },
+  "game/comb_data.json": {
+   "file": "config/comb_data.json",
+   "hash": "74e5a648",
+   "bytes": 82292
+  },
+  "game/scene_data.json": {
+   "file": "config/scene_data.json",
+   "hash": "7533257f",
+   "bytes": 839
+  },
+  "game/activity_shu_treasure_data.json": {
+   "file": "config/activity_shu_treasure_data.json",
+   "hash": "78902b86",
+   "bytes": 126775
+  },
+  "game/luoyang_data.json": {
+   "file": "config/luoyang_data.json",
+   "hash": "7a48fedf",
+   "bytes": 8873
+  },
+  "game/item_gift_data.json": {
+   "file": "config/item_gift_data.json",
+   "hash": "7ad94cd",
+   "bytes": 53923
+  },
+  "game/hero_attic_data.json": {
+   "file": "config/hero_attic_data.json",
+   "hash": "7cc2dcc6",
+   "bytes": 17791
+  },
+  "game/base_data.json": {
+   "file": "config/base_data.json",
+   "hash": "7d95524e",
+   "bytes": 1395
+  },
+  "game/tactics_data.json": {
+   "file": "config/tactics_data.json",
+   "hash": "80bb397b",
+   "bytes": 34938
+  },
+  "game/lilian_data.json": {
+   "file": "config/lilian_data.json",
+   "hash": "82140106",
+   "bytes": 310
+  },
+  "game/guild_war_new_data.json": {
+   "file": "config/guild_war_new_data.json",
+   "hash": "82b5c978",
+   "bytes": 27053
+  },
+  "game/video_data.json": {
+   "file": "config/video_data.json",
+   "hash": "84592ed3",
+   "bytes": 1303
+  },
+  "game/daily_task_data.json": {
+   "file": "config/daily_task_data.json",
+   "hash": "8991a73a",
+   "bytes": 4013
+  },
+  "game/maze_order_data.json": {
+   "file": "config/maze_order_data.json",
+   "hash": "89bb7af8",
+   "bytes": 27331
+  },
+  "game/seven_day_goal_data.json": {
+   "file": "config/seven_day_goal_data.json",
+   "hash": "8a560c13",
+   "bytes": 42016
+  },
+  "game/hero_skin_data.json": {
+   "file": "config/hero_skin_data.json",
+   "hash": "8bbc1e59",
+   "bytes": 17735
+  },
+  "game/dungeon_flame_path_data.json": {
+   "file": "config/dungeon_flame_path_data.json",
+   "hash": "8cf27724",
+   "bytes": 25699
+  },
+  "game/hero_sbk_draw_data.json": {
+   "file": "config/hero_sbk_draw_data.json",
+   "hash": "8e5cdc0e",
+   "bytes": 30535
+  },
+  "game/op_lev_award_data.json": {
+   "file": "config/op_lev_award_data.json",
+   "hash": "8fa14293",
+   "bytes": 1898
+  },
+  "game/figure_data.json": {
+   "file": "config/figure_data.json",
+   "hash": "90387b58",
+   "bytes": 43951
+  },
+  "game/ip_data.json": {
+   "file": "config/ip_data.json",
+   "hash": "91e9ccb5",
+   "bytes": 1791
+  },
+  "game/treasure_data.json": {
+   "file": "config/treasure_data.json",
+   "hash": "928c2863",
+   "bytes": 21760
+  },
+  "game/welfare_data.json": {
+   "file": "config/welfare_data.json",
+   "hash": "939e9b2c",
+   "bytes": 53434
+  },
+  "game/language.json": {
+   "file": "config/language.json",
+   "hash": "97a409e4",
+   "bytes": 79173
+  },
+  "game/kfdan_data.json": {
+   "file": "config/kfdan_data.json",
+   "hash": "98c734a9",
+   "bytes": 37273
+  },
+  "game/unit_data.json": {
+   "file": "config/unit_data.json",
+   "hash": "9a6ddbe4",
+   "bytes": 3342933
+  },
+  "game/activity_boss_data.json": {
+   "file": "config/activity_boss_data.json",
+   "hash": "9b12467a",
+   "bytes": 11700
+  },
+  "game/main_guard_data.json": {
+   "file": "config/main_guard_data.json",
+   "hash": "9b29f8de",
+   "bytes": 850831
+  },
+  "game/acc_day_charge_data.json": {
+   "file": "config/acc_day_charge_data.json",
+   "hash": "9d2ee283",
+   "bytes": 4275
+  },
+  "game/hero_jinnang_data.json": {
+   "file": "config/hero_jinnang_data.json",
+   "hash": "9d5976ed",
+   "bytes": 62201
+  },
+  "game/dragon_vein_data.json": {
+   "file": "config/dragon_vein_data.json",
+   "hash": "9e113d97",
+   "bytes": 47519
+  },
+  "game/hero_jade_data.json": {
+   "file": "config/hero_jade_data.json",
+   "hash": "9fc16ce8",
+   "bytes": 96840
+  },
+  "game/open_gift_data.json": {
+   "file": "config/open_gift_data.json",
+   "hash": "a0c8985e",
+   "bytes": 22767
+  },
+  "game/activity_exchange_data.json": {
+   "file": "config/activity_exchange_data.json",
+   "hash": "a217bcc7",
+   "bytes": 28604
+  },
+  "game/task_data.json": {
+   "file": "config/task_data.json",
+   "hash": "a3a6bf43",
+   "bytes": 2
+  },
+  "game/hero_horse_data.json": {
+   "file": "config/hero_horse_data.json",
+   "hash": "a5c861f2",
+   "bytes": 119533
+  },
+  "game/privilege_data.json": {
+   "file": "config/privilege_data.json",
+   "hash": "a68060e5",
+   "bytes": 3029
+  },
+  "game/charge_data.json": {
+   "file": "config/charge_data.json",
+   "hash": "a69b4fb5",
+   "bytes": 29122
+  },
+  "game/hard_tower_data.json": {
+   "file": "config/hard_tower_data.json",
+   "hash": "aa754a31",
+   "bytes": 346945
+  },
+  "game/hero_soul_book_data.json": {
+   "file": "config/hero_soul_book_data.json",
+   "hash": "abef8a4d",
+   "bytes": 883284
+  },
+  "game/animal_soul_data.json": {
+   "file": "config/animal_soul_data.json",
+   "hash": "acd14b71",
+   "bytes": 2945
+  },
+  "game/god_animal_data.json": {
+   "file": "config/god_animal_data.json",
+   "hash": "afc1dcba",
+   "bytes": 258578
+  },
+  "game/face_data.json": {
+   "file": "config/face_data.json",
+   "hash": "afc365a5",
+   "bytes": 2845
+  },
+  "game/guild_skill_data.json": {
+   "file": "config/guild_skill_data.json",
+   "hash": "b1031114",
+   "bytes": 66338
+  },
+  "game/kf_city_data.json": {
+   "file": "config/kf_city_data.json",
+   "hash": "b2fd03ee",
+   "bytes": 7746
+  },
+  "game/activity_east_han_data.json": {
+   "file": "config/activity_east_han_data.json",
+   "hash": "b57c41d6",
+   "bytes": 3051202
+  },
+  "game/charge_time_limit_gift_data.json": {
+   "file": "config/charge_time_limit_gift_data.json",
+   "hash": "b5de6865",
+   "bytes": 9962
+  },
+  "game/world_level_data.json": {
+   "file": "config/world_level_data.json",
+   "hash": "b86fccd4",
+   "bytes": 1696
+  },
+  "game/activity_luoyang_pawn_data.json": {
+   "file": "config/activity_luoyang_pawn_data.json",
+   "hash": "b886fe0d",
+   "bytes": 4983
+  },
+  "game/skill_buff_data.json": {
+   "file": "config/skill_buff_data.json",
+   "hash": "b8e23787",
+   "bytes": 60491
+  },
+  "game/trial_data.json": {
+   "file": "config/trial_data.json",
+   "hash": "b98b2f33",
+   "bytes": 181102
+  },
+  "game/horse_draw_data.json": {
+   "file": "config/horse_draw_data.json",
+   "hash": "b9933829",
+   "bytes": 42735
+  },
+  "game/fight_scene_data.json": {
+   "file": "config/fight_scene_data.json",
+   "hash": "baf2c8b8",
+   "bytes": 473
+  },
+  "game/bubble_data.json": {
+   "file": "config/bubble_data.json",
+   "hash": "c33b1dc",
+   "bytes": 6216
+  },
+  "game/activity_famous_call_data.json": {
+   "file": "config/activity_famous_call_data.json",
+   "hash": "c544cf27",
+   "bytes": 621903
+  },
+  "game/designation_data.json": {
+   "file": "config/designation_data.json",
+   "hash": "c57822d4",
+   "bytes": 24559
+  },
+  "game/image_data.json": {
+   "file": "config/image_data.json",
+   "hash": "cb56ca50",
+   "bytes": 20608
+  },
+  "game/dungeon_data.json": {
+   "file": "config/dungeon_data.json",
+   "hash": "cbe53386",
+   "bytes": 2450239
+  },
+  "game/adventure_data.json": {
+   "file": "config/adventure_data.json",
+   "hash": "cdb4471e",
+   "bytes": 2058
+  },
+  "game/arena_data.json": {
+   "file": "config/arena_data.json",
+   "hash": "ceaf8792",
+   "bytes": 3718
+  },
+  "game/skill_data.json": {
+   "file": "config/skill_data.json",
+   "hash": "d0c77e90",
+   "bytes": 123922
+  },
+  "global/InsideListConfig.json": {
+   "file": "config/InsideListConfig.json",
+   "hash": "d1d02e59",
+   "bytes": 367
+  },
+  "game/charge_fund_data.json": {
+   "file": "config/charge_fund_data.json",
+   "hash": "d3e09035",
+   "bytes": 80216
+  },
+  "game/guild_boss_data.json": {
+   "file": "config/guild_boss_data.json",
+   "hash": "d4f824a3",
+   "bytes": 67370
+  },
+  "game/vip_data.json": {
+   "file": "config/vip_data.json",
+   "hash": "d969dc67",
+   "bytes": 43746
+  },
+  "game/rune_order_data.json": {
+   "file": "config/rune_order_data.json",
+   "hash": "db30fd9c",
+   "bytes": 6485
+  },
+  "game/image_frame_data.json": {
+   "file": "config/image_frame_data.json",
+   "hash": "dc23ded1",
+   "bytes": 3587
+  },
+  "game/role_base_exp_data.json": {
+   "file": "config/role_base_exp_data.json",
+   "hash": "dcd24b74",
+   "bytes": 112205
+  },
+  "game/hero_eqm_data.json": {
+   "file": "config/hero_eqm_data.json",
+   "hash": "df1ecfe2",
+   "bytes": 7013
+  },
+  "game/tax_data.json": {
+   "file": "config/tax_data.json",
+   "hash": "e00780a8",
+   "bytes": 71234
+  },
+  "game/one_gold_gift_data.json": {
+   "file": "config/one_gold_gift_data.json",
+   "hash": "e3257cba",
+   "bytes": 1660
+  },
+  "game/system_data.json": {
+   "file": "config/system_data.json",
+   "hash": "e6cfabda",
+   "bytes": 4698
+  },
+  "game/hero_weapon_data.json": {
+   "file": "config/hero_weapon_data.json",
+   "hash": "e810594b",
+   "bytes": 47109
+  },
+  "game/item_data.json": {
+   "file": "config/item_data.json",
+   "hash": "e91e40a0",
+   "bytes": 853068
+  },
+  "game/dungeon_rune_data.json": {
+   "file": "config/dungeon_rune_data.json",
+   "hash": "e9744d2",
+   "bytes": 76080
+  },
+  "game/guild_dungeon_data.json": {
+   "file": "config/guild_dungeon_data.json",
+   "hash": "ef019cc5",
+   "bytes": 86374
+  },
+  "game/travel_world_data.json": {
+   "file": "config/travel_world_data.json",
+   "hash": "ef1fe9a0",
+   "bytes": 27168
+  },
+  "game/data_protocol.json": {
+   "file": "config/data_protocol.json",
+   "hash": "f26aad60",
+   "bytes": 421136
+  },
+  "game/activity_data.json": {
+   "file": "config/activity_data.json",
+   "hash": "f339cd38",
+   "bytes": 1848441
+  },
+  "game/kfwarlords_data.json": {
+   "file": "config/kfwarlords_data.json",
+   "hash": "f5725474",
+   "bytes": 1853
+  },
+  "game/activity_gift_snap_up_data.json": {
+   "file": "config/activity_gift_snap_up_data.json",
+   "hash": "f62be310",
+   "bytes": 10672
+  },
+  "game/fairyland_data.json": {
+   "file": "config/fairyland_data.json",
+   "hash": "f83ff85e",
+   "bytes": 1594
+  },
+  "game/act_kfdan_data.json": {
+   "file": "config/act_kfdan_data.json",
+   "hash": "fad80492",
+   "bytes": 24876
+  },
+  "game/relics_adv_data.json": {
+   "file": "config/relics_adv_data.json",
+   "hash": "fd554c20",
+   "bytes": 424
+  },
+  "game/hero_seal_destiny_data.json": {
+   "file": "config/hero_seal_destiny_data.json",
+   "hash": "fd8e76a",
+   "bytes": 214225
+  },
+  "model/face/E00004_ske.json": {
+   "file": "assets/E00004_ske.json",
+   "hash": "10282cdc",
+   "bytes": 2591
+  },
+  "model/hero/205080_ske.json": {
+   "file": "assets/205080_ske.json",
+   "hash": "106c0b06",
+   "bytes": 65267
+  },
+  "ui/swingGift/swingGift2.json": {
+   "file": "assets/swingGift2.json",
+   "hash": "10c9d0ff",
+   "bytes": 1387
+  },
+  "model/hero/104010_tex.json": {
+   "file": "assets/104010_tex.json",
+   "hash": "118afdd",
+   "bytes": 2402
+  },
+  "model/hero/105050_tex.json": {
+   "file": "assets/105050_tex.json",
+   "hash": "123fa578",
+   "bytes": 2294
+  },
+  "model/face/E00043_tex.json": {
+   "file": "assets/E00043_tex.json",
+   "hash": "12c06c92",
+   "bytes": 940
+  },
+  "model/hero/305011_ske.json": {
+   "file": "assets/305011_ske.json",
+   "hash": "13b38c18",
+   "bytes": 178019
+  },
+  "model/hero/205151_tex.json": {
+   "file": "assets/205151_tex.json",
+   "hash": "13f0b51e",
+   "bytes": 2485
+  },
+  "model/hero/105080_ske.json": {
+   "file": "assets/105080_ske.json",
+   "hash": "13ff7e34",
+   "bytes": 130905
+  },
+  "model/hero/105010_ske.json": {
+   "file": "assets/105010_ske.json",
+   "hash": "141c0fb0",
+   "bytes": 189334
+  },
+  "model/hero/205060_tex.json": {
+   "file": "assets/205060_tex.json",
+   "hash": "14791a8c",
+   "bytes": 2651
+  },
+  "model/hero/105141_ske.json": {
+   "file": "assets/105141_ske.json",
+   "hash": "1491dd59",
+   "bytes": 169359
+  },
+  "model/face/E00026_ske.json": {
+   "file": "assets/E00026_ske.json",
+   "hash": "14f2bc0e",
+   "bytes": 1665
+  },
+  "model/face/E00004_tex.json": {
+   "file": "assets/E00004_tex.json",
+   "hash": "15399456",
+   "bytes": 618
+  },
+  "model/hero/205090_ske.json": {
+   "file": "assets/205090_ske.json",
+   "hash": "1553a20f",
+   "bytes": 137530
+  },
+  "model/hero/405041_ske.json": {
+   "file": "assets/405041_ske.json",
+   "hash": "161baf44",
+   "bytes": 90954
+  },
+  "model/ui/dqjz_002_ske.json": {
+   "file": "assets/dqjz_002_ske.json",
+   "hash": "1741b376",
+   "bytes": 26134
+  },
+  "model/hero/205141_tex.json": {
+   "file": "assets/205141_tex.json",
+   "hash": "17be49d2",
+   "bytes": 3293
+  },
+  "model/face/E00025_ske.json": {
+   "file": "assets/E00025_ske.json",
+   "hash": "17ffad9d",
+   "bytes": 2598
+  },
+  "model/hero/506020_ske.json": {
+   "file": "assets/506020_ske.json",
+   "hash": "1894e99b",
+   "bytes": 231348
+  },
+  "model/hero/305020_ske.json": {
+   "file": "assets/305020_ske.json",
+   "hash": "190591e3",
+   "bytes": 154314
+  },
+  "ui/dzrarena/dzrarena.json": {
+   "file": "assets/dzrarena.json",
+   "hash": "1958e2c3",
+   "bytes": 858
+  },
+  "ui/recharge/recharge3.json": {
+   "file": "assets/recharge3.json",
+   "hash": "1a4c4595",
+   "bytes": 214
+  },
+  "model/hero/202010_tex.json": {
+   "file": "assets/202010_tex.json",
+   "hash": "1a76a7bb",
+   "bytes": 2445
+  },
+  "model/hero/304010_tex.json": {
+   "file": "assets/304010_tex.json",
+   "hash": "1aedc19a",
+   "bytes": 2214
+  },
+  "model/hero/404030_ske.json": {
+   "file": "assets/404030_ske.json",
+   "hash": "1b3bfde5",
+   "bytes": 99989
+  },
+  "model/face/E00003_tex.json": {
+   "file": "assets/E00003_tex.json",
+   "hash": "1bbe811e",
+   "bytes": 940
+  },
+  "ui/tactics/tactics.json": {
+   "file": "assets/tactics.json",
+   "hash": "1bbeea29",
+   "bytes": 1204
+  },
+  "model/hero/405030_tex.json": {
+   "file": "assets/405030_tex.json",
+   "hash": "1c94206d",
+   "bytes": 3280
+  },
+  "ui/overFlowFunds/overFlowFunds.json": {
+   "file": "assets/overFlowFunds.json",
+   "hash": "1d9c6f89",
+   "bytes": 586
+  },
+  "model/hero/405020_ske.json": {
+   "file": "assets/405020_ske.json",
+   "hash": "1ed22d26",
+   "bytes": 167138
+  },
+  "ui/common/common1.json": {
+   "file": "assets/common1.json",
+   "hash": "1efea151",
+   "bytes": 17716
+  },
+  "ui/ysyj/ysyj.json": {
+   "file": "assets/ysyj.json",
+   "hash": "1f330cca",
+   "bytes": 1357
+  },
+  "model/hero/405041_tex.json": {
+   "file": "assets/405041_tex.json",
+   "hash": "1f760959",
+   "bytes": 1579
+  },
+  "model/face/E00038_tex.json": {
+   "file": "assets/E00038_tex.json",
+   "hash": "1fb2726c",
+   "bytes": 403
+  },
+  "model/face/E00001_ske.json": {
+   "file": "assets/E00001_ske.json",
+   "hash": "1fb3ae20",
+   "bytes": 1364
+  },
+  "model/face/E00045_tex.json": {
+   "file": "assets/E00045_tex.json",
+   "hash": "1fc40ce8",
+   "bytes": 830
+  },
+  "model/hero/104040_ske.json": {
+   "file": "assets/104040_ske.json",
+   "hash": "2001872c",
+   "bytes": 103184
+  },
+  "model/hero/405021_ske.json": {
+   "file": "assets/405021_ske.json",
+   "hash": "207c411f",
+   "bytes": 200915
+  },
+  "model/hero/405081_tex.json": {
+   "file": "assets/405081_tex.json",
+   "hash": "218a3fee",
+   "bytes": 2279
+  },
+  "model/hero/403020_ske.json": {
+   "file": "assets/403020_ske.json",
+   "hash": "229bf8b4",
+   "bytes": 174258
+  },
+  "model/hero/305131_ske.json": {
+   "file": "assets/305131_ske.json",
+   "hash": "22ae340e",
+   "bytes": 177076
+  },
+  "ui/midAutumnActivity/midAutumnActivity.json": {
+   "file": "assets/midAutumnActivity.json",
+   "hash": "241bcc65",
+   "bytes": 856
+  },
+  "model/hero/105160_ske.json": {
+   "file": "assets/105160_ske.json",
+   "hash": "2467fa92",
+   "bytes": 164517
+  },
+  "model/hero/401020_tex.json": {
+   "file": "assets/401020_tex.json",
+   "hash": "24bd6b5c",
+   "bytes": 2709
+  },
+  "model/hero/405050_ske.json": {
+   "file": "assets/405050_ske.json",
+   "hash": "251a9bc9",
+   "bytes": 188878
+  },
+  "ui/login/login.json": {
+   "file": "assets/login.json",
+   "hash": "251c399a",
+   "bytes": 2879
+  },
+  "model/hero/405140_tex.json": {
+   "file": "assets/405140_tex.json",
+   "hash": "2575599d",
+   "bytes": 2655
+  },
+  "model/hero/104040_tex.json": {
+   "file": "assets/104040_tex.json",
+   "hash": "26bf6252",
+   "bytes": 1736
+  },
+  "model/hero/506030_tex.json": {
+   "file": "assets/506030_tex.json",
+   "hash": "272928b6",
+   "bytes": 2868
+  },
+  "model/hero/304040_tex.json": {
+   "file": "assets/304040_tex.json",
+   "hash": "27bbee2b",
+   "bytes": 2224
+  },
+  "ui/comVs/comVs.json": {
+   "file": "assets/comVs.json",
+   "hash": "280ee7f5",
+   "bytes": 306
+  },
+  "ui/embattle/embattle.json": {
+   "file": "assets/embattle.json",
+   "hash": "2829978c",
+   "bytes": 310
+  },
+  "model/face/E00014_tex.json": {
+   "file": "assets/E00014_tex.json",
+   "hash": "295170c5",
+   "bytes": 832
+  },
+  "effect/packin/ui/1000065.json": {
+   "file": "assets/1000065.json",
+   "hash": "29733176",
+   "bytes": 767
+  },
+  "ui/endlesstrial/endlesstrial.json": {
+   "file": "assets/endlesstrial.json",
+   "hash": "2a439846",
+   "bytes": 644
+  },
+  "ui/guild/guild3.json": {
+   "file": "assets/guild3.json",
+   "hash": "2a81f270",
+   "bytes": 215
+  },
+  "ui/setting/setting.json": {
+   "file": "assets/setting.json",
+   "hash": "2aa66b4f",
+   "bytes": 1410
+  },
+  "model/face/E00036_tex.json": {
+   "file": "assets/E00036_tex.json",
+   "hash": "2b13f27f",
+   "bytes": 617
+  },
+  "model/hero/105130_tex.json": {
+   "file": "assets/105130_tex.json",
+   "hash": "2b6a92b2",
+   "bytes": 2496
+  },
+  "model/hero/405100_ske.json": {
+   "file": "assets/405100_ske.json",
+   "hash": "2b8cfcab",
+   "bytes": 134369
+  },
+  "model/hero/103020_ske.json": {
+   "file": "assets/103020_ske.json",
+   "hash": "2b936cc0",
+   "bytes": 137160
+  },
+  "model/hero/405081_ske.json": {
+   "file": "assets/405081_ske.json",
+   "hash": "2bfaf994",
+   "bytes": 162908
+  },
+  "model/face/E00034_tex.json": {
+   "file": "assets/E00034_tex.json",
+   "hash": "2bfcf8f1",
+   "bytes": 1054
+  },
+  "ui/guildWar/guildWar3.json": {
+   "file": "assets/guildWar3.json",
+   "hash": "2ca2c355",
+   "bytes": 1138
+  },
+  "ui/vip/vip.json": {
+   "file": "assets/vip.json",
+   "hash": "2d02c3c9",
+   "bytes": 1437
+  },
+  "model/hero/405021_tex.json": {
+   "file": "assets/405021_tex.json",
+   "hash": "2d041de1",
+   "bytes": 2442
+  },
+  "model/hero/205031_tex.json": {
+   "file": "assets/205031_tex.json",
+   "hash": "2d0b79a0",
+   "bytes": 2309
+  },
+  "model/ui/1003_tex.json": {
+   "file": "assets/1003_tex.json",
+   "hash": "2db84eea",
+   "bytes": 2746
+  },
+  "model/hero/105041_ske.json": {
+   "file": "assets/105041_ske.json",
+   "hash": "2dedbb78",
+   "bytes": 153375
+  },
+  "model/hero/305110_ske.json": {
+   "file": "assets/305110_ske.json",
+   "hash": "2e144deb",
+   "bytes": 175134
+  },
+  "model/hero/104020_tex.json": {
+   "file": "assets/104020_tex.json",
+   "hash": "2e1bb898",
+   "bytes": 1982
+  },
+  "model/hero/405140_ske.json": {
+   "file": "assets/405140_ske.json",
+   "hash": "2fa48c16",
+   "bytes": 168247
+  },
+  "model/face/E00016_tex.json": {
+   "file": "assets/E00016_tex.json",
+   "hash": "308dcc27",
+   "bytes": 1167
+  },
+  "model/face/E00007_tex.json": {
+   "file": "assets/E00007_tex.json",
+   "hash": "311ab41e",
+   "bytes": 949
+  },
+  "model/hero/404020_tex.json": {
+   "file": "assets/404020_tex.json",
+   "hash": "3204c942",
+   "bytes": 2203
+  },
+  "model/hero/404010_ske.json": {
+   "file": "assets/404010_ske.json",
+   "hash": "32557aee",
+   "bytes": 135122
+  },
+  "model/hero/205010_tex.json": {
+   "file": "assets/205010_tex.json",
+   "hash": "326350f1",
+   "bytes": 1767
+  },
+  "model/hero/105060_tex.json": {
+   "file": "assets/105060_tex.json",
+   "hash": "32a01769",
+   "bytes": 2049
+  },
+  "model/hero/305090_tex.json": {
+   "file": "assets/305090_tex.json",
+   "hash": "33d96e8b",
+   "bytes": 3421
+  },
+  "model/hero/305071_tex.json": {
+   "file": "assets/305071_tex.json",
+   "hash": "34dcf72f",
+   "bytes": 2284
+  },
+  "model/hero/405150_tex.json": {
+   "file": "assets/405150_tex.json",
+   "hash": "351cb745",
+   "bytes": 2361
+  },
+  "ui/taxesLevy/taxesLevy.json": {
+   "file": "assets/taxesLevy.json",
+   "hash": "354dab4b",
+   "bytes": 408
+  },
+  "model/hero/201010_ske.json": {
+   "file": "assets/201010_ske.json",
+   "hash": "3550bb45",
+   "bytes": 123006
+  },
+  "model/face/E00035_ske.json": {
+   "file": "assets/E00035_ske.json",
+   "hash": "35a40ba7",
+   "bytes": 1240
+  },
+  "model/hero/205051_ske.json": {
+   "file": "assets/205051_ske.json",
+   "hash": "36619e5d",
+   "bytes": 197377
+  },
+  "model/hero/405120_ske.json": {
+   "file": "assets/405120_ske.json",
+   "hash": "36fdc1da",
+   "bytes": 169679
+  },
+  "model/hero/205120_tex.json": {
+   "file": "assets/205120_tex.json",
+   "hash": "373b6e93",
+   "bytes": 2232
+  },
+  "ui/market/market.json": {
+   "file": "assets/market.json",
+   "hash": "378771da",
+   "bytes": 797
+  },
+  "model/face/E00034_ske.json": {
+   "file": "assets/E00034_ske.json",
+   "hash": "39506038",
+   "bytes": 2468
+  },
+  "model/hero/101010_tex.json": {
+   "file": "assets/101010_tex.json",
+   "hash": "399f77cf",
+   "bytes": 2388
+  },
+  "model/hero/203010_tex.json": {
+   "file": "assets/203010_tex.json",
+   "hash": "39ec1f13",
+   "bytes": 1997
+  },
+  "ui/market/market2.json": {
+   "file": "assets/market2.json",
+   "hash": "3a490f71",
+   "bytes": 123
+  },
+  "model/hero/105150_tex.json": {
+   "file": "assets/105150_tex.json",
+   "hash": "3a5941a3",
+   "bytes": 2491
+  },
+  "model/hero/305051_ske.json": {
+   "file": "assets/305051_ske.json",
+   "hash": "3b44bfb6",
+   "bytes": 149863
+  },
+  "model/hero/403010_ske.json": {
+   "file": "assets/403010_ske.json",
+   "hash": "3ba1fcd5",
+   "bytes": 154116
+  },
+  "model/face/E00003_ske.json": {
+   "file": "assets/E00003_ske.json",
+   "hash": "3bb62d45",
+   "bytes": 2704
+  },
+  "model/hero/405050_tex.json": {
+   "file": "assets/405050_tex.json",
+   "hash": "3bc50ba3",
+   "bytes": 2126
+  },
+  "model/hero/205110_ske.json": {
+   "file": "assets/205110_ske.json",
+   "hash": "3bfdbbbd",
+   "bytes": 99325
+  },
+  "model/hero/405062_tex.json": {
+   "file": "assets/405062_tex.json",
+   "hash": "3ca7fa38",
+   "bytes": 2636
+  },
+  "ui/travel/travel.json": {
+   "file": "assets/travel.json",
+   "hash": "3cb1fbd6",
+   "bytes": 1472
+  },
+  "model/face/E00018_ske.json": {
+   "file": "assets/E00018_ske.json",
+   "hash": "3e0ac640",
+   "bytes": 1840
+  },
+  "model/face/E00048_tex.json": {
+   "file": "assets/E00048_tex.json",
+   "hash": "3f28c9de",
+   "bytes": 1158
+  },
+  "model/face/E00051_ske.json": {
+   "file": "assets/E00051_ske.json",
+   "hash": "3f77b910",
+   "bytes": 1959
+  },
+  "model/hero/305150_ske.json": {
+   "file": "assets/305150_ske.json",
+   "hash": "3f810d12",
+   "bytes": 234014
+  },
+  "model/hero/301010_tex.json": {
+   "file": "assets/301010_tex.json",
+   "hash": "400c1d1b",
+   "bytes": 2489
+  },
+  "model/hero/305040_ske.json": {
+   "file": "assets/305040_ske.json",
+   "hash": "402458e5",
+   "bytes": 155603
+  },
+  "ui/backAct/backAct.json": {
+   "file": "assets/backAct.json",
+   "hash": "406308b7",
+   "bytes": 391
+  },
+  "model/hero/205021_tex.json": {
+   "file": "assets/205021_tex.json",
+   "hash": "40b52c13",
+   "bytes": 2102
+  },
+  "model/hero/405010_tex.json": {
+   "file": "assets/405010_tex.json",
+   "hash": "4203912b",
+   "bytes": 2498
+  },
+  "model/hero/401010_tex.json": {
+   "file": "assets/401010_tex.json",
+   "hash": "426fea5",
+   "bytes": 2154
+  },
+  "model/hero/105100_ske.json": {
+   "file": "assets/105100_ske.json",
+   "hash": "42d7a98",
+   "bytes": 161466
+  },
+  "model/hero/404030_tex.json": {
+   "file": "assets/404030_tex.json",
+   "hash": "43378ab2",
+   "bytes": 1777
+  },
+  "model/face/E00039_ske.json": {
+   "file": "assets/E00039_ske.json",
+   "hash": "443ec1ee",
+   "bytes": 2932
+  },
+  "model/hero/305041_ske.json": {
+   "file": "assets/305041_ske.json",
+   "hash": "445225d7",
+   "bytes": 155588
+  },
+  "model/hero/204040_ske.json": {
+   "file": "assets/204040_ske.json",
+   "hash": "44a5024c",
+   "bytes": 103009
+  },
+  "model/hero/305021_ske.json": {
+   "file": "assets/305021_ske.json",
+   "hash": "44d4ebc7",
+   "bytes": 156005
+  },
+  "model/hero/105151_ske.json": {
+   "file": "assets/105151_ske.json",
+   "hash": "4542eb02",
+   "bytes": 208130
+  },
+  "model/hero/405100_tex.json": {
+   "file": "assets/405100_tex.json",
+   "hash": "468f1676",
+   "bytes": 2427
+  },
+  "model/hero/405020_tex.json": {
+   "file": "assets/405020_tex.json",
+   "hash": "4746e4d1",
+   "bytes": 2440
+  },
+  "model/ui/qinglong_ske.json": {
+   "file": "assets/qinglong_ske.json",
+   "hash": "474720c9",
+   "bytes": 57335
+  },
+  "effect/packin/ui/1000082.json": {
+   "file": "assets/1000082.json",
+   "hash": "47fbaec3",
+   "bytes": 2701
+  },
+  "model/hero/205040_ske.json": {
+   "file": "assets/205040_ske.json",
+   "hash": "4853f76b",
+   "bytes": 174538
+  },
+  "model/ui/1002_tex.json": {
+   "file": "assets/1002_tex.json",
+   "hash": "486d640e",
+   "bytes": 2230
+  },
+  "model/hero/205011_tex.json": {
+   "file": "assets/205011_tex.json",
+   "hash": "48f29f16",
+   "bytes": 1697
+  },
+  "effect/packin/ui/1000064.json": {
+   "file": "assets/1000064.json",
+   "hash": "4a0ff9bf",
+   "bytes": 2435
+  },
+  "model/face/E00023_ske.json": {
+   "file": "assets/E00023_ske.json",
+   "hash": "4c355f76",
+   "bytes": 2034
+  },
+  "model/face/E00002_ske.json": {
+   "file": "assets/E00002_ske.json",
+   "hash": "4c9f461a",
+   "bytes": 1549
+  },
+  "model/hero/405030_ske.json": {
+   "file": "assets/405030_ske.json",
+   "hash": "4ca893c5",
+   "bytes": 275305
+  },
+  "ui/hero/hero3.json": {
+   "file": "assets/hero3.json",
+   "hash": "4d3e60d0",
+   "bytes": 1027
+  },
+  "model/ui/1003_ske.json": {
+   "file": "assets/1003_ske.json",
+   "hash": "4e509568",
+   "bytes": 60376
+  },
+  "model/face/E00053_ske.json": {
+   "file": "assets/E00053_ske.json",
+   "hash": "4e99bcad",
+   "bytes": 1426
+  },
+  "model/face/E00029_tex.json": {
+   "file": "assets/E00029_tex.json",
+   "hash": "4ea416cc",
+   "bytes": 1054
+  },
+  "model/hero/105150_ske.json": {
+   "file": "assets/105150_ske.json",
+   "hash": "4ef28a01",
+   "bytes": 217571
+  },
+  "model/hero/303020_tex.json": {
+   "file": "assets/303020_tex.json",
+   "hash": "4fc3c5b2",
+   "bytes": 2188
+  },
+  "model/hero/205021_ske.json": {
+   "file": "assets/205021_ske.json",
+   "hash": "50432efa",
+   "bytes": 151747
+  },
+  "model/hero/105030_tex.json": {
+   "file": "assets/105030_tex.json",
+   "hash": "5081e705",
+   "bytes": 2335
+  },
+  "model/hero/105060_ske.json": {
+   "file": "assets/105060_ske.json",
+   "hash": "50b19358",
+   "bytes": 177607
+  },
+  "model/hero/105040_tex.json": {
+   "file": "assets/105040_tex.json",
+   "hash": "50f44815",
+   "bytes": 2441
+  },
+  "model/face/E00016_ske.json": {
+   "file": "assets/E00016_ske.json",
+   "hash": "51dbae0",
+   "bytes": 3956
+  },
+  "model/hero/405090_ske.json": {
+   "file": "assets/405090_ske.json",
+   "hash": "5210e0da",
+   "bytes": 160816
+  },
+  "model/ui/yindao_ske.json": {
+   "file": "assets/yindao_ske.json",
+   "hash": "522a8b0f",
+   "bytes": 48629
+  },
+  "ui/sevenLogin/sevenLogin6.json": {
+   "file": "assets/sevenLogin6.json",
+   "hash": "53a54b9d",
+   "bytes": 952
+  },
+  "model/ui/yindao_tex.json": {
+   "file": "assets/yindao_tex.json",
+   "hash": "53c50846",
+   "bytes": 1460
+  },
+  "model/hero/105130_ske.json": {
+   "file": "assets/105130_ske.json",
+   "hash": "546236c8",
+   "bytes": 174187
+  },
+  "ui/common/common2.json": {
+   "file": "assets/common2.json",
+   "hash": "547707dd",
+   "bytes": 9649
+  },
+  "ui/sevenLogin/sevenLogin4.json": {
+   "file": "assets/sevenLogin4.json",
+   "hash": "54dd6f42",
+   "bytes": 947
+  },
+  "model/hero/105140_tex.json": {
+   "file": "assets/105140_tex.json",
+   "hash": "550d85b9",
+   "bytes": 2612
+  },
+  "model/hero/205110_tex.json": {
+   "file": "assets/205110_tex.json",
+   "hash": "5554648b",
+   "bytes": 2033
+  },
+  "model/ui/dqjz_001_tex.json": {
+   "file": "assets/dqjz_001_tex.json",
+   "hash": "56d9b653",
+   "bytes": 1641
+  },
+  "model/hero/205141_ske.json": {
+   "file": "assets/205141_ske.json",
+   "hash": "57251d03",
+   "bytes": 220214
+  },
+  "model/ui/dqjz_002_tex.json": {
+   "file": "assets/dqjz_002_tex.json",
+   "hash": "5762fc05",
+   "bytes": 1524
+  },
+  "model/hero/205160_ske.json": {
+   "file": "assets/205160_ske.json",
+   "hash": "581b9d42",
+   "bytes": 231290
+  },
+  "ui/rank/rank3.json": {
+   "file": "assets/rank3.json",
+   "hash": "584c4fa2",
+   "bytes": 120
+  },
+  "model/face/E00056_ske.json": {
+   "file": "assets/E00056_ske.json",
+   "hash": "58890da1",
+   "bytes": 1922
+  },
+  "model/hero/103020_tex.json": {
+   "file": "assets/103020_tex.json",
+   "hash": "5945b60a",
+   "bytes": 2150
+  },
+  "model/hero/105120_ske.json": {
+   "file": "assets/105120_ske.json",
+   "hash": "59508b3",
+   "bytes": 105843
+  },
+  "ui/warlordsKf/warlordsKf.json": {
+   "file": "assets/warlordsKf.json",
+   "hash": "5a06245c",
+   "bytes": 763
+  },
+  "model/hero/301010_ske.json": {
+   "file": "assets/301010_ske.json",
+   "hash": "5bd3c3f0",
+   "bytes": 149697
+  },
+  "model/hero/103010_tex.json": {
+   "file": "assets/103010_tex.json",
+   "hash": "5c137a7b",
+   "bytes": 1679
+  },
+  "ui/kfLol/kfLol.json": {
+   "file": "assets/kfLol.json",
+   "hash": "5c457db6",
+   "bytes": 3272
+  },
+  "model/hero/305050_ske.json": {
+   "file": "assets/305050_ske.json",
+   "hash": "5ca20a56",
+   "bytes": 158330
+  },
+  "model/ui/900010_ske.json": {
+   "file": "assets/900010_ske.json",
+   "hash": "5cf8d45a",
+   "bytes": 62210
+  },
+  "ui/sevenLogin/sevenLogin5.json": {
+   "file": "assets/sevenLogin5.json",
+   "hash": "5d02ef53",
+   "bytes": 125
+  },
+  "ui/recharge/recharge2.json": {
+   "file": "assets/recharge2.json",
+   "hash": "5d9dfada",
+   "bytes": 1348
+  },
+  "model/hero/205160_tex.json": {
+   "file": "assets/205160_tex.json",
+   "hash": "5e382892",
+   "bytes": 2669
+  },
+  "effect/packin/ui/100006302.json": {
+   "file": "assets/100006302.json",
+   "hash": "5e9440cb",
+   "bytes": 865
+  },
+  "model/hero/104030_tex.json": {
+   "file": "assets/104030_tex.json",
+   "hash": "5f6029cb",
+   "bytes": 1967
+  },
+  "model/hero/204040_tex.json": {
+   "file": "assets/204040_tex.json",
+   "hash": "5f999f35",
+   "bytes": 2066
+  },
+  "model/face/E00053_tex.json": {
+   "file": "assets/E00053_tex.json",
+   "hash": "6011554",
+   "bytes": 296
+  },
+  "model/face/E00017_tex.json": {
+   "file": "assets/E00017_tex.json",
+   "hash": "60490777",
+   "bytes": 834
+  },
+  "model/face/E00055_tex.json": {
+   "file": "assets/E00055_tex.json",
+   "hash": "60836446",
+   "bytes": 939
+  },
+  "model/hero/102010_tex.json": {
+   "file": "assets/102010_tex.json",
+   "hash": "60a25d42",
+   "bytes": 2417
+  },
+  "model/hero/405061_ske.json": {
+   "file": "assets/405061_ske.json",
+   "hash": "60b6d3bc",
+   "bytes": 240514
+  },
+  "model/hero/405040_tex.json": {
+   "file": "assets/405040_tex.json",
+   "hash": "60f0666e",
+   "bytes": 2067
+  },
+  "ui/warlords/warlords.json": {
+   "file": "assets/warlords.json",
+   "hash": "617ff6b3",
+   "bytes": 3378
+  },
+  "model/face/E00028_ske.json": {
+   "file": "assets/E00028_ske.json",
+   "hash": "6352a104",
+   "bytes": 1961
+  },
+  "model/face/E00002_tex.json": {
+   "file": "assets/E00002_tex.json",
+   "hash": "635aaa18",
+   "bytes": 727
+  },
+  "model/hero/204030_ske.json": {
+   "file": "assets/204030_ske.json",
+   "hash": "63a36d1a",
+   "bytes": 311842
+  },
+  "model/hero/205030_tex.json": {
+   "file": "assets/205030_tex.json",
+   "hash": "646ac792",
+   "bytes": 2170
+  },
+  "model/face/E00041_ske.json": {
+   "file": "assets/E00041_ske.json",
+   "hash": "6575f80b",
+   "bytes": 710
+  },
+  "ui/chatHB/chatHB.json": {
+   "file": "assets/chatHB.json",
+   "hash": "65e91938",
+   "bytes": 569
+  },
+  "ui/welfare/welfare.json": {
+   "file": "assets/welfare.json",
+   "hash": "66dc497b",
+   "bytes": 214
+  },
+  "model/hero/105011_ske.json": {
+   "file": "assets/105011_ske.json",
+   "hash": "66f77c56",
+   "bytes": 190055
+  },
+  "model/face/E00005_tex.json": {
+   "file": "assets/E00005_tex.json",
+   "hash": "679b6cbc",
+   "bytes": 839
+  },
+  "model/face/E00055_ske.json": {
+   "file": "assets/E00055_ske.json",
+   "hash": "681d9c88",
+   "bytes": 2626
+  },
+  "model/hero/205050_tex.json": {
+   "file": "assets/205050_tex.json",
+   "hash": "68277871",
+   "bytes": 1945
+  },
+  "model/face/E00040_tex.json": {
+   "file": "assets/E00040_tex.json",
+   "hash": "6870bcc3",
+   "bytes": 513
+  },
+  "model/hero/305070_tex.json": {
+   "file": "assets/305070_tex.json",
+   "hash": "6a0475bd",
+   "bytes": 2489
+  },
+  "model/face/E00044_tex.json": {
+   "file": "assets/E00044_tex.json",
+   "hash": "6a0f813c",
+   "bytes": 732
+  },
+  "model/hero/404040_ske.json": {
+   "file": "assets/404040_ske.json",
+   "hash": "6a333ab8",
+   "bytes": 175878
+  },
+  "model/hero/205020_ske.json": {
+   "file": "assets/205020_ske.json",
+   "hash": "6a66ccb",
+   "bytes": 151350
+  },
+  "model/hero/105100_tex.json": {
+   "file": "assets/105100_tex.json",
+   "hash": "6b0131fd",
+   "bytes": 1960
+  },
+  "ui/survey/survey.json": {
+   "file": "assets/survey.json",
+   "hash": "6c317d2f",
+   "bytes": 121
+  },
+  "model/face/E00007_ske.json": {
+   "file": "assets/E00007_ske.json",
+   "hash": "6c87c40c",
+   "bytes": 3091
+  },
+  "model/face/E00046_tex.json": {
+   "file": "assets/E00046_tex.json",
+   "hash": "6ce4c52b",
+   "bytes": 1053
+  },
+  "model/face/E00017_ske.json": {
+   "file": "assets/E00017_ske.json",
+   "hash": "6ce8ade9",
+   "bytes": 4056
+  },
+  "model/hero/405080_ske.json": {
+   "file": "assets/405080_ske.json",
+   "hash": "6cf525b1",
+   "bytes": 155744
+  },
+  "model/face/E00005_ske.json": {
+   "file": "assets/E00005_ske.json",
+   "hash": "6d6846c6",
+   "bytes": 2844
+  },
+  "ui/treasure/treasure.json": {
+   "file": "assets/treasure.json",
+   "hash": "6e5bd5fd",
+   "bytes": 393
+  },
+  "model/hero/404020_ske.json": {
+   "file": "assets/404020_ske.json",
+   "hash": "6e7d97c0",
+   "bytes": 161222
+  },
+  "model/hero/105020_ske.json": {
+   "file": "assets/105020_ske.json",
+   "hash": "6e879b59",
+   "bytes": 157100
+  },
+  "model/hero/305021_tex.json": {
+   "file": "assets/305021_tex.json",
+   "hash": "6f05ba0a",
+   "bytes": 2598
+  },
+  "model/face/E00057_ske.json": {
+   "file": "assets/E00057_ske.json",
+   "hash": "6f2fe913",
+   "bytes": 1242
+  },
+  "ui/godAnimal/godAnimal.json": {
+   "file": "assets/godAnimal.json",
+   "hash": "6f5acdbd",
+   "bytes": 2039
+  },
+  "ui/firstCharge/firstCharge.json": {
+   "file": "assets/firstCharge.json",
+   "hash": "6fbbeb6d",
+   "bytes": 486
+  },
+  "model/hero/205100_ske.json": {
+   "file": "assets/205100_ske.json",
+   "hash": "6ff2eaec",
+   "bytes": 120680
+  },
+  "model/face/E00056_tex.json": {
+   "file": "assets/E00056_tex.json",
+   "hash": "702b1ee5",
+   "bytes": 839
+  },
+  "model/hero/104030_ske.json": {
+   "file": "assets/104030_ske.json",
+   "hash": "704c2493",
+   "bytes": 101092
+  },
+  "model/hero/505010_ske.json": {
+   "file": "assets/505010_ske.json",
+   "hash": "706757f9",
+   "bytes": 200913
+  },
+  "model/face/E00022_ske.json": {
+   "file": "assets/E00022_ske.json",
+   "hash": "71261718",
+   "bytes": 2868
+  },
+  "model/hero/204010_tex.json": {
+   "file": "assets/204010_tex.json",
+   "hash": "715b9119",
+   "bytes": 2995
+  },
+  "model/hero/305141_tex.json": {
+   "file": "assets/305141_tex.json",
+   "hash": "72518585",
+   "bytes": 3362
+  },
+  "ui/propitiousActivity/propitiousActivity.json": {
+   "file": "assets/propitiousActivity.json",
+   "hash": "72c2da0f",
+   "bytes": 1034
+  },
+  "model/hero/305120_tex.json": {
+   "file": "assets/305120_tex.json",
+   "hash": "72e51af4",
+   "bytes": 2333
+  },
+  "model/hero/205010_ske.json": {
+   "file": "assets/205010_ske.json",
+   "hash": "7315f131",
+   "bytes": 175717
+  },
+  "ui/actboss/actBoss.json": {
+   "file": "assets/actBoss.json",
+   "hash": "736e7ca7",
+   "bytes": 122
+  },
+  "model/face/E00020_ske.json": {
+   "file": "assets/E00020_ske.json",
+   "hash": "739a5aee",
+   "bytes": 2661
+  },
+  "model/hero/506010_tex.json": {
+   "file": "assets/506010_tex.json",
+   "hash": "74e9cc55",
+   "bytes": 1690
+  },
+  "model/face/E00046_ske.json": {
+   "file": "assets/E00046_ske.json",
+   "hash": "74ffd285",
+   "bytes": 2574
+  },
+  "model/face/E00022_tex.json": {
+   "file": "assets/E00022_tex.json",
+   "hash": "75068eaa",
+   "bytes": 1274
+  },
+  "model/face/E00031_ske.json": {
+   "file": "assets/E00031_ske.json",
+   "hash": "751d049b",
+   "bytes": 1842
+  },
+  "model/hero/105120_tex.json": {
+   "file": "assets/105120_tex.json",
+   "hash": "75799196",
+   "bytes": 1811
+  },
+  "model/hero/204010_ske.json": {
+   "file": "assets/204010_ske.json",
+   "hash": "75942ad7",
+   "bytes": 126673
+  },
+  "model/hero/405070_tex.json": {
+   "file": "assets/405070_tex.json",
+   "hash": "75cca6a5",
+   "bytes": 2438
+  },
+  "effect/packin/ui/1000204.json": {
+   "file": "assets/1000204.json",
+   "hash": "75cceea2",
+   "bytes": 1847
+  },
+  "effect/packin/ui/1000205.json": {
+   "file": "assets/1000205.json",
+   "hash": "75ed8a",
+   "bytes": 1847
+  },
+  "model/ui/1004_tex.json": {
+   "file": "assets/1004_tex.json",
+   "hash": "76b281dd",
+   "bytes": 2729
+  },
+  "model/hero/205040_tex.json": {
+   "file": "assets/205040_tex.json",
+   "hash": "77db8417",
+   "bytes": 2478
+  },
+  "model/hero/105070_tex.json": {
+   "file": "assets/105070_tex.json",
+   "hash": "77eb6ad6",
+   "bytes": 2362
+  },
+  "model/hero/403010_tex.json": {
+   "file": "assets/403010_tex.json",
+   "hash": "780cadc9",
+   "bytes": 2593
+  },
+  "ui/symbol/symbol.json": {
+   "file": "assets/symbol.json",
+   "hash": "78a8310a",
+   "bytes": 2112
+  },
+  "model/hero/105061_tex.json": {
+   "file": "assets/105061_tex.json",
+   "hash": "795a09b7",
+   "bytes": 1955
+  },
+  "model/face/E00048_ske.json": {
+   "file": "assets/E00048_ske.json",
+   "hash": "79c25960",
+   "bytes": 2784
+  },
+  "model/hero/304040_ske.json": {
+   "file": "assets/304040_ske.json",
+   "hash": "79c310ff",
+   "bytes": 104991
+  },
+  "model/hero/303020_ske.json": {
+   "file": "assets/303020_ske.json",
+   "hash": "7a8ef5be",
+   "bytes": 122819
+  },
+  "model/hero/105011_tex.json": {
+   "file": "assets/105011_tex.json",
+   "hash": "7b89f22f",
+   "bytes": 2110
+  },
+  "ui/rank/rank2.json": {
+   "file": "assets/rank2.json",
+   "hash": "7bf434b6",
+   "bytes": 403
+  },
+  "model/face/E00037_tex.json": {
+   "file": "assets/E00037_tex.json",
+   "hash": "7c0994c9",
+   "bytes": 1050
+  },
+  "ui/dice/dice.json": {
+   "file": "assets/dice.json",
+   "hash": "7d92a481",
+   "bytes": 1390
+  },
+  "ui/shop/shop.json": {
+   "file": "assets/shop.json",
+   "hash": "7dac0daf",
+   "bytes": 1809
+  },
+  "model/hero/305030_ske.json": {
+   "file": "assets/305030_ske.json",
+   "hash": "7ecede5d",
+   "bytes": 160744
+  },
+  "model/face/E00026_tex.json": {
+   "file": "assets/E00026_tex.json",
+   "hash": "7f365629",
+   "bytes": 509
+  },
+  "model/hero/105090_tex.json": {
+   "file": "assets/105090_tex.json",
+   "hash": "7f5c0c0d",
+   "bytes": 1846
+  },
+  "model/hero/305120_ske.json": {
+   "file": "assets/305120_ske.json",
+   "hash": "7fcaf06f",
+   "bytes": 195377
+  },
+  "model/hero/405120_tex.json": {
+   "file": "assets/405120_tex.json",
+   "hash": "805f8d44",
+   "bytes": 2593
+  },
+  "effect/packin/ui/1000175.json": {
+   "file": "assets/1000175.json",
+   "hash": "80b4ed4a",
+   "bytes": 1785
+  },
+  "model/hero/305150_tex.json": {
+   "file": "assets/305150_tex.json",
+   "hash": "80d49b6e",
+   "bytes": 2624
+  },
+  "model/face/E00043_ske.json": {
+   "file": "assets/E00043_ske.json",
+   "hash": "80eddf02",
+   "bytes": 2141
+  },
+  "model/hero/506020_tex.json": {
+   "file": "assets/506020_tex.json",
+   "hash": "81b39db0",
+   "bytes": 3846
+  },
+  "ui/zhanling/zhanling.json": {
+   "file": "assets/zhanling.json",
+   "hash": "839036f7",
+   "bytes": 2602
+  },
+  "model/hero/305041_tex.json": {
+   "file": "assets/305041_tex.json",
+   "hash": "83c5124c",
+   "bytes": 2373
+  },
+  "model/hero/204030_tex.json": {
+   "file": "assets/204030_tex.json",
+   "hash": "8449595e",
+   "bytes": 2446
+  },
+  "model/hero/305160_ske.json": {
+   "file": "assets/305160_ske.json",
+   "hash": "85469241",
+   "bytes": 268189
+  },
+  "effect/packin/ui/1000098.json": {
+   "file": "assets/1000098.json",
+   "hash": "8546a210",
+   "bytes": 1754
+  },
+  "model/hero/305071_ske.json": {
+   "file": "assets/305071_ske.json",
+   "hash": "8564bca9",
+   "bytes": 205436
+  },
+  "model/face/E00057_tex.json": {
+   "file": "assets/E00057_tex.json",
+   "hash": "8586f1ca",
+   "bytes": 404
+  },
+  "model/hero/305160_tex.json": {
+   "file": "assets/305160_tex.json",
+   "hash": "85d298c8",
+   "bytes": 2608
+  },
+  "model/hero/405061_tex.json": {
+   "file": "assets/405061_tex.json",
+   "hash": "85f3b77a",
+   "bytes": 3276
+  },
+  "model/face/E00049_tex.json": {
+   "file": "assets/E00049_tex.json",
+   "hash": "86e6093e",
+   "bytes": 511
+  },
+  "ui/guild/guild4.json": {
+   "file": "assets/guild4.json",
+   "hash": "875504c4",
+   "bytes": 226
+  },
+  "model/face/E00024_ske.json": {
+   "file": "assets/E00024_ske.json",
+   "hash": "875d2148",
+   "bytes": 1767
+  },
+  "effect/packin/ui/1000067.json": {
+   "file": "assets/1000067.json",
+   "hash": "896dc7e9",
+   "bytes": 202
+  },
+  "ui/recharge/recharge.json": {
+   "file": "assets/recharge.json",
+   "hash": "8a8c6b35",
+   "bytes": 1636
+  },
+  "ui/combSer/combSer.json": {
+   "file": "assets/combSer.json",
+   "hash": "8ae3253d",
+   "bytes": 941
+  },
+  "model/hero/205061_ske.json": {
+   "file": "assets/205061_ske.json",
+   "hash": "8c354f87",
+   "bytes": 241030
+  },
+  "model/hero/102010_ske.json": {
+   "file": "assets/102010_ske.json",
+   "hash": "8c43b537",
+   "bytes": 164989
+  },
+  "ui/sevenLogin/sevenLogin3.json": {
+   "file": "assets/sevenLogin3.json",
+   "hash": "8c960542",
+   "bytes": 309
+  },
+  "model/hero/405130_ske.json": {
+   "file": "assets/405130_ske.json",
+   "hash": "8cf35d15",
+   "bytes": 120975
+  },
+  "model/hero/105110_ske.json": {
+   "file": "assets/105110_ske.json",
+   "hash": "8da35178",
+   "bytes": 152865
+  },
+  "model/hero/205020_tex.json": {
+   "file": "assets/205020_tex.json",
+   "hash": "8ddbfb73",
+   "bytes": 1979
+  },
+  "model/hero/304010_ske.json": {
+   "file": "assets/304010_ske.json",
+   "hash": "8dfd3a46",
+   "bytes": 137316
+  },
+  "ui/richang/richang.json": {
+   "file": "assets/richang.json",
+   "hash": "8e5ed308",
+   "bytes": 215
+  },
+  "model/face/E00032_ske.json": {
+   "file": "assets/E00032_ske.json",
+   "hash": "8f01d157",
+   "bytes": 3007
+  },
+  "model/hero/405110_tex.json": {
+   "file": "assets/405110_tex.json",
+   "hash": "8f0520f9",
+   "bytes": 2520
+  },
+  "ui/desenoActivity/desenoActivity3.json": {
+   "file": "assets/desenoActivity3.json",
+   "hash": "9026ded4",
+   "bytes": 1256
+  },
+  "model/hero/105090_ske.json": {
+   "file": "assets/105090_ske.json",
+   "hash": "90e8d1a0",
+   "bytes": 63553
+  },
+  "model/face/E00024_tex.json": {
+   "file": "assets/E00024_tex.json",
+   "hash": "91873f2d",
+   "bytes": 513
+  },
+  "model/hero/205030_ske.json": {
+   "file": "assets/205030_ske.json",
+   "hash": "91a27ac8",
+   "bytes": 115094
+  },
+  "effect/packin/ui/1000036.json": {
+   "file": "assets/1000036.json",
+   "hash": "91ebae56",
+   "bytes": 775
+  },
+  "model/hero/205031_ske.json": {
+   "file": "assets/205031_ske.json",
+   "hash": "9268434e",
+   "bytes": 157627
+  },
+  "model/hero/105041_tex.json": {
+   "file": "assets/105041_tex.json",
+   "hash": "927f9186",
+   "bytes": 2297
+  },
+  "ui/desenoActivity/desenoActivity4.json": {
+   "file": "assets/desenoActivity4.json",
+   "hash": "92a3c91a",
+   "bytes": 226
+  },
+  "model/face/E00040_ske.json": {
+   "file": "assets/E00040_ske.json",
+   "hash": "92d57d59",
+   "bytes": 1438
+  },
+  "model/hero/205152_ske.json": {
+   "file": "assets/205152_ske.json",
+   "hash": "9313d4b9",
+   "bytes": 166430
+  },
+  "model/face/E00010_tex.json": {
+   "file": "assets/E00010_tex.json",
+   "hash": "93644201",
+   "bytes": 834
+  },
+  "effect/packin/ui/1000163.json": {
+   "file": "assets/1000163.json",
+   "hash": "93f0c9af",
+   "bytes": 2456
+  },
+  "model/hero/101010_ske.json": {
+   "file": "assets/101010_ske.json",
+   "hash": "944e4c",
+   "bytes": 131459
+  },
+  "model/hero/204020_ske.json": {
+   "file": "assets/204020_ske.json",
+   "hash": "9474a332",
+   "bytes": 154794
+  },
+  "model/hero/506010_ske.json": {
+   "file": "assets/506010_ske.json",
+   "hash": "94d19575",
+   "bytes": 101122
+  },
+  "model/face/E00019_ske.json": {
+   "file": "assets/E00019_ske.json",
+   "hash": "94e3ba73",
+   "bytes": 1258
+  },
+  "model/hero/506030_ske.json": {
+   "file": "assets/506030_ske.json",
+   "hash": "9545aea8",
+   "bytes": 181902
+  },
+  "ui/recharge/recharge4.json": {
+   "file": "assets/recharge4.json",
+   "hash": "9568e88c",
+   "bytes": 125
+  },
+  "model/hero/405060_tex.json": {
+   "file": "assets/405060_tex.json",
+   "hash": "95f9dd4a",
+   "bytes": 2686
+  },
+  "ui/fairyland/fairyland.json": {
+   "file": "assets/fairyland.json",
+   "hash": "963982c",
+   "bytes": 573
+  },
+  "ui/hero/hero1.json": {
+   "file": "assets/hero1.json",
+   "hash": "966c8866",
+   "bytes": 4800
+  },
+  "model/hero/205061_tex.json": {
+   "file": "assets/205061_tex.json",
+   "hash": "967b5d8f",
+   "bytes": 2820
+  },
+  "model/hero/305010_tex.json": {
+   "file": "assets/305010_tex.json",
+   "hash": "982a2619",
+   "bytes": 2572
+  },
+  "model/hero/305140_ske.json": {
+   "file": "assets/305140_ske.json",
+   "hash": "9893d7ed",
+   "bytes": 231549
+  },
+  "model/hero/304020_ske.json": {
+   "file": "assets/304020_ske.json",
+   "hash": "98de3a44",
+   "bytes": 182049
+  },
+  "model/face/E00045_ske.json": {
+   "file": "assets/E00045_ske.json",
+   "hash": "992eff7d",
+   "bytes": 2633
+  },
+  "model/hero/205120_ske.json": {
+   "file": "assets/205120_ske.json",
+   "hash": "9945cf42",
+   "bytes": 111860
+  },
+  "model/hero/105020_tex.json": {
+   "file": "assets/105020_tex.json",
+   "hash": "99d5c0ac",
+   "bytes": 2299
+  },
+  "model/face/E00033_ske.json": {
+   "file": "assets/E00033_ske.json",
+   "hash": "99e3fa4a",
+   "bytes": 1811
+  },
+  "ui/bnqd/bnqd.json": {
+   "file": "assets/bnqd.json",
+   "hash": "9a7877ff",
+   "bytes": 119
+  },
+  "model/hero/305060_tex.json": {
+   "file": "assets/305060_tex.json",
+   "hash": "9b17eabc",
+   "bytes": 2418
+  },
+  "ui/comb/comb.json": {
+   "file": "assets/comb.json",
+   "hash": "9bc16c84",
+   "bytes": 1627
+  },
+  "model/hero/305100_tex.json": {
+   "file": "assets/305100_tex.json",
+   "hash": "9be879b6",
+   "bytes": 2948
+  },
+  "model/hero/205140_tex.json": {
+   "file": "assets/205140_tex.json",
+   "hash": "9c43c7bd",
+   "bytes": 3061
+  },
+  "model/face/E00015_tex.json": {
+   "file": "assets/E00015_tex.json",
+   "hash": "9c5ba389",
+   "bytes": 511
+  },
+  "model/ui/dqjz_001_ske.json": {
+   "file": "assets/dqjz_001_ske.json",
+   "hash": "9c68964f",
+   "bytes": 32236
+  },
+  "model/hero/405040_ske.json": {
+   "file": "assets/405040_ske.json",
+   "hash": "9ca3b909",
+   "bytes": 123449
+  },
+  "ui/dragon/dragon.json": {
+   "file": "assets/dragon.json",
+   "hash": "9cb0c326",
+   "bytes": 571
+  },
+  "model/face/E00008_tex.json": {
+   "file": "assets/E00008_tex.json",
+   "hash": "9ce2bc7b",
+   "bytes": 1157
+  },
+  "model/hero/105110_tex.json": {
+   "file": "assets/105110_tex.json",
+   "hash": "9e6a83c5",
+   "bytes": 2304
+  },
+  "model/hero/205050_ske.json": {
+   "file": "assets/205050_ske.json",
+   "hash": "9e78eec6",
+   "bytes": 209010
+  },
+  "model/hero/205090_tex.json": {
+   "file": "assets/205090_tex.json",
+   "hash": "9e79882e",
+   "bytes": 2134
+  },
+  "model/face/E00030_tex.json": {
+   "file": "assets/E00030_tex.json",
+   "hash": "9e9b3108",
+   "bytes": 961
+  },
+  "ui/welfare/welfare2.json": {
+   "file": "assets/welfare2.json",
+   "hash": "9f4fe2ff",
+   "bytes": 220
+  },
+  "effect/packin/ui/1000200.json": {
+   "file": "assets/1000200.json",
+   "hash": "a057ec52",
+   "bytes": 301
+  },
+  "effect/packin/ui/100006301.json": {
+   "file": "assets/100006301.json",
+   "hash": "a1274649",
+   "bytes": 687
+  },
+  "ui/generalOffice/generalOffice.json": {
+   "file": "assets/generalOffice.json",
+   "hash": "a1912fae",
+   "bytes": 1062
+  },
+  "ui/swingGift/swingGift4.json": {
+   "file": "assets/swingGift4.json",
+   "hash": "a193ab8e",
+   "bytes": 398
+  },
+  "model/face/E00058_tex.json": {
+   "file": "assets/E00058_tex.json",
+   "hash": "a3500e24",
+   "bytes": 296
+  },
+  "model/face/E00019_tex.json": {
+   "file": "assets/E00019_tex.json",
+   "hash": "a396e81e",
+   "bytes": 618
+  },
+  "effect/packin/ui/100006303.json": {
+   "file": "assets/100006303.json",
+   "hash": "a3b80282",
+   "bytes": 439
+  },
+  "model/ui/1002_ske.json": {
+   "file": "assets/1002_ske.json",
+   "hash": "a3d248aa",
+   "bytes": 38484
+  },
+  "model/hero/205140_ske.json": {
+   "file": "assets/205140_ske.json",
+   "hash": "a3d965d9",
+   "bytes": 231890
+  },
+  "model/hero/105050_ske.json": {
+   "file": "assets/105050_ske.json",
+   "hash": "a3ee3971",
+   "bytes": 226320
+  },
+  "model/hero/105030_ske.json": {
+   "file": "assets/105030_ske.json",
+   "hash": "a4a34fb6",
+   "bytes": 195850
+  },
+  "model/hero/105151_tex.json": {
+   "file": "assets/105151_tex.json",
+   "hash": "a4ac5522",
+   "bytes": 1968
+  },
+  "ui/bingfa/bingfa.json": {
+   "file": "assets/bingfa.json",
+   "hash": "a5e96a21",
+   "bytes": 1470
+  },
+  "ui/warlords/warlords2.json": {
+   "file": "assets/warlords2.json",
+   "hash": "a6287c10",
+   "bytes": 481
+  },
+  "ui/hero/heroPreview.json": {
+   "file": "assets/heroPreview.json",
+   "hash": "a629c0b3",
+   "bytes": 479
+  },
+  "ui/guide/guide.json": {
+   "file": "assets/guide.json",
+   "hash": "a6dd1c8b",
+   "bytes": 926
+  },
+  "model/hero/205130_ske.json": {
+   "file": "assets/205130_ske.json",
+   "hash": "a76e921a",
+   "bytes": 225493
+  },
+  "effect/packin/ui/100003901.json": {
+   "file": "assets/100003901.json",
+   "hash": "a7a571f7",
+   "bytes": 471
+  },
+  "model/face/E00011_tex.json": {
+   "file": "assets/E00011_tex.json",
+   "hash": "a7b76e4a",
+   "bytes": 944
+  },
+  "model/hero/305130_tex.json": {
+   "file": "assets/305130_tex.json",
+   "hash": "a8744607",
+   "bytes": 2595
+  },
+  "ui/proload/preload.json": {
+   "file": "assets/preload.json",
+   "hash": "a8871529",
+   "bytes": 5503
+  },
+  "model/hero/305040_tex.json": {
+   "file": "assets/305040_tex.json",
+   "hash": "a8d05f13",
+   "bytes": 2331
+  },
+  "model/hero/305020_tex.json": {
+   "file": "assets/305020_tex.json",
+   "hash": "a925370c",
+   "bytes": 2612
+  },
+  "model/hero/305011_tex.json": {
+   "file": "assets/305011_tex.json",
+   "hash": "a951eca0",
+   "bytes": 2480
+  },
+  "ui/rank/rank.json": {
+   "file": "assets/rank.json",
+   "hash": "a9732d4a",
+   "bytes": 683
+  },
+  "model/ui/login_tex.json": {
+   "file": "assets/login_tex.json",
+   "hash": "a98b5a19",
+   "bytes": 3113
+  },
+  "model/face/E00049_ske.json": {
+   "file": "assets/E00049_ske.json",
+   "hash": "a9b53e92",
+   "bytes": 2107
+  },
+  "model/face/E00023_tex.json": {
+   "file": "assets/E00023_tex.json",
+   "hash": "aac9ccf",
+   "bytes": 726
+  },
+  "effect/packin/ui/100000201.json": {
+   "file": "assets/100000201.json",
+   "hash": "aaca9638",
+   "bytes": 2326
+  },
+  "model/ui/1001_ske.json": {
+   "file": "assets/1001_ske.json",
+   "hash": "aae16e7c",
+   "bytes": 45540
+  },
+  "model/hero/405032_ske.json": {
+   "file": "assets/405032_ske.json",
+   "hash": "ab685de3",
+   "bytes": 222330
+  },
+  "ui/adventure/adventure2.json": {
+   "file": "assets/adventure2.json",
+   "hash": "abe88c5",
+   "bytes": 497
+  },
+  "ui/dailydungeon/dailydungeon.json": {
+   "file": "assets/dailydungeon.json",
+   "hash": "abef0908",
+   "bytes": 2144
+  },
+  "ui/common/common.json": {
+   "file": "assets/common.json",
+   "hash": "abf5ab86",
+   "bytes": 16521
+  },
+  "ui/maze/maze1.json": {
+   "file": "assets/maze1.json",
+   "hash": "acec2d50",
+   "bytes": 498
+  },
+  "ui/firstCharge/firstCharge4.json": {
+   "file": "assets/firstCharge4.json",
+   "hash": "aeda977a",
+   "bytes": 495
+  },
+  "model/face/E00029_ske.json": {
+   "file": "assets/E00029_ske.json",
+   "hash": "af568436",
+   "bytes": 2925
+  },
+  "model/ui/login_ske.json": {
+   "file": "assets/login_ske.json",
+   "hash": "b01827a4",
+   "bytes": 104571
+  },
+  "model/hero/304030_ske.json": {
+   "file": "assets/304030_ske.json",
+   "hash": "b071eb20",
+   "bytes": 103149
+  },
+  "model/hero/404010_tex.json": {
+   "file": "assets/404010_tex.json",
+   "hash": "b18235ff",
+   "bytes": 2046
+  },
+  "model/hero/405060_ske.json": {
+   "file": "assets/405060_ske.json",
+   "hash": "b1d3c2df",
+   "bytes": 226597
+  },
+  "ui/desenoActivity/desenoActivity2.json": {
+   "file": "assets/desenoActivity2.json",
+   "hash": "b1f328e9",
+   "bytes": 228
+  },
+  "model/face/E00028_tex.json": {
+   "file": "assets/E00028_tex.json",
+   "hash": "b26f10c7",
+   "bytes": 617
+  },
+  "model/hero/203020_ske.json": {
+   "file": "assets/203020_ske.json",
+   "hash": "b2811761",
+   "bytes": 153341
+  },
+  "model/face/E00006_ske.json": {
+   "file": "assets/E00006_ske.json",
+   "hash": "b2b648df",
+   "bytes": 2332
+  },
+  "model/face/E00047_tex.json": {
+   "file": "assets/E00047_tex.json",
+   "hash": "b3506c18",
+   "bytes": 833
+  },
+  "model/face/E00038_ske.json": {
+   "file": "assets/E00038_ske.json",
+   "hash": "b3e53b9",
+   "bytes": 1535
+  },
+  "ui/sevenLogin/sevenLogin2.json": {
+   "file": "assets/sevenLogin2.json",
+   "hash": "b42abc8a",
+   "bytes": 225
+  },
+  "ui/explore/explore.json": {
+   "file": "assets/explore.json",
+   "hash": "b43bf471",
+   "bytes": 2449
+  },
+  "model/face/E00009_ske.json": {
+   "file": "assets/E00009_ske.json",
+   "hash": "b76c6ecd",
+   "bytes": 1764
+  },
+  "model/hero/405130_tex.json": {
+   "file": "assets/405130_tex.json",
+   "hash": "b7db1b82",
+   "bytes": 2375
+  },
+  "model/hero/205012_ske.json": {
+   "file": "assets/205012_ske.json",
+   "hash": "b902477e",
+   "bytes": 148556
+  },
+  "model/hero/405082_tex.json": {
+   "file": "assets/405082_tex.json",
+   "hash": "b906086c",
+   "bytes": 2383
+  },
+  "model/hero/205051_tex.json": {
+   "file": "assets/205051_tex.json",
+   "hash": "bb15b35a",
+   "bytes": 2469
+  },
+  "model/hero/305051_tex.json": {
+   "file": "assets/305051_tex.json",
+   "hash": "bb5fdfeb",
+   "bytes": 2008
+  },
+  "model/face/E00015_ske.json": {
+   "file": "assets/E00015_ske.json",
+   "hash": "bba143a6",
+   "bytes": 1698
+  },
+  "ui/runningMan/runningMan.json": {
+   "file": "assets/runningMan.json",
+   "hash": "bc2e98bc",
+   "bytes": 1577
+  },
+  "model/hero/205150_ske.json": {
+   "file": "assets/205150_ske.json",
+   "hash": "bc3ec31a",
+   "bytes": 186237
+  },
+  "ui/vip/vip2.json": {
+   "file": "assets/vip2.json",
+   "hash": "bd8ebd1",
+   "bytes": 804
+  },
+  "model/hero/202010_ske.json": {
+   "file": "assets/202010_ske.json",
+   "hash": "bdf8bb6f",
+   "bytes": 145162
+  },
+  "model/face/E00041_tex.json": {
+   "file": "assets/E00041_tex.json",
+   "hash": "bebae01c",
+   "bytes": 189
+  },
+  "model/hero/305140_tex.json": {
+   "file": "assets/305140_tex.json",
+   "hash": "bf1ae03",
+   "bytes": 3166
+  },
+  "ui/sevenLogin/sevenLogin.json": {
+   "file": "assets/sevenLogin.json",
+   "hash": "bf26a822",
+   "bytes": 847
+  },
+  "model/hero/305030_tex.json": {
+   "file": "assets/305030_tex.json",
+   "hash": "bf278915",
+   "bytes": 2340
+  },
+  "effect/packin/ui/1000038.json": {
+   "file": "assets/1000038.json",
+   "hash": "c04127b0",
+   "bytes": 1754
+  },
+  "model/face/E00027_ske.json": {
+   "file": "assets/E00027_ske.json",
+   "hash": "c046d523",
+   "bytes": 2260
+  },
+  "model/hero/205130_tex.json": {
+   "file": "assets/205130_tex.json",
+   "hash": "c0d7a579",
+   "bytes": 4190
+  },
+  "ui/common/common3.json": {
+   "file": "assets/common3.json",
+   "hash": "c210d90",
+   "bytes": 8552
+  },
+  "model/hero/305010_ske.json": {
+   "file": "assets/305010_ske.json",
+   "hash": "c23a79c5",
+   "bytes": 197023
+  },
+  "ui/songliGif/songli.json": {
+   "file": "assets/songli.json",
+   "hash": "c274dc5a",
+   "bytes": 394
+  },
+  "model/hero/204020_tex.json": {
+   "file": "assets/204020_tex.json",
+   "hash": "c2c1929c",
+   "bytes": 2659
+  },
+  "model/hero/205071_ske.json": {
+   "file": "assets/205071_ske.json",
+   "hash": "c2f45128",
+   "bytes": 133716
+  },
+  "model/hero/405080_tex.json": {
+   "file": "assets/405080_tex.json",
+   "hash": "c372d5f6",
+   "bytes": 2358
+  },
+  "model/hero/405031_tex.json": {
+   "file": "assets/405031_tex.json",
+   "hash": "c3b4e4d5",
+   "bytes": 3269
+  },
+  "model/hero/305131_tex.json": {
+   "file": "assets/305131_tex.json",
+   "hash": "c4aa2e31",
+   "bytes": 2543
+  },
+  "model/hero/203010_ske.json": {
+   "file": "assets/203010_ske.json",
+   "hash": "c4b43e34",
+   "bytes": 110491
+  },
+  "model/face/E00031_tex.json": {
+   "file": "assets/E00031_tex.json",
+   "hash": "c5c75fb3",
+   "bytes": 940
+  },
+  "model/face/E00011_ske.json": {
+   "file": "assets/E00011_ske.json",
+   "hash": "c5dec91b",
+   "bytes": 2322
+  },
+  "model/hero/205011_ske.json": {
+   "file": "assets/205011_ske.json",
+   "hash": "c5f73e1",
+   "bytes": 208223
+  },
+  "model/face/E00009_tex.json": {
+   "file": "assets/E00009_tex.json",
+   "hash": "c61250dc",
+   "bytes": 1046
+  },
+  "ui/maze/maze.json": {
+   "file": "assets/maze.json",
+   "hash": "c6552f75",
+   "bytes": 2349
+  },
+  "model/hero/405110_ske.json": {
+   "file": "assets/405110_ske.json",
+   "hash": "c72d0342",
+   "bytes": 152992
+  },
+  "model/face/E00030_ske.json": {
+   "file": "assets/E00030_ske.json",
+   "hash": "c72d52e4",
+   "bytes": 2962
+  },
+  "ui/swingGift/swingGift5.json": {
+   "file": "assets/swingGift5.json",
+   "hash": "c75d4914",
+   "bytes": 1669
+  },
+  "ui/backpack/backpack.json": {
+   "file": "assets/backpack.json",
+   "hash": "c7a20ca0",
+   "bytes": 692
+  },
+  "model/hero/103010_ske.json": {
+   "file": "assets/103010_ske.json",
+   "hash": "c822b94d",
+   "bytes": 118205
+  },
+  "model/hero/405150_ske.json": {
+   "file": "assets/405150_ske.json",
+   "hash": "c8931d53",
+   "bytes": 176668
+  },
+  "ui/proload/preload2.json": {
+   "file": "assets/preload2.json",
+   "hash": "c8d4865d",
+   "bytes": 4732
+  },
+  "model/hero/405082_ske.json": {
+   "file": "assets/405082_ske.json",
+   "hash": "c98a8004",
+   "bytes": 171617
+  },
+  "model/hero/303010_ske.json": {
+   "file": "assets/303010_ske.json",
+   "hash": "c9bda3ce",
+   "bytes": 166596
+  },
+  "model/face/E00058_ske.json": {
+   "file": "assets/E00058_ske.json",
+   "hash": "ca67a097",
+   "bytes": 1395
+  },
+  "model/hero/403020_tex.json": {
+   "file": "assets/403020_tex.json",
+   "hash": "ca934b1b",
+   "bytes": 2027
+  },
+  "model/hero/405032_tex.json": {
+   "file": "assets/405032_tex.json",
+   "hash": "caa1b0b6",
+   "bytes": 3390
+  },
+  "model/hero/105160_tex.json": {
+   "file": "assets/105160_tex.json",
+   "hash": "cbf457ef",
+   "bytes": 2075
+  },
+  "ui/activityTabIcon/activityTabIcon.json": {
+   "file": "assets/activityTabIcon.json",
+   "hash": "cc42c2e5",
+   "bytes": 6062
+  },
+  "model/hero/305090_ske.json": {
+   "file": "assets/305090_ske.json",
+   "hash": "cc7edfd0",
+   "bytes": 201453
+  },
+  "model/hero/401010_ske.json": {
+   "file": "assets/401010_ske.json",
+   "hash": "cd333b1d",
+   "bytes": 147413
+  },
+  "model/face/E00044_ske.json": {
+   "file": "assets/E00044_ske.json",
+   "hash": "cd3d5992",
+   "bytes": 1947
+  },
+  "model/hero/105140_ske.json": {
+   "file": "assets/105140_ske.json",
+   "hash": "cdcf7fad",
+   "bytes": 214385
+  },
+  "model/hero/205152_tex.json": {
+   "file": "assets/205152_tex.json",
+   "hash": "ced58b45",
+   "bytes": 2560
+  },
+  "model/face/E00010_ske.json": {
+   "file": "assets/E00010_ske.json",
+   "hash": "cf56ae9",
+   "bytes": 3856
+  },
+  "ui/ysEct/ysEct.json": {
+   "file": "assets/ysEct.json",
+   "hash": "d0c38a71",
+   "bytes": 2589
+  },
+  "ui/swingGift/swingGift.json": {
+   "file": "assets/swingGift.json",
+   "hash": "d1852b12",
+   "bytes": 1392
+  },
+  "ui/newbieActivity/newbieActivity.json": {
+   "file": "assets/newbieActivity.json",
+   "hash": "d204b600",
+   "bytes": 308
+  },
+  "model/hero/105070_ske.json": {
+   "file": "assets/105070_ske.json",
+   "hash": "d2354ece",
+   "bytes": 195920
+  },
+  "ui/sevenTarget/sevenTarget.json": {
+   "file": "assets/sevenTarget.json",
+   "hash": "d39998cd",
+   "bytes": 1198
+  },
+  "model/hero/105061_ske.json": {
+   "file": "assets/105061_ske.json",
+   "hash": "d3cffbe0",
+   "bytes": 166628
+  },
+  "ui/vip/vip3.json": {
+   "file": "assets/vip3.json",
+   "hash": "d4210892",
+   "bytes": 759
+  },
+  "model/face/E00033_tex.json": {
+   "file": "assets/E00033_tex.json",
+   "hash": "d43f1a1d",
+   "bytes": 623
+  },
+  "model/face/E00006_tex.json": {
+   "file": "assets/E00006_tex.json",
+   "hash": "d63b3017",
+   "bytes": 939
+  },
+  "model/hero/304020_tex.json": {
+   "file": "assets/304020_tex.json",
+   "hash": "d76c1beb",
+   "bytes": 2217
+  },
+  "model/hero/205070_tex.json": {
+   "file": "assets/205070_tex.json",
+   "hash": "d7df1b7c",
+   "bytes": 2210
+  },
+  "effect/packin/ui/1000037.json": {
+   "file": "assets/1000037.json",
+   "hash": "d825fa98",
+   "bytes": 1311
+  },
+  "ui/adventure/adventure.json": {
+   "file": "assets/adventure.json",
+   "hash": "d8802448",
+   "bytes": 3152
+  },
+  "model/ui/1004_ske.json": {
+   "file": "assets/1004_ske.json",
+   "hash": "d888f25c",
+   "bytes": 66152
+  },
+  "model/hero/305070_ske.json": {
+   "file": "assets/305070_ske.json",
+   "hash": "d89e99ff",
+   "bytes": 201151
+  },
+  "effect/packin/ui/100003903.json": {
+   "file": "assets/100003903.json",
+   "hash": "d9b01535",
+   "bytes": 329
+  },
+  "ui/uncompress/uncompress.json": {
+   "file": "assets/uncompress.json",
+   "hash": "da009679",
+   "bytes": 2931
+  },
+  "effect/packin/ui/1000035.json": {
+   "file": "assets/1000035.json",
+   "hash": "daa44a59",
+   "bytes": 1784
+  },
+  "model/hero/405010_ske.json": {
+   "file": "assets/405010_ske.json",
+   "hash": "dc9ba17b",
+   "bytes": 221448
+  },
+  "model/face/E00039_tex.json": {
+   "file": "assets/E00039_tex.json",
+   "hash": "dcdd4c9c",
+   "bytes": 1049
+  },
+  "model/hero/205151_ske.json": {
+   "file": "assets/205151_ske.json",
+   "hash": "dcdf5402",
+   "bytes": 174762
+  },
+  "model/hero/305052_ske.json": {
+   "file": "assets/305052_ske.json",
+   "hash": "dd400b51",
+   "bytes": 124589
+  },
+  "model/hero/302010_ske.json": {
+   "file": "assets/302010_ske.json",
+   "hash": "dd5f7acf",
+   "bytes": 155572
+  },
+  "model/face/E00001_tex.json": {
+   "file": "assets/E00001_tex.json",
+   "hash": "de4c5d91",
+   "bytes": 683
+  },
+  "ui/swingGift/swingGift3.json": {
+   "file": "assets/swingGift3.json",
+   "hash": "debe5fcd",
+   "bytes": 587
+  },
+  "model/face/E00013_tex.json": {
+   "file": "assets/E00013_tex.json",
+   "hash": "df513c69",
+   "bytes": 943
+  },
+  "model/hero/105131_ske.json": {
+   "file": "assets/105131_ske.json",
+   "hash": "df8618c0",
+   "bytes": 147015
+  },
+  "ui/email/email.json": {
+   "file": "assets/email.json",
+   "hash": "dfd0c453",
+   "bytes": 676
+  },
+  "model/hero/203020_tex.json": {
+   "file": "assets/203020_tex.json",
+   "hash": "e046886d",
+   "bytes": 2581
+  },
+  "ui/gradeZL/gradeZL.json": {
+   "file": "assets/gradeZL.json",
+   "hash": "e1ae978",
+   "bytes": 1391
+  },
+  "ui/sword/sword.json": {
+   "file": "assets/sword.json",
+   "hash": "e1b42386",
+   "bytes": 390
+  },
+  "ui/soulBook/soulBook.json": {
+   "file": "assets/soulBook.json",
+   "hash": "e27b2d56",
+   "bytes": 2984
+  },
+  "ui/guild/guild.json": {
+   "file": "assets/guild.json",
+   "hash": "e2a999fb",
+   "bytes": 4404
+  },
+  "model/hero/205012_tex.json": {
+   "file": "assets/205012_tex.json",
+   "hash": "e2d7907",
+   "bytes": 1846
+  },
+  "ui/friend/friend.json": {
+   "file": "assets/friend.json",
+   "hash": "e365023e",
+   "bytes": 725
+  },
+  "effect/packin/ui/100003902.json": {
+   "file": "assets/100003902.json",
+   "hash": "e36857ba",
+   "bytes": 251
+  },
+  "ui/recruit/recruit.json": {
+   "file": "assets/recruit.json",
+   "hash": "e39e875c",
+   "bytes": 570
+  },
+  "ui/hero/hero.json": {
+   "file": "assets/hero.json",
+   "hash": "e47f31b4",
+   "bytes": 4764
+  },
+  "model/hero/404040_tex.json": {
+   "file": "assets/404040_tex.json",
+   "hash": "e4e26701",
+   "bytes": 2126
+  },
+  "model/hero/105010_tex.json": {
+   "file": "assets/105010_tex.json",
+   "hash": "e518712",
+   "bytes": 1952
+  },
+  "model/hero/305080_ske.json": {
+   "file": "assets/305080_ske.json",
+   "hash": "e530d927",
+   "bytes": 137251
+  },
+  "model/hero/105040_ske.json": {
+   "file": "assets/105040_ske.json",
+   "hash": "e5598974",
+   "bytes": 153489
+  },
+  "model/face/E00013_ske.json": {
+   "file": "assets/E00013_ske.json",
+   "hash": "e5c6594a",
+   "bytes": 3445
+  },
+  "model/hero/304030_tex.json": {
+   "file": "assets/304030_tex.json",
+   "hash": "e651f3a8",
+   "bytes": 1843
+  },
+  "model/hero/402010_ske.json": {
+   "file": "assets/402010_ske.json",
+   "hash": "e7c6821",
+   "bytes": 161650
+  },
+  "ui/desenoActivity/desenoActivity.json": {
+   "file": "assets/desenoActivity.json",
+   "hash": "e848235",
+   "bytes": 2952
+  },
+  "ui/heroattic/heroattic.json": {
+   "file": "assets/heroattic.json",
+   "hash": "e8c22211",
+   "bytes": 1797
+  },
+  "model/hero/104010_ske.json": {
+   "file": "assets/104010_ske.json",
+   "hash": "e92d9781",
+   "bytes": 145456
+  },
+  "model/face/E00027_tex.json": {
+   "file": "assets/E00027_tex.json",
+   "hash": "e99a1bcc",
+   "bytes": 943
+  },
+  "model/ui/900010_tex.json": {
+   "file": "assets/900010_tex.json",
+   "hash": "e9d538f8",
+   "bytes": 1657
+  },
+  "model/face/E00036_ske.json": {
+   "file": "assets/E00036_ske.json",
+   "hash": "ea44b4c6",
+   "bytes": 2122
+  },
+  "model/face/E00012_tex.json": {
+   "file": "assets/E00012_tex.json",
+   "hash": "ea456022",
+   "bytes": 512
+  },
+  "ui/guide/guide2.json": {
+   "file": "assets/guide2.json",
+   "hash": "eb174396",
+   "bytes": 478
+  },
+  "model/hero/405031_ske.json": {
+   "file": "assets/405031_ske.json",
+   "hash": "eb6c3376",
+   "bytes": 238929
+  },
+  "ui/guild/guild2.json": {
+   "file": "assets/guild2.json",
+   "hash": "eb9cdaae",
+   "bytes": 999
+  },
+  "effect/packin/ui/100003905.json": {
+   "file": "assets/100003905.json",
+   "hash": "ebe33919",
+   "bytes": 403
+  },
+  "model/hero/405062_ske.json": {
+   "file": "assets/405062_ske.json",
+   "hash": "ec05c853",
+   "bytes": 230621
+  },
+  "effect/packin/ui/1000099.json": {
+   "file": "assets/1000099.json",
+   "hash": "ec6a000",
+   "bytes": 1741
+  },
+  "model/face/E00020_tex.json": {
+   "file": "assets/E00020_tex.json",
+   "hash": "ec6d0541",
+   "bytes": 943
+  },
+  "model/hero/305050_tex.json": {
+   "file": "assets/305050_tex.json",
+   "hash": "ed0ec9c6",
+   "bytes": 2732
+  },
+  "model/hero/402010_tex.json": {
+   "file": "assets/402010_tex.json",
+   "hash": "ed670eb9",
+   "bytes": 2193
+  },
+  "ui/firstCharge/firstCharge2.json": {
+   "file": "assets/firstCharge2.json",
+   "hash": "ede76b2d",
+   "bytes": 399
+  },
+  "ui/singCamp/singCamp.json": {
+   "file": "assets/singCamp.json",
+   "hash": "ee2d14ca",
+   "bytes": 768
+  },
+  "model/hero/104020_ske.json": {
+   "file": "assets/104020_ske.json",
+   "hash": "ee2e24f5",
+   "bytes": 109861
+  },
+  "model/face/E00032_tex.json": {
+   "file": "assets/E00032_tex.json",
+   "hash": "eebc2123",
+   "bytes": 1044
+  },
+  "model/face/E00047_ske.json": {
+   "file": "assets/E00047_ske.json",
+   "hash": "ef7a6229",
+   "bytes": 1807
+  },
+  "ui/godAnimal/godAnimal2.json": {
+   "file": "assets/godAnimal2.json",
+   "hash": "efc02a72",
+   "bytes": 1478
+  },
+  "model/hero/205080_tex.json": {
+   "file": "assets/205080_tex.json",
+   "hash": "efe1ed75",
+   "bytes": 1371
+  },
+  "ui/chat/chat.json": {
+   "file": "assets/chat.json",
+   "hash": "effb248",
+   "bytes": 4110
+  },
+  "model/hero/303010_tex.json": {
+   "file": "assets/303010_tex.json",
+   "hash": "f00f873b",
+   "bytes": 2418
+  },
+  "model/face/E00035_tex.json": {
+   "file": "assets/E00035_tex.json",
+   "hash": "f011074b",
+   "bytes": 617
+  },
+  "model/hero/305100_ske.json": {
+   "file": "assets/305100_ske.json",
+   "hash": "f17d855f",
+   "bytes": 242215
+  },
+  "ui/fight/fightui.json": {
+   "file": "assets/fightui.json",
+   "hash": "f1ec6d33",
+   "bytes": 10347
+  },
+  "effect/packin/ui/100003904.json": {
+   "file": "assets/100003904.json",
+   "hash": "f2f8533d",
+   "bytes": 403
+  },
+  "model/hero/105080_tex.json": {
+   "file": "assets/105080_tex.json",
+   "hash": "f389743f",
+   "bytes": 1899
+  },
+  "model/hero/205100_tex.json": {
+   "file": "assets/205100_tex.json",
+   "hash": "f3bcd8a7",
+   "bytes": 2345
+  },
+  "model/hero/305060_ske.json": {
+   "file": "assets/305060_ske.json",
+   "hash": "f430dc12",
+   "bytes": 138384
+  },
+  "model/face/E00037_ske.json": {
+   "file": "assets/E00037_ske.json",
+   "hash": "f439fae5",
+   "bytes": 2142
+  },
+  "effect/packin/ui/1000066.json": {
+   "file": "assets/1000066.json",
+   "hash": "f4539af6",
+   "bytes": 1374
+  },
+  "ui/welfare/welfare3.json": {
+   "file": "assets/welfare3.json",
+   "hash": "f4723c68",
+   "bytes": 1736
+  },
+  "model/face/E00025_tex.json": {
+   "file": "assets/E00025_tex.json",
+   "hash": "f49641d8",
+   "bytes": 1164
+  },
+  "model/face/E00052_tex.json": {
+   "file": "assets/E00052_tex.json",
+   "hash": "f5102d88",
+   "bytes": 402
+  },
+  "model/hero/305110_tex.json": {
+   "file": "assets/305110_tex.json",
+   "hash": "f53a477e",
+   "bytes": 2636
+  },
+  "model/face/E00014_ske.json": {
+   "file": "assets/E00014_ske.json",
+   "hash": "f54abddf",
+   "bytes": 2542
+  },
+  "model/hero/302010_tex.json": {
+   "file": "assets/302010_tex.json",
+   "hash": "f57ded38",
+   "bytes": 2307
+  },
+  "model/hero/201010_tex.json": {
+   "file": "assets/201010_tex.json",
+   "hash": "f5d4f3b3",
+   "bytes": 2224
+  },
+  "model/hero/205070_ske.json": {
+   "file": "assets/205070_ske.json",
+   "hash": "f63c867e",
+   "bytes": 146913
+  },
+  "model/hero/205071_tex.json": {
+   "file": "assets/205071_tex.json",
+   "hash": "f70fb2d2",
+   "bytes": 2162
+  },
+  "model/hero/401020_ske.json": {
+   "file": "assets/401020_ske.json",
+   "hash": "f73f43ef",
+   "bytes": 120935
+  },
+  "model/hero/305052_tex.json": {
+   "file": "assets/305052_tex.json",
+   "hash": "f742c2c4",
+   "bytes": 1828
+  },
+  "model/face/E00051_tex.json": {
+   "file": "assets/E00051_tex.json",
+   "hash": "f7c8c10f",
+   "bytes": 404
+  },
+  "model/hero/105131_tex.json": {
+   "file": "assets/105131_tex.json",
+   "hash": "f830e088",
+   "bytes": 2423
+  },
+  "model/hero/205060_ske.json": {
+   "file": "assets/205060_ske.json",
+   "hash": "f8db48c0",
+   "bytes": 227461
+  },
+  "ui/arena/arena.json": {
+   "file": "assets/arena.json",
+   "hash": "f92e0fc7",
+   "bytes": 592
+  },
+  "model/ui/1001_tex.json": {
+   "file": "assets/1001_tex.json",
+   "hash": "f9331dee",
+   "bytes": 2165
+  },
+  "model/face/E00052_ske.json": {
+   "file": "assets/E00052_ske.json",
+   "hash": "f9c314a6",
+   "bytes": 722
+  },
+  "model/face/E00008_ske.json": {
+   "file": "assets/E00008_ske.json",
+   "hash": "f9fafbef",
+   "bytes": 2306
+  },
+  "model/hero/205150_tex.json": {
+   "file": "assets/205150_tex.json",
+   "hash": "fa3c35b8",
+   "bytes": 2419
+  },
+  "model/face/E00018_tex.json": {
+   "file": "assets/E00018_tex.json",
+   "hash": "fa403c0f",
+   "bytes": 1050
+  },
+  "model/hero/305130_ske.json": {
+   "file": "assets/305130_ske.json",
+   "hash": "fa57bd59",
+   "bytes": 187439
+  },
+  "ui/hangup/newhangup.json": {
+   "file": "assets/newhangup.json",
+   "hash": "fac235f0",
+   "bytes": 1113
+  },
+  "ui/firstCharge/firstCharge3.json": {
+   "file": "assets/firstCharge3.json",
+   "hash": "fb20dc93",
+   "bytes": 407
+  },
+  "ui/siege/siege.json": {
+   "file": "assets/siege.json",
+   "hash": "fb260217",
+   "bytes": 6562
+  },
+  "model/hero/405090_tex.json": {
+   "file": "assets/405090_tex.json",
+   "hash": "fbb66355",
+   "bytes": 2181
+  },
+  "model/hero/105141_tex.json": {
+   "file": "assets/105141_tex.json",
+   "hash": "fc798781",
+   "bytes": 2608
+  },
+  "model/hero/405070_ske.json": {
+   "file": "assets/405070_ske.json",
+   "hash": "fc9ea2bd",
+   "bytes": 183400
+  },
+  "model/ui/qinglong_tex.json": {
+   "file": "assets/qinglong_tex.json",
+   "hash": "fd175eca",
+   "bytes": 1707
+  },
+  "model/hero/305080_tex.json": {
+   "file": "assets/305080_tex.json",
+   "hash": "fd7d94ef",
+   "bytes": 2029
+  },
+  "model/hero/305141_ske.json": {
+   "file": "assets/305141_ske.json",
+   "hash": "fe215417",
+   "bytes": 229363
+  },
+  "model/hero/505010_tex.json": {
+   "file": "assets/505010_tex.json",
+   "hash": "ff373d4d",
+   "bytes": 2442
+  },
+  "model/face/E00012_ske.json": {
+   "file": "assets/E00012_ske.json",
+   "hash": "ff383491",
+   "bytes": 1896
+  },
+  "default.thm.json": {
+   "file": "root/default.thm.json",
+   "hash": "36e305c2",
+   "bytes": 73480
+  },
+  "default.res.json": {
+   "file": "root/default.res.json",
+   "hash": "eb669ec3",
+   "bytes": 60123
+  }
+ },
+ "missing": [],
+ "copied": 676,
+ "totalBytes": 44953211
+}

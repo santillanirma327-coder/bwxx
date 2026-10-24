@@ -1,0 +1,143 @@
+### file: dungeon_data.json  size: 2450239
+SHAPE: sheet_wrapped sheets=3 keys=["baseConfig","typeConfig","costConfig"]
+--- sheet [baseConfig] RECORD_MAP records=3685 fields=19 keyRange=1010001..1110600
+      id                    int:3685        n=3685   min=1010001 max=1110600   distinct=400
+          ex: 1010001
+      name                  string:3685     n=3685                             distinct=400
+          ex: "过关斩将1层"
+      diff                  int:3685        n=3685   min=0 max=5               vals=[0,1,2,3,4,5]
+          ex: 0
+      diff_lv               int:3685        n=3685   min=0 max=3               vals=[0,1,2,3]
+          ex: 0
+      pre_id                int:3685        n=3685   min=0 max=1110599         distinct=400
+          ex: 0
+      next_id               int:3685        n=3685   min=0 max=1110600         distinct=400
+          ex: 1010002
+      type                  int:3685        n=3685   min=1 max=11              distinct=11
+          ex: 1
+      round                 int:3685        n=3685   min=15 max=15             vals=[15]
+          ex: 15
+      unit_id               int:3685        n=3685   min=101001 max=812400     distinct=400
+          ex: 101001
+      fc                    int:3640,string:45n=3685   min=27059 max=276138242   distinct=400
+          ex: 27059
+      pass                  int:3685        n=3685   min=1 max=1200            distinct=400
+          ex: 1
+      enter_conds           object:3685     n=3685                             distinct=9
+          ex: {"0":{"type":"cond","label":"lev","target_value":"16"}}
+      auto_conds            object:3685     n=3685                             distinct=12
+          ex: {"0":{"type":"cond","label":"lev","target_value":"16"}}
+      zero_reset            int:3685        n=3685   min=1 max=1               vals=[1]
+          ex: 1
+      award                 object:3685     n=3685                             distinct=400
+          ex: {"0":{"type":"gain","label":"coin","num":5000},"1":{"type":"gain","lab…
+      show_award            string:3645,object:40n=3685                             distinct=21
+          ex: ""
+      first_award           object:1720,string:1965n=3685                             vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…","","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":20,\"bind\":1,\"nu…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":76,\"bind\":1,\"nu…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000113,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000114,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000115,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000116,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":5}…
+      first_show_award      string:3645,object:40n=3685                             distinct=21
+          ex: ""
+      pass_award            string:3565,object:120n=3685                             distinct=21
+          ex: ""
+--- sheet [typeConfig] RECORD_MAP records=11 fields=8 keyRange=1..11
+      name                  string:11       n=11                               distinct=11
+          ex: "试练塔"
+      count                 int:11          n=11     min=2 max=10              vals=[2,10]
+          ex: 2
+      privilege_count       int:11          n=11     min=0 max=2               vals=[0,2]
+          ex: 0
+      deduct_type           int:11          n=11     min=1 max=3               vals=[3,1]
+          ex: 3
+      is_auto_complete      int:11          n=11     min=1 max=1               vals=[1]
+          ex: 1
+      first_dun_id          int:11          n=11     min=1010001 max=1110001   distinct=11
+          ex: 1010001
+      rank_id               int:11          n=11     min=0 max=0               vals=[0]
+          ex: 0
+      vip_buy_privilege     string:11       n=11                               vals=["shilian_dungeon_buy","gold_dungeon_buy","exp_dungeon_buy","hero_dungeon_buy","weapon_dungeon_buy","rune_dungeon_buy","jiuzhou_dungeon_buy","zhenying_dungeon_buy"]
+          ex: "shilian_dungeon_buy"
+--- sheet [costConfig] RECORD_MAP records=28 fields=4 keyRange=1..28
+      type                  int:28          n=28     min=1 max=11              distinct=11
+          ex: 1
+      min_count             int:28          n=28     min=1 max=7               vals=[1,2,3,4,7]
+          ex: 1
+      max_count             int:28          n=28     min=1 max=999             vals=[1,2,3,99,999,6]
+          ex: 1
+      gold                  int:28          n=28     min=20 max=150            vals=[20,30,40,50,100,150,60]
+          ex: 20
+
+### file: dungeon_flame_path_data.json  size: 25699
+SHAPE: sheet_wrapped sheets=3 keys=["2","3","4"]
+--- sheet [2] RECORD_MAP records=30 fields=4 keyRange=1..30
+      barrier               int:30          n=30     min=1 max=1               vals=[1]
+          ex: 1
+      unit_id_1             int:30          n=30     min=1020001 max=1020030   distinct=30
+          ex: 1020001
+      unit_id_2             int:30          n=30     min=1020301 max=1020330   distinct=30
+          ex: 1020301
+      award                 object:30       n=30                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000140,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000140,"bind":1,"num":60…
+--- sheet [3] RECORD_MAP records=30 fields=8 keyRange=1..30
+      first_fc              int:30          n=30     min=0 max=999999999998    distinct=30
+          ex: 0
+      pass_award            object:30       n=30                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000141,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000141,"bind":1,"num":50…
+      ten_star_award        object:30       n=30                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000140,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000140,"bind":1,"num":50…
+      twenty_star_award     object:30       n=30                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000140,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000140,"bind":1,"num":50…
+      thirty_star_award     object:30       n=30                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000140,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000140,"bind":1,"num":50…
+      conditions_1          int:30          n=30     min=1 max=1               vals=[1]
+          ex: 1
+      conditions_2          string:30       n=30                               distinct=9
+          ex: "1001,1002,1003,1004,2001,2002,2003,2004"
+      conditions_3          string:30       n=30                               vals=["100,200,300,400"]
+          ex: "100,200,300,400"
+--- sheet [4] RECORD_MAP records=61 fields=4 keyRange=1..2084
+      id                    int:61          n=61     min=1 max=2084            distinct=61
+          ex: 1
+      type                  int:61          n=61     min=1 max=7               vals=[1,4,5,6,7,2,3]
+          ex: 1
+      conditions            string:61       n=61                               distinct=45
+          ex: "num:6"
+      dec                   string:61       n=61                               distinct=61
+          ex: "每队至少上阵6名武将"
+
+### file: dungeon_rune_data.json  size: 76080
+SHAPE: sheet_wrapped sheets=5 keys=["baseCfg","infoCfg","rkCfg","titCfg","buyCfg"]
+--- sheet [baseCfg] RECORD_MAP records=9 fields=1 keyRange=unlock_lev..kf_dungeon_rune_min_dau
+      val                   int:9           n=9      min=2 max=500             vals=[175,2,3,500,15,200,10,100]
+          ex: 175
+--- sheet [infoCfg] RECORD_MAP records=168 fields=4 keyRange=1001..7024
+      id                    int:168         n=168    min=1001 max=7024         distinct=168
+          ex: 1001
+      cond_list             string:168      n=168                              vals=["{2:{realm:2,num:2}};{3:{realm:4,num:2}};{1:{num:6}}","{2:{realm:3,num:2}};{3:{realm:1,num:2}};{1:{num:6}}","{2:{realm:4,num:2}};{3:{realm:2,num:2}};{1:{num:6}}","{2:{realm:1,num:2}};{3:{realm:3,num:2}};{1:{num:6}}","{4:{realm1:1,num1:2,realm2:2,num2:2}};{5:{career:2,num:2}};{1:{num:6}}","{4:{realm1:3,num1:2,realm2:4,num2:2}};{5:{career:3,num:2}};{1:{num:6}}","{6:{career:1,num:2}};{6:{career:4,num:2}};{1:{num:6}}"]
+          ex: "{2:{realm:2,num:2}};{3:{realm:4,num:2}};{1:{num:6}}"
+      desc                  string:168      n=168                              vals=["<font color=#67b6ff>特性1：</font>死亡后有100%概率复活，恢复20%生命，此后每次死亡复活概率减低20%\n<font color=#67b6ff>特性2：</font>受到【魏、魔】武将的直接伤害降低40%\n<font color=#67b6ff>特性3：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性4：</font>免疫百分比扣血","<font color=#67b6ff>特性1：</font>释放技能附加控制\n<font color=#67b6ff>特性2：</font>受到【蜀、魔】武将的直接伤害降低40%\n<font color=#67b6ff>特性3：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性4：</font>免疫百分比扣血","<font color=#67b6ff>特性1：</font>释放技能回复自身10%生命，每回合双方都会损失8%的生命\n<font color=#67b6ff>特性2：</font>受到【吴、魔】武将的直接伤害降低40%\n<font color=#67b6ff>特性3：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性4：</font>免疫百分比扣血","<font color=#67b6ff>特性1：</font>释放技能后使目标怒气减少1点，同时每回合使敌方怒气减少1点\n<font color=#67b6ff>特性2：</font>受到【群、魔】武将的直接伤害降低40%\n<font color=#67b6ff>特性3：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性4：</font>免疫百分比扣血","<font color=#67b6ff>特性1：</font>受到的直接伤害减免70%\n<font color=#67b6ff>特性2：</font>免疫控制\n<font color=#67b6ff>特性3：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性4：</font>免疫百分比扣血","<font color=#67b6ff>特性1：</font>毒伤加成300%，中毒目标无法被治疗\n<font color=#67b6ff>特性2：</font>免疫控制\n<font color=#67b6ff>特性3：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性4：</font>免疫百分比扣血","<font color=#67b6ff>特性1：</font>免疫控制\n<font color=#67b6ff>特性2：</font>免疫神器效果，炼妖壶放逐效果仅免疫1次\n<font color=#67b6ff>特性3：</font>免疫百分比扣血"]
+          ex: "<font color=#67b6ff>特性1：</font>死亡后有100%概率复活，恢复20%生命，此后每次死亡复活概率减低20%\n…
+      name                  string:168      n=168                              distinct=168
+          ex: "不屈·幽境1层"
+--- sheet [rkCfg] RECORD_MAP records=11 fields=4 keyRange=1..11
+      id                    int:11          n=11     min=1 max=11              distinct=11
+          ex: 1
+      min                   int:11          n=11     min=1 max=501             distinct=11
+          ex: 1
+      max                   int:11          n=11     min=1 max=1000            distinct=11
+          ex: 1
+      award                 object:11       n=11                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":88,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":88,"bind":1,"num":20000},…
+--- sheet [titCfg] RECORD_MAP records=6 fields=5 keyRange=1..6
+      id                    int:6           n=6      min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1
+      rank1                 int:6           n=6      min=1 max=51              vals=[1,2,4,11,21,51]
+          ex: 1
+      rank2                 int:6           n=6      min=1 max=1000            vals=[1,3,10,20,50,1000]
+          ex: 1
+      score                 int:6           n=6      min=25000 max=48000       vals=[48000,44000,40000,36000,32000,25000]
+          ex: 48000
+      designation_id        int:6           n=6      min=3000110 max=3000502   vals=[3000110,3000217,3000218,3000415,3000416,3000502]
+          ex: 3000110
+--- sheet [buyCfg] RECORD_MAP records=3 fields=1 keyRange=1..3
+      gold                  int:3           n=3      min=50 max=200            vals=[50,100,200]
+          ex: 50

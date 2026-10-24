@@ -1,0 +1,301 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { GameData } from '../src/data/configLoader.ts';
+import { createHero } from '../src/game/modules/hero.ts';
+import { jinnangAttrOf, heroAttrs } from '../src/game/services/fighting.ts';
+import { makeBattleRecord, ourUnits, enemyUnitsFromBriefs } from '../src/game/services/battle.ts';
+import { battleTalentsOf } from '../src/game/services/battleTalents.ts';
+import { silkEffectsOf, silkBonus, grantSilkBonus } from '../src/game/services/jinnangSkills.ts';
+import { WORLD_DEPS } from '../tools/testEnv.ts';
+
+const data = new GameData('data/config');
+const silk = (...skills: number[]) => ({ base_id: 9070010, id: 100, pos: 11, exattr: skills.map((value, i) => ({ type: 34 + i, target: 0, value, desc: '' })) });
+function fight(skills: number[], options: { targetSkills?: number[]; hp?: number; foeHp?: number; cut?: number; statuses?: number[]; rounds?: number; repeated?: boolean; directHpPct?: number; prepare?: (ours: any[], foes: any[]) => void } = {}) {
+  const h = createHero(403010, 1, 1, 1); h.jinnang_list = skills.length ? [silk(...skills)] : [];
+  const modules: any = { hero: { heroes: [h], next_id: 2 }, formation: { pos: { '1': 1 } } };
+  const player: any = { rid: 1, row: { rid: 1, lev: 190 }, name: 'Silk battle', get(k: string, init: () => any) { return modules[k] ??= init(); }, markDirty() {} };
+  const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false }; deps.config.battle = { damageScale: 1, critRateBase: 0 };
+  const ctx: any = { world: { deps }, session: { player, send() {} } }; ctx.session.world = ctx.world;
+  const ours = ourUnits(ctx, player);
+  const initialCrit = ours[0].critRateBonus;
+  const foes = enemyUnitsFromBriefs(ctx, [{ base_id: 403010, lev: 1, star: 1, pos: 1, anger: 0 }], 1, 1000000, 1000);
+  if (options.targetSkills?.length) {
+    h.jinnang_list = [silk(...options.targetSkills)]; const target = ourUnits(ctx, player)[0];
+    target.id = foes[0].id; foes[0] = target;
+  }
+  for (const [i, u] of [...ours, ...foes].entries()) {
+    u.hp_max = 1000000; u.hp = i === 0 ? options.hp ?? 1000000 : options.foeHp ?? 1000000;
+    u.atk = 1000; u.def = u.spellDef = 0; u.anger = 0; u.speed = i === 0 ? 200 : 100;
+    u.critRateBonus = -10000; u.antiCritBonus = 0; u.combatAttrs = new Map(); u.dmgCut = i ? options.cut ?? 0 : 0;
+    u.talents = battleTalentsOf(data, { base_id: 0 });
+    if (options.repeated && i === 0) { u.talents.extraNormal = true; u.anger = 4; }
+    for (const info of [u.normal_info, u.anger_info]) { info.rate = 10000; info.buffId = 0; info.pickCount = 1; info.pick = 'front'; info.healPct = 0; info.drainPct = 0; info.directHpPct = i === 0 ? options.directHpPct : undefined; }
+  }
+  for (const bid of options.statuses ?? []) foes[0].buffs.set(bid, { left: 20, duration: 20, src: ours[0], autoId: 1000 + bid });
+  options.prepare?.(ours, foes);
+  const rec: any = makeBattleRecord(ctx, player, { type: 1, stageId: 0, sceneId: 0, ourUnits: ours, foeUnits: foes, includeArtifacts: false, maxRounds: options.rounds ?? 6 });
+  const hits = (round: number, group = 1) => rec.round_list[round - 1].skill_action_list.flatMap((a: any) => a.skill_play_list)
+    .filter((p: any) => p.self_group === group && p.target_group !== group && p.skill_id !== 0)
+    .flatMap((p: any) => p.target_change_effs.filter((e: any) => [2, 3].includes(e.key)).map((e: any) => e.val));
+  return { rec, hits, ours, foes, initialCrit };
+}
+
+test('jinnang passive stats use live skills only and the highest observed rank per family across equipped silks', () => {
+  const info = jinnangAttrOf(data, [silk(1011, 1022), { ...silk(1012, 1021), id: 101, pos: 12 }]);
+  assert.equal(info.hpPer, 2000); assert.equal(info.dmgPer, 2000);
+  const flat = jinnangAttrOf(data, [silk(1032, 1042), silk(1052, 1062)]).flat;
+  assert.equal(flat['18'], 2000); assert.equal(flat['70'], 2000); assert.equal(flat['82'], 2000); assert.equal(flat['79'], 2000);
+  const preview = { ...silk(), exattr: [{ type: 30, value: 1012 }] };
+  assert.equal(jinnangAttrOf(data, [preview]).hpPer, 0);
+  assert.equal(jinnangAttrOf(data, [{ ...silk(1012), base_id: 9030010 }]).hpPer, 0);
+  const base = data.record<any>('hero_data', 'heroBase', 403010), h = createHero(403010, 1, 1, 1);
+  const plain = heroAttrs(data, h, base); h.jinnang_list = [silk(1012)]; const trained = heroAttrs(data, h, base);
+  assert.equal(trained.get(11), Math.round(plain.get(11)! * 1.4)); assert.equal(trained.get(13), Math.round(plain.get(13)! * .8));
+});
+
+test('jinnang opening damage and reduction expire after exactly two global rounds on either side', () => {
+  const normal = fight([]), damage = fight([1082]), cut = fight([], { targetSkills: [1092] });
+  for (const round of [1, 2, 3]) {
+    assert.equal(damage.hits(round)[0], normal.hits(round)[0] * (round <= 2 ? 1.2 : 1));
+    assert.equal(cut.hits(round)[0], normal.hits(round)[0] * (round <= 2 ? .8 : 1));
+  }
+});
+
+test('jinnang low life damage, low life reduction and immunity bypass use current health and actual reduction', () => {
+  const normal = fight([]).hits(1)[0];
+  assert.equal(fight([1102], { hp: 400000 }).hits(1)[0], normal * 1.2);
+  assert.equal(fight([1102], { hp: 600000 }).hits(1)[0], normal);
+  assert.equal(fight([], { targetSkills: [1112], foeHp: 400000 }).hits(1)[0], normal * .8);
+  assert.equal(fight([], { cut: .5 }).hits(1)[0], normal * .5);
+  assert.equal(fight([1072], { cut: .5 }).hits(1)[0], normal * .6);
+});
+
+test('jinnang status damage counts five documented abnormal types once each and excludes confusion', () => {
+  const normal = fight([]).hits(1)[0];
+  assert.equal(fight([1122], { statuses: [201, 801, 101] }).hits(1)[0], normal * 1.6);
+  assert.equal(fight([1122], { statuses: [2601] }).hits(1)[0], normal);
+});
+
+test('jinnang global round healing and capped damage or reduction stacks appear in the real wire ledger', () => {
+  const healing = fight([1162], { hp: 500000, rounds: 2 });
+  const plays = healing.rec.round_list[0].skill_action_list.flatMap((a: any) => a.skill_play_list);
+  assert.ok(plays.some((p: any) => p.target_group === 1 && p.target_id === 1 && p.target_change_effs.some((e: any) => e.key === 5 && e.val === 200000)));
+  const baseline = fight([], { rounds: 7 }), damage = fight([1242], { rounds: 7 }), cut = fight([], { targetSkills: [1222], rounds: 7 });
+  for (const round of [1, 2, 6, 7]) {
+    assert.equal(damage.hits(round)[0], Math.round(baseline.hits(round)[0] * (1 + .08 * Math.min(round - 1, 5))));
+    assert.equal(cut.hits(round)[0], Math.round(baseline.hits(round)[0] * (1 - .08 * Math.min(round - 1, 5))));
+  }
+  assert.equal(jinnangAttrOf(data, [silk(1222)]).flat['85'], 3000);
+});
+
+test('jinnang repeat damage reduction affects only repeated normal or skill actions', () => {
+  const baseline = fight([], { repeated: true }), protectedFight = fight([], { repeated: true, targetSkills: [1182] });
+  assert.equal(protectedFight.hits(1)[0], baseline.hits(1)[0]);
+  assert.equal(protectedFight.hits(1)[1], Math.round(baseline.hits(1)[1] * .7));
+});
+
+test('jinnang percent-life direct hits retain opening bonuses and repeat reduction after the base damage override', () => {
+  const base = fight([], { repeated: true, directHpPct: 1 });
+  const cut = fight([], { repeated: true, directHpPct: 1, targetSkills: [1092, 1182] });
+  assert.deepEqual(base.hits(1), [-10000, -10000]);
+  assert.deepEqual(cut.hits(1), [-8000, -5600]);
+  assert.equal(fight([1082], { directHpPct: 1 }).hits(1)[0], -12000);
+});
+
+const cloneUnit = (unit: any, id: number, pos: number) => ({ ...unit, id, pos,
+  buffs: new Map(), combatAttrs: new Map(unit.combatAttrs), talents: { ...unit.talents },
+  normal_info: { ...unit.normal_info }, anger_info: { ...unit.anger_info } });
+const playsOf = (rec: any, round: number) => rec.round_list[round - 1].skill_action_list.flatMap((a: any) => a.skill_play_list);
+const directTo = (rec: any, round: number, group: number, id: number) => playsOf(rec, round)
+  .filter((p: any) => p.target_group === group && p.target_id === id).flatMap((p: any) => p.target_change_effs)
+  .filter((e: any) => [2, 3].includes(e.key)).map((e: any) => -e.val);
+
+test('jinnang lower and upper skills resolve every configured family and retain negative critical chance in live hero units', () => {
+  for (const [key, row] of Object.entries(data.sheet<any>('hero_jinnang_data', 'skillCfg'))) {
+    const effect = silkEffectsOf(data, [silk(+key)]);
+    assert.ok(Object.values(effect).some(v => typeof v === 'number' && v !== 0) || Object.keys(effect.flat).length, `${key} has no effect`);
+    assert.ok([1, 2].includes(row.lev));
+  }
+  assert.equal(jinnangAttrOf(data, [silk(1252)]).flat['77'], -3000);
+  assert.equal(fight([1252]).initialCrit, -3000);
+  let actual = 0;
+  fight([1252], { prepare(ours) { actual = ours[0].silk.controlChancePct; } });
+  assert.equal(actual, 20);
+});
+
+test('jinnang on-hit reduction lowers actual immunity and caps at three stacks', () => {
+  const result = fight([1172], { cut: .8, rounds: 7, prepare(ours) { ours[0].silkRoundStacks = 0; } });
+  assert.equal(result.hits(1)[0], -200);
+  assert.equal(result.hits(2)[0], -400);
+  assert.equal(result.hits(3)[0], -600);
+  assert.equal(result.hits(4)[0], -800);
+  assert.equal(result.hits(5)[0], -800);
+  assert.equal(result.foes[0].silkState.reductionDown.pct, 60);
+});
+
+test('jinnang death team protection does not stack, damage buffs stack and both expire on the documented rounds', () => {
+  const run = (enabled: boolean) => fight([], { rounds: 3, prepare(ours, foes) {
+    ours[0].hp = 1; ours[0].speed = 50;
+    ours[0].silk = silkEffectsOf(data, enabled ? [silk(1152, 1192)] : []);
+    const dead2 = cloneUnit(ours[0], 2, 2); const survivor = cloneUnit(ours[0], 3, 3);
+    survivor.hp = 1000000; survivor.silk = silkEffectsOf(data, []);
+    ours.push(dead2, survivor);
+    const secondEnemy = cloneUnit(foes[0], 90001, 2); secondEnemy.speed = 80;
+    foes[0].speed = 100; foes[0].anger = 4; foes[0].anger_info.scope = 6; foes.push(secondEnemy);
+  } });
+  const base = run(false), enhanced = run(true);
+  // The first simultaneous hit precedes the deaths; the next enemy observes the protection.
+  assert.deepEqual(directTo(enhanced.rec, 1, 1, 3), [1000, 500]);
+  assert.deepEqual(directTo(enhanced.rec, 2, 1, 3), directTo(base.rec, 2, 1, 3));
+  for (const round of [1, 2, 3]) {
+    const a = playsOf(enhanced.rec, round).find((p: any) => p.self_group === 1 && p.self_id === 3 && p.skill_id > 0);
+    const b = playsOf(base.rec, round).find((p: any) => p.self_group === 1 && p.self_id === 3 && p.skill_id > 0);
+    assert.equal(a.target_change_effs.find((e: any) => e.key === 2).val,
+      Math.round(b.target_change_effs.find((e: any) => e.key === 2).val * (round <= 2 ? 1.3 : 1)));
+  }
+});
+
+test('jinnang revival raises attack and evasion for two rounds, without changing persistent hero stats', () => {
+  const run = (enabled: boolean) => fight(enabled ? [1202, 1212] : [], { rounds: 4, prepare(ours, foes) {
+    ours[0].hp = 1; ours[0].speed = 90;
+    const reviver = cloneUnit(ours[0], 2, 2); reviver.hp = 1000000; reviver.silk = silkEffectsOf(data, []);
+    reviver.talents.revivePct = reviver.talents.reviveRealmPct = 50; ours.push(reviver);
+    foes[0].speed = 100;
+  } });
+  const base = run(false), revived = run(true);
+  for (const round of [1, 2, 3]) {
+    const hit = (r: any) => playsOf(r.rec, round).find((p: any) => p.self_id === 1 && p.self_group === 1 && p.skill_id > 0)
+      .target_change_effs.find((e: any) => e.key === 2).val;
+    assert.equal(hit(revived), Math.round(hit(base) * (round <= 2 ? 1.4 : 1)));
+  }
+  assert.ok(playsOf(revived.rec, 2).some((p: any) => p.target_group === 1 && p.target_id === 1 && p.target_change_effs.some((e: any) => e.key === 1)));
+  assert.deepEqual(directTo(revived.rec, 3, 1, 1), [1000]);
+  assert.equal(revived.ours[0].atk, 1000);
+});
+
+test('jinnang timed stacks refresh their stated lifetime, enforce caps and expire without a new trigger', () => {
+  for (const [key, pct, duration, cap] of [['reductionDown', 20, 2, 60], ['dodgeCut', 10, 1, 50], ['weaken', 15, 2, 60]] as const) {
+    const state: any = {};
+    for (let i = 0; i < 8; i++) grantSilkBonus(state, key, pct, 3, duration, cap, true);
+    assert.equal(silkBonus(state, key, 3), cap);
+    assert.equal(silkBonus(state, key, 3 + duration), 0);
+    grantSilkBonus(state, key, pct, 3 + duration, duration, cap, true);
+    assert.equal(silkBonus(state, key, 3 + duration), pct);
+  }
+});
+
+test('jinnang cleanse removes suppression, links and fatigue through actual buff removal frames without cleansing fire', () => {
+  const result = fight([1132], { rounds: 10, prepare(ours, foes) {
+    ours[0].speed = 50;
+    for (const bid of [2301, 1701, 2501, 801]) ours[0].buffs.set(bid, { left: 50, duration: 50, src: foes[0], autoId: bid });
+  } });
+  const clears = result.rec.round_list.flatMap((r: any) => r.buff_action_list.flatMap((a: any) => a.buff_play_list))
+    .filter((p: any) => p.action_type === 0 && p.target_group === 1).map((p: any) => p.buff_id);
+  for (const bid of [2301, 1701, 2501]) assert.ok(clears.includes(bid), `not cleansed: ${bid}`);
+  assert.ok(!clears.includes(801));
+});
+
+test('jinnang death anger rolls independently for enemies and respects anger immunity', () => {
+  const result = fight([1142], { rounds: 1, prepare(ours, foes) {
+    ours[0].hp = 1; ours[0].speed = 10;
+    const survivor = cloneUnit(ours[0], 2, 2); survivor.hp = 1000000; survivor.silk = silkEffectsOf(data, []); ours.push(survivor);
+    for (let i = 1; i < 10; i++) foes.push(cloneUnit(foes[0], 90000 + i, i + 1));
+    for (const u of foes) { u.anger = 4; u.speed = 50; }
+    foes[9].talents.angerImmune = true;
+  } });
+  const losses = playsOf(result.rec, 1).filter((p: any) => p.self_group === 1 && p.self_id === 1 && p.target_group === 2)
+    .flatMap((p: any) => p.target_change_effs.filter((e: any) => e.key === 4).map((e: any) => ({ id: p.target_id, val: e.val })));
+  assert.ok(losses.length > 0 && losses.length < 8);
+  assert.ok(losses.every((e: any) => e.val === -2 && e.id !== 90009));
+});
+
+test('jinnang dodge stacks reduction only on a miss and control chance or resistance changes real status grants', () => {
+  const dodged = fight([], { targetSkills: [1232], rounds: 1, prepare(ours, foes) { foes[0].combatAttrs.set(79, 10000); } });
+  assert.equal(dodged.foes[0].silkState.dodgeCut.pct, 10);
+  assert.equal(fight([], { targetSkills: [1232], rounds: 1 }).foes[0].silkState, undefined);
+  const accepted = (skill: number[], resistance: number[]) => Array.from({ length: 24 }, (_, i) => {
+    const r = fight(skill, { targetSkills: resistance, rounds: 1, prepare(ours, foes) {
+      ours[0].id += i; ours[0].normal_info.buffId = 601; ours[0].normal_info.buffChance = 80; ours[0].normal_info.buffRounds = 2;
+    } });
+    return r.rec.round_list[0].buff_action_list.some((a: any) => a.buff_play_list.some((p: any) => p.action_type === 1 && p.buff_id === 601));
+  });
+  const base = accepted([], []), boost = accepted([1252], []), resist = accepted([1252], [1262]);
+  assert.ok(base.some(Boolean) && base.some(v => !v));
+  assert.ok(boost.every(Boolean));
+  assert.deepEqual(resist, base);
+});
+
+test('jinnang shield breaking precedes the skill and follows configured maximum targets rather than surviving targets', () => {
+  const r = fight([1272], { rounds: 1, prepare(ours, foes) {
+    ours[0].anger = 4; ours[0].anger_info.scope = 1; foes[0].openingShieldPct = 30;
+  } });
+  const actions = r.rec.round_list[0].skill_action_list;
+  const loss = actions.find((a: any) => a.skill_play_list.some((p: any) => p.self_group === 1 && p.target_change_effs.some((e: any) => e.key === 44 && e.val === -200000)));
+  const hit = actions.find((a: any) => a.skill_play_list.some((p: any) => p.self_group === 1 && p.skill_id > 0));
+  assert.ok(loss && loss.order < hit.order);
+  assert.equal(r.rec.foe_hp_left[String(r.foes[0].id)], 1000000);
+});
+
+test('jinnang indirect shelter reduces post-attack HP hits but leaves ordinary damage and DOT unchanged', () => {
+  const run = (targetSkills: number[]) => fight([], { targetSkills, rounds: 1, prepare(ours) {
+    ours[0].anger = 4; ours[0].anger_info.additionalHpPct = 1;
+  } });
+  const base = run([]), cut = run([1282]);
+  assert.deepEqual(cut.hits(1), base.hits(1));
+  const extra = (r: any) => playsOf(r.rec, 1).filter((p: any) => p.self_group === 1 && p.target_group === 2 && !p.skill_id)
+    .flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 5 && e.val < 0).map((e: any) => e.val);
+  assert.deepEqual(extra(base), [-10000]); assert.deepEqual(extra(cut), [-7000]);
+  const dot = (skills: number[]) => fight([], { targetSkills: skills, statuses: [201], rounds: 1 });
+  assert.deepEqual(dot([1282]).rec.foe_hp_left, dot([]).rec.foe_hp_left);
+});
+
+test('jinnang shield chance uses six maximum targets for an area skill even with only one living enemy', () => {
+  const triggered = (scope: number) => Array.from({ length: 24 }, (_, i) => {
+    const r = fight([1272], { rounds: 1, prepare(ours, foes) {
+      ours[0].id += i; ours[0].anger = 4; ours[0].anger_info.scope = scope; foes[0].openingShieldPct = 30;
+    } });
+    return playsOf(r.rec, 1).some((p: any) => p.self_group === 1 && p.target_change_effs.some((e: any) => e.key === 44 && e.val === -200000));
+  });
+  assert.ok(triggered(1).every(Boolean));
+  const area = triggered(6); assert.ok(area.some(Boolean) && area.some(v => !v));
+});
+
+test('jinnang skill reveal clears one hidden enemy through removal frames while another enemy remains visible', () => {
+  const r = fight([1292], { rounds: 1, prepare(ours, foes) {
+    ours[0].anger = 4; ours[0].anger_info.scope = 1;
+    for (let i = 1; i < 3; i++) { const u = cloneUnit(foes[0], 90000 + i, i + 1);
+      u.buffs.set(2401, { left: 20, duration: 20, src: foes[0], autoId: 100 + i });
+      u.buffs.set(101, { left: 20, duration: 20, src: ours[0], autoId: 200 + i }); foes.push(u); }
+  } });
+  const clears = r.rec.round_list[0].buff_action_list.flatMap((a: any) => a.buff_play_list)
+    .filter((p: any) => p.buff_id === 2401 && p.action_type === 0 && p.target_group === 2);
+  assert.equal(clears.length, 1);
+});
+
+test('jinnang curse augments successful new poison and fire independently without rewriting existing DOTs', () => {
+  for (const bid of [201, 801]) {
+    const amounts = new Set<number>();
+    for (let i = 0; i < 12; i++) {
+      const r = fight([1302], { rounds: 1, prepare(ours, foes) { foes[0].id += i;
+        ours[0].normal_info.buffId = bid; ours[0].normal_info.buffChance = 100; ours[0].normal_info.buffRounds = 2; } });
+      const ticks = r.rec.round_list[0].buff_action_list.flatMap((a: any) => a.buff_play_list)
+        .filter((p: any) => p.buff_id === bid && p.action_type === 2).flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 27);
+      assert.equal(ticks.length, 1); amounts.add(ticks[0].val);
+    }
+    assert.deepEqual([...amounts].sort((a, b) => a - b), [-2000, -1000]);
+  }
+});
+
+test('jinnang control reduces subsequent barriers and on-hit weakness limits later direct attacks', () => {
+  const r = fight([1312], { rounds: 1, prepare(ours, foes) {
+    ours[0].normal_info.buffId = 601; ours[0].normal_info.buffChance = 100; ours[0].normal_info.buffRounds = 2;
+    foes[0].talents.tacticsLowHpBarrierPct = 20; foes[0].hp = 500500;
+  } });
+  assert.equal(r.foes[0].silkState.shieldCut.pct, 20);
+  const shields = r.rec.round_list[0].buff_action_list.flatMap((a: any) => a.buff_play_list)
+    .filter((p: any) => p.target_group === 2).flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 44 && e.val > 0);
+  assert.deepEqual(shields.map((e: any) => e.val), [160000]);
+  const weakened = fight([], { targetSkills: [1322], rounds: 10 });
+  assert.ok(weakened.ours[0].silkState.weaken.pct > 0 && weakened.ours[0].silkState.weaken.pct <= 60);
+  assert.ok(weakened.hits(2)[0] > -1000 || weakened.hits(3)[0] > -1000 || weakened.hits(4)[0] > -1000);
+});

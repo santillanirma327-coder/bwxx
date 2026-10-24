@@ -1,0 +1,13 @@
+* text=auto
+*.ts text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+tools/*.js text eol=lf
+server/tools/*.cjs text eol=lf
+server/tools/*.mjs text eol=lf
+# Hashed runtime resources and reference bundles must retain their exact bytes.
+client/** -text
+resources-merged/** -text
+server/data/acceptance-client/** -text
+reference/third-party/*.js -text

@@ -1,0 +1,138 @@
+### file: unit_data.json  size: 3342933
+SHAPE: sheet_wrapped sheets=2 keys=["unit","hero"]
+--- sheet [unit] RECORD_MAP records=6480 fields=3 keyRange=10001..901020
+      id                    int:6480        n=6480   min=10001 max=901020      distinct=400
+          ex: 10001
+      name                  string:6480     n=6480                             distinct=400
+          ex: "军团boss-司马懿"
+      hero_base_id          int:6480        n=6480   min=101010 max=505010     distinct=90
+          ex: 105010
+--- sheet [hero] RECORD_MAP records=34526 fields=6 keyRange=1..34526
+      id                    int:34526       n=34526  min=10001 max=901020      distinct=400
+          ex: 10001
+      pos                   int:34526       n=34526  min=1 max=6               vals=[2,1,3,4,5,6]
+          ex: 2
+      hero_base_id          int:34526       n=34526  min=101010 max=505010     distinct=91
+          ex: 105010
+      lev                   int:34526       n=34526  min=1 max=999             distinct=400
+          ex: 100
+      star                  int:34526       n=34526  min=1 max=10              distinct=10
+          ex: 5
+      wake_lev              string:16276,int:18250n=34526  min=0 max=1               vals=["",1,0]
+          ex: ""
+
+### file: activity_boss_data.json  size: 11700
+SHAPE: sheet_wrapped sheets=5 keys=["base","activity","shop","dmg","buyLoss"]
+--- sheet [base] RECORD_MAP records=12 fields=2 keyRange=daily_enter_times..main_award
+      key                   string:12       n=12                               distinct=12
+          ex: "daily_enter_times"
+      val                   int:11,object:1 n=12     min=2 max=5050104         distinct=10
+          ex: 2
+--- sheet [activity] RECORD_MAP records=1 fields=6 keyRange=1..1
+      id                    int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      unique_id             int:1           n=1      min=1028028 max=1028028   vals=[1028028]
+          ex: 1028028
+      activity_name         string:1        n=1                                vals=["群雄来袭"]
+          ex: "群雄来袭"
+      base_score            int:1           n=1      min=5 max=5               vals=[5]
+          ex: 5
+      boss_type             int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      show_figure           int:1           n=1      min=405130 max=405130     vals=[405130]
+          ex: 405130
+--- sheet [shop] RECORD_MAP records=33 fields=7 keyRange=1..33
+      id                    int:33          n=33     min=1 max=33              distinct=33
+          ex: 1
+      unique_id             int:33          n=33     min=1005007 max=1024016   vals=[1005007,1024016]
+          ex: 1005007
+      shop_id               int:33          n=33     min=1 max=33              distinct=33
+          ex: 1
+      cost_item             object:33       n=33                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":56,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":56,"bind":1,"num":3000}}
+      limit_num             int:33          n=33     min=1 max=99              vals=[1,2,5,99,25,4,10]
+          ex: 1
+      award                 object:33       n=33                               distinct=28
+          ex: {"0":{"type":"gain","label":"item","base_id":2000020,"bind":1,"num":1}…
+      level                 string:11,int:22n=33     min=1 max=125             vals=["",1,75,80,125]
+          ex: ""
+--- sheet [dmg] RECORD_MAP records=35 fields=5 keyRange=1..35
+      id                    int:35          n=35     min=1 max=35              distinct=35
+          ex: 1
+      boss_type             int:35          n=35     min=1 max=1               vals=[1]
+          ex: 1
+      hurt_hp               int:35          n=35     min=100 max=25000         distinct=35
+          ex: 100
+      box_name              string:35       n=35                               vals=["新春礼盒"]
+          ex: "新春礼盒"
+      box_icon              int:35          n=35     min=2001 max=2006         vals=[2001,2002,2003,2004,2005,2006]
+          ex: 2001
+--- sheet [buyLoss] RECORD_MAP records=1 fields=4 keyRange=1..1
+      id                    int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      min_count             int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      max_count             int:1           n=1      min=99 max=99             vals=[99]
+          ex: 99
+      cost                  object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":2,"bind":1,"num":100}}
+
+### file: year_beast_data.json  size: 17971
+SHAPE: sheet_wrapped sheets=5 keys=["base","buff","scoreBox","rank","buy"]
+--- sheet [base] RECORD_MAP records=20 fields=2 keyRange=daily_enter_times..kf_year_beast_min_dau
+      key                   string:20       n=20                               distinct=20
+          ex: "daily_enter_times"
+      val                   int:20          n=20     min=2 max=5050104         distinct=14
+          ex: 2
+--- sheet [buff] RECORD_MAP records=42 fields=10 keyRange=10011..10114
+      id                    int:42          n=42     min=10011 max=10114       distinct=42
+          ex: 10011
+      buff_id               int:42          n=42     min=0 max=31027           distinct=28
+          ex: 31015
+      group                 int:42          n=42     min=1 max=11              distinct=11
+          ex: 1
+      buff_lev              int:42          n=42     min=1 max=4               vals=[1,2,3,4]
+          ex: 1
+      score                 int:42          n=42     min=10 max=40             vals=[10,20,30,40]
+          ex: 10
+      skill_name            string:42       n=42                               distinct=11
+          ex: "生命损伤"
+      effect                string:42       n=42                               distinct=42
+          ex: "我方全体每回合受到10%最大生命值的伤害"
+      effect_abb            string:42       n=42                               distinct=42
+          ex: "每回合扣血10%"
+      buff_icon             int:42          n=42     min=1001 max=1011         distinct=11
+          ex: 1001
+      unlock_lev            int:42          n=42     min=0 max=18              vals=[0,2,6,12,18]
+          ex: 0
+--- sheet [scoreBox] RECORD_MAP records=30 fields=5 keyRange=1..30
+      box_type              int:30          n=30     min=1 max=30              distinct=30
+          ex: 1
+      score_condition       int:30          n=30     min=100 max=20000         distinct=30
+          ex: 100
+      box_award             object:30       n=30                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000320,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000080,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000190,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":16,\"bind\":1,\"nu…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000149,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000320,"bind":1,"num":1}…
+      box_name              string:30       n=30                               vals=["挑战礼盒"]
+          ex: "挑战礼盒"
+      box_icon              int:30          n=30     min=2001 max=2006         vals=[2001,2002,2003,2004,2005,2006]
+          ex: 2001
+--- sheet [rank] RECORD_MAP records=15 fields=5 keyRange=1..15
+      id                    int:15          n=15     min=1 max=15              distinct=15
+          ex: 1
+      type                  int:15          n=15     min=1 max=2               vals=[1,2]
+          ex: 1
+      low                   int:15          n=15     min=1 max=101             vals=[1,2,3,4,11,21,51,101]
+          ex: 1
+      up                    int:15          n=15     min=1 max=999             vals=[1,2,3,10,20,50,999,100]
+          ex: 1
+      award                 object:15       n=15                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000131,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000080,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2000133,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":2000131,"bind":1,"num":1}…
+--- sheet [buy] RECORD_MAP records=1 fields=4 keyRange=1..1
+      id                    int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      min_count             int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      max_count             int:1           n=1      min=99 max=99             vals=[99]
+          ex: 99
+      gold                  int:1           n=1      min=100 max=100           vals=[100]
+          ex: 100

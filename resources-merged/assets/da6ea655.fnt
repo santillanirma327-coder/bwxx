@@ -1,0 +1,11 @@
+{"file":"heroSoulNum.png","frames":{
+"0":{"x":14,"y":0,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19},
+"1":{"x":0,"y":36,"w":8,"h":15,"offX":2,"offY":3,"sourceW":12,"sourceH":19},
+"2":{"x":42,"y":0,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19},
+"3":{"x":28,"y":18,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19},
+"4":{"x":28,"y":0,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19},
+"5":{"x":42,"y":35,"w":11,"h":15,"offX":0,"offY":3,"sourceW":12,"sourceH":19},
+"6":{"x":0,"y":0,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19},
+"7":{"x":42,"y":18,"w":12,"h":15,"offX":0,"offY":3,"sourceW":12,"sourceH":19},
+"8":{"x":0,"y":18,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19},
+"9":{"x":14,"y":18,"w":12,"h":16,"offX":0,"offY":2,"sourceW":12,"sourceH":19}}}

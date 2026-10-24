@@ -1,0 +1,307 @@
+### file: charge_data.json  size: 29122
+SHAPE: sheet_wrapped sheets=1 keys=["product"]
+--- sheet [product] RECORD_MAP records=292 fields=7 keyRange=1..10004
+      id                    int:292         n=292    min=1 max=10004           distinct=292
+          ex: 1
+      price                 int:292         n=292    min=1 max=648             distinct=14
+          ex: 6
+      gift                  int:292         n=292    min=0 max=1298            vals=[6,58,138,258,398,658,1298,0]
+          ex: 6
+      gold                  int:292         n=292    min=0 max=6480            distinct=13
+          ex: 60
+      name                  string:292      n=292                              distinct=164
+          ex: "普通充值(6元)"
+      type                  int:292         n=292    min=0 max=40              distinct=37
+          ex: 0
+      ios_id                int:292         n=292    min=1 max=15              distinct=14
+          ex: 1
+
+### file: charge_first_acc_data.json  size: 1669
+SHAPE: sheet_wrapped sheets=2 keys=["1","2"]
+--- sheet [1] RECORD_MAP records=3 fields=6 keyRange=1..3
+      type                  int:3           n=3      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      charge                int:3           n=3      min=6 max=100             vals=[6,100,18]
+          ex: 6
+      value                 int:2,string:1  n=3      min=300 max=888           vals=[300,888,""]
+          ex: 300
+      imme_award            string:3        n=3                                vals=[""]
+          ex: ""
+      award_id              string:2,int:1  n=3      min=7 max=7               vals=["1,2,3","4,5,6",7]
+          ex: "1,2,3"
+      mail_id               int:3           n=3      min=1106 max=1112         vals=[1112,1106]
+          ex: 1112
+--- sheet [2] RECORD_MAP records=7 fields=4 keyRange=1..7
+      id                    int:7           n=7      min=1 max=7               vals=[1,2,3,4,5,6,7]
+          ex: 1
+      type                  int:7           n=7      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      day                   int:7           n=7      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      award                 object:7        n=7                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":205010,\"bind\":1…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":5008010,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":5008020,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":5011010,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":5011020,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":5011030,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000150,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":205010,"bind":1,"num":50}…
+
+### file: charge_fund_data.json  size: 80216
+SHAPE: sheet_wrapped sheets=2 keys=["1","2"]
+--- sheet [1] RECORD_MAP records=2 fields=7 keyRange=81..82
+      fund_id               int:2           n=2      min=81 max=82             vals=[81,82]
+          ex: 81
+      month_id              int:2           n=2      min=103002 max=103002     vals=[103002]
+          ex: 103002
+      price                 int:2           n=2      min=128 max=328           vals=[128,328]
+          ex: 128
+      value                 int:2           n=2      min=25600 max=65600       vals=[25600,65600]
+          ex: 25600
+      day                   int:2           n=2      min=30 max=30             vals=[30]
+          ex: 30
+      mail_id               int:2           n=2      min=1110 max=1111         vals=[1110,1111]
+          ex: 1110
+      desc                  string:2        n=2                                vals=[""]
+          ex: ""
+--- sheet [2] RECORD_MAP records=540 fields=6 keyRange=1..540
+      id                    int:540         n=540    min=1 max=540             distinct=400
+          ex: 1
+      fund_id               int:540         n=540    min=81 max=82             vals=[81,82]
+          ex: 81
+      term_id               int:540         n=540    min=0 max=8               distinct=9
+          ex: 0
+      day                   int:540         n=540    min=1 max=30              distinct=30
+          ex: 1
+      award                 object:540      n=540                              distinct=17
+          ex: {"0":{"type":"gain","label":"item","base_id":2,"bind":1,"num":400}}
+      preview_award         string:526,object:14n=540                              vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":100020,\"bind\":1…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000120,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000150,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000090,\"bind\":…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":17,\"bind\":1,\"nu…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: ""
+
+### file: shop_data.json  size: 126405
+SHAPE: sheet_wrapped sheets=2 keys=["1","refresh_shop"]
+--- sheet [1] RECORD_MAP records=266 fields=23 keyRange=101001..1701026
+      id                    int:266         n=266    min=101001 max=1701026    distinct=266
+          ex: 101001
+      base_id               int:266         n=266    min=63 max=23000291       distinct=190
+          ex: 1000110
+      shop_type             int:266         n=266    min=101 max=1701          distinct=16
+          ex: 101
+      page                  int:266         n=266    min=1 max=1               vals=[1]
+          ex: 1
+      page_name             string:266      n=266                              distinct=16
+          ex: "道具商城"
+      sort                  int:266         n=266    min=1 max=78              distinct=78
+          ex: 1
+      label                 string:266      n=266                              vals=[""]
+          ex: ""
+      price                 string:266      n=266                              vals=[""]
+          ex: ""
+      num                   int:266         n=266    min=1 max=10000           vals=[1,20,100,10,50,30,10000]
+          ex: 1
+      bind                  int:266         n=266    min=0 max=0               vals=[0]
+          ex: 0
+      lv_limit              int:266         n=266    min=0 max=155             distinct=10
+          ex: 0
+      opentime_limit        int:266         n=266    min=0 max=0               vals=[0]
+          ex: 0
+      vip_limit             int:266         n=266    min=0 max=0               vals=[0]
+          ex: 0
+      limit                 int:266         n=266    min=0 max=5               vals=[5,1,2,0]
+          ex: 5
+      player_own            string:259,int:7n=266    min=1 max=1               vals=["",1]
+          ex: ""
+      total_limit           int:266         n=266    min=0 max=160             vals=[0,20,60,100,160]
+          ex: 0
+      week_limit            int:266         n=266    min=0 max=10              vals=[0,10,1,2,5,3]
+          ex: 0
+      goods_tips            string:266      n=266                              vals=[""]
+          ex: ""
+      shop_desc             string:266      n=266                              vals=[""]
+          ex: ""
+      tab                   int:266         n=266    min=1 max=17              distinct=16
+          ex: 1
+      conds                 string:219,object:47n=266                              vals=["","{\"0\":{\"type\":\"cond\",\"label\":\"kfdan_level\",\"target_value\":\"0\"…","{\"0\":{\"type\":\"cond\",\"label\":\"kfdan_level\",\"target_value\":\"7\"…","{\"0\":{\"type\":\"cond\",\"label\":\"dungeon_rune_week_score\",\"targe…"]
+          ex: ""
+      today_buy_loss        object:266      n=266                              distinct=266
+          ex: {"1":{"key":1,"min_count":0,"max_count":999999,"loss":{"0":{"type":"lo…
+      vip_buy_limit         object:266      n=266                              vals=["{\"1\":{\"key\":1,\"vip\":0,\"vip_limit\":5},\"2\":{\"key\":2,\"vip\":1,\"v…","{}"]
+          ex: {"1":{"key":1,"vip":0,"vip_limit":5},"2":{"key":2,"vip":1,"vip_limit":…
+--- sheet [refresh_shop] RECORD_MAP records=6 fields=3 keyRange=1..6
+      shop_type             int:6           n=6      min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1
+      refresh_loss_1        object:6        n=6                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"hero_soul\",\"num\":5000}}","{\"0\":{\"type\":\"loss\",\"label\":\"explore\",\"num\":50}}","{\"0\":{\"type\":\"loss\",\"label\":\"gold\",\"num\":20}}","{\"0\":{\"type\":\"loss\",\"label\":\"artifact_soul\",\"num\":100}}","{\"0\":{\"type\":\"loss\",\"label\":\"strategy\",\"num\":100}}","{\"0\":{\"type\":\"loss\",\"label\":\"crushed_stone\",\"num\":10}}"]
+          ex: {"0":{"type":"loss","label":"hero_soul","num":5000}}
+      refresh_loss_2        string:6        n=6                                vals=[""]
+          ex: ""
+
+### file: vip_data.json  size: 43746
+SHAPE: sheet_wrapped sheets=4 keys=["1","2","3","4"]
+--- sheet [1] RECORD_MAP records=14 fields=5 keyRange=0..13
+      lev                   int:14          n=14     min=0 max=13              distinct=14
+          ex: 0
+      attr                  string:1,object:13n=14                               distinct=14
+          ex: ""
+      task_num              int:13,string:1 n=14     min=4 max=4               vals=[4,""]
+          ex: 4
+      task_list             string:14       n=14                               distinct=14
+          ex: "1,14,27,40"
+      desc                  string:14       n=14                               vals=[""]
+          ex: ""
+--- sheet [2] RECORD_MAP records=239 fields=6 keyRange=1..239
+      key                   int:239         n=239    min=1 max=239             distinct=239
+          ex: 1
+      lev                   int:239         n=239    min=0 max=13              distinct=14
+          ex: 1
+      remark                string:239      n=239                              distinct=75
+          ex: "全体攻击<font color=#8bff70>+90</font>\n全体生命<font color=#8bff70>+900</fon…
+      type                  string:239      n=239                              distinct=16
+          ex: ""
+      value                 string:29,int:210n=239    min=0 max=22000           distinct=45
+          ex: ""
+      logo                  int:239         n=239    min=0 max=1               vals=[1,0]
+          ex: 1
+--- sheet [3] RECORD_MAP records=52 fields=11 keyRange=1..52
+      task_id               int:52          n=52     min=1 max=52              distinct=52
+          ex: 1
+      type                  int:52          n=52     min=1 max=29              distinct=10
+          ex: 22
+      trigger_type          int:52          n=52     min=9 max=138             distinct=10
+          ex: 138
+      name                  string:52       n=52                               distinct=52
+          ex: "通关征战关卡3关"
+      unlock_role_lv        string:52       n=52                               vals=[""]
+          ex: ""
+      update_type           int:52          n=52     min=1 max=2               vals=[2,1]
+          ex: 2
+      sort                  string:52       n=52                               vals=[""]
+          ex: ""
+      target                string:39,int:13n=52     min=3 max=20              vals=["",5,20,3]
+          ex: ""
+      value                 int:52          n=52     min=1 max=7700000         distinct=41
+          ex: 3
+      client_value          int:52          n=52     min=1 max=570             distinct=31
+          ex: 3
+      award                 object:52       n=52                               distinct=9
+          ex: {"0":{"type":"gain","label":"gold","num":20}}
+--- sheet [4] RECORD_MAP records=14 fields=4 keyRange=1..14
+      gift_id               int:14          n=14     min=1 max=14              distinct=14
+          ex: 1
+      vip_lev               int:14          n=14     min=0 max=13              distinct=14
+          ex: 0
+      loss                  object:14       n=14                               distinct=14
+          ex: {"0":{"type":"loss","label":"gold","num":238}}
+      award                 object:14       n=14                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":4,\"bind\":1,\"num…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":13,\"bind\":1,\"nu…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":4,"bind":1,"num":200000},…
+
+### file: open_gift_data.json  size: 22767
+SHAPE: sheet_wrapped sheets=1 keys=["1"]
+--- sheet [1] RECORD_MAP records=98 fields=16 keyRange=10100..16100
+      id                    int:98          n=98     min=10100 max=16100       distinct=98
+          ex: 10100
+      lev                   string:88,int:10n=98     min=110 max=450           distinct=11
+          ex: ""
+      pre_id                string:66,int:32n=98     min=10100 max=12801       distinct=16
+          ex: ""
+      after_id              int:12,string:86n=98     min=10101 max=12701       distinct=13
+          ex: 10101
+      condition             string:95,object:3n=98                               vals=["","{\"0\":{\"type\":\"cond\",\"label\":\"lev\",\"target_value\":\"63\"}}","{\"0\":{\"type\":\"cond\",\"label\":\"lev\",\"target_value\":\"110\"}}","{\"0\":{\"type\":\"cond\",\"label\":\"lev\",\"target_value\":\"220\"}}"]
+          ex: ""
+      gift                  string:95,object:3n=98                               vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"vip_exp\",\"num\":1}}","{\"0\":{\"type\":\"gain\",\"label\":\"vip_exp\",\"num\":18}}","{\"0\":{\"type\":\"gain\",\"label\":\"vip_exp\",\"num\":21}}"]
+          ex: ""
+      type                  int:98          n=98     min=1 max=12              distinct=11
+          ex: 7
+      arrow_type            string:96,int:2 n=98     min=3 max=3               vals=["",3]
+          ex: ""
+      pic_url               int:6,string:92 n=98     min=2300002 max=30005012  distinct=31
+          ex: 2300002
+      pic_id                int:45,string:53n=98     min=1 max=999999          distinct=21
+          ex: 35
+      horse_name            string:98       n=98                               vals=["help_advanced_1","","help_advanced_6","help_advanced_3","help_advanced_4","help_advanced_5"]
+          ex: "help_advanced_1"
+      txt1                  string:98       n=98                               distinct=30
+          ex: ""
+      txt2                  string:98       n=98                               vals=[""]
+          ex: ""
+      x                     int:98          n=98     min=-280 max=847          distinct=22
+          ex: 0
+      y                     int:98          n=98     min=-240 max=356          distinct=27
+          ex: -104
+      sound                 int:98          n=98     min=0 max=327             distinct=26
+          ex: 0
+
+### file: one_gold_gift_data.json  size: 1660
+SHAPE: sheet_wrapped sheets=1 keys=["luoyang_basic"]
+--- sheet [luoyang_basic] RECORD_MAP records=3 fields=13 keyRange=1..3
+      gift_id               int:3           n=3      min=1 max=3               vals=[1,2,3]
+          ex: 1
+      group_id              string:3        n=3                                vals=[""]
+          ex: ""
+      charge_id             string:3        n=3                                vals=[""]
+          ex: ""
+      origin                string:3        n=3                                vals=[""]
+          ex: ""
+      discount              string:3        n=3                                vals=[""]
+          ex: ""
+      price                 string:3        n=3                                vals=[""]
+          ex: ""
+      limit                 int:3           n=3      min=1 max=1               vals=[1]
+          ex: 1
+      condition             object:3        n=3                                vals=["{\"lev\":\"20\",\"charge_sum\":{\"0\":\"0.1\",\"1\":\"9999999\"}}"]
+          ex: {"lev":"20","charge_sum":{"0":"0.1","1":"9999999"}}
+      time                  int:3           n=3      min=7200 max=7200         vals=[7200]
+          ex: 7200
+      award                 object:3        n=3                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":2,"bind":1,"num":120},"1"…
+      is_pop                string:3        n=3                                vals=[""]
+          ex: ""
+      name                  string:3        n=3                                vals=[""]
+          ex: ""
+      slog                  string:3        n=3                                vals=["限时贩售超值豪礼！主公大人可别错过了喔！"]
+          ex: "限时贩售超值豪礼！主公大人可别错过了喔！"
+
+### file: grow_gift_data.json  size: 13643
+SHAPE: sheet_wrapped sheets=1 keys=["1"]
+--- sheet [1] RECORD_MAP records=28 fields=13 keyRange=100001..100028
+      id                    int:28          n=28     min=100001 max=100028     distinct=28
+          ex: 100001
+      gift_id               int:28          n=28     min=999800 max=999999     distinct=28
+          ex: 999800
+      gift_type             int:28          n=28     min=103 max=103           vals=[103]
+          ex: 103
+      opentime_min          int:28          n=28     min=0 max=1590681600      vals=[0,1590681600]
+          ex: 0
+      opentime_max          int:28          n=28     min=1590681599 max=1893427200 vals=[1590681599,1893427200]
+          ex: 1590681599
+      price                 int:28          n=28     min=0 max=30000           distinct=14
+          ex: 0
+      show_price            int:28          n=28     min=0 max=10000           vals=[0,1000,1500,2000,3000,5000,10000]
+          ex: 0
+      original_price        int:28          n=28     min=238 max=98888         distinct=14
+          ex: 238
+      present_price         int:28          n=28     min=0 max=16888           distinct=14
+          ex: 0
+      purchase_time         int:28          n=28     min=1 max=1               vals=[1]
+          ex: 1
+      lev                   int:28          n=28     min=1 max=1               vals=[1]
+          ex: 1
+      award                 object:28       n=28                               distinct=12
+          ex: {"0":{"type":"gain","label":"item","base_id":4,"bind":1,"num":200000},…
+      sign                  int:28          n=28     min=0 max=0               vals=[0]
+          ex: 0
+
+### file: charge_time_limit_gift_data.json  size: 9962
+SHAPE: sheet_wrapped sheets=1 keys=["1"]
+--- sheet [1] RECORD_MAP records=17 fields=9 keyRange=1..17
+      gift_id               int:17          n=17     min=1 max=17              distinct=17
+          ex: 1
+      type                  int:17          n=17     min=1 max=2               vals=[1,2]
+          ex: 1
+      charge_id             int:17          n=17     min=1001 max=1111         distinct=17
+          ex: 1001
+      name                  string:17       n=17                               distinct=17
+          ex: "五星养成礼"
+      price                 int:17          n=17     min=18 max=648            vals=[30,68,128,328,448,18,648]
+          ex: 30
+      active                int:17          n=17     min=5 max=150             distinct=17
+          ex: 5
+      time                  int:17          n=17     min=7200 max=14400        vals=[7200,14400]
+          ex: 7200
+      purchase              int:17          n=17     min=1 max=1               vals=[1]
+          ex: 1
+      award                 object:17       n=17                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":2,"bind":1,"num":300},"1"…

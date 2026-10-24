@@ -1,0 +1,15 @@
+﻿### file: skill_buff_data.json  size: 60491
+top-level keys ( 1 ): ["buffData"]
+
+--- sheet [buffData] type=object RECORD_MAP n=518
+    records=518 fields=5 idRange=101..40999
+      name                  string:518      n=518                              distinct=443
+          ex: "晕" | "中毒" | "反击中毒"
+      eft_group             string:518      n=518                              distinct=24
+          ex: "1010004" | "1010001" | "1010007"
+      eff_type              int:518         n=518    min=1 max=43              distinct=42
+          ex: 1 | 2 | 3
+      caster_eff            int:518         n=518    min=0 max=2               vals=[0,1,2]
+          ex: 0 | 1 | 2
+      desc                  string:518      n=518                              distinct=346
+          ex: "眩晕1回合" | "中毒，每回合掉100%攻击气血，2回合" | "中毒，每回合掉80%攻击气血，2回合"

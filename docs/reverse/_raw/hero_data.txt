@@ -1,0 +1,217 @@
+﻿### file: hero_data.json  size: 761971
+top-level keys ( 15 ): ["13","heroBase","heroQuality","model","stage","star","careerstar","lev","careerstage","hangupModel","hangupSkill","lev_limit","halo","heroStrategy","heroWake"]
+
+--- sheet [13] type=object RECORD_MAP n=8
+    records=8 fields=6 idRange=1..8
+      key                   int:8           n=8      min=1 max=8               vals=[1,2,3,4,5,6,7,8]
+          ex: 1 | 2 | 3
+      id                    int:8           n=8      min=1 max=4               vals=[1,2,3,4]
+          ex: 1 | 2 | 3
+      number                int:8           n=8      min=1 max=2               vals=[1,2]
+          ex: 1 | 2
+      array_id              int:8           n=8      min=1 max=6               vals=[6,2,4,1]
+          ex: 6 | 2 | 4
+      name                  string:8        n=8                                vals=["一统三国","统率三军","名扬四海","三分天下"]
+          ex: "一统三国" | "统率三军" | "名扬四海"
+      array                 string:8        n=8                                vals=["105070,105080,105060,105050,105040,105010","205040,205080,205030,205010,205070,205050","305020,305010,305030,305070,305050,305060","405010,405060,405020,405080,405030,405070","305020,105010,105130,305050,205050,105040","405080,205130,305050,205010,205050,205060","305020,305130,305050,205050,205060,105040","305020,405080,305050,405030,205050,205060"]
+          ex: "105070,105080,105060,105050,105040,105010" | "205040,205080,205030,205010,205070,205050" | "305020,305010,305030,305070,305050,305060"
+
+--- sheet [heroBase] type=object RECORD_MAP n=100
+    records=100 fields=20 idRange=101010..506030
+      name                  string:100      n=100                              distinct=100
+          ex: "曹休" | "辛宪英" | "程昱"
+      realm                 int:100         n=100    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1 | 2 | 3
+      career                int:100         n=100    min=1 max=4               vals=[1,4,3,2]
+          ex: 1 | 4 | 3
+      position              string:100      n=100                              vals=["输出","辅助","治疗（辅助）","肉盾","控制","输出 联动","燃烧（辅助）"]
+          ex: "输出" | "辅助" | "治疗（辅助）"
+      position2             string:100      n=100                              distinct=67
+          ex: "" | "前排 回怒输出" | "纵排 辅助"
+      position3             string:100      n=100                              distinct=64
+          ex: "" | "<font color=#ffba00>六星：</font>击杀目标回复2点怒气\n<font color=#ffba00>九星：</fo… | "<font color=#ffba00>六星：</font>释放技能有40%几率不消耗怒气\n<font color=#ffba00>九星…
+      star                  int:100         n=100    min=1 max=5               vals=[1,2,3,4,5]
+          ex: 1 | 2 | 3
+      max_star              int:100         n=100    min=1 max=15              vals=[1,2,3,5,15,9,10]
+          ex: 1 | 2 | 3
+      wake_lev              int:100         n=100    min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      point_hero            string:37,int:63n=100    min=104010 max=405120     distinct=33
+          ex: "" | 105090 | 105100
+      manual                int:100         n=100    min=0 max=1               vals=[1,0]
+          ex: 1 | 0
+      normal_skill          int:100         n=100    min=1010101 max=5060301   distinct=100
+          ex: 1010101 | 1020101 | 1030101
+      anger_skill           int:100         n=100    min=1010102 max=5060302   distinct=100
+          ex: 1010102 | 1020102 | 1030102
+      combo_skill           string:100      n=100                              vals=[""]
+          ex: ""
+      attr                  object:100      n=100                              vals=["{\"11\":\"1600\",\"13\":\"240\",\"29\":\"80\",\"30\":\"80\"}","{\"11\":\"2000\",\"13\":\"300\",\"29\":\"100\",\"30\":\"100\"}","{\"11\":\"2400\",\"13\":\"360\",\"29\":\"120\",\"30\":\"120\"}","{\"11\":\"3000\",\"13\":\"450\",\"29\":\"150\",\"30\":\"150\"}","{\"11\":\"3000\",\"13\":\"450\",\"29\":\"151\",\"30\":\"150\"}","{\"11\":\"3000\",\"13\":\"450\",\"29\":\"151\",\"30\":\"151\"}"]
+          ex: {"11":"1600","13":"240","29":"80","30":"80"} | {"11":"2000","13":"300","29":"100","30":"100"} | {"11":"2400","13":"360","29":"120","30":"120"}
+      hangup_skill          int:100         n=100    min=1010104 max=5060304   distinct=100
+          ex: 1010104 | 1020104 | 1030104
+      hangup_modelId        int:100         n=100    min=101010 max=506030     distinct=100
+          ex: 101010 | 102010 | 103010
+      combination           string:68,int:32n=100    min=104010 max=405120     distinct=29
+          ex: "" | 104010 | 105050
+      hangup_atk            int:100         n=100    min=1 max=2               vals=[1,2]
+          ex: 1 | 2
+      is_hidden             int:95,string:5 n=100    min=0 max=1               vals=[0,"",1]
+          ex: 0 | "" | 1
+
+--- sheet [heroQuality] type=object RECORD_MAP n=266
+    records=266 fields=5 idRange=10101001..50603003
+      icon                  int:266         n=266    min=10101001 max=50603003 distinct=264
+          ex: 10101001 | 10201001 | 10301001
+      modelId               int:266         n=266    min=10101001 max=50603003 distinct=266
+          ex: 10101001 | 10201001 | 10301001
+      fly_params            string:266      n=266                              vals=["80;433"]
+          ex: "80;433"
+      air_params            string:266      n=266                              vals=["110;500"]
+          ex: "110;500"
+      die_params            string:266      n=266                              vals=["90;433"]
+          ex: "90;433"
+
+--- sheet [model] type=object RECORD_MAP n=266
+    records=266 fields=4 idRange=10101001..50603003
+      filePath              string:266      n=266                              distinct=132
+          ex: "hero/101010" | "hero/102010" | "hero/103010"
+      scale                 int:266         n=266    min=1 max=1               vals=[1]
+          ex: 1
+      rect                  string:266      n=266                              distinct=30
+          ex: "-85;0;170;118" | "-85;0;170;128" | "-85;0;170;130"
+      free_effects          string:266      n=266                              vals=["","1050100601;1050100602","1050200601;1050200602","2050100601;2050100602;2050100603","3050300601;3050300602","4050200601;4050200602;4050200603;4050200604","4050600601;4050600602;4050600603"]
+          ex: "" | "1050100601;1050100602" | "1050200601;1050200602"
+
+--- sheet [stage] type=object RECORD_MAP n=7
+    records=7 fields=2 idRange=0..6
+      need_lev              int:7           n=7      min=30 max=999999         vals=[30,40,50,60,80,100,999999]
+          ex: 30 | 40 | 50
+      lev_limit             int:7           n=7      min=30 max=330            vals=[30,40,50,60,80,100,330]
+          ex: 30 | 40 | 50
+
+--- sheet [star] type=object RECORD_MAP n=15
+    records=15 fields=5 idRange=1..15
+      stage_limit           int:15          n=15     min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1 | 2 | 3
+      lev_limit             int:15          n=15     min=0 max=999             vals=[0,150,999]
+          ex: 0 | 150 | 999
+      loss                  string:15       n=15                               vals=["","{self,2},{realm_rand,4,5},{realm_rand,3,4}","{self,1},{realm_point,5,1},{realm_rand,5,3}","{realm_rand,5,4}","{realm_rand,5,3},{realm_rand,6,1}","{self,1},{realm_rand,5,2},{realm_rand,6,1}","{self,2},{realm_rand,6,1},{rand,9,1}","{self_point,6,1},{realm_rand,6,1},{rand,6,1}"]
+          ex: "" | "{self,2},{realm_rand,4,5},{realm_rand,3,4}" | "{self,1},{realm_point,5,1},{realm_rand,5,3}"
+      item_loss             string:6,object:9n=15                               vals=["","{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: "" | {"0":{"type":"loss","label":"item","base_id":1000050,"bind":1,"num":10… | {"0":{"type":"loss","label":"item","base_id":1000050,"bind":1,"num":20…
+      decompose             object:15       n=15                               vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":2}… | {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":5}… | {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":10…
+
+--- sheet [careerstar] type=object RECORD_MAP n=44
+    records=44 fields=5 idRange=1..44
+      career                int:44          n=44     min=1 max=4               vals=[1,2,3,4]
+          ex: 1 | 2 | 3
+      star                  int:44          n=44     min=5 max=15              distinct=11
+          ex: 5 | 6 | 7
+      attr                  object:44       n=44                               distinct=11
+          ex: {"11":"1000","13":"150","29":"50","30":"50"} | {"11":"2200","13":"330","29":"110","30":"110"} | {"11":"3400","13":"510","29":"170","30":"170"}
+      hp                    int:44          n=44     min=0 max=20000           distinct=11
+          ex: 0 | 3000 | 6000
+      dmg                   int:44          n=44     min=0 max=20000           distinct=11
+          ex: 0 | 3000 | 6000
+
+--- sheet [lev] type=object RECORD_MAP n=2400
+    records=2400 fields=5 idRange=10001..40600
+      career                int:2400        n=2400   min=1 max=4               vals=[1,2,3,4]
+          ex: 1 | 2 | 3
+      lev                   int:2400        n=2400   min=1 max=600             distinct=500
+          ex: 1 | 2 | 3
+      loss                  object:1316,string:1084n=2400                             distinct=330
+          ex: {"0":{"type":"loss","label":"hero_exp","num":12},"1":{"type":"loss","l… | {"0":{"type":"loss","label":"hero_exp","num":15},"1":{"type":"loss","l… | {"0":{"type":"loss","label":"hero_exp","num":19},"1":{"type":"loss","l…
+      return                string:1081,object:1319n=2400                             distinct=331
+          ex: "" | {"0":{"type":"gain","label":"hero_exp","num":12},"1":{"type":"gain","l… | {"0":{"type":"gain","label":"hero_exp","num":27},"1":{"type":"gain","l…
+      attr                  string:4,object:2396n=2400                             distinct=500
+          ex: "" | {"11":"80","13":"12","29":"4","30":"4"} | {"11":"160","13":"24","29":"8","30":"8"}
+
+--- sheet [careerstage] type=object RECORD_MAP n=28
+    records=28 fields=5 idRange=1..28
+      career                int:28          n=28     min=1 max=4               vals=[1,2,3,4]
+          ex: 1 | 2 | 3
+      stage                 int:28          n=28     min=0 max=6               vals=[0,1,2,3,4,5,6]
+          ex: 0 | 1 | 2
+      loss                  object:24,string:4n=28                               vals=["{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":10000},\"1\":{\"type\":…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":20000},\"1\":{\"type\":…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":40000},\"1\":{\"type\":…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":100000},\"1\":{\"type\"…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":200000},\"1\":{\"type\"…","{\"0\":{\"type\":\"loss\",\"label\":\"coin\",\"num\":500000},\"1\":{\"type\"…",""]
+          ex: {"0":{"type":"loss","label":"coin","num":10000},"1":{"type":"loss","la… | {"0":{"type":"loss","label":"coin","num":20000},"1":{"type":"loss","la… | {"0":{"type":"loss","label":"coin","num":40000},"1":{"type":"loss","la…
+      return                string:4,object:24n=28                               vals=["","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":10000},\"1\":{\"type\":…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":30000},\"1\":{\"type\":…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":70000},\"1\":{\"type\":…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":170000},\"1\":{\"type\"…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":370000},\"1\":{\"type\"…","{\"0\":{\"type\":\"gain\",\"label\":\"coin\",\"num\":870000},\"1\":{\"type\"…"]
+          ex: "" | {"0":{"type":"gain","label":"coin","num":10000},"1":{"type":"gain","la… | {"0":{"type":"gain","label":"coin","num":30000},"1":{"type":"gain","la…
+      attr                  object:28       n=28                               vals=["{\"11\":\"0\",\"13\":\"0\",\"29\":\"0\",\"30\":\"0\"}","{\"11\":\"2000\",\"13\":\"300\",\"29\":\"100\",\"30\":\"100\"}","{\"11\":\"5000\",\"13\":\"750\",\"29\":\"250\",\"30\":\"250\"}","{\"11\":\"9400\",\"13\":\"1410\",\"29\":\"470\",\"30\":\"470\"}","{\"11\":\"15600\",\"13\":\"2340\",\"29\":\"780\",\"30\":\"780\"}","{\"11\":\"25100\",\"13\":\"3770\",\"29\":\"1260\",\"30\":\"1260\"}","{\"11\":\"39200\",\"13\":\"5880\",\"29\":\"1970\",\"30\":\"1970\"}"]
+          ex: {"11":"0","13":"0","29":"0","30":"0"} | {"11":"2000","13":"300","29":"100","30":"100"} | {"11":"5000","13":"750","29":"250","30":"250"}
+
+--- sheet [hangupModel] type=object RECORD_MAP n=104
+    records=104 fields=3 idRange=101010..800040
+      front_path            string:104      n=104                              distinct=104
+          ex: "hangup/front/101010" | "hangup/front/102010" | "hangup/front/103010"
+      back_path             string:104      n=104                              distinct=104
+          ex: "hangup/back/b101010" | "hangup/back/b102010" | "hangup/back/b103010"
+      scale                 int:104         n=104    min=1 max=1               vals=[1]
+          ex: 1
+
+--- sheet [hangupSkill] type=object RECORD_MAP n=100
+    records=100 fields=3 idRange=1010104..5060304
+      distance              int:100         n=100    min=90 max=240            vals=[240,90]
+          ex: 240 | 90
+      fly_effect            string:100      n=100                              distinct=34
+          ex: "1010100501" | "" | "1030100501"
+      down_fix_pos          string:100      n=100                              vals=["10;10","","0;0","25;25","40;40","0,0"]
+          ex: "10;10" | "" | "0;0"
+
+--- sheet [lev_limit] type=object RECORD_MAP n=119
+    records=119 fields=5 idRange=1..119
+      stage                 int:119         n=119    min=0 max=6               vals=[0,1,2,3,4,5,6]
+          ex: 0 | 1 | 2
+      star                  int:119         n=119    min=0 max=15              distinct=16
+          ex: 0 | 1 | 2
+      wake_lev              int:119         n=119    min=0 max=1               vals=[0,1]
+          ex: 0 | 1
+      lev_limit             int:119         n=119    min=30 max=330            distinct=12
+          ex: 30 | 40 | 50
+      star_lev_limit        int:119         n=119    min=30 max=330            distinct=12
+          ex: 30 | 40 | 50
+
+--- sheet [halo] type=object RECORD_MAP n=6
+    records=6 fields=5 idRange=1..6
+      id                    int:6           n=6      min=1 max=6               vals=[1,2,3,4,5,6]
+          ex: 1 | 2 | 3
+      name                  string:6        n=6                                vals=["三分天下","统率三军","当世英雄","名扬四海","安平五路","一统三国"]
+          ex: "三分天下" | "统率三军" | "当世英雄"
+      desc                  string:6        n=6                                vals=["上阵<font color=#8bff70>3</font>个不同国家的各<font color=#8bff70>2</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>3</font>名武将，全体上阵武将可获得强大的属性加成：","上阵<font color=#8bff70>2</font>个不同国家的各<font color=#8bff70>3</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>4</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>5</font>名武将，全体上阵武将可获得强大的属性加成：","上阵同国家的<font color=#8bff70>6</font>名武将，全体上阵武将可获得强大的属性加成："]
+          ex: "上阵<font color=#8bff70>3</font>个不同国家的各<font color=#8bff70>2</font>名武将，… | "上阵同国家的<font color=#8bff70>3</font>名武将，全体上阵武将可获得强大的属性加成：" | "上阵<font color=#8bff70>2</font>个不同国家的各<font color=#8bff70>3</font>名武将，…
+      compose               string:6        n=6                                vals=["2#2#2","3","3#3","4","5","6"]
+          ex: "2#2#2" | "3" | "3#3"
+      buff_desc             string:6        n=6                                vals=["生命+9%   攻击+6%","生命+12%   攻击+8%","生命+15%   攻击+10%","生命+18%   攻击+12%","生命+21%   攻击+14%   伤害减免+5%","生命+30%   攻击+20%   伤害减免+10%"]
+          ex: "生命+9%   攻击+6%" | "生命+12%   攻击+8%" | "生命+15%   攻击+10%"
+
+--- sheet [heroStrategy] type=object RECORD_MAP n=50
+    records=50 fields=8 idRange=105010..506030
+      id                    int:50          n=50     min=105010 max=506030     distinct=50
+          ex: 105010 | 105020 | 105030
+      hero_loc              string:50       n=50                               distinct=49
+          ex: "群体 爆发 追技" | "回怒 无消耗 治疗" | "爆发 追击 增伤"
+      hero_fea              string:50       n=50                               distinct=50
+          ex: "<font color=#da720d>六星</font>：直接伤害击杀敌方武将后，自己怒气增加2点\n<font color=#da72… | "<font color=#da720d>六星</font>：施放技能前，40%概率使自己本次技能不消耗怒气\n<font color=#d… | "<font color=#da720d>六星</font>：技能伤害+25%\n<font color=#da720d>九星</font>…
+      bat_1                 string:50       n=50                               distinct=24
+          ex: "输出国家队;105030,张辽|105060,夏侯惇|105050,荀彧|105010,司马懿|105040,张郃|105020,曹操;【… | "控制国家队;105070,郭嘉|105080,曹仁|105050,荀彧|105010,司马懿|105040,张郃|105020,曹操;【一… | "暴力国家队;105010,司马懿|105030,张辽|105130,曹植|105020,曹操|105040,张郃|105050,荀彧;【一…
+      bat_2                 string:50       n=50                               distinct=17
+          ex: "极限司马流;305050,小乔|105010,司马懿|405060,貂蝉|105040,张郃|205060,黄月英|205050,黄忠;【… | "控制国家队;105070,郭嘉|105080,曹仁|105050,荀彧|105010,司马懿|105040,张郃|105020,曹操;【一… | ""
+      bat_3                 string:50       n=50                               vals=["魏国混搭队;305020,周瑜|105010,司马懿|105130,曹植|305050,小乔|205050,黄忠|105040,张郃;【一号位 周瑜】：燃烧、封无敌\n【二号位 司马懿】：群体伤害、爆发输出\n【三号位 曹植】：爆发、收割、追击\n【四号位 小乔】：无敌盾、回怒、攻击光环\n【五号位 黄忠】：攻击光环、回怒\n【六号位 张郃】：攻击光环、回怒、无敌盾","","蜀国混搭队;405080,华雄|205130,刘禅|305050,小乔|205010,赵云|205050,黄忠|205060,黄月英;【一号位 华雄】：中毒、封疗、无视防御伤害\n【二号位 刘禅】：承伤反击、暴力输出\n【三号位 小乔】：无敌盾、回怒、攻击光环\n【四号位 赵云】：持续输出、收割\n【五号位 黄忠】：攻击光环、回怒\n【六号位 黄月英】：减伤光环、回怒、治疗队友","吴国混搭队;305020,周瑜|305130,张昭|305050,小乔|205050,黄忠|205060,黄月英|105040,张郃;【一号位 周瑜】：燃烧、封无敌\n【二号位 张昭】：收割、斩杀\n【三号位 小乔】：无敌盾、回怒、攻击光环\n【四号位 黄忠】：攻击光环、回怒\n【五号位 黄月英】：减伤光环、回怒、治疗队友\n【六号位 张郃】：攻击光环、回怒、无敌盾","群雄混搭队;305020,周瑜|405080,华雄|305050,小乔|405030,华佗|205050,黄忠|205060,黄月英;【一号位 周瑜】：燃烧、封无敌\n【二号位 华雄】：中毒、封疗、无视防御伤害\n【三号位 小乔】：无敌盾、回怒、攻击光环\n【四号位 华佗】：全体治疗、复活\n【五号位 黄忠】：攻击光环、回怒\n【六号位 黄月英】：减伤光环、回怒、治疗队友"]
+          ex: "魏国混搭队;305020,周瑜|105010,司马懿|105130,曹植|305050,小乔|205050,黄忠|105040,张郃;【一… | "" | "蜀国混搭队;405080,华雄|205130,刘禅|305050,小乔|205010,赵云|205050,黄忠|205060,黄月英;【一…
+      bat_4                 string:50       n=50                               vals=[""]
+          ex: ""
+      bat_5                 string:50       n=50                               vals=[""]
+          ex: ""
+
+--- sheet [heroWake] type=object RECORD_MAP n=1
+    records=1 fields=4 idRange=1..1
+      lev                   int:1           n=1      min=1 max=1               vals=[1]
+          ex: 1
+      wake_item_loss        object:1        n=1                                vals=["{\"0\":{\"type\":\"loss\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: {"0":{"type":"loss","label":"item","base_id":1000050,"bind":1,"num":20…
+      wake_hero_loss        string:1        n=1                                vals=["{self_point,6,1},{rand,9,1}"]
+          ex: "{self_point,6,1},{rand,9,1}"
+      decompose             object:1        n=1                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000050,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":1000050,"bind":1,"num":20…

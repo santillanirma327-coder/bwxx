@@ -1,0 +1,19 @@
+@484800 | "==t?"tubiao_10":"hero_exp"==t?"tubiao_13":"travel"==t?"tubiao_14":"artifact_soul"==t?"tubiao_16":"strategy"==t?"tubiao_17":"jade"==t?"tubiao_18":"zl_
+@484950 | score"==t?"tubiao_30":"ancient_iron"==t?"tubiao_32":"honour"==t?"tubiao_38":"cloth"==t?"tubiao_40":"sword_door_score"==t?"tubiao_42":"reputation"==t?"
+@485100 | tubiao_47":"horse_soul"==t?"tubiao_49":"military_exploit"==t?"tubiao_57":"nether_fruit"==t?"tubiao_88":"crushed_stone"==t?"tubiao_89":e},e.prototype.g
+@485250 | etHeroSkinId=function(t,e,i){var s=0;0==i?e>=0&&5>=e?s=1:e>=6&&9>=e?s=2:e>=10&&(s=3):s=i+20;var r=100*t+s;return r},e.prototype.getHeroModelRes=functi
+@485400 | on(t,e,i){void 0===e&&(e=5),void 0===i&&(i=0);var s=this.m_curModel;if(s){var r=this.getHeroSkinId(t,e,i),n=s.getHeroModelRes(r);return 0==i&&(n.bones
+@485550 | Name=t.toString()),n}return null},e.prototype.getSkinModelRes=function(t,e){var i=this.m_curModel;if(i){var s=i.getHeroModelRes(t);return e&&(s.bonesN
+@485700 | ame=e),s}return null},e.prototype.getHeroQaData=function(t,e,i){void 0===e&&(e=5),void 0===i&&(i=0);var s=this.m_curModel;if(s){var r=this.getHeroSkin
+@485850 | Id(t,e,i);return s.getHeroQualityData(r)}return null},e.prototype.getHBonesAni=function(t,e,i,s,r,n,o){void 0===i&&(i=5),void 0===s&&(s=0),void 0===r&
+@486000 | &(r=0),void 0===n&&(n=null),void 0===o&&(o=1);var a=this.getHeroModelRes(e,i,s);return a?(t||(t=new BonesAni),t.$setScaleX(o),t.$setScaleY(o),t.bonesL
+@486150 | oadedCb=this.loadFinish.bind(this,n,r,t),t.loadBones(a.bonesDataUrl,a.texDataUrl,a.texUrl,a.bonesName),t):void 0},e.prototype.loadFinish=function(t,e,
+@486300 | i){i&&(i.playAni("stand"),i.backVisible=e>0,t&&t(i),i.bonesLoadedCb=null)},e.prototype.getModelFightShowInfo=function(t,e,i){if(this.m_curModel){var s
+@486450 | =this.getHeroSkinId(t,e,0),r=this.m_curModel.getHeroQualityData(s);if(r){var n=void 0;if(i==ComCt.EFightShowType.fly?n=r.fly_params:i==ComCt.EFightSho
+@486600 | wType.air?n=r.air_params:i==ComCt.EFightShowType.die&&(n=r.die_params),!n||""==n)return null;var o=n.split(";"),a={};return a.pixel=parseInt(o[0]),a.t
+@486750 | ime=parseInt(o[1]),a}return null}return null},e.prototype.getHangupModelInfos=function(t){var e=this.m_curModel;return e&&t?e.getHangupModelInfos(t):n
+@486900 | ull},e.prototype.getMcModelInfos=function(t){return this.m_curModel?this.m_curModel.getMcModelInfos(t):null},e.prototype.getHeroHangupSkillId=function
+@487050 | (t){return this.m_curModel?this.m_curModel.getHeroHangupSkillId(t):0},e.prototype.getHangupSkillData=function(t){return this.m_curModel?this.m_curMode
+@487200 | l.getHangupSkillData(t):null},e.prototype.getHangupSkillDistance=function(t){if(!this.m_curModel)return 0;var e=this.getHangupSkillData(t);return e?e.
+@487350 | distance:0},e.prototype.getHangupLittleAtkType=function(t){if(!this.m_curModel)return EntityConst.ELittleAtkType.none;var e=this.m_curModel.getHeroBas
+@487500 | eData(t);return e?e.hangup_atk:EntityConst.ELittleAtkType.none},e.prototype.getHeroBaseData=function

@@ -1,0 +1,33 @@
+﻿### file: skill_data.json  size: 123922
+top-level keys ( 1 ): ["skillData"]
+
+--- sheet [skillData] type=object RECORD_MAP n=286
+    records=286 fields=14 idRange=1010101..5060302
+      name                  string:286      n=286                              distinct=200
+          ex: "扇击" | "扇影七分" | "疾刀"
+      type                  int:286         n=286    min=1 max=4               vals=[1,2,4]
+          ex: 1 | 2 | 4
+      act_type              int:286         n=286    min=1 max=5               vals=[3,5,4,2,1]
+          ex: 3 | 5 | 4
+      act_offset            int:286         n=286    min=-75 max=370           distinct=58
+          ex: 135 | 330 | 335
+      atk_eft_group         string:286      n=286                              distinct=213
+          ex: "1010100101" | "1010100201" | "1020100101"
+      hit_eft_group         string:286      n=286                              distinct=103
+          ex: "1010100401" | "" | "1020100401"
+      skill_act             string:286      n=286                              vals=["attack1","attack2","attack"]
+          ex: "attack1" | "attack2" | "attack"
+      voice_time            int:206,string:80n=286    min=0 max=0               vals=[0,""]
+          ex: 0 | ""
+      icon                  int:286         n=286    min=1010101 max=5060302   distinct=217
+          ex: 1010101 | 1010102 | 1020101
+      frame_count           int:286         n=286    min=1 max=11              distinct=11
+          ex: 3 | 7 | 1
+      frame_type            int:286         n=286    min=1 max=2               vals=[1,2]
+          ex: 1 | 2
+      frame_param           string:175,int:111n=286    min=12 max=57             distinct=11
+          ex: "" | 18 | 39
+      desc                  string:286      n=286                              distinct=203
+          ex: "攻击敌方单体，对其造成100%物理伤害" | "攻击敌方纵排，对其造成235%物理伤害" | "攻击敌方后排单体，对其造成100%物理伤害"
+      change_desc           string:286      n=286                              distinct=36
+          ex: "" | "回合开始前，如果敌方场上武将数量大于2，则有60%概率施放技能，为敌方攻击最高的1名武将添加放逐状态（无法行动，无法成为攻击目标且自身无法… | "回合开始前，如果敌方场上武将数量大于2，则有80%概率施放技能，为敌方攻击最高的1名武将添加放逐状态（无法行动，无法成为攻击目标且自身无法…

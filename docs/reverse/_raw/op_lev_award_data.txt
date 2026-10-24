@@ -1,0 +1,11 @@
+﻿### file: op_lev_award_data.json  size: 1898
+top-level keys ( 1 ): ["1"]
+
+--- sheet [1] type=object RECORD_MAP n=6
+    records=6 fields=3 idRange=15..55
+      lev                   int:6           n=6      min=15 max=55             vals=[15,25,35,45,50,55]
+          ex: 15 | 25 | 35
+      num                   int:6           n=6      min=10 max=5000           vals=[5000,3000,1500,500,100,10]
+          ex: 5000 | 3000 | 1500
+      award                 object:6        n=6                                vals=["{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":2,\"bind\":1,\"num…","{\"0\":{\"type\":\"gain\",\"label\":\"item\",\"base_id\":1000080,\"bind\":…"]
+          ex: {"0":{"type":"gain","label":"item","base_id":2,"bind":1,"num":100},"1"… | {"0":{"type":"gain","label":"item","base_id":1000080,"bind":1,"num":1}… | {"0":{"type":"gain","label":"item","base_id":1000080,"bind":1,"num":2}…

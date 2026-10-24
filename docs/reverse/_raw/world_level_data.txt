@@ -1,0 +1,7 @@
+﻿### file: world_level_data.json  size: 1696
+top-level keys ( 1 ): ["1"]
+
+--- sheet [1] type=object RECORD_MAP n=78
+    records=78 fields=1 idRange=20..97
+      exp_rate              int:78          n=78     min=20 max=250            distinct=78
+          ex: 20 | 23 | 26
