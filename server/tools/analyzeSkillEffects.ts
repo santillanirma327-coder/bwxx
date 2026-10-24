@@ -82,7 +82,8 @@ for (let i = 0; i < BATTLES; i++) {
     }
     for (const b of (r.buff_action_list as any[]) ?? []) {
       for (const p of b.buff_play_list as any[]) {
-        if (p.caster_group === 1 && effTypeOf(p.buff_id) === 1) stuns += 1;
+        if (p.action_type === 1 && p.caster_group === 1 && p.caster_id === zgl.id &&
+          p.target_group === 2 && effTypeOf(p.buff_id) === 1) stuns += 1;
       }
     }
   }
@@ -124,14 +125,15 @@ for (const row of Object.values(skills)) {
   if (/如果.*则|若.*则/.test(d)) stats.conditional += 1;
 }
 console.log(`  技能总数: ${stats.total}`);
-console.log(`  概率挂载状态: ${stats.withChanceBuff}  ✅ 已实现（buffChance 掷点）`);
-console.log(`  直挂状态:     ${stats.sureBuff}  ✅ 已实现（100% 挂载）`);
-console.log(`  吸血:         ${stats.drain}  ✅ 已实现（drainRate，自己/友方最低血）`);
-console.log(`  自我增伤:     ${stats.selfDmgUp}  ✅ 已实现（eff_type=16，可叠加）`);
-console.log(`  自回怒:       ${stats.selfAnger}  ✅ 已实现（selfAnger）`);
-console.log(`  友方回怒:     ${stats.teamAnger}  ✅ 已实现（teamAnger）`);
-console.log(`  纯治疗:       ${stats.heal}  ✅ 已实现（healTarget/healRate）`);
-console.log(`  条件增伤等:   ${stats.conditional}  ⚠️ 部分实现（燃烧条件伤害/状态已接入；斩杀、被动连锁等高级效果仍待补齐）`);
+console.log(`  概率状态描述: ${stats.withChanceBuff}`);
+console.log(`  直接状态描述: ${stats.sureBuff}`);
+console.log(`  吸血描述:     ${stats.drain}`);
+console.log(`  自我增伤描述: ${stats.selfDmgUp}`);
+console.log(`  自回怒描述:   ${stats.selfAnger}`);
+console.log(`  友方回怒描述: ${stats.teamAnger}`);
+console.log(`  纯治疗描述:   ${stats.heal}`);
+console.log(`  条件增伤描述: ${stats.conditional}`);
+console.log('  上述为配置文本分类数量，不是语义实现或完整覆盖率；当前技能快照见 heroSkillAudit.ts。');
 
 if (!ok) process.exit(1);
 console.log('');
