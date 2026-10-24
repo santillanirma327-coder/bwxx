@@ -907,7 +907,7 @@ test('Zhang Zhao ordinary revival prohibition cannot leak into no-trait repeat s
   assert.equal(r.rec.foe_hp_left['90001'],0);assert.equal(r.foes[1].revivalBanned??false,false);
 });
 
-test('linked ordinary silks use the real Zuo Ci allowlist, one base anger and configured sixty-five or fifty percent chances', () => {
+test('linked ordinary silks use the real Chen Gong allowlist, one base anger and configured sixty-five or fifty percent chances', () => {
   const entries=[9060110,9060120,9060110].map(base_id=>({base_id}));
   const s=silkEffectsOf(data,entries,405130);assert.equal(s.flat['83'],1);
   assert.equal(s.linkedActionAngerChance,65);assert.equal(s.linkedInvincibleBlockChance,50);
