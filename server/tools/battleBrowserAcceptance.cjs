@@ -29,6 +29,8 @@ async function main() {
       if (options.silks?.[i]) h.jinnang_list = Array.from({ length: Math.ceil(options.silks[i].length / 2) }, (_, pos) => ({
         id: 1000 + i * 2 + pos, base_id: 9070010, pos: 11 + pos,
         exattr: options.silks[i].slice(pos * 2, pos * 2 + 2).map((value, n) => ({ type: 34 + n, value, target: 0, desc: '' })) }));
+      if (options.ordinarySilks?.[i]) h.jinnang_list.push(...options.ordinarySilks[i].map((base_id, pos) => ({
+        id: 2000 + i * 10 + pos, base_id, pos: pos + 1, exattr: [] })));
       if (options.weaponLev) h.weapon_list.push({ id: 100 + i, pos: 1, lev: options.weaponLev,
         base_id: +data.record('hero_weapon_data', 'base_info', id).weapon_id });
       return h;
@@ -71,10 +73,48 @@ async function main() {
     const record = makeBattleRecord(ctx, player, { type: options.relics ? 22 : 7, stageId: 0, sceneId: 101,
       foeName: 'Talent fixture', ourHp: options.ourHp, maxRounds: options.maxRounds, foes: briefs, ...extra });
     if (extra.ourUnits && extra.foeUnits) recordExpectations.set(record, [...extra.ourUnits, ...extra.foeUnits].map(unit =>
-      ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger })));
+      ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger, shield: unit.shield })));
     return record;
   }
   const fixtures = [
+    { name: 'ordinary-silk-share-barrier', viewport: { width: 900, height: 1000 },
+      record: generate([105060,105010], [105010,105020,105030], {
+        stars: [6,6], ordinarySilks: [[9060070],[]], maxRounds: 1, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = i < 2 ? 1000 : 300000; u.def = u.spellDef = 0;
+            u.speed = i < 2 ? 100 : 200; u.anger = 0; u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 5,
+              pickBy: 'topAtk', pickCount: 1, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+          ours[0].openingShieldPct = 30; ours[1].atk = 2000;
+        } }) },
+    { name: 'ordinary-silk-threshold-share', viewport: { width: 900, height: 1000 },
+      record: generate([105060,105010], [105010,105020,105030,105040], {
+        stars: [6,6], ordinarySilks: [[9060060,9060070],[]], silks: [[1162],[]], maxRounds: 1, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = i < 2 ? 1000 : 300000; u.def = u.spellDef = 0;
+            u.speed = i < 2 ? 100 : 200; u.anger = 0; u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: i < 2 ? 1 : 5,
+              pickBy: i === 5 ? 'topAtk' : 'lowestHp', pickCount: 1, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+          ours[1].atk = 2000;
+        } }) },
+    { name: 'ordinary-silk-barrier-reactivate', viewport: { width: 390, height: 844 },
+      record: generate([105020,105010,105030], [105010,105030], {
+        stars: [6,6,6], ordinarySilks: [[9060086],[9060085],[]], maxRounds: 3, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = 10000; u.def = u.spellDef = 0;
+            u.speed = i < 3 ? 200 : 100; u.anger = 4; u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: i < 3 ? 1 : 6,
+              pickCount: i < 3 ? 1 : 6, buffId: 0, healPct: 0, drainPct: 0 });
+          }
+        } }) },
     { name: 'silk-shield-healing-status', viewport: { width: 900, height: 1000 },
       record: generate([105010,105010], [105010,105010], {
         stars: [5,5], silks: [[1272,1162,1302,1312],[1082,1242]], maxRounds: 3, damageScale: 1,
@@ -610,6 +650,31 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if (fixture.name === 'ordinary-silk-share-barrier') {
+        assert.equal(fixture.record.our_hp_left[1], 940000);
+        assert.equal(fixture.record.our_hp_left[2], 460000);
+        const transfers = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list)
+          .filter(p => !p.skill_id && p.self_group === 2 && p.target_id === 1).flatMap(p => p.target_change_effs);
+        assert.deepEqual(transfers.filter(e => e.key === 44).map(e => e.val), [-120000,-120000,-60000]);
+        assert.deepEqual(transfers.filter(e => e.key === 5 && e.val < 0).map(e => e.val), [-60000]);
+      }
+      if (fixture.name === 'ordinary-silk-threshold-share') {
+        const plays = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list);
+        assert.deepEqual(plays.filter(p => p.self_group === 2 && p.target_id === 1 && p.skill_id > 0)
+          .flatMap(p => p.target_change_effs).filter(e => e.key === 2).map(e => e.val), [-300000,-300000,-1]);
+        assert.deepEqual(plays.filter(p => p.self_group === 2 && p.target_id === 1 && !p.skill_id)
+          .flatMap(p => p.target_change_effs).filter(e => e.key === 5 && e.val < 0).map(e => e.val), [-120000]);
+        assert.deepEqual(plays.filter(p => p.self_group === 2 && p.target_id === 2 && p.skill_id > 0)
+          .flatMap(p => p.target_change_effs).filter(e => e.key === 2).map(e => e.val), [-180000]);
+      }
+      if (fixture.name === 'ordinary-silk-barrier-reactivate') {
+        const round = fixture.record.round_list[0];
+        const grants = round.buff_action_list.filter(a => a.buff_play_list.some(p => p.buff_id === 1001 && p.caster_group === 1));
+        assert.equal(grants.length, 6, 'Both enemy area attacks must grant team barriers');
+        assert.ok(grants.flatMap(a => a.buff_play_list).some(p => p.target_id === 1 && p.target_change_effs.some(e => e.key === 44 && e.val === 150000)));
+        assert.ok(fixture.record.round_list.some(r => r.skill_action_list.filter(a =>
+          a.skill_play_list.some(p => p.self_group === 1 && p.self_id === 2 && p.skill_id > 0)).length > 1), 'Missing actual silk reactivation');
+      }
       if (fixture.name === 'silk-shield-healing-status') {
         const actions = fixture.record.round_list[0].skill_action_list;
         const shieldBreak = actions.find(a => a.skill_play_list.some(p => p.self_group === 1 && p.self_id === 1 &&
@@ -966,7 +1031,9 @@ async function main() {
               r.hero_list.map(h => { const a = this.getHeroById(h.id, i + 1);
                 const hp = a?.getFightAttri('curHp');
                 const anger = a?.getFightAttri('anger');
-                return { group: i + 1, id: h.id, hp: Number(hp?.dataNum ?? hp ?? 0), anger: Number(anger?.dataNum ?? anger ?? 0), dead: !a || a.getIsDead() };
+                const shield = a?.getFightAttri('yujia');
+                return { group: i + 1, id: h.id, hp: Number(hp?.dataNum ?? hp ?? 0), anger: Number(anger?.dataNum ?? anger ?? 0),
+                  shield: Number(shield?.dataNum ?? shield ?? 0), dead: !a || a.getIsDead() };
               })) };
           }
           return finish.apply(this, args);
@@ -1019,6 +1086,8 @@ async function main() {
       for (const expected of recordExpectations.get(fixture.record) ?? []) {
         const actor = finished.actors.find(a => a.group === expected.group && a.id === expected.id);
         if (actor && !actor.dead) assert.equal(actor.anger, expected.anger, `Native anger differs for ${expected.group}:${expected.id}`);
+        if (actor && fixture.name.startsWith('ordinary-silk-')) assert.equal(actor.shield, expected.shield,
+          `Native barrier differs for ${expected.group}:${expected.id}`);
       }
       await page.screenshot({ path: path.join(output, fixture.name + '-finished.png') });
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));

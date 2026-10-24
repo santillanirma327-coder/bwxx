@@ -72,6 +72,8 @@ export interface BattleUnit {
   silkState?: SilkState;
   silkRound?: number;
   silkRollSerial?: number;
+  silkDirectRound?: number;
+  silkDirectDamage?: number;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -1807,6 +1809,20 @@ function buildAction(
     .map(([bid, buff]) => ({ unit, bid, buff })));
   const linkHits: { applied: number; reduction: number }[] = [];
   const silkTargetCapacity = maximumAttackTargets(info);
+  // One barrier application per attack, before any simultaneous target takes damage.
+  // Career 1 is the native output-hero category (also used by tactics immunity).
+  if (!forced?.passive && foeGroup !== selfGroup && Number(ctx.world.deps.data.record<any>('hero_data', 'heroBase', attacker.base_id)?.career) === 1) {
+    const wearer = picked.find(u => u.silk?.teamBarrierStepPct && isLiving(u, hp) && !u.buffs.has(1331));
+    if (wearer && picked.length > 1) for (const unit of targetTeam.filter(u => isLiving(u, hp) && !u.buffs.has(1331) && !u.unyieldActive)) {
+      const bid = 1001, old = unit.buffs.get(bid), autoId = old?.autoId ?? ++autoIdSeq.v;
+      unit.buffs.set(bid, { src: wearer, left: MAX_ROUND, duration: MAX_ROUND, autoId,
+        shieldLeft: old?.shieldLeft ?? 0, roundEnd: Number.MAX_SAFE_INTEGER });
+      const shieldDelta = replaceShield(unit, bid, unit.hp_max * wearer.silk!.teamBarrierStepPct * (picked.length - 1) / 100 *
+        (unit === wearer ? 1 + wearer.silk!.wearerBarrierBonusPct / 100 : 1));
+      pending.push({ order, beforeAction: true, autoId, buffId: bid, stack: 1, duration: MAX_ROUND, durationLeft: MAX_ROUND,
+        casterId: wearer.id, casterGroup: foeGroup, targetId: unit.id, targetGroup: foeGroup, shieldDelta });
+    }
+  }
   if (useAnger && !forced?.passive && attacker.silk?.breakShieldChance) for (const target of picked) {
     if (!target.shield || !silkProc(attacker, target, 127, attacker.silk.breakShieldChance / silkTargetCapacity)) continue;
     const loss = absorbShield(target, Math.round(target.hp_max * attacker.silk.breakShieldPct / 100));
@@ -2049,6 +2065,25 @@ function buildAction(
           if (cut > 0) dmg = Math.round(dmg * (1 - Math.min(0.9, cut)));
         }
       }
+      if (target.silkDirectRound !== round) { target.silkDirectRound = round; target.silkDirectDamage = 0; }
+      if (targetSilk?.directThresholdPct && (target.silkDirectDamage ?? 0) > target.hp_max * targetSilk.directThresholdPct / 100 && dmg > 0) dmg = 1;
+      // The transfer is resolved damage: no second defense roll, on-hit traits,
+      // reflection, threshold counter or recursive sharing on its recipient.
+      const protector = foeGroup !== selfGroup ? targetTeam.find(u => u !== target && u.realm === target.realm &&
+        u.silk?.realmSharePct && isLiving(u, hp) && !u.buffs.has(1331)) : undefined;
+      if (protector && dmg > 0) {
+        let transferred = Math.round(dmg * protector.silk!.realmSharePct / 100);
+        dmg -= transferred;
+        const beforeShare = hp.get(protector.id) ?? protector.hp;
+        const absorbed = protector.invincible ? 0 : absorbShield(protector, transferred);
+        transferred = protector.invincible ? 0 : transferred - absorbed;
+        const loss = protector.unyieldActive ? transferred : Math.min(beforeShare, transferred);
+        hp.set(protector.id, Math.max(0, beforeShare - loss)); attacker.dealt += loss;
+        if (loss || absorbed) pending.push({ order, indirect: true, hpDelta: -loss, shieldDelta: -absorbed, bypassShield: protector.shield,
+          autoId: 0, buffId: 0, stack: 1, duration: 0, durationLeft: 0, casterId: attacker.id, casterGroup: selfGroup,
+          targetId: protector.id, targetGroup: foeGroup });
+        if (beforeShare > 0 && !isLiving(protector, hp)) clearDeadState(ctx, protector);
+      }
       if (target.shield > 0) {
         shieldBypass = Math.round(dmg * Math.max(talents.tacticsShieldBypassPct ?? 0, talents.shieldBypassPct ?? 0) / 100);
         dmg -= shieldBypass;
@@ -2058,6 +2093,7 @@ function buildAction(
     }
     const before = hp.get(target.id) ?? target.hp;
     let applied = damageLoss(target, before, dmg + shieldBypass);
+    target.silkDirectDamage = (target.silkDirectDamage ?? 0) + Math.min(before, applied);
     const bypassApplied = Math.min(shieldBypass, Math.max(0, applied - dmg));
     if (bypassApplied > 0) pending.push({ order, indirect: true, hpDelta: -bypassApplied, bypassShield: target.shield,
       autoId: 0, buffId: 0, stack: 1, duration: 0, durationLeft: 0, casterId: attacker.id, casterGroup: selfGroup,
@@ -2815,7 +2851,7 @@ export function ourUnits(
       normal_skill: normalSkill,
       anger_skill: angerSkill,
       talents: battleTalentsOf(data, { ...hero, tactics_list: tacticsListOf(player, hero) }),
-      silk: silkEffectsOf(data, hero.jinnang_list),
+      silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id),
       combatAttrs: attrs,
       normal_info: skillInfoOf(ctx, normalSkill),
       anger_info: skillInfoOf(ctx, angerSkill),
@@ -4151,7 +4187,8 @@ export function makeBattleRecord(
           actions.push({ order: buffOrder, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
             skill_id: 0, self_type: 1, self_id: pb.casterId, self_group: pb.casterGroup,
             self_change_effs: [], target_id: pb.targetId, target_group: pb.targetGroup,
-            target_change_effs: indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0) }] });
+            target_change_effs: [...(pb.shieldDelta ? [{ key: 44, val: pb.shieldDelta }] : []),
+              ...indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0)] }] });
           continue;
         }
         lifecycleBuffs.push({ order: buffOrder, buff_play_list: [{
@@ -4696,6 +4733,16 @@ export function makeBattleRecord(
       const t = attacker.talents!;
       const eligibleAllies = () => alive(group === 1 ? ours : foes).filter(u => !u.buffs.has(1331));
       const skill = first.skill_id === attacker.anger_skill;
+      if (natural) {
+        const wearer = eligibleAllies().find(u => u !== attacker && u.realm === attacker.realm && u.silk?.allyReactivateChance);
+        const chain = reactivationChains.get(currentTurn) ?? [];
+        if (wearer && !chain.includes(wearer.id) && silkProc(wearer, attacker, 9060085, wearer.silk!.allyReactivateChance)) {
+          const next = { unit: wearer, group, foeGroup };
+          reactivationChains.set(currentTurn, [...chain, wearer.id]);
+          reactivationChains.set(next, [...chain, wearer.id]);
+          turnQueue.splice(turnIndex + 1, 0, next);
+        }
+      }
       if (skill && attacker.tacticsControlFailed && t.tacticsControlRefund) {
         const refund = Math.min(t.tacticsControlRefund.cap, Math.floor((attacker.tacticsSkillSpent ?? 0) * t.tacticsControlRefund.pct / 100));
         grantAnger(attacker, attacker, refund); attacker.tacticsControlFailed = false;

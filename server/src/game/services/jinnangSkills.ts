@@ -53,6 +53,11 @@ export interface SilkEffects {
   controlShieldCutPct: number;
   hitWeakenChance: number;
   hitWeakenPct: number;
+  directThresholdPct: number;
+  realmSharePct: number;
+  allyReactivateChance: number;
+  teamBarrierStepPct: number;
+  wearerBarrierBonusPct: number;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -71,14 +76,25 @@ export function grantSilkBonus(state: SilkState, key: SilkBonus, pct: number, ro
 }
 
 /** Numeric effects come from BWXX skill descriptions, including the lower-ranked variants. */
-export function silkEffectsOf(data: GameData, list: unknown): SilkEffects {
+export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number): SilkEffects {
   const out: SilkEffects = { flat: {}, hpPer: 0, dmgPer: 0, ignoreReductionPct: 0,
     openingDamagePct: 0, openingCutPct: 0, lowLifeDamagePct: 0, lowLifeCutPct: 0,
     abnormalDamagePct: 0, roundHealPct: 0, repeatedCutPct: 0, roundCutStepPct: 0, roundDamageStepPct: 0,
     cleanseChance: 0, deathAngerChance: 0, deathAngerLoss: 0, deathTeamCutPct: 0, hitReductionChance: 0, hitReductionPct: 0,
     deathTeamDamageChance: 0, deathTeamDamagePct: 0, reviveAttackPct: 0, reviveEvasionPct: 0, dodgeCutPct: 0,
     controlChancePct: 0, resistStatusPct: 0, breakShieldChance: 0, breakShieldPct: 0, indirectCutPct: 0,
-    revealChance: 0, curseChance: 0, curseDotPct: 0, controlShieldCutPct: 0, hitWeakenChance: 0, hitWeakenPct: 0 };
+    revealChance: 0, curseChance: 0, curseDotPct: 0, controlShieldCutPct: 0, hitWeakenChance: 0, hitWeakenPct: 0,
+    directThresholdPct: 0, realmSharePct: 0, allyReactivateChance: 0, teamBarrierStepPct: 0, wearerBarrierBonusPct: 0 };
+  for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
+    const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
+    if (row?.type !== 1 || heroBaseId !== undefined && Object.keys(row.limit ?? {}).length &&
+      !Object.values(row.limit).some(id => Number(id) === heroBaseId)) continue;
+    const p = [...String(row.desc).matchAll(/(\d+(?:\.\d+)?)%/g)].map(m => Number(m[1]));
+    if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
+    if (id === 9060070) out.realmSharePct = p[0] ?? 0;
+    if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;
+    if (id === 9060086) { out.teamBarrierStepPct = p[0] ?? 0; out.wearerBarrierBonusPct = p[1] ?? 0; }
+  }
   for (const row of equippedSilkSkills(data, list)) {
     const percentages = [...String(row.desc).matchAll(/(\d+(?:\.\d+)?)%/g)].map(m => Number(m[1]));
     const a = percentages[0] ?? 0, b = percentages[1] ?? 0;
