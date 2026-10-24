@@ -855,7 +855,7 @@ function buffInfoOf(ctx: GameContext, buffId: number): BuffInfo | null {
   };
 }
 
-function healingAmount(source: BattleUnit, target: BattleUnit, base: number, skill = false, receive = false): number {
+function healingAmount(source: BattleUnit, target: BattleUnit, base: number, skill = false, receive = false, skillExtraPct = 0): number {
   if (source.buffs.has(1331) || target.buffs.has(1331)) return 0;
   const realm = source.talents?.healRealm;
   const received = receive ? source.talents?.receiveHealRealm : undefined;
@@ -863,7 +863,7 @@ function healingAmount(source: BattleUnit, target: BattleUnit, base: number, ski
     Math.max(0, 1 - (source.challenge?.healCutPct ?? 0) / 100) *
     (1 - Math.min(1, Math.max(target.buffs.has(10601) ? .5 : 0,
       target.buffs.has(10602) ? (target.buffs.get(10602)!.value ?? 27) * (target.buffs.get(10602)!.stack ?? 1) / 100 : 0))) *
-    Math.max(0, 1 + ((source.combatAttrs?.get(84) ?? 0) + (skill ? source.combatAttrs?.get(99) ?? 0 : 0)) / 10000) *
+    Math.max(0, 1 + ((source.combatAttrs?.get(84) ?? 0) + (skill ? (source.combatAttrs?.get(99) ?? 0) + skillExtraPct * 100 : 0)) / 10000) *
     Math.max(0, 1 + (target.combatAttrs?.get(85) ?? 0) / 10000) *
     (1 + (realm?.realm === target.realm ? realm.pct : 0) / 100) *
     (1 + (received?.realm === target.realm ? received.pct : 0) / 100)));
@@ -915,14 +915,20 @@ function attemptStatus(ctx: GameContext, target: BattleUnit, bid: number, source
 }
 
 /** Successful applications, including reaction and artifact statuses, share the same silk hooks. */
-function setBattleBuff(ctx: GameContext, target: BattleUnit, bid: number, rec: BattleUnit['buffs'] extends Map<number, infer T> ? T : never) {
+function setBattleBuff(ctx: GameContext, target: BattleUnit, bid: number, rec: BattleUnit['buffs'] extends Map<number, infer T> ? T : never, maxTargets = 1) {
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
   const source = rec.src;
+  if (type === 2 && source.silk?.poisonPowerBonusPct) rec.value = (rec.value ?? Number(buffInfoOf(ctx, bid)?.desc.match(/([\d.]+)%/)?.[1] ?? 100)) *
+    (1 + source.silk.poisonPowerBonusPct / Math.max(1, maxTargets) / 100);
+  const extraRounds = type === 2 ? source.silk?.poisonExtraRounds ?? 0 : type === 8 ? source.silk?.fireExtraRounds ?? 0 : 0;
+  if (extraRounds) { rec.duration = (rec.duration ?? rec.left) + extraRounds; rec.left += extraRounds;
+    if (rec.roundEnd !== undefined) rec.roundEnd += extraRounds; }
   if ([2, 8].includes(type) && source.silk?.curseChance && silkProc(source, target, 130, source.silk.curseChance))
     rec.silkDotPct = source.silk.curseDotPct;
   if ([1, 5, 6, 26].includes(type) && source.silk?.controlShieldCutPct)
     grantSilkBonus(target.silkState ??= {}, 'shieldCut', source.silk.controlShieldCutPct, target.silkRound ?? 0, 2, Infinity, true);
   target.buffs.set(bid, rec);
+  return rec;
 }
 
 // Active removal is distinct from natural expiry and death cleanup.
@@ -1615,13 +1621,15 @@ function buildAction(
      *   所以"合并成一条"既不必要、还会让治疗动画只放一次却只显示一个飘字。
      */
     const plays: Record<string, unknown>[] = [];
+    const lowest = [...pool].sort((a,b) => (hp.get(a.id) ?? a.hp) - (hp.get(b.id) ?? b.hp) || a.pos - b.pos || a.id - b.id)[0];
     const cleanseTarget = useAnger && talents.healRealm?.cleanseLowest ? pool
       .filter(u => u.realm === talents.healRealm!.realm)
       .sort((a, b) => (hp.get(a.id) ?? 0) - (hp.get(b.id) ?? 0) || a.pos - b.pos)[0] : undefined;
     for (const t of healTargets) {
       const before = hp.get(t.id) ?? t.hp;
       const amount = healingAmount(attacker, t, (attacker.atk * (info.healRate || 10000)) / 10000 *
-        (1 + Math.floor(Math.max(0, 1 - before / t.hp_max) * 10 + 1e-9) * talents.healMissingHpPct / 100), useAnger);
+        (1 + Math.floor(Math.max(0, 1 - before / t.hp_max) * 10 + 1e-9) * talents.healMissingHpPct / 100), useAnger, false,
+        !forced?.noTraits && !forced?.passive && t === lowest ? attacker.silk?.lowestHealBonusPct ?? 0 : 0);
       const after = before <= 0 ? before : Math.min(t.hp_max, before + amount);
       hp.set(t.id, after);
       const gained = after - before;
@@ -1638,6 +1646,12 @@ function buildAction(
           casterId: attacker.id, casterGroup: selfGroup, targetId: t.id, targetGroup: selfGroup });
       }
       if (!useAnger && talents.normalHealControlShield) controlShield(t);
+      if (useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.healShieldCutPct && isLiving(t, hp) && !t.unyieldActive) {
+        const bid = 307, duration = 1, autoId = t.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
+        t.buffs.set(bid, { src: attacker, left: duration, duration, value: attacker.silk.healShieldCutPct, autoId });
+        pending.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
+          casterId: attacker.id, casterGroup: selfGroup, targetId: t.id, targetGroup: selfGroup });
+      }
       // 治疗目标不回怒（MIGRATE-1.1，对齐 Python：怒气只来自自己普攻出手）
       plays.push({
         order: 0,
@@ -1756,6 +1770,7 @@ function buildAction(
     info.drainRate = Math.max(info.drainRate, talents.skillSelfDrainPct * 100);
     info.drainTarget = 'self';
   }
+  if (useAnger && !forced?.noTraits && !forced?.passive && info.drainRate > 0) info.drainRate += (attacker.silk?.skillDrainBonusPct ?? 0) * 100;
   if (useAnger && talents.skillTargetCount) info.pickCount = Math.max(info.pickCount, talents.skillTargetCount);
   if (useAnger && talents.statusChance && buffInfoOf(ctx, info.buffId)?.name.includes(talents.statusChance.name)) {
     info.buffChance = Math.min(100, talents.statusChance.additive
@@ -2260,10 +2275,10 @@ function buildAction(
         const stack = [42, 43].includes(bi.effType) ? Math.min(bi.effType === 42 ? 2 : 3, Number(previous?.stack ?? 0) + 1) : 1;
         const autoId = previous?.autoId ?? ++autoIdSeq.v;
         let shieldDelta = 0;
-        setBattleBuff(ctx, target, info.buffId, { left: dur, src: attacker, stack, autoId, duration: dur,
+        const appliedBuff = setBattleBuff(ctx, target, info.buffId, { left: dur, src: attacker, stack, autoId, duration: dur,
           ...(useAnger && bi.effType === 1 && talents.skillStunEndAngerDown ? { endAngerDown: talents.skillStunEndAngerDown } : {}),
           ...(previous?.shieldLeft !== undefined ? { shieldLeft: previous.shieldLeft } : {}),
-          ...(bi.effType === 2 && talents.dotPowerPct ? { value: talents.dotPowerPct } : {}) });
+          ...(bi.effType === 2 && talents.dotPowerPct ? { value: talents.dotPowerPct } : {}) }, silkTargetCapacity);
         if (useAnger && bi.effType === 6 && talents.skillSilenceAnger) {
           increaseAnger(attacker, talents.skillSilenceAnger);
           pending.push({ order, action: { skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
@@ -2300,8 +2315,8 @@ function buildAction(
           autoId,
           buffId: info.buffId,
           stack,
-          duration: dur,
-          durationLeft: dur,
+          duration: appliedBuff.duration ?? dur,
+          durationLeft: appliedBuff.left,
           casterId: attacker.id,
           casterGroup: selfGroup,
           targetId: target.id,
@@ -2403,9 +2418,9 @@ function buildAction(
       const bi = buffInfoOf(ctx, info.buffId);
       const duration = Math.max(1, info.buffRounds || Number(bi?.desc.match(/(\d+)\s*回合/)?.[1] ?? 2));
       const autoId = target.buffs.get(info.buffId)?.autoId ?? ++autoIdSeq.v;
-      setBattleBuff(ctx, target, info.buffId, { left: duration, duration, src: attacker, autoId,
-        ...(bi?.effType === 2 && talents.dotPowerPct ? { value: talents.dotPowerPct } : {}) });
-      pending.push({ order, autoId, buffId: info.buffId, stack: 1, duration, durationLeft: duration,
+      const appliedBuff = setBattleBuff(ctx, target, info.buffId, { left: duration, duration, src: attacker, autoId,
+        ...(bi?.effType === 2 && talents.dotPowerPct ? { value: talents.dotPowerPct } : {}) }, silkTargetCapacity);
+      pending.push({ order, autoId, buffId: info.buffId, stack: 1, duration: appliedBuff.duration ?? duration, durationLeft: appliedBuff.left,
         casterId: attacker.id, casterGroup: selfGroup, targetId: target.id, targetGroup: foeGroup });
     }
   }
@@ -2497,7 +2512,7 @@ function buildAction(
     // Death skills can heal living allies, but ordinary recovery cannot revive a corpse.
     for (const healUnit of healRecipients) if ((hp.get(healUnit.id) ?? healUnit.hp) > 0 && !healUnit.unyieldActive && !healUnit.buffs.has(1331) && amount > 0) {
       const hb = hp.get(healUnit.id) ?? healUnit.hp;
-      const gained = Math.max(0, Math.min(healingAmount(attacker, healUnit, amount), healUnit.hp_max - hb));
+      const gained = Math.max(0, Math.min(healingAmount(attacker, healUnit, amount, useAnger), healUnit.hp_max - hb));
       if (useAnger && talents.drainControlShield && healUnit !== attacker) controlShield(healUnit);
       if (gained > 0) {
         hp.set(healUnit.id, hb + gained);
@@ -3963,6 +3978,7 @@ export function makeBattleRecord(
         const casterClock = bi && [3, 7, 10, 13, 15, 16, 19, 25, 32, 40, 41].includes(bi.effType);
         if ((casterClock ? rec.src : u) !== actor) continue;
         const hpBeforeTick = hp.get(u.id) ?? u.hp;
+        let poisonDrain = 0;
         let emittedUnyieldDamage = false;
         const emitBuff = (actionType: number, delta = 0) => {
           lifecycleBuffs.push({ order: ++order, buff_play_list: [{
@@ -3999,11 +4015,13 @@ export function makeBattleRecord(
           continue;
         }
         if (bi && DOT_TYPES.has(bi.effType)) {
-          const pct = Number(rec.value ?? (bi.desc.match(/(\d+)\s*%/) ?? [])[1] ?? 100) / 100;
+          // Buffs 801/802 omit their power. The actual burn skill descriptions
+          // (3040102, 3050202, 3050802, 3050902, 3051602) all specify 20% ATK.
+          const pct = Number(rec.value ?? (bi.desc.match(/(\d+)\s*%/) ?? [])[1] ?? (bi.effType === 8 ? 20 : 100)) / 100;
           const delta = bi.effType === 4 ? healingAmount(rec.src, u,
             rec.src.atk * pct + rec.src.hp_max * (rec.healHpPct ?? 0) / 100) : Math.max(1, Math.round(rec.src.atk * pct *
               challengeDamageFactor(rec.src) *
-              ([2, 8].includes(bi.effType) ? (1 - (u.talents?.dotDamageCutPct ?? 0) / 100) * (1 + (rec.silkDotPct ?? 0) / 100) : 1)));
+              ([2, 8].includes(bi.effType) ? Math.max(0, 1 - ((u.talents?.dotDamageCutPct ?? 0) + (u.silk?.dotCutPct ?? 0)) / 100) * (1 + (rec.silkDotPct ?? 0) / 100) : 1)));
           const before = hp.get(u.id) ?? u.hp;
           if (bi.effType === 4 && !u.unyieldActive) {
             const after = Math.min(u.hp_max, before + delta);
@@ -4016,12 +4034,14 @@ export function makeBattleRecord(
             const loss = damageLoss(u, before, delta);
             hp.set(u.id, Math.max(0, before - loss));
             rec.src.dealt += loss;
+            if (bi.effType === 2) poisonDrain = Math.min(before, loss) * (rec.src.silk?.poisonDrainPct ?? 0) / 100;
             if (u.unyieldActive && loss) { emitBuff(2, -loss); emittedUnyieldDamage = true; }
           }
         }
         const hpDelta = (hp.get(u.id) ?? u.hp) - hpBeforeTick;
         if (hpDelta !== 0) emitBuff(2, hpDelta);
         else if (turnEffect && !emittedUnyieldDamage) emitBuff(2);
+        if (poisonDrain > 0) mazeHeal(rec.src, rec.src, poisonDrain);
         if (!isLiving(u, hp)) {
           clearDeadState(ctx, u);
         }
@@ -4315,9 +4335,9 @@ export function makeBattleRecord(
           for (const recipient of recipients) {
             if (!attemptStatus(ctx, recipient, bid, source, status.chance, roll)) continue;
             const autoId = recipient.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
-            setBattleBuff(ctx, recipient, bid, { left: duration, duration, src: source, autoId,
+            const appliedBuff = setBattleBuff(ctx, recipient, bid, { left: duration, duration, src: source, autoId,
               ...(status.name === '中毒' && talent.dotPowerPct ? { value: talent.dotPowerPct } : {}) });
-            roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
+            roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration: appliedBuff.duration ?? duration, durationLeft: appliedBuff.left,
               casterId: source.id, casterGroup: sourceGroup, targetId: recipient.id, targetGroup: attackerGroup });
           }
         }
