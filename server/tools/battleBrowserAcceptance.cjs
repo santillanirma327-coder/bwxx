@@ -89,6 +89,25 @@ async function main() {
     }
   };
   const fixtures = [
+    { name: 'ordinary-silk-lowest-barrier-healing', viewport: { width: 900, height: 1000 },
+      record: generate([205030,105010,105020,105030], [105010], {stars:[6,6,6,6],
+        ordinarySilks:[[9060082],[],[],[]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);for(const [i,u]of ours.entries())u.hp=[500000,100000,200000,300000][i];
+          ours[0].anger=4;Object.assign(ours[0].anger_info,{isHeal:true,healTarget:'all',healRate:10000});
+          foes[0].atk=100000;foes[0].normal_info.scope=6;} }) },
+    { name: 'ordinary-silk-action-cut-anger-barrier', viewport: { width: 390, height: 844 },
+      record: generate([105020,105040], [105010,105030], {stars:[6,6],
+        ordinarySilks:[[9060084,9060087],[]],maxRounds:2,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;ours[0].speed=200;ours[1].speed=50;
+          Object.assign(ours[0].anger_info,{selfAnger:1,teamAnger:1});foes[0].speed=300;foes[1].speed=100;
+          for(const u of foes)Object.assign(u.normal_info,{scope:5,pickCount:1,pickBy:'lowestHp'});} }) },
+    { name: 'ordinary-silk-death-strike-decay', viewport: { width: 900, height: 1000 },
+      record: generate([105060,105010,105020,105030], [105010,205030], {stars:[6,6,6,6],
+        ordinarySilks:[[9060088],[9060088],[9060088],[]],maxRounds:2,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);
+          for(const [i,u]of ours.entries()){u.hp=[500,500,1500,1000000][i];u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+i});}
+          foes[0].speed=500;foes[0].normal_info.scope=6;foes[1].speed=100;foes[1].anger=4;foes[1].talents.skillAnger=4;
+          Object.assign(foes[1].anger_info,{isHeal:true,healTarget:'all',healRate:10000000});} }) },
     { name: 'ordinary-silk-all-drain-direct-indirect', viewport: { width: 900, height: 1000 },
       record: generate([105020], [105010], {stars:[6],ordinarySilks:[[9050120,9040050]],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].hp=500000;ours[0].anger=4;
@@ -784,6 +803,24 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-lowest-barrier-healing') {
+        const grants=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===1001&&p.action_type===1);
+        assert.deepEqual(grants.map(p=>p.target_id).sort(),[2,3,4]);
+        for(const p of grants)assert.ok(p.target_change_effs.some(e=>e.key===44&&e.val===80000));
+      }
+      if(fixture.name==='ordinary-silk-action-cut-anger-barrier') {
+        const first=fixture.record.round_list[0],plays=first.skill_action_list.flatMap(a=>a.skill_play_list);
+        assert.ok(plays.some(p=>p.self_group===2&&p.target_id===1&&p.target_change_effs.some(e=>e.key===2&&e.val===-760)));
+        // Ordinary key-2 hits let the native client consume the barrier itself.
+        assert.ok(plays.some(p=>p.self_group===2&&p.target_id===1&&p.target_change_effs.some(e=>e.key===2&&e.val===-880)));
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1&&u.id===1).shield,77480);
+        assert.deepEqual(first.buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===1001&&p.action_type===1).map(p=>p.target_id),[1,2]);
+      }
+      if(fixture.name==='ordinary-silk-death-strike-decay') {
+        const hits=round=>fixture.record.round_list[round-1].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.target_id===90000&&!p.skill_id).flatMap(p=>p.target_change_effs).filter(e=>e.key===5&&e.val<0).map(e=>e.val);
+        assert.deepEqual(hits(1),[-500000,-250000]);assert.deepEqual(hits(2),[-500000]);
+      }
       if(fixture.name==='ordinary-silk-all-drain-direct-indirect') {
         assert.equal(fixture.record.hero_stat.find(u=>u.group===1).total_heal,4260);
         const heals=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)

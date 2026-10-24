@@ -648,6 +648,100 @@ test('ordinary all-damage drain preserves the no-trait marker on DOT, fatigue an
   }
 });
 
+test('ordinary lowest-three barriers use pre-healing HP and precede the healing skill without shielding exiled allies', () => {
+  const r=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(9060082);
+    Object.assign(ours[0].anger_info,{isHeal:true,healTarget:'all',healRate:10000});
+    for(const [i,value]of[100000,200000,300000,900000,1].entries()) {
+      const u=cloneUnit(ours[0],i+2,i+2);u.hp=value;u.silk=ordinary();u.anger=0;
+      u.buffs.set(i===4?1331:101,{src:foes[0],left:20,duration:20,autoId:900+i});ours.push(u);
+    }
+  }});
+  const round=r.rec.round_list[0],grants=round.buff_action_list.filter((a:any)=>a.buff_play_list.some((p:any)=>p.buff_id===1001&&p.action_type===1));
+  assert.deepEqual(grants.flatMap((a:any)=>a.buff_play_list.map((p:any)=>p.target_id)).sort(),[2,3,4]);
+  assert.ok(grants.every((a:any)=>a.order<round.skill_action_list.find((a:any)=>a.skill_play_list.some((p:any)=>p.skill_id>0&&p.self_group===1)).order));
+  for(const id of[2,3,4])assert.equal(r.ours.find((u:any)=>u.id===id).shield,80000);
+});
+
+test('ordinary lowest-three barriers exclude normal attacks and no-trait kill pursuits', () => {
+  for(const pursuit of[false,true]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060082,...(pursuit?[9050170]:[]));
+      if(pursuit){foes[0].hp=500;const u=cloneUnit(foes[0],90001,2);u.hp=1000;foes.push(u);}
+    }});
+    assert.equal(r.ours[0].shield,0);assert.equal(r.rec.round_list[0].buff_action_list.some((a:any)=>a.buff_play_list.some((p:any)=>p.buff_id===1001)),false);
+  }
+});
+
+test('ordinary action-dependent direct reduction resets each round and skipped control turns remain before action', () => {
+  for(const stunned of[false,true])for(const directHpPct of[0,2]) {
+    const r=fight([], {rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9060084);
+      if(stunned)ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});
+      foes[0].speed=300;foes[0].normal_info.directHpPct=directHpPct||undefined;
+      const slow=cloneUnit(foes[0],90001,2);slow.speed=100;foes.push(slow);
+    }});
+    for(const round of[1,2])assert.deepEqual(directTo(r.rec,round,1,1),directHpPct?[15200,stunned?15200:17600]:[760,stunned?760:880]);
+  }
+});
+
+test('ordinary action-dependent reduction does not reduce post-attack indirect HP damage', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060084);foes[0].anger=4;
+    foes[0].speed=300;foes[0].anger_info.additionalHpPct=1;}});
+  assert.deepEqual(directTo(r.rec,1,1,1),[760]);
+  assert.ok(playsOf(r.rec,1).some((p:any)=>p.self_group===2&&p.target_group===1&&p.target_change_effs.some((e:any)=>e.key===5&&e.val===-10000)));
+});
+
+test('ordinary skill-anger barriers cover actual self and team skill recipients and exclude suppression or exile', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060087);ours[0].anger=4;
+    Object.assign(ours[0].anger_info,{selfAnger:1,teamAnger:2});
+    for(const id of[2,3,4]){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.anger=0;u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+id});
+      if(id>2)u.buffs.set(id===3?2301:1331,{src:foes[0],left:20,duration:20,autoId:910+id});ours.push(u);}
+  }});
+  const grants=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===1001&&p.action_type===1);
+  assert.deepEqual(grants.map((p:any)=>p.target_id),[1,2]);
+  assert.equal(r.ours[1].shield,80000);assert.equal(r.ours[0].shield,79000);assert.equal(r.ours[2].shield,0);assert.equal(r.ours[3].shield,0);
+});
+
+test('ordinary skill-anger barriers exclude normal anger, trait skill anger and kill-anger grants', () => {
+  for(const mode of['normal','trait','kill']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060087,...(mode==='kill'?[9040040]:[]));
+      ours[0].anger=mode==='normal'?0:4;ours[0].talents.skillAnger=mode==='trait'?2:0;if(mode==='kill')foes[0].hp=500;}});
+    assert.equal(r.ours[0].shield,0);
+  }
+});
+
+test('ordinary death strikes target highest enemy attack, honor indirect shelter and never heal their dead wearer', () => {
+  for(const shelter of[0,30]) {
+    const r=fight([], {hp:500,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060088,9050120);ours[0].speed=50;
+      const ally=cloneUnit(ours[0],2,2);ally.hp=1000000;ally.silk=ordinary();ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});ours.push(ally);
+      foes[0].speed=300;const high=cloneUnit(foes[0],90001,2);high.atk=2000;high.speed=100;high.silk=ordinary();high.silk.indirectCutPct=shelter;foes.push(high);
+    }});
+    assert.equal(r.foes[0].hp,1000000);assert.equal(r.rec.foe_hp_left['90001'],1000000-500000*(1-shelter/100));
+    assert.equal(r.ours[0].healed,0);assert.equal(r.rec.our_hp_left['1'],0);
+  }
+});
+
+test('ordinary death strikes halve successive damage to the same enemy and reset that recipient counter each round', () => {
+  const r=fight([], {hp:500,rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9060088);ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});
+    for(const [id,hp]of[[2,500],[3,1500],[4,1000000]]){const u=cloneUnit(ours[0],id,id);u.hp=hp;u.silk=ordinary(...(id<4?[9060088]:[]));ours.push(u);}
+    foes[0].speed=300;foes[0].normal_info.scope=6;
+    const healer=cloneUnit(foes[0],90001,2);healer.speed=100;healer.anger=4;healer.talents.skillAnger=4;
+    Object.assign(healer.anger_info,{isHeal:true,healTarget:'all',healRate:10000000});foes.push(healer);
+  }});
+  const hits=(round:number)=>playsOf(r.rec,round).filter((p:any)=>p.self_group===1&&p.target_id===90000&&!p.skill_id).flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===5&&e.val<0).map((e:any)=>e.val);
+  assert.deepEqual(hits(1),[-500000,-250000]);assert.deepEqual(hits(2),[-500000]);
+});
+
+test('ordinary death strikes exclude inherited corpses, unyield false deaths and invincible recipients', () => {
+  for(const mode of['corpse','unyield','invincible']) {
+    const r=fight([], {hp:mode==='corpse'?0:500,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060088);ours[0].speed=50;
+      if(mode==='unyield')ours[0].talents.unyieldRounds=2;
+      const ally=cloneUnit(ours[0],2,2);ally.hp=1000000;ally.silk=ordinary();ally.talents.unyieldRounds=0;
+      ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});ours.push(ally);foes[0].speed=300;
+      if(mode==='invincible'){foes[0].invincible=true;foes[0].buffs.set(701,{src:foes[0],left:20,duration:20,autoId:901});}
+    }});
+    assert.equal(playsOf(r.rec,1).some((p:any)=>p.self_group===1&&p.self_id===1&&p.target_group===2&&!p.skill_id&&p.target_change_effs.some((e:any)=>e.key===5&&e.val<0)),false);
+  }
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

@@ -77,6 +77,7 @@ export interface BattleUnit {
   /** Actual HP damage awaiting one post-frame all-damage drain settlement. */
   silkDrainPending?: number;
   battleGroup?: number;
+  silkActedRound?: number;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -1532,6 +1533,7 @@ function buildAction(
   attacker.lastActionKills = 0;
   attacker.lastBurningKills = 0;
   let silkLootedAnger = 0;
+  const silkSkillAngerTargets = new Set<number>();
   const damageTraits = !forced?.noTraits && !forced?.passive;
   let info = { ...(useAnger ? attacker.anger_info : attacker.normal_info), ...forced?.info };
   if (forced?.noAnger) info = { ...info, selfAnger: 0, teamAnger: 0 };
@@ -1543,6 +1545,19 @@ function buildAction(
     info = { ...info, scope: FoeScope.pick, pickCount: 1, pickBy: 'random', isHeal: false };
   }
   if (!info.isHeal && targets.length && targets.every(u => [...u.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 32))) return null;
+  if (!forced?.passive && !forced?.allowDead) attacker.silkActedRound = round;
+
+  if (useAnger && damageTraits && attacker.silk?.lowestBarrierPct) {
+    const recipients = allies.filter(u => isLiving(u,hp) && !u.buffs.has(1331) && !u.unyieldActive)
+      .sort((a,b)=>(hp.get(a.id) ?? a.hp)-(hp.get(b.id) ?? b.hp)||a.pos-b.pos||a.id-b.id).slice(0,3);
+    for (const unit of recipients) {
+      const bid=1001,old=unit.buffs.get(bid),autoId=old?.autoId ?? ++autoIdSeq.v;
+      unit.buffs.set(bid,{src:attacker,left:MAX_ROUND,duration:MAX_ROUND,autoId,shieldLeft:old?.shieldLeft ?? 0,roundEnd:Number.MAX_SAFE_INTEGER});
+      const shieldDelta=replaceShield(unit,bid,unit.hp_max*attacker.silk.lowestBarrierPct/100);
+      pending.push({order,beforeAction:true,autoId,buffId:bid,stack:1,duration:MAX_ROUND,durationLeft:MAX_ROUND,
+        casterId:attacker.id,casterGroup:selfGroup,targetId:unit.id,targetGroup:selfGroup,shieldDelta});
+    }
+  }
 
   if (useAnger && !forced?.passive) {
     attacker.onSkillStart?.(order);
@@ -1929,6 +1944,7 @@ function buildAction(
     if (add > 0) {
       selfEffs.push({ key: EFF_ANGER, val: add });
       increaseAnger(attacker, add);
+      if (useAnger && damageTraits) silkSkillAngerTargets.add(attacker.id);
     }
   }
   /** 队友加怒：先记下来，等攻击帧 push 完再补帧（顺序见上） */
@@ -1941,6 +1957,7 @@ function buildAction(
       const add = info.teamAnger;
       if (add <= 0) continue;
       increaseAnger(ally, add);
+      if (useAnger && damageTraits) silkSkillAngerTargets.add(ally.id);
       teamAngerEffs.push({ id: ally.id, group: selfGroup, val: add });
     }
   }
@@ -2086,6 +2103,8 @@ function buildAction(
     if (forced?.fixedDamage !== undefined) dmg = forced.fixedDamage;
     dmg = Math.round(dmg * Math.max(0, 1 - silkBonus(target.silkState, 'deathCut', round) / 100) *
       Math.max(0, 1 - silkBonus(attacker.silkState, 'weaken', round) / 100));
+    if (targetSilk?.beforeActionCutPct) dmg = Math.round(dmg * (1 -
+      (target.silkActedRound === round ? targetSilk.afterActionCutPct : targetSilk.beforeActionCutPct) / 100));
     if (targetSilk?.repeatedCutPct && (extraNormal && !forced?.passive || forced && !forced.passive && !forced.allowDead))
       dmg = Math.round(dmg * (1 - targetSilk.repeatedCutPct / 100));
     if (intimidationDamageCut && forced?.fixedDamage === undefined)
@@ -2764,7 +2783,8 @@ function buildAction(
       }
     }
   }
-  return { order, skill_play_list: plays, ...(silkLootedAnger ? { silkLootedAnger } : {}) };
+  return { order, skill_play_list: plays, ...(silkLootedAnger ? { silkLootedAnger } : {}),
+    ...(silkSkillAngerTargets.size ? { silkSkillAngerTargets:[...silkSkillAngerTargets] } : {}) };
 }
 /**
  * 我方单位：取阵型里的武将，**可选追加一个助战武将**。
@@ -3904,7 +3924,7 @@ export function makeBattleRecord(
       stats: [] as Record<string, unknown>[], gaStats: [] as Record<string, unknown>[], hpLeft: {} as Record<string, number>,
     };
     const startArtifactStats = artifacts.map(a => ({ dmg: a.actor.dealt, heal: a.actor.healed, add: a.actor.angerAdded, dec: a.actor.angerSpent, kills: a.kills }));
-    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; }
+    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; if (gi === 0) u.silkActedRound = undefined; }
     const startStats = new Map([...ours, ...foes].map(u => [u, { dealt: u.dealt, healed: u.healed, added: u.angerAdded, spent: u.angerSpent, palsy: u.palsyCount, stun: u.stunCount, silence: u.silenceCount }]));
     /**
      * ★ **每一关各自最多 `MAX_ROUND` 轮**（用这一关自己的计数，不能用全局 `round` 当界 ——
@@ -4137,6 +4157,7 @@ export function makeBattleRecord(
      */
     const roundBuffs: PendingBuff[] = [];
     const reactions: HitReaction[] = [];
+    const silkDeathHits = new Map<BattleUnit,number>();
     for (const unit of [...ours, ...foes]) unit.onStealthRemoved = () => {
       const side = ours.includes(unit) ? ours : foes;
       const group = ours.includes(unit) ? 1 : 2;
@@ -4600,6 +4621,14 @@ export function makeBattleRecord(
           }
           onArtifactDeath(dead);
           const silk = dead.silk;
+          if (fatal && silk?.deathStrikeHpPct) {
+            const target = alive(enemy).filter(u=>!u.buffs.has(1331)).sort((a,b)=>b.atk-a.atk||a.pos-b.pos||a.id-b.id)[0];
+            if (target) {
+              const hits=silkDeathHits.get(target) ?? 0,before=hp.get(target.id) ?? 0;
+              mazeDamage(dead,target,target.hp_max*silk.deathStrikeHpPct/100*Math.pow(.5,hits)*(1-(target.silk?.indirectCutPct ?? 0)/100));
+              if ((hp.get(target.id) ?? 0)<before) silkDeathHits.set(target,hits+1);
+            }
+          }
           if (silk?.deathAngerChance) for (const target of alive(enemy)) {
             if (silkProc(dead, target, 114, silk.deathAngerChance)) grantAnger(dead, target, -silk.deathAngerLoss);
           }
@@ -4830,6 +4859,10 @@ export function makeBattleRecord(
       const t = attacker.talents!;
       const eligibleAllies = () => alive(group === 1 ? ours : foes).filter(u => !u.buffs.has(1331));
       const skill = first.skill_id === attacker.anger_skill;
+      if (skill && attacker.silk?.skillAngerBarrierPct) for (const id of new Set<number>(action.silkSkillAngerTargets as number[] ?? [])) {
+        const target=eligibleAllies().find(u=>u.id===id);
+        if(target)tacticsBarrier(attacker,target,target.hp_max*attacker.silk.skillAngerBarrierPct/100);
+      }
       if (natural) {
         const wearer = eligibleAllies().find(u => u !== attacker && u.realm === attacker.realm && u.silk?.allyReactivateChance);
         const chain = reactivationChains.get(currentTurn) ?? [];
