@@ -79,6 +79,15 @@ export interface SilkEffects {
   surplusCutStepPct: number;
   dispelInvincibleChance: number;
   openingControlShield: boolean;
+  nonlethalShare: boolean;
+  shareReductionPct: number;
+  shieldCutBonusPct: number;
+  singleAngerLoss: number;
+  rowAngerLoss: number;
+  burnBlocksInvincible: boolean;
+  poisonBlocksHealing: boolean;
+  killFollowRatePct: number;
+  lootSkillAnger: boolean;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -110,7 +119,9 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     skillDrainBonusPct: 0, lowestHealBonusPct: 0, healShieldCutPct: 0, poisonDrainPct: 0,
     poisonPowerBonusPct: 0, poisonExtraRounds: 0, fireExtraRounds: 0, dotCutPct: 0,
     skillAngerRequirement: 0, overchargeDamagePct: 0, lowestThreeHealBonusPct: 0, normalAlwaysCrit: false,
-    preferLowestHp: false, surplusDamageStepPct: 0, surplusCutStepPct: 0, dispelInvincibleChance: 0, openingControlShield: false };
+    preferLowestHp: false, surplusDamageStepPct: 0, surplusCutStepPct: 0, dispelInvincibleChance: 0, openingControlShield: false,
+    nonlethalShare: false, shareReductionPct: 0, shieldCutBonusPct: 0, singleAngerLoss: 0, rowAngerLoss: 0,
+    burnBlocksInvincible: false, poisonBlocksHealing: false, killFollowRatePct: 0, lootSkillAnger: false };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -150,6 +161,15 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9050160) out.preferLowestHp = true;
     if (id === 9050180) out.surplusDamageStepPct += p[1] ?? 0;
     if (id === 9050190) out.surplusCutStepPct += p[1] ?? 0;
+    if (id === 9050060) out.nonlethalShare = true;
+    if (id === 9060010) out.shareReductionPct += p[0] ?? 0;
+    if (id === 9040100) out.shieldCutBonusPct += Number(row.desc.match(/（([\d.]+)\/添加免伤盾目标数量）%/)?.[1] ?? 0);
+    if (id === 9040220) out.singleAngerLoss += Number(row.desc.match(/怒气额外减少(\d+)点/)?.[1] ?? 0);
+    if (id === 9050040) out.rowAngerLoss += Number(row.desc.match(/怒气额外减少(\d+)点/)?.[1] ?? 0);
+    if (id === 9050100) out.burnBlocksInvincible = true;
+    if (id === 9050110) out.poisonBlocksHealing = true;
+    if (id === 9050170) out.killFollowRatePct = p[0] ?? 0;
+    if (id === 9060020) out.lootSkillAnger = true;
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;

@@ -200,7 +200,7 @@ export interface BattleUnit {
   /** ★ 处于**沉默**的回合数（`hero_stat.silence_count`；沉默只禁怒气技，不跳过出手） */
   silenceCount: number;
   /** 身上生效的增益（buff_id -> {left 剩余回合, src 施法者, value 增益数值(%, 仅增伤类用)}） */
-  buffs: Map<number, { left: number; src: BattleUnit; value?: number; stack?: number; autoId?: number; duration?: number; hits?: number; shieldLeft?: number; roundEnd?: number; healHpPct?: number; immuneTypes?: number[]; endAngerDown?: number; damageCut?: number; critDamageCut?: number; silkDotPct?: number }>;
+  buffs: Map<number, { left: number; src: BattleUnit; value?: number; stack?: number; autoId?: number; duration?: number; hits?: number; shieldLeft?: number; roundEnd?: number; healHpPct?: number; immuneTypes?: number[]; endAngerDown?: number; damageCut?: number; critDamageCut?: number; silkDotPct?: number; silkHealBlock?: boolean; silkInvincibleBlock?: boolean }>;
   /** 被控制（眩晕/麻痹/沉默/放逐/混乱）时跳过的出手次数 */
   skipTurns: number;
   /** 眩晕/麻痹等控制是否生效中（本回合是否还能出手） */
@@ -334,7 +334,7 @@ function damageLoss(unit: BattleUnit, before: number, damage: number): number {
   }
   if (before > 0 && amount >= before && mazeValue(unit, 26) && !unit.maze!.guardianUsed) {
     unit.maze!.guardianUsed = true; unit.maze!.guardianPending = true;
-    unit.invincible = true;
+    unit.invincible = !blocksInvincibility(unit);
     return Math.max(0, before - 1);
   }
   return Math.min(before, amount);
@@ -856,7 +856,7 @@ function buffInfoOf(ctx: GameContext, buffId: number): BuffInfo | null {
 }
 
 function healingAmount(source: BattleUnit, target: BattleUnit, base: number, skill = false, receive = false, skillExtraPct = 0): number {
-  if (source.buffs.has(1331) || target.buffs.has(1331)) return 0;
+  if (source.buffs.has(1331) || target.buffs.has(1331) || [...target.buffs.values()].some(rec => rec.silkHealBlock)) return 0;
   const realm = source.talents?.healRealm;
   const received = receive ? source.talents?.receiveHealRealm : undefined;
   return Math.max(0, Math.round(base *
@@ -877,9 +877,12 @@ function angerReductionImmune(ctx: GameContext, target: BattleUnit, source?: Bat
   return !!target.talents?.angerImmune || !!target.talents?.burningSourceAngerImmune && burningSource(ctx, source);
 }
 
+function blocksInvincibility(unit: BattleUnit): boolean { return [...unit.buffs.values()].some(rec => rec.silkInvincibleBlock); }
+
 function canApplyStatus(ctx: GameContext, target: BattleUnit, bid: number, source?: BattleUnit): boolean {
   if (target.buffs.has(1331)) return false;
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
+  if ([7,15].includes(type) && blocksInvincibility(target)) return false;
   if (target.talents?.controlImmuneTypes?.includes(type)) return false;
   if (target.talents?.burningSourceImmuneTypes?.includes(type) && burningSource(ctx, source)) return false;
   for (const [id, rec] of target.buffs) {
@@ -918,6 +921,8 @@ function attemptStatus(ctx: GameContext, target: BattleUnit, bid: number, source
 function setBattleBuff(ctx: GameContext, target: BattleUnit, bid: number, rec: BattleUnit['buffs'] extends Map<number, infer T> ? T : never, maxTargets = 1) {
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
   const source = rec.src;
+  if (type === 2 && source.silk?.poisonBlocksHealing) rec.silkHealBlock = true;
+  if (type === 8 && source.silk?.burnBlocksInvincible) rec.silkInvincibleBlock = true;
   if (type === 2 && source.silk?.poisonPowerBonusPct) rec.value = (rec.value ?? Number(buffInfoOf(ctx, bid)?.desc.match(/([\d.]+)%/)?.[1] ?? 100)) *
     (1 + source.silk.poisonPowerBonusPct / Math.max(1, maxTargets) / 100);
   const extraRounds = type === 2 ? source.silk?.poisonExtraRounds ?? 0 : type === 8 ? source.silk?.fireExtraRounds ?? 0 : 0;
@@ -1516,6 +1521,7 @@ function buildAction(
   }
   attacker.lastActionKills = 0;
   attacker.lastBurningKills = 0;
+  let silkLootedAnger = 0;
   let info = { ...(useAnger ? attacker.anger_info : attacker.normal_info), ...forced?.info };
   if (forced?.noAnger) info = { ...info, selfAnger: 0, teamAnger: 0 };
   if (!forced && activeTypes.has(26)) {
@@ -2099,7 +2105,7 @@ function buildAction(
       const protector = foeGroup !== selfGroup ? targetTeam.find(u => u !== target && u.realm === target.realm &&
         u.silk?.realmSharePct && isLiving(u, hp) && !u.buffs.has(1331)) : undefined;
       if (protector && dmg > 0) {
-        let transferred = Math.round(dmg * protector.silk!.realmSharePct / 100);
+        let transferred = Math.round(dmg * protector.silk!.realmSharePct / 100 * Math.max(0, 1 - (attacker.silk?.shareReductionPct ?? 0) / 100));
         dmg -= transferred;
         const beforeShare = hp.get(protector.id) ?? protector.hp;
         const absorbed = protector.invincible ? 0 : absorbShield(protector, transferred);
@@ -2119,7 +2125,24 @@ function buildAction(
       }
     }
     const before = hp.get(target.id) ?? target.hp;
-    let applied = damageLoss(target, before, dmg + shieldBypass);
+    let directAmount = dmg + shieldBypass;
+    if (target.silk?.nonlethalShare && directAmount > 0 && directAmount < before && foeGroup !== selfGroup) {
+      const recipients = targetTeam.filter(u => u !== target && isLiving(u,hp) && !u.buffs.has(1331))
+        .sort((a,b) => (hp.get(b.id) ?? b.hp) - (hp.get(a.id) ?? a.hp) || a.pos - b.pos || a.id - b.id).slice(0,2);
+      if (recipients.length) {
+        const total = Math.round(directAmount * Math.max(0,1-(attacker.silk?.shareReductionPct ?? 0)/100));
+        directAmount -= total;
+        for (const [i,unit] of recipients.entries()) {
+          const quota = Math.floor(total/recipients.length) + (i < total%recipients.length ? 1 : 0), oldHp = hp.get(unit.id) ?? unit.hp;
+          const shield = unit.shield, loss = unit.invincible ? 0 : damageLoss(unit,oldHp,quota*(1-(unit.silk?.indirectCutPct ?? 0)/100));
+          hp.set(unit.id,Math.max(0,oldHp-loss)); attacker.dealt += loss;
+          if (loss) pending.push({ order, indirect:true, hpDelta:-loss, bypassShield:shield, autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,
+            casterId:attacker.id,casterGroup:selfGroup,targetId:unit.id,targetGroup:foeGroup });
+          if (oldHp>0&&!isLiving(unit,hp)) clearDeadState(ctx,unit);
+        }
+      }
+    }
+    let applied = damageLoss(target, before, directAmount);
     target.silkDirectDamage = (target.silkDirectDamage ?? 0) + Math.min(before, applied);
     const bypassApplied = Math.min(shieldBypass, Math.max(0, applied - dmg));
     if (bypassApplied > 0) pending.push({ order, indirect: true, hpDelta: -bypassApplied, bypassShield: target.shield,
@@ -2258,6 +2281,9 @@ function buildAction(
       executed = true;
     }
     const protectedDeath = target.unyieldActive || !target.unyieldUsed && (targetTalents.unyieldRounds ?? 0) > 0;
+    const lootAnger = useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.lootSkillAnger &&
+      foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed) ? Math.max(0,target.anger) : 0;
+    silkLootedAnger += lootAnger;
     if (foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed)) {
       attacker.lastActionKills++;
       attacker.turnConfuseKills = (attacker.turnConfuseKills ?? 0) + 1;
@@ -2344,11 +2370,14 @@ function buildAction(
       target.anger - info.targetAngerDown > talents.highAngerSkillDown.above ? talents.highAngerSkillDown.amount : 0;
     const controlAngerDown = useAnger && talents.controlSkillAngerDown && hasType(target, talents.controlSkillAngerDown.type)
       ? talents.controlSkillAngerDown.amount : 0;
-    const angerDown = angerReductionImmune(ctx, target, attacker) ? 0 : Math.min(target.anger, info.targetAngerDown + extraAngerDown + abnormalAnger + controlAngerDown);
+    const silkAngerDown = !forced?.noTraits && !forced?.passive && applied + shieldAbsorbed > 0 ?
+      (silkTargetCapacity === 1 ? attacker.silk?.singleAngerLoss ?? 0 : 0) + (info.scope === FoeScope.row ? attacker.silk?.rowAngerLoss ?? 0 : 0) : 0;
+    const angerDown = Math.min(target.anger, Math.max(lootAnger, angerReductionImmune(ctx, target, attacker) ? 0 :
+      info.targetAngerDown + extraAngerDown + abnormalAnger + controlAngerDown + silkAngerDown));
     if (angerDown > 0) {
       target.anger -= angerDown;
       target.angerSpent += angerDown;
-      if (!forced?.passive) target.onAngerLoss?.(angerDown);
+      if (!forced?.passive && !lootAnger) target.onAngerLoss?.(angerDown);
     }
     plays.push({
       order: 0,
@@ -2404,7 +2433,7 @@ function buildAction(
         const pct = buff.src.talents?.linkSharePct || Number(buffInfoOf(ctx, bid)!.desc.match(/([\d.]+)%/)?.[1] ?? 40);
         const before = hp.get(unit.id) ?? 0;
         const loss = unit.invincible || buff.src.buffs.has(10701) ? 0 : damageLoss(unit, before,
-          applied * pct / 100 * (1 - reduction / 100) / linked.length * (1 - (unit.silk?.indirectCutPct ?? 0) / 100));
+          applied * pct / 100 * (1 - reduction / 100) * Math.max(0,1-(attacker.silk?.shareReductionPct ?? 0)/100) / linked.length * (1 - (unit.silk?.indirectCutPct ?? 0) / 100));
         if (!loss) continue;
         hp.set(unit.id, Math.max(0, before - loss));
         buff.src.dealt += loss;
@@ -2602,12 +2631,13 @@ function buildAction(
     const match = Object.entries(sheet).find(([, b]) => Number(b.eff_type) === 3 &&
       Number((String(b.desc).match(/([\d.]+)\s*%/) ?? [])[1]) === cut.pct &&
       Number((String(b.desc).match(/(\d+)\s*回合/) ?? [])[1]) === cut.rounds);
-    if (match) {
-      const bid = Number(match[0]);
-      const recipients = cut.target === 'self' ? [attacker] : allies.filter(u => cut.target === 'all' || u.pos <= 3);
-      for (const recipient of recipients.filter(u => isLiving(u, hp) && !u.buffs.has(1331))) {
+    {
+      const bid = Number(match?.[0] ?? 301);
+      const recipients = (cut.target === 'self' ? [attacker] : allies.filter(u => cut.target === 'all' || u.pos <= 3)).filter(u => isLiving(u,hp)&&!u.buffs.has(1331));
+      const extraCut = useAnger && !forced?.noTraits && !forced?.passive ? (attacker.silk?.shieldCutBonusPct ?? 0)/Math.max(1,recipients.length) : 0;
+      for (const recipient of recipients) {
         const autoId = recipient.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
-        recipient.buffs.set(bid, { left: cut.rounds, src: attacker, value: cut.pct, autoId, duration: cut.rounds });
+        recipient.buffs.set(bid, { left: cut.rounds, src: attacker, value: cut.pct+extraCut, autoId, duration: cut.rounds });
         pending.push({ order, autoId, buffId: bid, stack: 1, duration: cut.rounds,
           durationLeft: cut.rounds, casterId: attacker.id, casterGroup: selfGroup,
           targetId: recipient.id, targetGroup: selfGroup });
@@ -2723,7 +2753,7 @@ function buildAction(
       }
     }
   }
-  return { order, skill_play_list: plays };
+  return { order, skill_play_list: plays, ...(silkLootedAnger ? { silkLootedAnger } : {}) };
 }
 /**
  * 我方单位：取阵型里的武将，**可选追加一个助战武将**。
@@ -4128,6 +4158,7 @@ export function makeBattleRecord(
     // Apply each status to the playback immediately after the action that caused it.
     // Buff and skill actions must occupy separate, consecutive order numbers.
     const mazeBuff = (unit: BattleUnit, bid: number, duration: number, pctShield = 0, source = unit) => {
+      if ([7,15].includes(buffInfoOf(ctx,bid)?.effType ?? 0) && blocksInvincibility(unit)) return;
       const old = unit.buffs.get(bid); const autoId = old?.autoId ?? ++autoIdSeq.v;
       unit.buffs.set(bid, { left: duration, duration, src: source, autoId,
         roundEnd: round + duration - 1, shieldLeft: old?.shieldLeft ?? 0 });
@@ -4820,7 +4851,7 @@ export function makeBattleRecord(
           target_id: unit.id, target_group: group, target_change_effs: [{ key: EFF_ANGER, val: amount }] });
       };
       addAnger(attacker, ((natural ? t.actionAnger : 0) + (skill ? t.skillAnger : t.normalAnger)) +
-        kills * (t.killAnger + (attacker.silk?.directKillAnger ?? 0)));
+        kills * (t.killAnger + (attacker.silk?.directKillAnger ?? 0)) + Number(action.silkLootedAnger ?? 0));
       if (skill && plays.some(p => p.target_group === group && p.target_id === attacker.id)) addAnger(attacker, t.skillSelfHealAnger);
       if (skill && t.skillRealmTopAnger) {
         const target = eligibleAllies().filter(u => u.realm === t.skillRealmTopAnger!.realm)
@@ -5024,6 +5055,7 @@ export function makeBattleRecord(
         for (const target of recipients) {
           const bid = 703; const autoId = target.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
           const duration = 1 + (mazeValue(attacker, 70) ? 1 : 0);
+          if (!canApplyStatus(ctx,target,bid,attacker)) continue;
           target.buffs.set(bid, { left: duration, duration, src: attacker, autoId }); target.invincible = true;
           roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
             casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: group });
@@ -5038,6 +5070,7 @@ export function makeBattleRecord(
           const bid = t.invincibleAllyRounds === 2 ? 702 : 701;
           const autoId = target.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
           const duration = t.invincibleAllyRounds;
+          if (!canApplyStatus(ctx,target,bid,attacker)) continue;
           target.buffs.set(bid, { left: duration, duration, src: attacker, autoId }); target.invincible = true;
           roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
             casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: group });
@@ -5094,6 +5127,9 @@ export function makeBattleRecord(
       };
       const follow = t.weaponFollowSkill;
       const repeat = t.repeatSkill;
+      if (kills > 0 && attacker.silk?.killFollowRatePct) append(buildAction(ctx,attacker,group===1?alive(foes):alive(ours),
+        group===1?alive(ours):alive(foes),group,foeGroup,order+1,hp,roundBuffs,autoIdSeq,battleCfg,round,false,reactions,
+        {kind:'skill',noTraits:true,noAnger:true,info:{...defaultSkillInfo(),scope:FoeScope.pick,pickCount:1,rate:attacker.silk.killFollowRatePct*100,isMagic:false}}),false);
       if (repeat && (repeat.onKill ? kills > 0 : first.skill_id === attacker.anger_skill) &&
         ((Math.imul(round, 7919) ^ Math.imul(attacker.id, 104729) ^ Math.imul(order, 19349663)) >>> 0) % 100 < repeat.chance) {
         append(buildAction(ctx, attacker, group === 1 ? alive(foes) : alive(ours),
@@ -5364,6 +5400,7 @@ export function makeBattleRecord(
     };
     const artifactStatus = (artifact: ArtifactActor, targets: BattleUnit[], bid: number, duration: number, atEnd = false, shieldPct = 0, bypassImmunity = false) => {
       for (const target of targets.filter(u => isLiving(u, hp) && !u.buffs.has(1331) && !artifactImmune(artifact, u))) {
+        if ([7,15].includes(buffInfoOf(ctx,bid)?.effType ?? 0) && blocksInvincibility(target)) continue;
         if (!bypassImmunity && !attemptStatus(ctx, target, bid, artifact.actor)) continue;
         const old = target.buffs.get(bid); const autoId = old?.autoId ?? ++autoIdSeq.v;
         setBattleBuff(ctx, target, bid, { left: duration, duration, src: artifact.actor, autoId,

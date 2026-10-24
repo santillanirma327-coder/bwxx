@@ -427,6 +427,113 @@ test('ordinary invincibility removal retains the maximum target denominator and 
   assert.ok(results(1).every(Boolean)); const area=results(6); assert.ok(area.some(Boolean)&&area.some(n=>!n));
 });
 
+test('ordinary nonlethal sharing selects the two highest current HP allies, preserves integer damage and excludes lethal hits', () => {
+  const run=(hp:number)=>fight([], {rounds:1,prepare(ours,foes){
+    ours[0].atk=1001; foes[0].hp=hp; foes[0].silk=ordinary(9050060);
+    for(const [i,life]of[900000,800000,700000].entries()) {const u=cloneUnit(foes[0],90001+i,i+2);u.hp=life;u.silk=ordinary();
+      u.buffs.set(101,{src:ours[0],duration:2,left:2,autoId:500+i});foes.push(u);}
+  }});
+  const shared=run(1000000); assert.deepEqual(shared.hits(1),[-0]);
+  assert.equal(shared.rec.foe_hp_left[90000],1000000);assert.equal(shared.rec.foe_hp_left[90001],899499);
+  assert.equal(shared.rec.foe_hp_left[90002],799500);assert.equal(shared.rec.foe_hp_left[90003],700000);
+  assert.equal(shared.ours[0].dealt,1001);
+  const lethal=run(1001);assert.deepEqual(lethal.hits(1),[-1001]);assert.equal(lethal.rec.foe_hp_left[90001],900000);
+});
+
+test('ordinary shared indirect damage bypasses barriers, honors shelter, and scales with attacking share reduction', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){
+    ours[0].silk=ordinary(9060010);foes[0].silk=ordinary(9050060);
+    for(const [i,life]of[900000,800000].entries()){const u=cloneUnit(foes[0],90001+i,i+2);u.hp=life;u.silk=ordinary();
+      if(i===0){u.silk.indirectCutPct=30;u.openingShieldPct=50;}foes.push(u);}
+  }});
+  assert.deepEqual(r.hits(1),[-500]);assert.equal(r.rec.foe_hp_left[90001],899825);
+  assert.equal(r.rec.foe_hp_left[90002],799750);assert.equal(r.foes[1].shield,500000);
+  assert.equal(r.ours[0].dealt,925);
+});
+
+test('ordinary share reduction halves guardian transfers and linked transfers without reducing the original linked hit', () => {
+  for(const link of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){
+      ours[0].silk=ordinary(9060010);const u=cloneUnit(foes[0],90001,2);u.silk=ordinary();
+      if(link){u.talents.linkSharePct=40;u.buffs.set(1701,{src:u,duration:2,left:2,autoId:500});}
+      else u.silk=ordinary(9060070);foes.push(u);
+    }});
+    assert.deepEqual(r.hits(1),[link?-1000:-800]); assert.equal(r.rec.foe_hp_left[90001],999800);
+  }
+});
+
+test('ordinary shield enhancement divides thirty-six points over actual eligible recipients', () => {
+  for(const count of[1,3]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){
+      ours[0].anger=4;ours[0].silk=ordinary(9040100);ours[0].anger_info.allyDmgCut={pct:20,rounds:2,target:'all'};
+      for(let id=2;id<=count;id++){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.anger=0;
+        u.buffs.set(101,{src:foes[0],duration:2,left:2,autoId:500+id});ours.push(u);}
+    }});
+    assert.deepEqual(directTo(r.rec,1,1,1),[count===1?440:680]);
+    assert.equal(r.ours[0].buffs.get(304).value,20+36/count);
+  }
+});
+
+test('ordinary anger reduction stacks with skill effects but follows single and row configuration rather than survivor count', () => {
+  for(const [scope,item,expected]of[[1,9040220,3],[6,9040220,2],[2,9050040,3],[1,9050040,2]]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(item);ours[0].normal_info.scope=scope;
+      ours[0].normal_info.targetAngerDown=2;foes[0].anger=4;}});
+    assert.ok(playsOf(r.rec,1).some((p:any)=>p.self_group===1&&p.target_group===2&&p.target_change_effs.some((e:any)=>e.key===4&&e.val===-expected)));
+  }
+  const immune=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9040220);foes[0].anger=4;foes[0].talents.angerImmune=true;}});
+  assert.equal(playsOf(immune.rec,1).some((p:any)=>p.self_group===1&&p.target_group===2&&p.target_change_effs.some((e:any)=>e.key===4&&e.val<0)),false);
+});
+
+test('ordinary skill-kill theft transfers all remaining anger, stacks kill anger and excludes normal or indirect kills', () => {
+  const run=(skill:boolean,indirect:boolean)=>fight([], {rounds:1,prepare(ours,foes){
+    ours[0].anger=skill?4:0;ours[0].silk=ordinary(9060020,9040040);foes[0].hp=indirect?2000:500;
+    foes[0].anger=7;foes[0].talents.angerImmune=true;
+    if(indirect)ours[0].anger_info.additionalHpPct=20;
+  }});
+  const skill=run(true,false);assert.equal(skill.ours[0].anger,8);assert.equal(skill.foes[0].anger,0);
+  assert.ok(playsOf(skill.rec,1).some((p:any)=>p.target_group===2&&p.target_change_effs.some((e:any)=>e.key===4&&e.val===-7)));
+  assert.equal(run(false,false).ours[0].anger,3);assert.equal(run(true,true).ours[0].anger,0);
+});
+
+test('ordinary kill pursuit is one physical 175-percent skill without anger cost or recursive kill traits', () => {
+  for(const hp of[1000000,1000]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){
+      ours[0].silk=ordinary(9050170,9040040,9060020);foes[0].hp=500;
+      for(const id of[90001,90002]){const u=cloneUnit(foes[0],id,id-89999);u.hp=hp;u.anger=7;foes.push(u);}
+    }});
+    const casts=r.rec.round_list[0].skill_action_list.filter((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===1&&p.skill_id>0));
+    assert.equal(casts.length,2);assert.equal(r.ours[0].anger,3);
+    assert.ok(casts[1].skill_play_list.some((p:any)=>[90001,90002].includes(p.target_id)&&p.target_change_effs.some((e:any)=>e.key===2&&e.val===-Math.min(1750,hp))),JSON.stringify(casts[1]));
+  }
+});
+
+test('ordinary poison healing prohibition lasts with its poison and expires before later healing', () => {
+  const r=fight([], {rounds:2,prepare(ours,foes){
+    ours[0].anger=4;ours[0].silk=ordinary(9050110);ours[0].challenge={normalAngerCut:2};
+    Object.assign(ours[0].anger_info,{buffId:201,buffChance:100,buffRounds:1,scope:1});foes[0].hp=500000;
+    const healer=cloneUnit(foes[0],90001,2);healer.hp=600000;healer.anger=4;healer.speed=50;healer.talents.skillAnger=4;
+    Object.assign(healer.anger_info,{isHeal:true,healTarget:'all',healRate:10000});foes.push(healer);
+  }});
+  const heals=(round:number)=>playsOf(r.rec,round).filter((p:any)=>p.self_group===2&&p.self_id===90001&&p.target_id===90000)
+    .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===5).map((e:any)=>e.val);
+  assert.deepEqual(heals(1),[]);assert.deepEqual(heals(2),[1000]);
+});
+
+test('ordinary burning prohibition blocks both ally invincibility paths and ends when burning expires', () => {
+  for(const drain of[false,true]) {
+    const r=fight([], {rounds:2,prepare(ours,foes){
+      ours[0].anger=4;ours[0].silk=ordinary(9050100);ours[0].challenge={normalAngerCut:2};
+      Object.assign(ours[0].anger_info,{buffId:801,buffChance:100,buffRounds:1,scope:1});
+      const support=cloneUnit(foes[0],90001,2);support.anger=4;support.speed=50;support.talents.skillAnger=4;
+      if(drain)support.talents.invincibleDrainAllies=1;else support.talents.invincibleAllyRounds=2;foes.push(support);
+    }});
+    const bid=drain?703:702;
+    const grants=(round:number)=>r.rec.round_list[round-1].buff_action_list.flatMap((a:any)=>a.buff_play_list)
+      .filter((p:any)=>p.buff_id===bid&&p.target_id===90000&&p.action_type===1).length;
+    assert.equal(grants(1),0);assert.equal(grants(2),1);
+  }
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
