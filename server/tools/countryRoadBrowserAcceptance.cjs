@@ -1,6 +1,6 @@
 // Isolated country road UI, true victories/defeats, independent sweep quota and friend support.
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const {chromium}=require('./browserRuntime.cjs');
 async function main(){
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const {createHero}=await import('../src/game/modules/hero.ts'),{getByLabel,addByLabel}=await import('../src/game/services/wallet.ts');

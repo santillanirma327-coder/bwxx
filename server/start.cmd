@@ -5,7 +5,7 @@ cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo [错误] 未找到 node，请先安装 Node.js 22.6 或更高版本: https://nodejs.org/
+  echo [错误] 未找到 node，请先安装 Node.js 24: https://nodejs.org/
   pause
   exit /b 1
 )
@@ -17,5 +17,7 @@ echo   按 Ctrl+C 停止（会自动保存存档）
 echo ============================================
 echo.
 
+node tools\checkEnvironment.cjs
+if errorlevel 1 exit /b 1
 node src\main.ts
 pause

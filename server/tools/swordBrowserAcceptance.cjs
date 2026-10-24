@@ -1,6 +1,6 @@
 // Isolated sword season: native entry, challenge victory/defeat, top-three likes and Sunday mail.
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const{chromium}=require('./browserRuntime.cjs');
 async function main(){
  const{Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const{createHero}=await import('../src/game/modules/hero.ts'),{getArenaSave}=await import('../src/game/modules/arena.ts'),{addByLabel,getByLabel}=await import('../src/game/services/wallet.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');

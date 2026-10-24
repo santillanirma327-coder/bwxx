@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const { chromium } = require('./browserRuntime.cjs');
+const runtime = require('./browserRuntime.cjs').settings();
 
 async function main() {
   const { GameData } = await import('../src/data/configLoader.ts');
@@ -15,9 +16,9 @@ async function main() {
   const { WORLD_DEPS } = await import('./testEnv.ts');
   const data = new GameData(path.resolve(__dirname, '../data/config'));
   const schema = JSON.parse(await fs.readFile(path.resolve(__dirname, '../../protocol/recv.json')))[14002];
-  const output = path.resolve(__dirname, '../data/runtime-verification', `battle-browser-${Date.now()}`);
+  const output = path.resolve(runtime.outputRoot, `battle-browser-${Date.now()}`);
   await fs.mkdir(output, { recursive: true });
-  const origin = process.env.BROWSER_ORIGIN || 'http://127.0.0.1:19000';
+  const origin = runtime.origin;
   const account = process.env.BROWSER_ACCOUNT || 'hero_loop_20261018_003';
   const report = { account, origin, fixturePlaybackOnly: true, errors: [], failedRequests: [], cases: [] };
   const recordExpectations = new WeakMap();
