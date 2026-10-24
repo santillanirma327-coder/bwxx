@@ -1219,6 +1219,114 @@ test('Li Dian ordinary cleanse follows every actual extra stealth recipient and 
   assert.deepEqual(grants.map((p:any)=>p.target_id),[2,3]);
 });
 
+test('status ordinary silks load Xu Sheng fatigue, demon Zhang Fei sleep and demon Lu Bu fourth-round shield anger', () => {
+  assert.equal(silkEffectsOf(data,[{base_id:9060190}],305150).fatiguePowerPct,210);
+  assert.equal(silkEffectsOf(data,[{base_id:9060210}],506010).sleepUnwakeableByInvincibility,true);
+  const s=silkEffectsOf(data,[{base_id:9060230}],506020);assert.equal(s.cutShieldAngerFromRound,4);assert.equal(s.cutShieldAnger,1);
+  assert.equal(silkEffectsOf(data,[{base_id:9060230}],105010).cutShieldAnger,0);
+});
+
+test('Xu Sheng ordinary fatigue becomes two-hundred-ten percent only for its own trait-enabled status source', () => {
+  for(const gear of[false,true])for(const noDamageTraits of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(...(gear?[9060190]:[]));
+      foes[0].buffs.set(2501,{src:ours[0],left:2,duration:2,autoId:900,noDamageTraits});}});
+    assert.equal(r.ours[0].dealt,1000+(gear&&!noDamageTraits?2100:1600));
+  }
+  const other=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060190);
+    const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});ours.push(ally);
+    foes[0].buffs.set(2501,{src:ally,left:2,duration:2,autoId:900});}});
+  assert.equal(other.ours[1].dealt,1600);
+});
+
+test('Xu Sheng ordinary fatigue follows each actual repeat, bypasses barriers, respects invincibility and expires on the original clock', () => {
+  for(const invincible of[false,true]) {
+    const r=fight([], {rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9060190);ours[0].anger=4;foes[0].anger=4;foes[0].openingShieldPct=10;
+      Object.assign(foes[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});
+      foes[0].buffs.set(2501,{src:ours[0],left:1,duration:1,autoId:900});
+      if(invincible){foes[0].invincible=true;foes[0].buffs.set(701,{src:foes[0],left:20,duration:20,autoId:901});}
+    }});
+    assert.equal(r.ours[0].dealt,invincible?0:4200);assert.equal(r.foes[0].shield,invincible?100000:98000);
+    assert.equal(r.foes[0].buffs.has(2501),false);
+    const ticks=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===2501)
+      .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===27&&e.val===-2100);
+    assert.equal(ticks.length,invincible?0:2);
+  }
+});
+
+test('new invincibility wakes ordinary sleep but demon Zhang Fei trait-enabled sleep persists through every invincibility class', () => {
+  for(const bid of[701,703,10201])for(const [gear,noDamageTraits]of[[false,false],[true,false],[true,true]]) {
+    const protectedSleep=gear&&!noDamageTraits;
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(...(gear?[9060210]:[]));
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].hp=500000;
+      foes[0].buffs.set(10901,{src:ours[0],left:20,duration:20,autoId:900,noDamageTraits});
+      if(bid===10201)foes[0].talents.firstRoundInvincible=true;
+      const support=cloneUnit(foes[0],90001,2);support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=300;support.talents.firstRoundInvincible=false;
+      if(bid===703)support.talents.invincibleDrainAllies=1;else if(bid===701)support.talents.invincibleAllyRounds=1;foes.push(support);
+    }});
+    assert.equal(r.foes[0].buffs.has(10901),protectedSleep);
+    assert.equal(playsOf(r.rec,1).some((p:any)=>p.self_group===2&&p.self_id===90000&&p.skill_id>0),!protectedSleep);
+    const clears=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===10901&&p.action_type===0);
+    assert.equal(clears.length,protectedSleep?0:1);
+  }
+});
+
+test('failed ordinary invincibility additions cannot wake an otherwise removable sleep', () => {
+  for(const cause of['link','burn']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(...(cause==='link'?[9060120]:[]));ours[0].silk.linkedInvincibleBlockChance=100;
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].hp=500000;
+      foes[0].buffs.set(10901,{src:ours[0],left:20,duration:20,autoId:900});
+      if(cause==='link')foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:902});
+      else foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:902,silkInvincibleBlock:true});
+      const support=cloneUnit(foes[0],90001,2);support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=300;support.talents.invincibleAllyRounds=1;foes.push(support);
+    }});
+    assert.equal(r.foes[0].buffs.has(701),false);assert.equal(r.foes[0].buffs.has(10901),true);
+  }
+});
+
+test('demon Zhang Fei ordinary sleep still accepts explicit cleansing and its normal three-direct-hit release', () => {
+  const cleanse=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060210);ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
+    foes[0].hp=500000;foes[0].buffs.set(10901,{src:ours[0],left:20,duration:20,autoId:900});
+    const support=cloneUnit(foes[0],90001,2);support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=300;support.talents.skillCleanse=true;foes.push(support);
+  }});
+  assert.equal(cleanse.foes[0].buffs.has(10901),false);
+  const hits=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060210);foes[0].buffs.set(10901,{src:ours[0],left:20,duration:20,autoId:900});
+    for(const id of[2,3]){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.speed=200-id;ours.push(u);}
+  }});
+  assert.equal(hits.foes[0].buffs.has(10901),false);assert.equal(hits.ours.reduce((s:number,u:any)=>s+u.dealt,0),3000);
+});
+
+test('demon Lu Bu ordinary cut-shield anger begins in global round four for both skill and talent recipients', () => {
+  for(const kind of['skill','talent']) {
+    const r=fight([], {rounds:5,prepare(ours,foes){ours[0].silk=ordinary(9060230);ours[0].anger=4;ours[0].talents.skillAnger=4;
+      if(kind==='skill')ours[0].anger_info.allyDmgCut={pct:20,rounds:1,target:'all'};else ours[0].talents.lowestCut={count:3,pct:36,rounds:1};
+      for(const id of[2,3]){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.anger=0;u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+id});ours.push(u);}
+    }});
+    for(const round of[1,2,3,4,5])assert.equal(playsOf(r.rec,round).filter((p:any)=>p.self_group===1&&p.target_group===1&&!p.skill_id)
+      .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===4&&e.val===1).length,round>=4?3:0);
+    assert.equal(r.ours[1].anger,2);assert.equal(r.ours[2].anger,2);assert.equal(r.ours[0].anger,6);
+  }
+});
+
+test('demon Lu Bu ordinary shield anger respects other-caster suppression and exile but preserves self grants', () => {
+  const r=fight([], {rounds:4,prepare(ours,foes){ours[0].silk=ordinary(9060230);ours[0].anger=4;ours[0].talents.skillAnger=4;
+    ours[0].talents.lowestCut={count:3,pct:36,rounds:1};ours[0].buffs.set(2301,{src:foes[0],left:20,duration:20,autoId:899});
+    for(const id of[2,3]){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.anger=0;u.buffs.clear();
+      u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+id});u.buffs.set(id===2?2301:1331,{src:foes[0],left:20,duration:20,autoId:910+id,...(id===3?{roundEnd:20}:{})});ours.push(u);}
+  }});
+  assert.equal(r.ours[0].anger,5);assert.equal(r.ours[1].anger,0);assert.equal(r.ours[2].anger,0);
+});
+
+test('demon Lu Bu ordinary anger excludes absorption barriers, plain reduction and intrinsic shields from no-trait extra normals', () => {
+  for(const kind of['barrier','no-trait','plain-reduction']) {
+    const r=fight([], {rounds:4,prepare(ours){ours[0].silk=ordinary(9060230);ours[0].anger=4;ours[0].talents.skillAnger=4;
+      if(kind==='barrier')ours[0].talents.tacticsDamageBarrierPct=20;
+      else if(kind==='no-trait'){Object.assign(ours[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});ours[0].normal_info.allyDmgCut={pct:20,rounds:1,target:'self'};}
+      else {ours[0].anger_info.extraNormal=true;ours[0].talents.normalDamageUp={pct:10,rounds:1};ours[0].talents.normalCutUpPct=15;}
+    }});
+    assert.equal(r.ours[0].anger,4);
+  }
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

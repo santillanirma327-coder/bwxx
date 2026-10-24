@@ -82,6 +82,8 @@ export interface BattleUnit {
   onInvincibilityAttempt?: () => boolean;
   silkGuardianInvincible?: boolean;
   silkFemaleReactRound?: number;
+  onInvincibilityGranted?: () => void;
+  onCutShieldGiven?: (target: BattleUnit) => void;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -955,6 +957,9 @@ function setBattleBuff(ctx: GameContext, target: BattleUnit, bid: number, rec: B
   if ([1, 5, 6, 26].includes(type) && source.silk?.controlShieldCutPct)
     grantSilkBonus(target.silkState ??= {}, 'shieldCut', source.silk.controlShieldCutPct, target.silkRound ?? 0, 2, Infinity, true);
   target.buffs.set(bid, rec);
+  if([7,13,15].includes(type))target.onInvincibilityGranted?.();
+  if((type===41||type===3&&/盾/.test((buffInfoOf(ctx,bid)?.name ?? '')+(buffInfoOf(ctx,bid)?.desc ?? '')))&&!rec.noDamageTraits)
+    source.onCutShieldGiven?.(target);
   return rec;
 }
 
@@ -1696,7 +1701,7 @@ function buildAction(
       if (!useAnger && talents.normalHealControlShield) controlShield(t);
       if (useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.healShieldCutPct && isLiving(t, hp) && !t.unyieldActive) {
         const bid = 307, duration = 1, autoId = t.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
-        t.buffs.set(bid, { src: attacker, left: duration, duration, value: attacker.silk.healShieldCutPct, autoId });
+        setBattleBuff(ctx,t,bid,{src:attacker,left:duration,duration,value:attacker.silk.healShieldCutPct,autoId});
         pending.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
           casterId: attacker.id, casterGroup: selfGroup, targetId: t.id, targetGroup: selfGroup });
       }
@@ -2697,7 +2702,7 @@ function buildAction(
       const extraCut = useAnger && !forced?.noTraits && !forced?.passive ? (attacker.silk?.shieldCutBonusPct ?? 0)/Math.max(1,recipients.length) : 0;
       for (const recipient of recipients) {
         const autoId = recipient.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
-        recipient.buffs.set(bid, { left: cut.rounds, src: attacker, value: cut.pct+extraCut, autoId, duration: cut.rounds });
+        setBattleBuff(ctx,recipient,bid,{left:cut.rounds,src:attacker,value:cut.pct+extraCut,autoId,duration:cut.rounds,noDamageTraits:!damageTraits});
         pending.push({ order, autoId, buffId: bid, stack: 1, duration: cut.rounds,
           durationLeft: cut.rounds, casterId: attacker.id, casterGroup: selfGroup,
           targetId: recipient.id, targetGroup: selfGroup });
@@ -3973,6 +3978,8 @@ export function makeBattleRecord(
       const tacticsStatusCosts: { target: BattleUnit; loss: number; shield: number }[] = [];
       const tacticsClears: { target: BattleUnit; bid: number; source: BattleUnit; endAngerDown?: number }[] = [];
       const tacticsBarrierCopies: { target: BattleUnit; amount: number }[] = [];
+      const invincibilityWakeups:{target:BattleUnit;bid:number;buff:NonNullable<ReturnType<BattleUnit['buffs']['get']>>}[]=[];
+      const cutShieldAnger:{source:BattleUnit;target:BattleUnit;amount:number}[]=[];
       for (const unit of [...ours, ...foes]) {
         unit.silkRound = round;
         unit.onInvincibilityAttempt=()=>{
@@ -3987,6 +3994,17 @@ export function makeBattleRecord(
           tacticsClears.push({ target: unit, bid, source: buff.src, endAngerDown: buff.endAngerDown });
         };
         unit.onBarrierAdded = amount => tacticsBarrierCopies.push({ target: unit, amount });
+        unit.onInvincibilityGranted=()=>{
+          if(!isLiving(unit,hp)||unit.buffs.has(1331))return;
+          for(const [bid,buff]of [...unit.buffs])if(buffInfoOf(ctx,bid)?.effType===38&&
+            !(buff.src.silk?.sleepUnwakeableByInvincibility&&!buff.noDamageTraits)) {
+            clearStatus(unit,bid);invincibilityWakeups.push({target:unit,bid,buff});
+          }
+        };
+        unit.onCutShieldGiven=target=>{
+          if(unit.silk?.cutShieldAnger&&round>=unit.silk.cutShieldAngerFromRound&&groupOf(unit)===groupOf(target))
+            cutShieldAnger.push({source:unit,target,amount:unit.silk.cutShieldAnger});
+        };
         unit.onStatusAttempt = bid => {
           const pct = unit.talents?.tacticsStatusLifeCostPct;
           if (!pct || unit.unyieldActive || ![1, 2, 5, 6, 8, 26].includes(buffInfoOf(ctx, bid)?.effType ?? 0)) return true;
@@ -4046,7 +4064,7 @@ export function makeBattleRecord(
         const bid = 10201; const autoId = ++autoIdSeq.v;
         const duration = 1 + (mazeValue(unit, 69) ? 1 : 0);
         // This unremovable shield lasts for whole rounds, regardless of speed.
-        unit.buffs.set(bid, { left: duration, duration, roundEnd: duration, src: unit, autoId }); unit.invincible = true;
+        setBattleBuff(ctx,unit,bid,{left:duration,duration,roundEnd:duration,src:unit,autoId});unit.invincible=true;
         lifecycleBuffs.push({ order: ++order, buff_play_list: [{ order: 0, sub_order: 1,
           action_type: 1, auto_id: autoId, buff_id: bid, stack: 1, duration, duration_left: duration,
           caster_id: unit.id, caster_group: ours.includes(unit) ? 1 : 2,
@@ -4248,6 +4266,7 @@ export function makeBattleRecord(
       const old = unit.buffs.get(bid); const autoId = old?.autoId ?? ++autoIdSeq.v;
       unit.buffs.set(bid, { left: duration, duration, src: source, autoId,
         roundEnd: round + duration - 1, shieldLeft: old?.shieldLeft ?? 0 });
+      if([7,13,15].includes(buffInfoOf(ctx,bid)?.effType ?? 0))unit.onInvincibilityGranted?.();
       const shieldDelta = pctShield ? replaceShield(unit, bid, unit.hp_max * pctShield / 100) : 0;
       lifecycleBuffs.push({ order: ++order, buff_play_list: [{ order: 0, sub_order: 1,
         action_type: 1, auto_id: autoId, buff_id: bid, stack: 1, duration, duration_left: duration,
@@ -4372,6 +4391,11 @@ export function makeBattleRecord(
         ],
       }] });
       }
+      for(const {target,bid,buff}of invincibilityWakeups.splice(0))lifecycleBuffs.push({order:++order,buff_play_list:[{
+        order:0,sub_order:1,action_type:0,auto_id:buff.autoId ?? 0,buff_id:bid,stack:buff.stack ?? 1,
+        duration:buff.duration ?? buff.left,duration_left:0,caster_id:buff.src.id,caster_group:groupOf(buff.src),
+        target_id:target.id,target_group:groupOf(target),target_change_effs:[]}]});
+      for(const {source,target,amount}of cutShieldAnger.splice(0))if(isLiving(source,hp)&&isLiving(target,hp))grantAnger(source,target,amount);
       while(silkDamageEvents.length) {
         const {source,target,anger,hpPct}=silkDamageEvents.shift()!;
         if(!isLiving(source,hp)||!isLiving(target,hp)||source.buffs.has(1331)||target.buffs.has(1331))continue;
@@ -4900,7 +4924,7 @@ export function makeBattleRecord(
       const observers = alive(ours.includes(attacker) ? foes : ours).filter(unit => !unit.buffs.has(1331));
       for (const [bid, buff] of fatigued) {
         const before = hp.get(attacker.id) ?? 0;
-        indirect(attacker, bid, buff, buff.src.atk * 1.6);
+        indirect(attacker,bid,buff,buff.src.atk*(buff.noDamageTraits?160:buff.src.silk?.fatiguePowerPct||160)/100);
         if ((hp.get(attacker.id) ?? 0) >= before || !isLiving(attacker, hp)) continue;
         const source = observers.filter(unit => unit.talents?.fatigueHealCut)
           .sort((a, b) => b.talents!.fatigueHealCut!.pct - a.talents!.fatigueHealCut!.pct || a.pos - b.pos)[0];
@@ -5191,7 +5215,7 @@ export function makeBattleRecord(
           const bid = 703; const autoId = target.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
           const duration = 1 + (mazeValue(attacker, 70) ? 1 : 0);
           if (!canApplyStatus(ctx,target,bid,attacker)) continue;
-          target.buffs.set(bid, { left: duration, duration, src: attacker, autoId }); target.invincible = true;
+          setBattleBuff(ctx,target,bid,{left:duration,duration,src:attacker,autoId});target.invincible=true;
           roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
             casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: group });
         }
@@ -5206,7 +5230,7 @@ export function makeBattleRecord(
           const autoId = target.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
           const duration = t.invincibleAllyRounds;
           if (!canApplyStatus(ctx,target,bid,attacker)) continue;
-          target.buffs.set(bid, { left: duration, duration, src: attacker, autoId }); target.invincible = true;
+          setBattleBuff(ctx,target,bid,{left:duration,duration,src:attacker,autoId});target.invincible=true;
           roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
             casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: group });
           flushPending();
@@ -5220,7 +5244,7 @@ export function makeBattleRecord(
           .sort((a, b) => (hp.get(a.id) ?? 0) / a.hp_max - (hp.get(b.id) ?? 0) / b.hp_max || a.pos - b.pos).slice(0, count);
         for (const target of recipients) {
           const bid = pct === 36 ? 309 : 308; const autoId = target.buffs.get(bid)?.autoId ?? ++autoIdSeq.v;
-          target.buffs.set(bid, { left: duration, duration, value: pct, src: attacker, autoId });
+          setBattleBuff(ctx,target,bid,{left:duration,duration,value:pct,src:attacker,autoId});
           roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
             casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: group });
         }
