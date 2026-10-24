@@ -36,6 +36,8 @@ import { BagModule, StorageType } from './bag.ts';
 import { pushRoleData } from './role.ts';
 
 const KIND = 'jinnang' as const;
+// Native HeroConst.HOLIYS_SGC: one wearer per item type across the entire hero roster.
+const SINGLE_WEARER = new Set([9060060, 9060070, 9060085, 9060086]);
 
 /**
  * 特殊锦囊洗炼：`exattr` 的**候选/生效**两套字段（客户端 `gCzDt`，@23814-23863）。
@@ -320,6 +322,11 @@ export class JinnangModule implements GameModule {
     const cond = data.record<{ need_star: number; need_role_lev: number; type: number }>('hero_jinnang_data', 'pos', pos), info = jinnangInfo(data, baseId);
     if (!Number.isSafeInteger(pos) || !cond || !info || !isJinnangItem(data, baseId) || cond.type !== info.type) throw Error('锦囊类型与孔位不符');
     if (player.lev < cond.need_role_lev || hero.star < cond.need_star) throw Error('等级或武将星级不足');
+    // Native getIsSyByHeroBaseIdAnySilkBaseId checks limit as a hero base-id allowlist.
+    const allowed = Object.values(info.limit ?? {}).map(Number);
+    if (allowed.length && !allowed.includes(hero.base_id)) throw Error('该武将不适用此锦囊');
+    if (SINGLE_WEARER.has(baseId) && getHeroes(player).heroes.some(h => h.jinnang_list.some(e =>
+      e.base_id === baseId && !excluded.some(x => x.hero === h.id && x.pos === e.pos)))) throw Error('此锦囊仅限1名武将佩戴');
     if (info.type === 1 && hero.jinnang_list.some(e => e.base_id === baseId && !excluded.some(x => x.hero === hero.id && x.pos === e.pos))) throw Error('该武将已穿戴同款锦囊');
   }
 
@@ -385,7 +392,7 @@ function recastProgress(save: JinnangSave, quality: number, max: number): number
 }
 
 /** `hero_jinnang_data#infoBase[base_id]`（服务端判断"是不是锦囊"用） */
-export function jinnangInfo(data: GameData, baseId: number): { type?: number; fc?: number; desc2?: string } | undefined {
+export function jinnangInfo(data: GameData, baseId: number): { type?: number; fc?: number; desc2?: string; limit?: Record<string, string> } | undefined {
   return data.record('hero_jinnang_data', 'infoBase', baseId);
 }
 

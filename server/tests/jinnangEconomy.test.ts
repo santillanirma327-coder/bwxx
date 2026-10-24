@@ -101,6 +101,56 @@ test('jinnang swaps validate destination unlocks and preserve same hero slot ide
   } finally { f.db.close(); }
 });
 
+test('ordinary silk hero allowlists reject wear and both directions of replacement without changing storage', () => {
+  const f = fixture(); try {
+    const item = addEquipItem(f.player, 9040010); f.player.flush(true);
+    const before = f.snapshot();
+    assert.equal(f.call(20030, { hero_id: 1, pos: 1, item_id: item.id }).res, 0);
+    assert.deepEqual(f.snapshot(), before); assert.deepEqual(f.snapshot(f.reload()), before);
+    getHeroes(f.player).heroes[1].base_id = 105070; f.player.markDirty('hero'); f.player.flush(true);
+    assert.equal(f.call(20030, { hero_id: 2, pos: 1, item_id: item.id }).res, 1);
+    f.worn(9030010, 2, 1);
+    const worn = f.snapshot();
+    for (const args of [
+      { src_hero_id: 2, src_pos: 1, tar_hero_id: 1, tar_pos: 1 },
+      { src_hero_id: 1, src_pos: 2, tar_hero_id: 2, tar_pos: 1 },
+    ]) {
+      assert.equal(f.call(20032, args).res, 0);
+      assert.deepEqual(f.snapshot(), worn); assert.deepEqual(f.snapshot(f.reload()), worn);
+      assert.equal(f.packets.some(p => p.cmd === 20002 || p.cmd === 17000), false);
+    }
+  } finally { f.db.close(); }
+});
+
+for (const base of [9060060, 9060070, 9060085, 9060086]) {
+  test(`single-wearer silk ${base} rejects roster duplicates but permits replacement, transfer, removal and re-equip`, () => {
+    const f = fixture(); try {
+      const allowed = Object.values(data.record<{ limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', base)!.limit).map(Number);
+      const heroes = getHeroes(f.player).heroes;
+      heroes[0].base_id = allowed[0]; heroes[1].base_id = allowed[1];
+      f.player.markDirty('hero');
+      const first = addEquipItem(f.player, base), second = addEquipItem(f.player, base); f.player.flush(true);
+      assert.equal(f.call(20030, { hero_id: 1, pos: 1, item_id: first.id }).res, 1);
+      // The wearer need not be in a battle formation to reserve this item type.
+      const before = f.snapshot();
+      assert.equal(f.call(20030, { hero_id: 2, pos: 1, item_id: second.id }).res, 0);
+      assert.deepEqual(f.snapshot(), before); assert.deepEqual(f.snapshot(f.reload()), before);
+      assert.equal(f.call(20030, { hero_id: 1, pos: 1, item_id: second.id }).res, 1);
+      assert.ok(getBag(f.reload()).items.some(e => e.id === first.id));
+      assert.equal(f.call(20032, { src_hero_id: 1, src_pos: 1, tar_hero_id: 1, tar_pos: 2 }).res, 1);
+      f.worn(9030010, 3, 2);
+      assert.equal(f.call(20032, { src_hero_id: 1, src_pos: 2, tar_hero_id: 2, tar_pos: 3 }).res, 1);
+      assert.equal(getHeroes(f.reload()).heroes[1].jinnang_list.find(e => e.pos === 3)?.id, second.id);
+      const transferred = f.snapshot();
+      assert.equal(f.call(20030, { hero_id: 1, pos: 1, item_id: first.id }).res, 0);
+      assert.deepEqual(f.snapshot(), transferred);
+      assert.equal(f.call(20031, { hero_id: 2, pos: 3 }).res, 1);
+      assert.equal(f.call(20030, { hero_id: 1, pos: 1, item_id: first.id }).res, 1);
+      assert.deepEqual(f.snapshot(f.reload()), f.snapshot());
+    } finally { f.db.close(); }
+  });
+}
+
 test('jinnang operations atomically roll back partially persisted modules and retry without phantom success', () => {
   for (const cmd of [20030, 20031, 20032, 20034, 20035, 20037]) {
     const f = fixture(); try {
