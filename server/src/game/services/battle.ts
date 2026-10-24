@@ -1979,6 +1979,8 @@ function buildAction(
 
   for (const [targetIndex, target] of picked.entries()) {
     if (!isLiving(target, hp)) continue;
+    const ignoresInvincibility = talents.ignoreInvincible || useAnger && damageTraits && attacker.silk?.skillIgnoreInvincibleShield &&
+      ![...target.buffs.keys()].some(bid=>buffInfoOf(ctx,bid)?.effType===15);
     const targetBurning = !!talents.tacticsTreatBurning || [...target.buffs.keys()].some((bid) => buffInfoOf(ctx, bid)?.effType === 8);
     const artifactHit = [...attacker.buffs.keys()].some(bid => [1303, 1304, 1306, 1307, 1308, 1309].includes(bid)) ? 1200 : 0;
     const hitChance = Math.max(0, Math.min(10000, 10000 + (attacker.combatAttrs?.get(82) ?? 0) + artifactHit -
@@ -2136,7 +2138,7 @@ function buildAction(
       dmg = Math.round(dmg * Math.max(0, 1 - (target.tacticsHits!.get(attacker) ?? 0) * targetTalents.tacticsSameEnemyCutPct / 100));
     const pursuitFactor = extraNormal || forced && !forced.allowDead && !forced.passive ? 1 - (target.artifactPursuitCutPct ?? 0) / 100 : 1;
     dmg = Math.round(dmg * pursuitFactor);
-    if (target.invincible && !talents.ignoreInvincible) {
+    if (target.invincible && !ignoresInvincibility) {
       dmg = 0;
     } else {
       for (const [bid, buff] of target.buffs) {
@@ -2237,7 +2239,7 @@ function buildAction(
     const suppressionDamage = applied > 0 && suppressedHpPct && (target.suppressedHits ?? 0) < 10
       ? Math.round(target.hp_max * suppressedHpPct / 100) : 0;
     if (suppressionDamage) target.suppressedHits = (target.suppressedHits ?? 0) + 1;
-    const indirectApplied = damageLoss(target, after, (target.invincible && !talents.ignoreInvincible || attacker.buffs.has(10701)) ? 0 :
+    const indirectApplied = damageLoss(target, after, (target.invincible && !ignoresInvincibility || attacker.buffs.has(10701)) ? 0 :
       ((shieldExtra + angerHp + maleHp + countedSkillDamage + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + suppressionDamage + skillLifeCost * talents.skillLifeDamageFactor) *
         challengeDamageFactor(attacker) + femaleBurnDamage) * pursuitFactor * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
     if (indirectApplied > 0) {
@@ -2314,7 +2316,7 @@ function buildAction(
       targetBurning &&
       info.burnExecuteBelowPct > 0 &&
       info.burnExecuteChance > 0 &&
-      !target.unyieldActive && (!target.invincible || talents.ignoreInvincible) &&
+      !target.unyieldActive && (!target.invincible || ignoresInvincibility) &&
       (hp.get(target.id) ?? 0) > 0 &&
       (hp.get(target.id) ?? 0) * 100 < target.hp_max * info.burnExecuteBelowPct &&
       buffRoll < info.burnExecuteChance
@@ -2565,14 +2567,17 @@ function buildAction(
   if (info.stealthChance > 0) {
     const roll = ((Math.imul(round + 1, 7919) ^ Math.imul(attacker.id, 104729)) >>> 0) % 100;
     const countRoll = ((Math.imul(round, 83492791) ^ Math.imul(order, 19349663) ^ Math.imul(attacker.id, 104729)) >>> 0) % 100;
-    const pool = allies.filter(u => u !== attacker && isLiving(u, hp))
+    const pool = allies.filter(u => u !== attacker && isLiving(u, hp) && !u.buffs.has(1331))
       .sort((a, b) => b.atk - a.atk || a.pos - b.pos || a.id - b.id);
     if (roll < (talents.stealthSkillChance || info.stealthChance)) for (const ally of pool.slice(0, countRoll < talents.stealthExtraChance ? 2 : 1)) {
+      if(!canApplyStatus(ctx,ally,2401,attacker))continue;
       const dur = info.buffRounds || 1;
       const autoId = ally.buffs.get(2401)?.autoId ?? ++autoIdSeq.v;
       ally.buffs.set(2401, { left: dur, duration: dur, src: attacker, autoId });
       pending.push({ order, autoId, buffId: 2401, stack: 1, duration: dur, durationLeft: dur,
         casterId: attacker.id, casterGroup: selfGroup, targetId: ally.id, targetGroup: selfGroup });
+      if(damageTraits&&attacker.silk?.stealthCleanseOthers) for(const bid of [...ally.buffs.keys()])
+        if([5,1,6,26,2,8].includes(buffInfoOf(ctx,bid)?.effType ?? 0))clearBuff(ally,bid,selfGroup);
     }
   }
 
@@ -4980,7 +4985,8 @@ export function makeBattleRecord(
           target_id: unit.id, target_group: group, target_change_effs: [{ key: EFF_ANGER, val: amount }] });
       };
       addAnger(attacker, ((natural ? t.actionAnger : 0) + (skill ? t.skillAnger : t.normalAnger)) +
-        kills * (t.killAnger + (attacker.silk?.directKillAnger ?? 0)) + Number(action.silkLootedAnger ?? 0));
+        kills * (t.killAnger + (attacker.silk?.directKillAnger ?? 0)) + Number(action.silkLootedAnger ?? 0) +
+        (skill&&selection ? attacker.silk?.skillAfterAnger ?? 0 : 0));
       if (skill && plays.some(p => p.target_group === group && p.target_id === attacker.id)) addAnger(attacker, t.skillSelfHealAnger);
       if (skill && t.skillRealmTopAnger) {
         const target = eligibleAllies().filter(u => u.realm === t.skillRealmTopAnger!.realm)

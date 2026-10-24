@@ -92,6 +92,16 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[701,10201,703].map(bid=>({name:`ordinary-silk-skill-ignore-invincible-${bid}`,viewport:{width:900,height:1000},bid,
+      record:generate([405140,105010],[105010],{stars:[6,6],ordinarySilks:[[9060160],[]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].invincible=true;
+          foes[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900});} })})),
+    ...[{id:1,success:true},{id:2,success:false}].map(choice=>({name:`ordinary-silk-stealth-cleanse-${choice.success?'success':'failure'}`,viewport:{width:390,height:844},success:choice.success,
+      record:generate([105150,105010,105020],[105030],{stars:[6,6,6],ordinarySilks:[[9060170],[],[]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=choice.id;ours[0].anger=4;
+          if(!choice.success)ours[1].id=20;
+          ours[1].atk=2000;ours[2].atk=1500;
+          for(const u of ours.slice(1))for(const bid of[501,101,601,1901,201,801])u.buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:1000+u.id*100+bid});} })})),
     {name:'ordinary-silk-gender-female-confusion',viewport:{width:900,height:1000},
       record:generate([105140],[305140,105010],{stars:[6],ordinarySilks:[[9060130]],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=3;ours[0].anger=4;
@@ -873,6 +883,17 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('ordinary-silk-skill-ignore-invincible-')) {
+        assert.equal(fixture.record.foe_hp_left['90000'],fixture.bid===703?1000000:999000);
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1&&u.id===1).anger,2);
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===2).total_dmg,0);
+      }
+      if(fixture.name.startsWith('ordinary-silk-stealth-cleanse-')) {
+        const round=fixture.record.round_list[0],buffs=round.buff_action_list.flatMap(a=>a.buff_play_list);
+        assert.equal(buffs.filter(p=>p.buff_id===2401&&p.action_type===1).length,fixture.success?1:0);
+        assert.equal(buffs.filter(p=>[501,101,601,1901,201,801].includes(p.buff_id)&&p.action_type===0).length,fixture.success?6:0);
+        assert.equal(round.skill_action_list.some(a=>a.skill_play_list.some(p=>p.self_group===1&&p.self_id===(fixture.success?2:20)&&p.skill_id>0)),fixture.success);
+      }
       if(fixture.name==='ordinary-silk-gender-female-confusion') {
         const buffs=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list);
         assert.equal(buffs.filter(p=>p.buff_id===1901&&p.action_type===1&&p.target_id===90000).length,1);

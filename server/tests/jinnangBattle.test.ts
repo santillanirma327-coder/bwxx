@@ -1126,6 +1126,99 @@ test('target-count ordinary bonuses cannot leak into no-trait repeat skill damag
   assert.equal(r.ours[0].dealt,5720);
 });
 
+test('invincibility and stealth ordinary silks belong to Lu Zhi and Li Dian and expose their full effects', () => {
+  const a=silkEffectsOf(data,[{base_id:9060160}],405140),b=silkEffectsOf(data,[{base_id:9060170}],105150);
+  assert.equal(a.skillIgnoreInvincibleShield,true);assert.equal(a.skillAfterAnger,2);assert.equal(b.stealthCleanseOthers,true);
+  assert.equal(silkEffectsOf(data,[{base_id:9060160},{base_id:9060170}],105010).skillAfterAnger,0);
+});
+
+test('Lu Zhi ordinary skill pierces ordinary and unremovable invincibility while retaining drain shields and normal protection', () => {
+  for(const ids of[[701],[10201],[703],[701,703]])for(const skill of[false,true])for(const pct of[0,2]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060160);ours[0].anger=skill?4:0;
+      ours[0].anger_info.directHpPct=ours[0].normal_info.directHpPct=pct||undefined;foes[0].invincible=true;
+      for(const bid of ids)foes[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900+bid});
+    }});
+    assert.equal(r.hits(1)[0],-(skill&&!ids.includes(703)?pct?20000:1000:0));
+    assert.equal(r.ours[0].anger,2);for(const bid of ids)assert.equal(r.foes[0].buffs.has(bid),true);
+  }
+});
+
+test('Lu Zhi ordinary skill penetrates through its own indirect follow-up without removing protection from later allies', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060160);ours[0].anger=4;ours[0].anger_info.additionalHpPct=1;
+    const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.anger=0;ally.speed=150;ours.push(ally);
+    foes[0].invincible=true;foes[0].buffs.set(10201,{src:foes[0],left:20,duration:20,autoId:900});
+  }});
+  assert.equal(r.ours[0].dealt,11000);assert.equal(r.ours[1].dealt,0);assert.equal(r.foes[0].buffs.has(10201),true);
+});
+
+test('Lu Zhi ordinary post-skill anger stacks after a free cast but no-trait repeats neither pierce nor return more anger', () => {
+  for(const free of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060160);ours[0].anger=4;ours[0].talents.freeSkillChance=free?100:0;
+      ours[0].talents.repeatSkill={onKill:false,rate:100,isMagic:true,noTraits:true,chance:100};
+      foes[0].invincible=true;foes[0].buffs.set(701,{src:foes[0],left:20,duration:20,autoId:900});}});
+    assert.equal(r.ours[0].anger,free?6:2);assert.equal(r.ours[0].dealt,1000);
+  }
+});
+
+test('Li Dian ordinary stealth clears exactly six documented abnormalities on its actual ally and preserves other states', () => {
+  const clear=[501,101,601,1901,201,801],keep=[1701,2301,2501,10901];
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060170);ours[0].anger=4;ours[0].anger_info.stealthChance=100;
+    ours[0].buffs.set(201,{src:foes[0],left:20,duration:20,autoId:899});
+    const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.anger=0;ally.atk=2000;ally.speed=50;ally.buffs.clear();
+    for(const bid of[...clear,...keep])ally.buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900+bid});ours.push(ally);
+  }});
+  for(const bid of clear)assert.equal(r.ours[1].buffs.has(bid),false);for(const bid of keep)assert.equal(r.ours[1].buffs.has(bid),true);
+  assert.equal(r.ours[0].buffs.has(201),true);assert.equal(r.ours[1].buffs.has(2401),true);
+  const removed=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.target_group===1&&p.target_id===2&&p.action_type===0&&clear.includes(p.buff_id));
+  assert.deepEqual(removed.map((p:any)=>p.buff_id).sort((a:number,b:number)=>a-b),clear.sort((a,b)=>a-b));
+});
+
+test('Li Dian ordinary cleanse needs a successful grant and never hides or cleanses self or an exiled ally', () => {
+  for(const mode of['missing','failed','self','exile']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060170);ours[0].anger=4;
+      ours[0].anger_info.stealthChance=mode==='missing'?0:mode==='failed'?1:100;
+      ours[0].buffs.set(201,{src:foes[0],left:20,duration:20,autoId:900});
+      if(mode!=='self'){const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.atk=2000;ally.anger=0;ally.speed=50;
+        ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
+        if(mode==='exile')ally.buffs.set(1331,{src:foes[0],left:20,duration:20,autoId:902});ours.push(ally);}
+    }});
+    assert.equal(r.ours[0].buffs.has(201),true);assert.equal(r.ours.some((u:any)=>u.buffs.has(2401)),false,mode);
+    if(mode!=='self')assert.equal(r.ours[1].buffs.has(101),true);
+  }
+});
+
+test('Li Dian ordinary successful stealth frees the same stunned ally to act without changing the base skill when unequipped', () => {
+  for(const gear of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(...(gear?[9060170]:[]));ours[0].anger=4;ours[0].anger_info.stealthChance=100;
+      const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.anger=0;ally.atk=2000;ally.speed=50;
+      ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});ally.buffs.set(201,{src:foes[0],left:20,duration:20,autoId:901});ours.push(ally);
+    }});
+    assert.equal(playsOf(r.rec,1).some((p:any)=>p.self_group===1&&p.self_id===2&&p.skill_id>0),gear);
+    assert.equal(r.ours[1].buffs.has(201),!gear);
+  }
+});
+
+test('Li Dian ordinary cleanse does not attach to intrinsic stealth granted by a no-trait extra normal', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060170);ours[0].anger=4;
+    Object.assign(ours[0].anger_info,{stealthChance:0,extraNormal:true,extraNormalNoTraits:true});ours[0].normal_info.stealthChance=100;
+    const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.anger=0;ally.atk=2000;ally.speed=50;
+    ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});ally.buffs.set(201,{src:foes[0],left:20,duration:20,autoId:901});ours.push(ally);
+  }});
+  assert.equal(r.ours[1].buffs.has(2401),true);assert.equal(r.ours[1].buffs.has(101),true);assert.equal(r.ours[1].buffs.has(201),true);
+});
+
+test('Li Dian ordinary cleanse follows every actual extra stealth recipient and leaves the unselected third ally untouched', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060170);ours[0].anger=4;ours[0].anger_info.stealthChance=100;
+    ours[0].talents.stealthSkillChance=100;ours[0].talents.stealthExtraChance=100;
+    for(const [id,atk]of[[2,2000],[3,1500],[4,500]]){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.anger=0;u.atk=atk;u.speed=50;
+      u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+id});u.buffs.set(201,{src:foes[0],left:20,duration:20,autoId:910+id});ours.push(u);}
+  }});
+  for(const id of[2,3])assert.equal(r.ours.find((u:any)=>u.id===id).buffs.has(201),false);
+  assert.equal(r.ours[3].buffs.has(201),true);
+  const grants=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===2401&&p.action_type===1);
+  assert.deepEqual(grants.map((p:any)=>p.target_id),[2,3]);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
