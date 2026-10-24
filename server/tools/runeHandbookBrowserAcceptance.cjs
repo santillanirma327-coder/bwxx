@@ -66,6 +66,10 @@ async function main(){
     await page.waitForFunction(fc=>HeroCtrl.gInst().heroScmdDt[1]?.fc===fc,report.after.fc);
     report.clientFc=await page.evaluate(()=>HeroCtrl.gInst().heroScmdDt[1].fc);assert.equal(report.clientFc,report.after.fc);
     await page.screenshot({path:path.join(output,'02-activated.png')});report.checks.push('Native book button activates once and real hero HP/ATK/FC rise');
+    await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi);v.cp2.viewport.scrollV=Math.max(0,v.cp2.viewport.contentHeight-v.cp2.viewport.height);v.cp3.validateNow();});
+    await page.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi),i=v.lsColl.source.findIndex(r=>+r.id===1);const row=v.cp3.getVirtualElementAt(i);return row?.data?.id==1&&row.cp4.visible;});
+    await page.waitForTimeout(300);await page.screenshot({path:path.join(output,'03-activated-book-visible.png')});
+    report.checks.push('Activated status is visible on the actual native book renderer');
     start=report.packets.length;await page.evaluate(()=>HeroCtrl.gInst().sd20910(1));assert.equal((await waitPacket(start,20910)).res,1);
     start=report.packets.length;await page.evaluate(()=>HeroCtrl.gInst().send20000());assert.deepEqual(heroStats(await waitPacket(start,20000)),report.after);
     report.checks.push('Replay activation is idempotent');
