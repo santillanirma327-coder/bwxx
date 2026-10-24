@@ -116,6 +116,11 @@ export interface SilkEffects {
   sleepUnwakeableByInvincibility: boolean;
   cutShieldAngerFromRound: number;
   cutShieldAnger: number;
+  allyDeathIndirectPct: number;
+  allyDeathIndirectCap: number;
+  livingShuDamagePct: number;
+  livingOtherDamagePct: number;
+  killNextRoundCrit: boolean;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -156,7 +161,8 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     femaleConfusionBonus: 0, maleSkillDamagePct: 0, femaleReactivateChance: 0, exactFourDamagePct: 0,
     atLeastFourDamagePct: 0, fewerFourHpPct: 0, fewerFourHealPct: 0,
     skillIgnoreInvincibleShield: false, skillAfterAnger: 0, stealthCleanseOthers: false,
-    fatiguePowerPct: 0, sleepUnwakeableByInvincibility: false, cutShieldAngerFromRound: 0, cutShieldAnger: 0 };
+    fatiguePowerPct: 0, sleepUnwakeableByInvincibility: false, cutShieldAngerFromRound: 0, cutShieldAnger: 0,
+    allyDeathIndirectPct: 0, allyDeathIndirectCap: 0, livingShuDamagePct: 0, livingOtherDamagePct: 0, killNextRoundCrit: false };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -225,6 +231,9 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9060190) out.fatiguePowerPct=p[0] ?? 0;
     if (id === 9060210) out.sleepUnwakeableByInvincibility=true;
     if (id === 9060230) { out.cutShieldAngerFromRound=Number(row.desc.match(/第(\d+)回合/)?.[1] ?? 0); out.cutShieldAnger=Number(row.desc.match(/回复(\d+)点怒气/)?.[1] ?? 0); }
+    if (id === 9060220) { out.allyDeathIndirectPct=p[0] ?? 0; out.allyDeathIndirectCap=Number(row.desc.match(/最多叠加(\d+)次/)?.[1] ?? 0); }
+    if (id === 9060240) { out.livingShuDamagePct=p[0] ?? 0; out.livingOtherDamagePct=p[1] ?? 0; }
+    if (id === 9060260) { out.directKillAnger+=Number(row.desc.match(/回复自身(\d+)点怒气/)?.[1] ?? 0); out.killNextRoundCrit=true; }
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;

@@ -1327,6 +1327,122 @@ test('demon Lu Bu ordinary anger excludes absorption barriers, plain reduction a
   }
 });
 
+test('death, living-team and kill ordinary silks use their actual hero restrictions and values', () => {
+  const death=silkEffectsOf(data,[{base_id:9060220}],105160),team=silkEffectsOf(data,[{base_id:9060240}],205160),kill=silkEffectsOf(data,[{base_id:9060260}],305160);
+  assert.equal(death.allyDeathIndirectPct,40);assert.equal(death.allyDeathIndirectCap,4);
+  assert.equal(team.livingShuDamagePct,5);assert.equal(team.livingOtherDamagePct,2.5);
+  assert.equal(kill.directKillAnger,2);assert.equal(kill.killNextRoundCrit,true);
+  for(const id of[9060220,9060240,9060260]) {
+    const denied=silkEffectsOf(data,[{base_id:id}],105010);
+    assert.equal(denied.allyDeathIndirectPct,0);assert.equal(denied.livingShuDamagePct,0);assert.equal(denied.directKillAnger,0);assert.equal(denied.killNextRoundCrit,false);
+  }
+});
+
+test('Zhang Chunhua ordinary indirect damage observes actual ally deaths and caps four stacks for normals and skills', () => {
+  for(const count of[0,1,4,5])for(const skill of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060220);ours[0].anger=skill?4:0;
+      foes[0].speed=300;foes[0].anger=4;foes[0].anger_info.scope=6;
+      for(let id=2;id<count+2;id++){const u=cloneUnit(ours[0],id,id);u.silk=ordinary();u.hp=500;u.anger=0;u.speed=50;ours.push(u);}
+    }});
+    assert.equal(r.ours[0].silkAllyDeathStacks ?? 0,Math.min(count,4));
+    assert.equal(r.ours[0].dealt,1000+400*Math.min(count,4));
+  }
+});
+
+test('Zhang Chunhua ordinary death stacks exclude unyielding and preexisting corpses but count a real revived death once', () => {
+  for(const kind of['unyield','corpse','revive','exile']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060220);foes[0].speed=300;foes[0].anger=4;foes[0].anger_info.scope=6;
+      if(kind==='revive'){ours[0].talents.revivePct=50;ours[0].talents.reviveRealmPct=50;}
+      if(kind==='exile')ours[0].buffs.set(1331,{src:foes[0],left:1,duration:1,roundEnd:1,autoId:900});
+      const u=cloneUnit(ours[0],2,2);u.silk=ordinary();u.buffs.clear();u.talents=battleTalentsOf(data,{base_id:0});u.hp=kind==='corpse'?0:500;u.speed=50;
+      if(kind==='unyield')u.talents.unyieldRounds=2;ours.push(u);
+    }});
+    assert.equal(r.ours[0].silkAllyDeathStacks ?? 0,kind==='revive'?1:0,kind);
+  }
+});
+
+test('Zhang Chunhua ordinary extra damage bypasses absorption but respects invincibility restraint and no-trait repeats', () => {
+  for(const kind of['barrier','invincible','restraint','repeat']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060220);ours[0].anger=4;
+      foes[0].speed=300;foes[0].anger=4;foes[0].anger_info.scope=6;
+      const u=cloneUnit(ours[0],2,2);u.silk=ordinary();u.hp=500;u.anger=0;u.speed=50;ours.push(u);
+      if(kind==='barrier'){foes[0].shield=10000;foes[0].buffs.set(1501,{src:foes[0],left:20,duration:20,shieldLeft:10000,autoId:900});}
+      if(kind==='invincible'){foes[0].invincible=true;foes[0].buffs.set(701,{src:foes[0],left:20,duration:20,autoId:900});}
+      if(kind==='restraint')ours[0].buffs.set(10701,{src:foes[0],left:20,duration:20,autoId:900});
+      if(kind==='repeat')Object.assign(ours[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});
+    }});
+    assert.equal(r.ours[0].dealt,kind==='barrier'?400:kind==='invincible'?0:kind==='restraint'?1000:2400,kind);
+    if(kind==='barrier')assert.equal(r.foes[0].shield,9000);
+  }
+});
+
+test('Guan Yinping ordinary direct damage counts living other Shu and non-Shu allies for normal and skill HP attacks', () => {
+  for(const skill of[false,true])for(const hpAttack of[false,true]) {
+    const r=fight([], {rounds:1,directHpPct:hpAttack?10:undefined,prepare(ours,foes){ours[0].silk=ordinary(9060240);ours[0].anger=skill?4:0;
+      for(const [id,realm,state]of[[2,2,'alive'],[3,1,'alive'],[4,2,'dead'],[5,2,'exile']]) {
+        const u=cloneUnit(ours[0],Number(id),Number(id));u.silk=ordinary();u.realm=realm;u.anger=0;u.speed=50;
+        u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+Number(id)});
+        if(state==='dead')u.hp=0;if(state==='exile')u.buffs.set(1331,{src:foes[0],left:1,duration:1,roundEnd:1,autoId:920});ours.push(u);
+      }
+    }});
+    assert.equal(r.ours[0].dealt,hpAttack?107500:1075);
+  }
+});
+
+test('Guan Yinping ordinary bonus changes with real ally deaths and excludes indirect additions and no-trait attacks', () => {
+  for(const kind of['death','indirect','repeat']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060240);ours[0].anger=4;
+      const u=cloneUnit(ours[0],2,2);u.silk=ordinary();u.realm=2;u.anger=0;u.speed=50;u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});ours.push(u);
+      if(kind==='death'){u.hp=500;foes[0].anger=4;foes[0].speed=300;foes[0].anger_info.scope=6;}
+      if(kind==='indirect')ours[0].anger_info.additionalHpPct=1;
+      if(kind==='repeat')Object.assign(ours[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});
+    }});
+    assert.equal(r.ours[0].dealt,kind==='death'?1000:kind==='indirect'?11050:2050,kind);
+  }
+});
+
+test('Zhuge Jin ordinary direct kill refunds two anger and guarantees all next-round attacks then expires', () => {
+  const r=fight([], {rounds:3,prepare(ours,foes){ours[0].silk=ordinary(9060260);foes[0].hp=500;
+    const u=cloneUnit(foes[0],90001,2);u.hp=1000000;foes.push(u);
+  }});
+  assert.equal(r.hits(1)[0],-500);assert.equal(r.hits(2)[0],-1500);assert.equal(r.hits(3)[0],-1000);
+  assert.equal(r.ours[0].anger,2);
+  assert.equal(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&!p.skill_id).flatMap((p:any)=>p.target_change_effs)
+    .filter((e:any)=>e.key===4&&e.val===2).length,1);
+  assert.equal(r.ours[0].guaranteedCritRounds.has(2),true);assert.equal(r.ours[0].guaranteedCritRounds.has(3),false);
+});
+
+test('Zhuge Jin ordinary next-round critical survives another kill during that round', () => {
+  const r=fight([], {rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9060260);ours[0].anger_info.extraNormal=true;foes[0].hp=500;
+    for(const [id,hp]of[[90001,1200],[90002,1000000]]){const u=cloneUnit(foes[0],id,id-89999);u.hp=hp;foes.push(u);}
+  }});
+  assert.deepEqual(r.hits(2),[-1200,-1500]);assert.equal(r.ours[0].guaranteedCritRounds.has(3),true);
+  assert.equal(playsOf(r.rec,2).filter((p:any)=>p.self_group===1&&p.skill_id>0)
+    .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===3).length,2);
+});
+
+test('Zhuge Jin ordinary kill effect excludes indirect kills unyielding and no-trait lethal repeats', () => {
+  for(const kind of['indirect','unyield','repeat']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060260);foes[0].hp=kind==='indirect'?5000:1500;
+      const u=cloneUnit(foes[0],90001,2);u.hp=1000000;foes.push(u);
+      if(kind==='indirect'){ours[0].anger=4;ours[0].anger_info.additionalHpPct=1;}
+      if(kind==='unyield'){foes[0].hp=500;foes[0].talents.unyieldRounds=2;}
+      if(kind==='repeat'){ours[0].anger=4;Object.assign(ours[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});}
+    }});
+    assert.equal(r.ours[0].guaranteedCritRounds,undefined,kind);
+    assert.equal(r.ours[0].anger,kind==='unyield'?2:0,kind);
+  }
+});
+
+test('Zhuge Jin ordinary multi-target skill refunds two anger for each direct kill', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060260);ours[0].anger=4;ours[0].anger_info.scope=6;foes[0].hp=500;
+    for(const [id,hp]of[[90001,500],[90002,1000000]]){const u=cloneUnit(foes[0],id,id-89999);u.hp=hp;foes.push(u);}
+  }});
+  assert.equal(r.ours[0].anger,4);assert.equal(r.ours[0].guaranteedCritRounds.has(2),true);
+  assert.equal(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&!p.skill_id).flatMap((p:any)=>p.target_change_effs)
+    .filter((e:any)=>e.key===4&&e.val===4).length,1);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

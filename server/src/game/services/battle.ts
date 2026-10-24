@@ -84,6 +84,7 @@ export interface BattleUnit {
   silkFemaleReactRound?: number;
   onInvincibilityGranted?: () => void;
   onCutShieldGiven?: (target: BattleUnit) => void;
+  silkAllyDeathStacks?: number;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -152,6 +153,7 @@ export interface BattleUnit {
   directHitRound?: number;
   directAttackers?: Set<number>;
   guaranteedCritRound?: number;
+  guaranteedCritRounds?: Set<number>;
   actionAttackStackPct?: number;
   allyActionCount?: number;
   realmActionStacks?: number;
@@ -1785,6 +1787,8 @@ function buildAction(
   const visible = targets.filter(u => !hasType(u, 32));
   const targetTeam = forced?.targetTeam ?? targets;
   const teamSurplus = allies.filter(u => isLiving(u, hp) && !u.buffs.has(1331)).length - targetTeam.filter(u => isLiving(u, hp) && !u.buffs.has(1331)).length;
+  const silkLivingTeamDamage = damageTraits ? allies.filter(u=>u!==attacker&&isLiving(u,hp)&&!u.buffs.has(1331))
+    .reduce((sum,u)=>sum+(u.realm===2?attacker.silk?.livingShuDamagePct ?? 0:attacker.silk?.livingOtherDamagePct ?? 0),0) : 0;
   targets = visible;
   /**
    * ★ MIGRATE-2.1：「全体**未混乱**的女性武将」（邓艾）—— 预先算出带混乱（eff_type 26）
@@ -2030,7 +2034,7 @@ function buildAction(
       (targetBurning ? info.burnCritUpPct + talents.burnCritPct + (useAnger ? talents.burnSkillCritPct : 0) : 0)
     );
     const isCrit = forced?.fixedDamage === undefined && (!useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.normalAlwaysCrit || talents.alwaysCrit || (round === 1 && talents.firstRoundCrit) ||
-      attacker.guaranteedCritRound === round || (useAnger && talents.maleSkillCrit && genderOf(target) === 1) ||
+      attacker.guaranteedCritRound === round || attacker.guaranteedCritRounds?.has(round) || (useAnger && talents.maleSkillCrit && genderOf(target) === 1) ||
       (extraNormal && talents.extraNormalCrit) || (((order * 31 + target.pos * 7 + attacker.id) >>> 0) % 100) < critChance);
     if (foeGroup !== selfGroup && useAnger && !forced?.passive && targetTalents.tacticsFirstOutputSkillImmune &&
       Number(ctx.world.deps.data.record<any>('hero_data', 'heroBase', attacker.base_id)?.career) === 1 && target.tacticsFirstOutputImmuneRound !== round) {
@@ -2079,7 +2083,7 @@ function buildAction(
       (genderOf(target)===1 ? silk?.maleSkillDamagePct ?? 0 : 0) +
       (picked.length===4 ? silk?.exactFourDamagePct ?? 0 : 0) +
       (picked.length>=4 ? silk?.atLeastFourDamagePct ?? 0 : 0) : 0;
-    const silkDamage = conditionalSkillDamage + (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
+    const silkDamage = silkLivingTeamDamage + conditionalSkillDamage + (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
       ((hp.get(attacker.id) ?? 0) < attacker.hp_max * .5 ? silk?.lowLifeDamagePct ?? 0 : 0) +
       silkAbnormalCount * (silk?.abnormalDamagePct ?? 0) + Math.min(attacker.silkRoundStacks ?? 0, 5) * (silk?.roundDamageStepPct ?? 0) +
       silkBonus(attacker.silkState, 'deathDamage', round) + (useAnger && !forced ? (silk?.overchargeDamagePct ?? 0) * Math.max(0, skillStartingAnger - ANGER_SKILL_COST) : 0);
@@ -2240,12 +2244,13 @@ function buildAction(
     const criticalSkillDamage = useAnger && isCrit ? Math.round(target.hp_max * talents.criticalSkillHpPct / 100) : 0;
     const additionalHpDamage = useAnger ? Math.round(target.hp_max * (info.additionalHpPct ?? 0) / 100) : 0;
     const silkFewHpDamage = useAnger && damageTraits && picked.length<4 ? Math.round(target.hp_max*(attacker.silk?.fewerFourHpPct ?? 0)/100) : 0;
+    const silkDeathDamage = damageTraits ? Math.round(attacker.atk*(attacker.silk?.allyDeathIndirectPct ?? 0)*(attacker.silkAllyDeathStacks ?? 0)/100) : 0;
     if (target.suppressedHitRound !== round) { target.suppressedHitRound = round; target.suppressedHits = 0; }
     const suppressionDamage = applied > 0 && suppressedHpPct && (target.suppressedHits ?? 0) < 10
       ? Math.round(target.hp_max * suppressedHpPct / 100) : 0;
     if (suppressionDamage) target.suppressedHits = (target.suppressedHits ?? 0) + 1;
     const indirectApplied = damageLoss(target, after, (target.invincible && !ignoresInvincibility || attacker.buffs.has(10701)) ? 0 :
-      ((shieldExtra + angerHp + maleHp + countedSkillDamage + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + suppressionDamage + skillLifeCost * talents.skillLifeDamageFactor) *
+      ((shieldExtra + angerHp + maleHp + countedSkillDamage + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + silkDeathDamage + suppressionDamage + skillLifeCost * talents.skillLifeDamageFactor) *
         challengeDamageFactor(attacker) + femaleBurnDamage) * pursuitFactor * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
     if (indirectApplied > 0) {
       hp.set(target.id, Math.max(0, after - indirectApplied));
@@ -4707,6 +4712,8 @@ export function makeBattleRecord(
             continue;
           }
           onArtifactDeath(dead);
+          if(fatal)for(const observer of alive(side))if(observer.silk?.allyDeathIndirectPct&&!observer.buffs.has(1331))
+            observer.silkAllyDeathStacks=Math.min(observer.silk.allyDeathIndirectCap,(observer.silkAllyDeathStacks ?? 0)+1);
           const silk = dead.silk;
           if (fatal && silk?.deathStrikeHpPct) {
             const target = alive(enemy).filter(u=>!u.buffs.has(1331)).sort((a,b)=>b.atk-a.atk||a.pos-b.pos||a.id-b.id)[0];
@@ -5149,7 +5156,10 @@ export function makeBattleRecord(
               casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: foeGroup });
           }
         }
-        if (t.killNextRoundCrit) attacker.guaranteedCritRound = round + 1;
+        if (t.killNextRoundCrit || attacker.silk?.killNextRoundCrit) {
+          attacker.guaranteedCritRound = round + 1;
+          (attacker.guaranteedCritRounds ??= new Set()).add(round+1);
+        }
         attacker.damageStackPct = (attacker.damageStackPct ?? 0) + kills * t.killDamagePct;
         attacker.critRateBonus += kills * t.killCritPct * 100;
         if (t.killCritDamagePct) attacker.combatAttrs?.set(18, (attacker.combatAttrs.get(18) ?? 0) + kills * t.killCritDamagePct * 100);
