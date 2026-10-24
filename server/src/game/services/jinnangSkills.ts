@@ -76,7 +76,7 @@ export function grantSilkBonus(state: SilkState, key: SilkBonus, pct: number, ro
 }
 
 /** Numeric effects come from BWXX skill descriptions, including the lower-ranked variants. */
-export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number): SilkEffects {
+export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number, heroLevel = 100): SilkEffects {
   const out: SilkEffects = { flat: {}, hpPer: 0, dmgPer: 0, ignoreReductionPct: 0,
     openingDamagePct: 0, openingCutPct: 0, lowLifeDamagePct: 0, lowLifeCutPct: 0,
     abnormalDamagePct: 0, roundHealPct: 0, repeatedCutPct: 0, roundCutStepPct: 0, roundDamageStepPct: 0,
@@ -85,11 +85,23 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     controlChancePct: 0, resistStatusPct: 0, breakShieldChance: 0, breakShieldPct: 0, indirectCutPct: 0,
     revealChance: 0, curseChance: 0, curseDotPct: 0, controlShieldCutPct: 0, hitWeakenChance: 0, hitWeakenPct: 0,
     directThresholdPct: 0, realmSharePct: 0, allyReactivateChance: 0, teamBarrierStepPct: 0, wearerBarrierBonusPct: 0 };
+  const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
     if (row?.type !== 1 || heroBaseId !== undefined && Object.keys(row.limit ?? {}).length &&
       !Object.values(row.limit).some(id => Number(id) === heroBaseId)) continue;
     const p = [...String(row.desc).matchAll(/(\d+(?:\.\d+)?)%/g)].map(m => Number(m[1]));
+    const growth = row.desc.match(/^(攻击|生命|防御)\+(\d+)，武将等级大于(\d+)级后每提升1级，额外\+(\d+)/);
+    if (growth) {
+      const value = Number(growth[2]) + Math.max(0, Math.trunc(heroLevel) - Number(growth[3])) * Number(growth[4]);
+      for (const key of growth[1] === '攻击' ? [13] : growth[1] === '生命' ? [11] : [29, 30]) addFlat(key, value);
+    }
+    for (const [label, key] of [['暴击伤害', 18], ['抗暴概率', 78], ['暴击概率', 77], ['伤害', 22], ['免伤', 23]] as const) {
+      const match = row.desc.match(new RegExp(`^${label}\\+([\\d.]+)%`));
+      if (match) addFlat(key, Number(match[1]) * 100);
+    }
+    const anger = row.desc.match(/^基础怒气\+(\d+)/);
+    if (anger) addFlat(83, Number(anger[1]));
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;
@@ -101,10 +113,10 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     switch (row.skill_id) {
       case 101: out.hpPer += a * 100; out.dmgPer -= b * 100; break;
       case 102: out.dmgPer += a * 100; out.hpPer -= b * 100; break;
-      case 103: out.flat['18'] = a * 100; break;
-      case 104: out.flat['70'] = a * 100; break;
-      case 105: out.flat['82'] = a * 100; break;
-      case 106: out.flat['79'] = a * 100; break;
+      case 103: addFlat(18, a * 100); break;
+      case 104: addFlat(70, a * 100); break;
+      case 105: addFlat(82, a * 100); break;
+      case 106: addFlat(79, a * 100); break;
       case 107: out.ignoreReductionPct = a; break;
       case 108: out.openingDamagePct = a; break;
       case 109: out.openingCutPct = a; break;
@@ -120,10 +132,10 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
       case 119: out.deathTeamDamageChance = a; out.deathTeamDamagePct = b; break;
       case 120: out.reviveAttackPct = a; break;
       case 121: out.reviveEvasionPct = a; break;
-      case 122: out.flat['85'] = a * 100; out.roundCutStepPct = b; break;
+      case 122: addFlat(85, a * 100); out.roundCutStepPct = b; break;
       case 123: out.dodgeCutPct = a; break;
       case 124: out.roundDamageStepPct = a; break;
-      case 125: out.flat['77'] = -a * 100; out.controlChancePct = b; break;
+      case 125: addFlat(77, -a * 100); out.controlChancePct = b; break;
       case 126: out.resistStatusPct = a; break;
       case 127: out.breakShieldChance = a; out.breakShieldPct = b; break;
       case 128: out.indirectCutPct = a; break;
