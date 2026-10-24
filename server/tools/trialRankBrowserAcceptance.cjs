@@ -1,6 +1,6 @@
 // Isolated real trial wave, daily rank mail arrival, native claim and offline relogin.
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const {chromium}=require('./browserRuntime.cjs');
 async function main(){
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const {createHero}=await import('../src/game/modules/hero.ts'),{getDungeonSave}=await import('../src/game/services/dungeonState.ts');

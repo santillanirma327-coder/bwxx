@@ -1,14 +1,13 @@
 // Command-line browser inspection. Each stdin line is a JSON command.
-const { createRequire } = require('node:module');
 const readline = require('node:readline');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
 async function main() {
-  const playwright = process.env.PLAYWRIGHT_MODULE || 'playwright-core';
-  const { chromium } = createRequire(__filename)(playwright);
-  const origin = process.env.BROWSER_ORIGIN || 'http://127.0.0.1:19000';
-  const output = path.resolve(__dirname, '../data/runtime-verification');
+  const { chromium } = require('./browserRuntime.cjs');
+  const runtime = require('./browserRuntime.cjs').settings();
+  const origin = runtime.origin;
+  const output = path.resolve(runtime.outputRoot);
   await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: !process.argv.includes('--headed'),
     args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });

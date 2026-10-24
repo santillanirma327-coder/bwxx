@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const { chromium } = require('./browserRuntime.cjs');
+const runtime = require('./browserRuntime.cjs').settings();
 
 async function main() {
   const { Db } = await import('../src/db/db.ts');
@@ -9,10 +10,10 @@ async function main() {
   const { Player } = await import('../src/game/player.ts');
   const { createHero } = await import('../src/game/modules/hero.ts');
   const { decode, ByteReader } = await import('../src/net/codec.ts');
-  const stamp = Date.now(), root = path.resolve(__dirname, '../data/runtime-verification');
+  const stamp = Date.now(), root = path.resolve(runtime.outputRoot);
   const output = path.join(root, 'hero-handbook-browser-' + stamp);
   await fs.mkdir(output, { recursive: true });
-  const db = new Db(path.join(root, 'game.db')), repo = new Repo(db);
+  const db = new Db(runtime.dbFile), repo = new Repo(db);
   const account = 'hero_handbook_native_' + stamp;
   const a = repo.findOrCreateAccount({ account, zoneId: 1 });
   const player = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: '图鉴' + String(stamp).slice(-5), lev: 200, career: 0, sex: 1, realm: 0, gold: 0 }));
@@ -46,7 +47,7 @@ async function main() {
     throw Error('Missing native handbook response ' + cmd);
   };
   const login = async account => {
-    await page.goto('http://127.0.0.1:19000/index.html');
+    await page.goto(runtime.origin + '/index.html');
     await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(account => LoginCtrl.gInst().startLogin(account), account);
     await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);

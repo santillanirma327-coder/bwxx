@@ -1,6 +1,6 @@
 // Isolated local accounts only, against 19000/19001 and runtime-verification/game.db.
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const {chromium}=require('./browserRuntime.cjs');
 async function main(){
   const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
   const {createHero}=await import('../src/game/modules/hero.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');

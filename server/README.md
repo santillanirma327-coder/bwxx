@@ -16,10 +16,12 @@
 | `src/http/httpServer.ts` | 列表、登录、GM、H5 托管及资源兜底 |
 | `tests/`、`tools/` | 单元/集成、联网与原生客户端验收 |
 
-## 本机启动与测试
+## Windows启动与测试
 
 ```powershell
 cd server
+npm.cmd ci
+node tools/checkEnvironment.cjs --browser
 node src/main.ts
 # 另开终端，在server目录
 node --test tests/*.test.ts

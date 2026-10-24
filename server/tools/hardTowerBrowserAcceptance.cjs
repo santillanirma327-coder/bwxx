@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const { chromium } = require('./browserRuntime.cjs');
 
 async function main() {
   const origin = process.env.BROWSER_ORIGIN || 'http://127.0.0.1:19000';

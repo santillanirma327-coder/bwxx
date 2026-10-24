@@ -1,11 +1,12 @@
 // Reuses the reference project's saved login without copying its credentials.
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const { chromium } = require('./browserRuntime.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const readline = require('node:readline');
 
 async function main() {
-  const reference = process.env.REFERENCE_PROJECT || 'D:/AI_project/codex/8827wan-game-daily';
+  const reference = process.env.REFERENCE_PROJECT;
+  if (!reference) throw new Error('Set REFERENCE_PROJECT to the explicitly authorized reference project directory.');
   const browser = await chromium.launch({ channel: 'msedge', headless: true,
     args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
   try {

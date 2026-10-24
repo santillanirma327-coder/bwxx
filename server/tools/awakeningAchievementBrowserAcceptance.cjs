@@ -1,6 +1,6 @@
 // Isolated fixture, actual native awakening material selection and achievement claim.
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const { chromium } = require('./browserRuntime.cjs');
 async function main() {
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts');
   const { Player } = await import('../src/game/player.ts'), { createHero } = await import('../src/game/modules/hero.ts');

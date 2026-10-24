@@ -30,7 +30,7 @@ const recvTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/protocol/recv
 
 const pushed: { cmd: number; data: Record<string, unknown> }[] = [];
 const hits = new Map<number, number>();
-const client = new WsClient({ url: process.argv[2] ?? 'ws://127.0.0.1:9001' });
+const client = new WsClient({ url: process.argv[2] ?? `ws://127.0.0.1:${process.env.WS_PORT || 19001}` });
 client.on('message', (frame: Buffer) => {
   const total = frame.readUInt32LE(0);
   const cmd = frame.readUInt16LE(4);

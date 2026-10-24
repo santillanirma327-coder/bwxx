@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const { chromium } = require('./browserRuntime.cjs');
+const runtime = require('./browserRuntime.cjs').settings();
 
 async function main() {
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts');
@@ -9,7 +10,7 @@ async function main() {
   const { addEquipItem, addItem, getBag, countItem } = await import('../src/game/services/item.ts');
   const { addByLabel, getByLabel } = await import('../src/game/services/wallet.ts');
   const { decode, ByteReader } = await import('../src/net/codec.ts');
-  const stamp = Date.now(), root = path.resolve(__dirname, '../data/runtime-verification'), dbFile = path.join(root, 'game.db');
+  const stamp = Date.now(), root = path.resolve(runtime.outputRoot), dbFile = runtime.dbFile;
   const output = path.join(root, 'jinnang-economy-browser-' + stamp); await fs.mkdir(output, { recursive: true });
   const report = { account: 'silk_native_' + stamp, checks: [], errors: [], failedRequests: [] };
   const ids = {}, db = new Db(dbFile);
@@ -54,7 +55,7 @@ async function main() {
   };
   const login = async () => {
     if (page.url() !== 'about:blank') await page.waitForLoadState('networkidle', { timeout: 25000 });
-    await page.goto('http://127.0.0.1:19000/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
+    await page.goto(runtime.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(account => LoginCtrl.gInst().startLogin(account), report.account);
     await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData); await page.evaluate(() => LoginCtrl.gInst().connectServer());
     await page.waitForFunction(() => !!HeroCtrl.gInst().getHeroDataByHeroId(2) && HangupCtrl.gInst().m_curStageId > 0);

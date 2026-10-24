@@ -1,6 +1,6 @@
 // Isolated native mailbox read, claim, batch-claim, delete and relogin acceptance.
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const {chromium}=require('./browserRuntime.cjs');
 async function main(){
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts'),{createHero}=await import('../src/game/modules/hero.ts');
  const {decode,ByteReader}=await import('../src/net/codec.ts');const stamp=Date.now(),root=path.resolve(__dirname,'../data/runtime-verification'),output=path.join(root,'mail-browser-'+stamp),dbFile=path.join(root,'game.db');await fs.mkdir(output,{recursive:true});
