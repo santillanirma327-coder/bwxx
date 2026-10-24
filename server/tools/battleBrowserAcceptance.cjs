@@ -89,6 +89,32 @@ async function main() {
     }
   };
   const fixtures = [
+    { name: 'ordinary-silk-sharing-cut-shield', viewport: { width: 900, height: 1000 },
+      record: generate([105060,205040,105020], [305010], {
+        stars: [6,6,6], ordinarySilks: [[9050060],[9040100],[]], maxRounds: 1, damageScale: 1,
+        prepare(ours,foes) { prepareOrdinaryUnits(ours,foes); ours[0].atk=2000; ours[0].hp=700000;
+          ours[1].hp=900000; ours[2].hp=800000; ours[1].anger=4;
+          ours[1].anger_info.allyDmgCut={pct:20,rounds:2,target:'all'};
+          foes[0].silk=silkEffectsOf(data,[{base_id:9060010}],foes[0].base_id); foes[0].atk=50000;
+          Object.assign(foes[0].normal_info,{scope:5,pickCount:1,pickBy:'topAtk'});
+        } }) },
+    { name: 'ordinary-silk-loot-kill-pursuit', viewport: { width: 390, height: 844 },
+      record: generate([205070], [105010,105020,105030], {
+        stars: [6], ordinarySilks: [[9050170,9040040,9060020]], maxRounds: 1, damageScale: 1,
+        prepare(ours,foes) { prepareOrdinaryUnits(ours,foes); ours[0].anger=4;
+          for(const [i,u]of foes.entries()){u.hp=i===0?500:1000;u.anger=7;}
+        } }) },
+    { name: 'ordinary-silk-poison-fire-prohibitions', viewport: { width: 900, height: 1000 },
+      record: generate([405080,305020], [105010,205030,205040], {
+        stars: [6,6], ordinarySilks: [[9050110],[9050100]], maxRounds: 2, damageScale: 1,
+        prepare(ours,foes) { prepareOrdinaryUnits(ours,foes);
+          for(const [i,u]of ours.entries()){u.anger=4;u.challenge={normalAngerCut:2};
+            Object.assign(u.anger_info,{scope:5,pickCount:1,pickBy:'lowestHp',buffId:[201,801][i],buffChance:100,buffRounds:1});}
+          foes[0].hp=500000;
+          foes[1].anger=foes[2].anger=4;foes[1].talents.skillAnger=foes[2].talents.skillAnger=4;
+          Object.assign(foes[1].anger_info,{isHeal:true,healTarget:'all',healRate:10000});
+          foes[2].talents.invincibleAllyRounds=2;
+        } }) },
     { name: 'ordinary-silk-charged-critical-priority', viewport: { width: 900, height: 1000 },
       record: generate([105010,205070], [105060,105020], {
         stars: [6,6], ordinarySilks: [[9050010,9050050],[9050160]], maxRounds: 2, damageScale: 1,
@@ -742,6 +768,26 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-sharing-cut-shield') {
+        const round=fixture.record.round_list[0],plays=round.skill_action_list.flatMap(a=>a.skill_play_list);
+        assert.equal(round.buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===304&&p.action_type===1).length,3);
+        assert.equal(plays.filter(p=>p.self_group===2&&p.skill_id===0&&p.target_group===1&&p.target_change_effs.some(e=>e.key===5&&e.val<0)).length,2);
+      }
+      if(fixture.name==='ordinary-silk-loot-kill-pursuit') {
+        const plays=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list);
+        assert.equal(plays.filter(p=>p.self_group===1&&p.skill_id>0).length,2);
+        assert.ok(plays.some(p=>p.self_group===1&&p.target_id===90000&&p.target_change_effs.some(e=>e.key===4&&e.val===-7)));
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1).anger,8);
+        assert.equal(fixture.record.hero_stat.filter(u=>u.group===2&&u.is_die).length,2);
+      }
+      if(fixture.name==='ordinary-silk-poison-fire-prohibitions') {
+        const buffs=round=>fixture.record.round_list[round-1].buff_action_list.flatMap(a=>a.buff_play_list);
+        const heals=round=>fixture.record.round_list[round-1].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===2&&p.self_id===90001&&p.target_id===90000).flatMap(p=>p.target_change_effs).filter(e=>e.key===5&&e.val>0);
+        assert.equal(heals(1).length,0);assert.equal(heals(2).length,1);
+        assert.equal(buffs(1).filter(p=>p.buff_id===702&&p.target_id===90000&&p.action_type===1).length,0);
+        assert.equal(buffs(2).filter(p=>p.buff_id===702&&p.target_id===90000&&p.action_type===1).length,1);
+      }
       if (fixture.name === 'ordinary-silk-charged-critical-priority') {
         const first = fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list);
         const second = fixture.record.round_list[1].skill_action_list.flatMap(a=>a.skill_play_list);
