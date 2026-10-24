@@ -92,6 +92,17 @@ async function main() {
     }
   };
   const fixtures = [
+    {name:'ordinary-silk-death-stacks-four-cap',viewport:{width:900,height:1000},
+      record:generate([105160,105010,105020,105030,105040,105050],[105030],{stars:[6,6,6,6,6,6],ordinarySilks:[[9060220],[],[],[],[],[]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].speed=500;foes[0].anger=4;foes[0].anger_info.scope=6;
+          for(const u of ours.slice(1)){u.hp=500;u.speed=50;}} })},
+    {name:'ordinary-silk-living-team-direct',viewport:{width:390,height:844},
+      record:generate([205160,205010,105010],[105020],{stars:[6,6,6],ordinarySilks:[[9060240],[],[]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;
+          for(const u of ours.slice(1))u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+u.id});} })},
+    ...[false,true].map(rekill=>({name:`ordinary-silk-kill-critical-${rekill?'rekill':'expiry'}`,viewport:{width:900,height:1000},rekill,
+      record:generate([305160],rekill?[105010,105020,105030]:[105010,105020],{stars:[6],ordinarySilks:[[9060260]],maxRounds:rekill?2:3,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);foes[0].hp=500;if(rekill){ours[0].anger_info.extraNormal=true;foes[1].hp=1200;}} })})),
     {name:'ordinary-silk-fatigue-repeated-actions',viewport:{width:900,height:1000},
       record:generate([305150],[105010],{stars:[6],ordinarySilks:[[9060190]],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].anger=4;
@@ -901,6 +912,17 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-death-stacks-four-cap') {
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,2600);
+        assert.equal(fixture.record.hero_stat.filter(u=>u.group===1&&u.id>0&&u.is_die===1).length,5);
+      }
+      if(fixture.name==='ordinary-silk-living-team-direct')assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,1075);
+      if(fixture.name.startsWith('ordinary-silk-kill-critical-')) {
+        const hits=round=>fixture.record.round_list[round-1].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.skill_id>0).flatMap(p=>p.target_change_effs).filter(e=>e.key===2||e.key===3);
+        assert.deepEqual(hits(2),fixture.rekill?[{key:3,val:-1200},{key:3,val:-1500}]:[{key:3,val:-1500}]);
+        if(!fixture.rekill)assert.deepEqual(hits(3),[{key:2,val:-1000}]);
+      }
       if(fixture.name==='ordinary-silk-fatigue-repeated-actions') {
         const ticks=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list)
           .filter(p=>p.buff_id===2501&&p.action_type===2).flatMap(p=>p.target_change_effs).filter(e=>e.key===27);
