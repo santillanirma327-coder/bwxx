@@ -205,6 +205,9 @@ export interface HeroAttrInput {
   jinnang_list?: unknown;
   /** ★ 已骑乘的战马（`hero.horse_list`）：`exattr[hrsLv=9 / hrsStar=10 / hrsStg=14]` */
   horse_list?: unknown;
+  /** Equipped rune (#2) and its embedded soul slots (#5), distinct from player-wide rune books. */
+  rune_id?: unknown;
+  soul_list?: unknown;
   /**
    * ★ **调用方算好的固定战力**（兵法 `tactics_data.power` 之类，需要玩家存档才能算）。
    *   与符文/玉石/锦囊的 fcBonus 相加，一起进 `heroFightCapacity`。
@@ -322,13 +325,15 @@ export function heroAttrs(data: GameData, hero: HeroAttrInput, base: HeroBaseLik
    */
   const horse = horseAttrOf(data, hero.horse_list);
   add(horse.flat);
+  const rune = runeAttrOf(data, hero);
+  add(rune.flat);
   /** ★★ **时装（皮肤）**（2026-10-05 补）：`hero_skin_data#skin[..].item_id` → `item_data.attr` */
   const skin = skinAttrOf(data, hero);
   add(skin.flat);
   /**
    * ★★ **英魂**（`20090/20091`，2026-10-05 补）：
    * `hero_brave_soul_data#soul_str[{career*1000 + brave_soul_lev}]` 的 `attr`
-   * （`27/28` 暴击/抗暴、`51/53` 生命/攻击万分比、`77~79`…）；`power` 单独作为固定战力。
+   * （`27/28` 双防万分比、`51/53` 生命/攻击万分比、`77~79`…）；`power` 单独作为固定战力。
    *
    * ⚠️ `soul_str` 按 **`career`**（不是 base_id）分行，所以这里要用武将配置里的 `career`。
    */
@@ -343,11 +348,12 @@ export function heroAttrs(data: GameData, hero: HeroAttrInput, base: HeroBaseLik
   /** ★ 套装加成（`hero_eqm_data#suitAttr`，万分比）按**这个武将身上**的件数算，与 halo 一起放大 */
   const suit = suitPerOf(data, hero.eqm_list);
   const perDmg =
-    (hero.teamAura?.dmgPer ?? 0) + (careerAura?.dmgPer ?? 0) + (realmAura?.dmgPer ?? 0) + (halo?.dmgPer ?? 0) + suit.dmgPer + seal.dmgPer + jade.dmgPer + jinnang.dmgPer + skin.dmgPer + talent.dmgPer;
+    (hero.teamAura?.dmgPer ?? 0) + (careerAura?.dmgPer ?? 0) + (realmAura?.dmgPer ?? 0) + (halo?.dmgPer ?? 0) + suit.dmgPer + seal.dmgPer + jade.dmgPer + jinnang.dmgPer + skin.dmgPer + talent.dmgPer + rune.dmgPer;
   const perHp =
-    (hero.teamAura?.hpPer ?? 0) + (careerAura?.hpPer ?? 0) + (realmAura?.hpPer ?? 0) + (halo?.hpPer ?? 0) + suit.hpPer + seal.hpPer + jade.hpPer + jinnang.hpPer + skin.hpPer + talent.hpPer;
-  const perPhyDef = 0;
-  const perSpellDef = 0;
+    (hero.teamAura?.hpPer ?? 0) + (careerAura?.hpPer ?? 0) + (realmAura?.hpPer ?? 0) + (halo?.hpPer ?? 0) + suit.hpPer + seal.hpPer + jade.hpPer + jinnang.hpPer + skin.hpPer + talent.hpPer + rune.hpPer;
+  // Native attribute details add general defense (54) to both separate rates.
+  const perPhyDef = (out.get(27) ?? 0) + (out.get(54) ?? 0);
+  const perSpellDef = (out.get(28) ?? 0) + (out.get(54) ?? 0);
   /** 客户端: `u && (S = u.hp / 1e4)` —— 只有 careerstar 行存在（star>=5）才有 */
   const starHp = Number(starRow?.hp ?? 0) / 1e4;
   const starDmg = Number(starRow?.dmg ?? 0) / 1e4;
@@ -1194,20 +1200,51 @@ export function extraFcBonusOf(
 }
 
 export function runeFcBonusOf(data: GameData, hero: { rune_id?: unknown; soul_list?: unknown }): number {
-  let bonus = 0;
-  const runeId = Number(hero.rune_id ?? 0) || 0;
-  if (runeId > 0) {
-    const row = data.record<{ fight?: unknown }>('hero_rune_data', '2', runeId);
-    bonus += Number(row?.fight ?? 0) || 0;
+  return runeAttrOf(data, hero).fcBonus;
+}
+
+/** Read only valid equipped rune/soul rows. Attribute and fixed-power paths use
+ * the same slots; malformed legacy entries cannot earn one without the other.
+ * This does not activate books or rewrite the saved equipment/inventory. */
+export function runeAttrOf(data: GameData, hero: { rune_id?: unknown; soul_list?: unknown }): {
+  flat: Record<string, number>; hpPer: number; dmgPer: number; fcBonus: number;
+} {
+  const result = { flat: {} as Record<string, number>, hpPer: 0, dmgPer: 0, fcBonus: 0 };
+  const savedId = (raw: unknown): number => {
+    if (typeof raw !== 'number' && typeof raw !== 'string') return 0;
+    const n = Number(raw);return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  };
+  const runeId = savedId(hero.rune_id);
+  if (!runeId) return result;
+  const rune = data.record<{ attr?: unknown; fight?: unknown; pos_realm_cond?: unknown }>('hero_rune_data', '2', runeId);
+  if (!rune) return result;
+  const add = (attr: unknown, power: unknown) => {
+    const fc = Number(power);if (Number.isFinite(fc) && fc > 0) result.fcBonus += fc;
+    if (!attr || typeof attr !== 'object' || Array.isArray(attr)) return;
+    for (const [key, raw] of Object.entries(attr)) {
+      const id = savedId(key), value = Number(raw);
+      if (!id || !Number.isFinite(value) || value === 0) continue;
+      result.flat[key] = (result.flat[key] ?? 0) + value;
+      if (id === 51) result.hpPer += value;
+      if (id === 53) result.dmgPer += value;
+    }
+  };
+  add(rune.attr, rune.fight);
+  if (typeof rune.pos_realm_cond !== 'string' || !rune.pos_realm_cond.trim()) return result;
+  const slots = rune.pos_realm_cond.split(',').slice(0, 9).map(v => Number(v.trim()));
+  if (slots.some(realm => !Number.isInteger(realm) || realm < 0 || realm > 4)) return result;
+  const usedPositions = new Set<number>(), usedGroups = new Set<number>();
+  for (const entry of Array.isArray(hero.soul_list) ? hero.soul_list : []) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const pos = savedId(entry.pos), bid = savedId(entry.soul_base_id);
+    if (!pos || pos > slots.length || !bid || usedPositions.has(pos)) continue;
+    const soul = data.record<{ attr?: unknown; power?: unknown; group?: unknown; realm?: unknown }>('hero_rune_data', '5', bid);
+    if (!soul) continue;
+    const group = savedId(soul.group), realm = savedId(soul.realm);
+    if (!group || usedGroups.has(group) || realm > 4 || !realm || (slots[pos - 1] !== 0 && slots[pos - 1] !== realm)) continue;
+    usedPositions.add(pos);usedGroups.add(group);add(soul.attr, soul.power);
   }
-  const souls = Array.isArray(hero.soul_list) ? (hero.soul_list as { soul_base_id?: unknown }[]) : [];
-  for (const st of souls) {
-    const bid = Number(st?.soul_base_id ?? 0) || 0;
-    if (bid <= 0) continue;
-    const row = data.record<{ power?: unknown }>('hero_rune_data', '5', bid);
-    bonus += Number(row?.power ?? 0) || 0;
-  }
-  return bonus;
+  return result;
 }
 
 /** Permanent player-level rune books; ownership/wearing alone never activates one. */

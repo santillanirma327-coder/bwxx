@@ -85,8 +85,8 @@ export interface HeroEntity {
   soul_list: { pos: number; soul_base_id: number }[];
   dragon_seal_list: { pos: number; dragon_seal_lev: number; dragon_destiny_lev: number }[];
   /**
-   * ★ 佩戴的**符文**（`hero_rune_data#2` 的 `rune_id`）。它的战力是配置直给的 `fight` 字段
-   *   （见 `services/fighting.ts: runeFcBonusOf`），所以只需要存这个 id 就能算进 fc。
+   * 佩戴兵符（`hero_rune_data#2`）：attr进入公共武将属性，fight为额外固定战力。
+   * 魂石`soul_list`取#5的attr/power，按兵符合法槽位读取；图鉴另按玩家激活列表计算。
    */
   rune_id: number;
   /**
