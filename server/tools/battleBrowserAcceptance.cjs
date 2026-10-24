@@ -92,6 +92,11 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[false,true].map(skill=>({name:`caoren-original-${skill?'skill':'normal'}-shared-hit-gap`,viewport:{width:skill?900:390,height:skill?1000:844},skill,verifyShields:true,
+      record:generate([105080],[105010,105020],{stars:[6],maxRounds:1,damageScale:1,
+        prepare(ours,foes){const realNormal={...ours[0].normal_info},realSkill={...ours[0].anger_info};prepareOrdinaryUnits(ours,foes);
+          Object.assign(ours[0].normal_info,realNormal);Object.assign(ours[0].anger_info,realSkill);
+          ours[0].anger=skill?4:0;foes[1].pos=4;} })})),
     {name:'ordinary-silk-death-recast-observers',viewport:{width:900,height:1000},
       record:generate([405150,105010],[305150,405130],{stars:[6,6],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].talents.allyDeathSkill=true;ours[1].hp=500;ours[1].speed=50;
@@ -948,6 +953,11 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('caoren-original-')) {
+        const plays=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.skill_id>0);
+        assert.deepEqual(plays.map(p=>p.target_id),fixture.skill?[90000,90001]:[90000]);
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,fixture.skill?4460:950);
+      }
       if(fixture.name==='ordinary-silk-death-recast-observers') {
         assert.equal(fixture.record.our_hp_left['1'],996700);
         assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1&&u.id===1).anger,1);
@@ -1480,6 +1490,14 @@ async function main() {
       await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
       await page.evaluate(() => LoginCtrl.gInst().connectServer());
       await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo() && HangupCtrl.gInst().m_curStageId > 0);
+      if(fixture.name.startsWith('caoren-original-')) {
+        const metadata=await page.evaluate(()=>{const e=RES.getRes('effect_data_json');return {tablePresent:!!e?.skillEffectData,
+          hitRow:!!e?.skillEffectData?.['1050800401'],normalAnimation:!!e?.aniData?.['1050800101'],skillAnimation:!!e?.aniData?.['1050800201']};});
+        console.log(JSON.stringify({name:fixture.name,clientEffectMetadata:metadata}));
+        assert.equal(metadata.tablePresent,true);assert.equal(metadata.hitRow,false);
+        assert.equal(metadata.normalAnimation,true);assert.equal(metadata.skillAnimation,true);
+        (report.clientEffectChecks??=[]).push({name:fixture.name,...metadata});
+      }
       await page.waitForTimeout(1500);
       await page.evaluate(() => { const c = GlobalCtrl.gInst(); c.curSpeedIndex = c.maxSpeedIndex; });
       const bytes = Array.from(encodeFrame(14002, schema, fixture.record, { strict: true }).subarray(6));
@@ -1597,7 +1615,7 @@ async function main() {
       for (const expected of recordExpectations.get(fixture.record) ?? []) {
         const actor = finished.actors.find(a => a.group === expected.group && a.id === expected.id);
         if (actor && !actor.dead) assert.equal(actor.anger, expected.anger, `Native anger differs for ${expected.group}:${expected.id}`);
-        if (actor && fixture.name.startsWith('ordinary-silk-')) assert.equal(actor.shield, expected.shield,
+        if (actor && (fixture.verifyShields || fixture.name.startsWith('ordinary-silk-'))) assert.equal(actor.shield, expected.shield,
           `Native barrier differs for ${expected.group}:${expected.id}`);
       }
       await page.screenshot({ path: path.join(output, fixture.name + '-finished.png') });
