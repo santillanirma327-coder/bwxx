@@ -827,6 +827,86 @@ test('ordinary abnormal extra HP kills stay indirect and cannot award direct-kil
   assert.equal(r.rec.round_list[0].skill_action_list.filter((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===1&&p.skill_id>0)).length,1);
 });
 
+test('Zhang Zhao ordinary silks parse the full execution descriptions and restrict them to their actual wearer', () => {
+  const s=ordinary(9060090,9060100,9060100);
+  assert.equal(s.flat['83'],1);assert.equal(s.executionBelowPct,30);assert.equal(s.executionChanceBonus,20);
+  assert.equal(s.burningKillBanChance,70);assert.equal(s.executionBansRevival,true);
+  const entries=[9060090,9060100].map(base_id=>({base_id}));
+  assert.equal(silkEffectsOf(data,entries,305130).executionBelowPct,30);
+  assert.equal(silkEffectsOf(data,entries,105010).executionChanceBonus,0);
+});
+
+test('Zhang Zhao ordinary execution threshold raises existing skills to thirty percent and stays strictly below the boundary', () => {
+  for(const gear of[false,true])for(const post of[199999,200000,250000,299999,300000]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(...(gear?[9060090]:[]));
+      Object.assign(ours[0].anger_info,{scope:1,burnExecuteBelowPct:20,burnExecuteChance:100});foes[0].hp=post+1000;
+      foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});}});
+    assert.equal(r.rec.foe_hp_left['90000'],post<(gear?300000:200000)?0:post-200);
+  }
+});
+
+test('Zhang Zhao ordinary skill execution adds twenty probability points without rewriting the deterministic base roll', () => {
+  let base=0,enhanced=0;
+  for(let id=1;id<=200;id++) {
+    const run=(gear:boolean)=>fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].anger=4;ours[0].silk=ordinary(...(gear?[9060100]:[]));
+      Object.assign(ours[0].anger_info,{scope:1,burnExecuteBelowPct:20,burnExecuteChance:50});foes[0].hp=101000;
+      foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});}}).rec.foe_hp_left['90000']===0;
+    const plain=run(false),bonus=run(true);base+=Number(plain);enhanced+=Number(bonus);if(plain)assert.equal(bonus,true);
+  }
+  assert.ok(base>=80&&base<=120,String(base));assert.ok(enhanced>=120&&enhanced<=160,String(enhanced));assert.ok(enhanced>base);
+});
+
+test('Zhang Zhao ordinary execution changes never invent a missing skill effect or enhance a normal attack', () => {
+  for(const skill of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=skill?4:0;ours[0].silk=ordinary(9060090,9060100);
+      Object.assign(skill?ours[0].anger_info:ours[0].normal_info,{scope:1,burnExecuteBelowPct:20,burnExecuteChance:skill?0:100});
+      foes[0].hp=251000;foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});}});
+    assert.equal(r.rec.foe_hp_left['90000'],249800);
+  }
+});
+
+test('Zhang Zhao ordinary execution forbids an actual allied revival while the base skill still permits it', () => {
+  for(const gear of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(...(gear?[9060100]:[]));
+      Object.assign(ours[0].anger_info,{scope:1,burnExecuteBelowPct:20,burnExecuteChance:100});foes[0].hp=101000;
+      foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});
+      const healer=cloneUnit(foes[0],90001,2);healer.hp=1000000;healer.talents.revivePct=healer.talents.reviveRealmPct=50;healer.speed=50;foes.push(healer);
+    }});
+    assert.equal(r.rec.foe_hp_left['90000'],gear?0:500000);assert.equal(r.foes[0].revivalBanned??false,gear);
+    assert.equal(r.foes[1].reviveCount??0,gear?0:1);
+  }
+});
+
+test('Zhang Zhao ordinary burning direct-kill revival prohibition uses a real independent seventy-percent roll on normals and skills', () => {
+  for(const skill of[false,true]) {
+    let banned=0;
+    for(let id=1;id<=200;id++) {
+      const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].anger=skill?4:0;ours[0].silk=ordinary(9060100);
+        ours[0].anger_info.scope=1;foes[0].hp=500;foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});}});
+      banned+=Number(!!r.foes[0].revivalBanned);
+    }
+    assert.ok(banned>=120&&banned<=160,String(banned));
+  }
+});
+
+test('Zhang Zhao ordinary revival prohibition excludes unburned direct kills and post-attack indirect kills', () => {
+  for(const indirect of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(9060100);ours[0].anger_info.scope=1;
+      foes[0].hp=indirect?2000:500;if(indirect){ours[0].anger_info.additionalHpPct=2;foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});}
+      const healer=cloneUnit(foes[0],90001,2);healer.hp=1000000;healer.talents.revivePct=healer.talents.reviveRealmPct=50;healer.speed=50;foes.push(healer);
+    }});
+    assert.equal(r.rec.foe_hp_left['90000'],500000);assert.equal(r.foes[0].revivalBanned??false,false);
+  }
+});
+
+test('Zhang Zhao ordinary revival prohibition cannot leak into no-trait repeat skill kills', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060100);
+    ours[0].talents.repeatSkill={onKill:true,rate:175,isMagic:false,noTraits:true,chance:100};foes[0].hp=500;
+    const other=cloneUnit(foes[0],90001,2);other.hp=1000;other.buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});foes.push(other);
+  }});
+  assert.equal(r.rec.foe_hp_left['90001'],0);assert.equal(r.foes[1].revivalBanned??false,false);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

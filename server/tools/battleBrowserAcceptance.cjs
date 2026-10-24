@@ -92,6 +92,19 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[
+      {name:'ordinary-silk-execution-threshold-ban',silks:[9060090,9060100],id:6,hp:251000,skill:true,banned:true},
+      {name:'ordinary-silk-execution-control-revival',silks:[],id:1,hp:101000,skill:true,banned:false},
+      {name:'ordinary-silk-execution-burning-ban',silks:[9060100],id:1,hp:500,skill:false,banned:true},
+      {name:'ordinary-silk-execution-burning-revival',silks:[9060100],id:3,hp:500,skill:false,banned:false},
+    ].map((fixture,i)=>({name:fixture.name,viewport:{width:i%2?390:900,height:i%2?844:1000},
+      record:generate([305130],[105010,405030],{stars:[6],ordinarySilks:[fixture.silks],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=fixture.id;ours[0].anger=fixture.skill?4:0;
+          Object.assign(ours[0].anger_info,{burnExecuteBelowPct:20,burnExecuteChance:50});foes[0].hp=fixture.hp;
+          foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});
+          foes[1].talents.revivePct=foes[1].talents.reviveRealmPct=50;foes[1].speed=50;
+          Object.assign(foes[1].normal_info,{isHeal:true,healTarget:'all',healRate:10000});}
+      }),banned:fixture.banned})),
     { name: 'ordinary-silk-abnormal-area-rounds', viewport: { width: 900, height: 1000 },
       record: generate([105140], [105010,105020], {stars:[6],ordinarySilks:[[9060081,9060083]],maxRounds:2,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;
@@ -820,6 +833,13 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('ordinary-silk-execution-')) {
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===2&&u.id===90000).is_die,fixture.banned?1:0);
+        assert.equal(fixture.record.foe_hp_left['90000'],fixture.banned?0:501000);
+        const revived=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
+          .some(p=>p.target_id===90000&&p.target_group===2&&p.target_change_effs.some(e=>e.key===13&&e.val===500000));
+        assert.equal(revived,!fixture.banned);
+      }
       if(fixture.name==='ordinary-silk-abnormal-area-rounds') {
         for(const round of fixture.record.round_list){const effs=round.skill_action_list.flatMap(a=>a.skill_play_list)
           .filter(p=>p.self_group===1&&!p.skill_id&&p.target_group===2).flatMap(p=>p.target_change_effs);
