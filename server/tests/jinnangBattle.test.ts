@@ -110,6 +110,150 @@ const directTo = (rec: any, round: number, group: number, id: number) => playsOf
   .filter((p: any) => p.target_group === group && p.target_id === id).flatMap((p: any) => p.target_change_effs)
   .filter((e: any) => [2, 3].includes(e.key)).map((e: any) => -e.val);
 
+const ordinary = (...ids: number[]) => silkEffectsOf(data, ids.map(base_id => ({ base_id })));
+
+test('ordinary silk effects load their actual descriptions, deduplicate instances and respect hero allowlists', () => {
+  assert.equal(ordinary(9060060, 9060060).directThresholdPct, 50);
+  assert.equal(ordinary(9060070).realmSharePct, 40);
+  assert.equal(ordinary(9060085).allyReactivateChance, 25);
+  assert.equal(ordinary(9060086).teamBarrierStepPct, 5);
+  assert.equal(ordinary(9060086).wearerBarrierBonusPct, 50);
+  assert.equal(silkEffectsOf(data, [{ base_id: 9060060 }], 105010).directThresholdPct, 0);
+  assert.equal(silkEffectsOf(data, [{ base_id: 9060060 }], 105060).directThresholdPct, 50);
+});
+
+test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
+  const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
+  for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
+    heroes[i].jinnang_list = ids.map((base_id, pos) => ({ id: 100 + i * 10 + pos, base_id, pos: pos + 1, exattr: [] }));
+  const modules: any = { hero: { heroes, next_id: 4 }, formation: { pos: { '1': 1, '2': 2, '3': 3 } } };
+  const player: any = { rid: 1, row: { lev: 190 }, get(k: string, init: () => any) { return modules[k] ??= init(); } };
+  const equipment = structuredClone(heroes.map(h => h.jinnang_list));
+  const units = ourUnits({ world: { deps: WORLD_DEPS(data) } } as any, player);
+  assert.equal(units[0].silk?.directThresholdPct, 50); assert.equal(units[0].silk?.realmSharePct, 40);
+  assert.equal(units[1].silk?.teamBarrierStepPct, 5); assert.equal(units[2].silk?.allyReactivateChance, 25);
+  assert.deepEqual(heroes.map(h => h.jinnang_list), equipment);
+});
+
+test('ordinary silk threshold starts strictly after fifty percent, resets each global round and excludes indirect hits', () => {
+  const r = fight([], { rounds: 2, prepare(ours, foes) {
+    ours[0].atk = 250000;
+    for (let i = 1; i < 4; i++) ours.push(cloneUnit(ours[0], i + 1, i + 1));
+    foes[0].silk = ordinary(9060060); foes[0].silk.roundHealPct = 100;
+    foes[0].normal_info.additionalHpPct = 0;
+  } });
+  for (const round of [1, 2]) assert.deepEqual(directTo(r.rec, round, 2, 90000), [250000, 250000, 250000, 1]);
+  const indirect = fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].anger = 4; ours[0].anger_info.additionalHpPct = 60;
+    ours[0].talents.extraNormal = true; foes[0].silk = ordinary(9060060);
+  } });
+  assert.deepEqual(directTo(indirect.rec, 1, 2, 90000), [1000, 1000]);
+});
+
+test('ordinary silk sharing transfers forty percent only from same-realm allies without triggering recipient reactions', () => {
+  const r = fight([], { rounds: 1, prepare(ours, foes) {
+    const guard = cloneUnit(foes[0], 90001, 2); guard.silk = ordinary(9060070);
+    guard.talents.reflectPct = 100; guard.buffs.set(101, { src: ours[0], left: 2, duration: 2, autoId: 500 });
+    foes.push(guard);
+  } });
+  assert.deepEqual(directTo(r.rec, 1, 2, 90000), [600]);
+  const transferred = playsOf(r.rec, 1).filter((p: any) => !p.skill_id && p.target_group === 2 && p.target_id === 90001)
+    .flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 5 && e.val < 0);
+  assert.deepEqual(transferred.map((e: any) => e.val), [-400]);
+  assert.equal(playsOf(r.rec, 1).some((p: any) => !p.skill_id && p.target_group === 1 && p.target_change_effs.some((e: any) => e.key === 5 && e.val < 0)), false);
+  const otherRealm = fight([], { rounds: 1, prepare(ours, foes) {
+    const guard = cloneUnit(foes[0], 90001, 2); guard.realm++; guard.silk = ordinary(9060070); foes.push(guard);
+  } });
+  assert.deepEqual(directTo(otherRealm.rec, 1, 2, 90000), [1000]);
+});
+
+test('ordinary silk threshold counts HP loss rather than absorbed barriers and does not cap the initial lethal hit', () => {
+  const shielded = fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].atk = 250000; for (let i = 1; i < 4; i++) ours.push(cloneUnit(ours[0], i + 1, i + 1));
+    foes[0].silk = ordinary(9060060); foes[0].openingShieldPct = 60;
+  } });
+  assert.deepEqual(directTo(shielded.rec, 1, 2, 90000), [250000, 250000, 250000, 250000]);
+  assert.equal(shielded.foes[0].silkDirectDamage, 400000);
+  const lethal = fight([], { rounds: 1, prepare(ours, foes) { ours[0].atk = 1200000; foes[0].silk = ordinary(9060060); } });
+  assert.deepEqual(directTo(lethal.rec, 1, 2, 90000), [1000000]);
+  assert.equal(lethal.rec.hero_stat.find((s: any) => s.group === 2 && s.id === 90000).is_die, 1);
+});
+
+test('ordinary silk transfer consumes recipient barriers, excludes dead guards and bypasses threshold and indirect shelter traits', () => {
+  const r = fight([], { rounds: 1, prepare(ours, foes) {
+    const guard = cloneUnit(foes[0], 90001, 2); guard.silk = { ...ordinary(9060070, 9060060), indirectCutPct: 30 };
+    guard.silkDirectRound = 1; guard.silkDirectDamage = 600000; guard.openingShieldPct = .03;
+    guard.buffs.set(101, { src: ours[0], left: 2, duration: 2, autoId: 500 }); foes.push(guard);
+  } });
+  const effects = playsOf(r.rec, 1).filter((p: any) => !p.skill_id && p.target_id === 90001).flatMap((p: any) => p.target_change_effs);
+  assert.ok(effects.some((e: any) => e.key === 44 && e.val === -300));
+  assert.ok(effects.some((e: any) => e.key === 5 && e.val === -100));
+  assert.equal(r.foes[1].silkDirectDamage, 600000);
+  const dead = fight([], { rounds: 1, prepare(ours, foes) {
+    const guard = cloneUnit(foes[0], 90001, 2); guard.hp = 0; guard.silk = ordinary(9060070); foes.push(guard);
+  } });
+  assert.deepEqual(directTo(dead.rec, 1, 2, 90000), [1000]);
+});
+
+for (const wearerPos of [1, 3]) test(`ordinary silk area barrier precedes all targets including wearer at position ${wearerPos}`, () => {
+  const r = fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].base_id = 105010; ours[0].anger = 4; ours[0].anger_info.scope = 6;
+    for (let i = 1; i < 3; i++) foes.push(cloneUnit(foes[0], 90000 + i, i + 1));
+    foes[wearerPos - 1].silk = ordinary(9060086);
+  } });
+  const grants = r.rec.round_list[0].buff_action_list.filter((a: any) => a.buff_play_list.some((p: any) => p.buff_id === 1001));
+  const firstHit = r.rec.round_list[0].skill_action_list.find((a: any) => a.skill_play_list.some((p: any) => p.self_group === 1 && p.skill_id > 0));
+  assert.equal(grants.length, 3);
+  for (const action of grants) {
+    assert.ok(action.order < firstHit.order);
+    const p = action.buff_play_list[0], expected = p.target_id === 90000 + wearerPos - 1 ? 150000 : 100000;
+    assert.ok(p.target_change_effs.some((e: any) => e.key === 44 && e.val === expected));
+  }
+});
+
+test('ordinary silk barrier requires an output attacker and the wearer plus another actual target', () => {
+  for (const [base, scope, wearerIndex] of [[105020, 6, 0], [105010, 1, 0], [105010, 1, 1]]) {
+    const r = fight([], { rounds: 1, prepare(ours, foes) {
+      ours[0].base_id = base; ours[0].anger = 4; ours[0].anger_info.scope = scope;
+      foes.push(cloneUnit(foes[0], 90001, 2)); foes[wearerIndex].silk = ordinary(9060086);
+    } });
+    assert.equal(r.rec.round_list[0].buff_action_list.some((a: any) => a.buff_play_list.some((p: any) => p.buff_id === 1001)), false);
+  }
+});
+
+test('ordinary silk reactivation follows same-realm ally turns, excludes pursuits and preserves the natural turn', () => {
+  const run = (sameRealm: boolean, follow: boolean) => fight([], { rounds: 1, prepare(ours) {
+    ours[0].silk = ordinary(9060085); ours[0].silk.allyReactivateChance = 100;
+    const ally = cloneUnit(ours[0], 2, 2); ally.silk = ordinary(); ally.speed = 300;
+    if (!sameRealm) ally.realm++;
+    if (follow) { ally.anger = 4; ally.talents.extraNormal = true; }
+    ours.push(ally);
+  } });
+  const actors = (r: any) => r.rec.round_list[0].skill_action_list.flatMap((a: any) => {
+    const p = a.skill_play_list[0]; return p.self_group === 1 && p.skill_id > 0 ? [p.self_id] : [];
+  });
+  assert.deepEqual(actors(run(true, false)), [2, 1, 1]);
+  assert.deepEqual(actors(run(false, false)), [2, 1]);
+  assert.deepEqual(actors(run(true, true)), [2, 2, 1, 1]);
+});
+
+test('ordinary silk reactivation uses independent configured probability and terminates mixed reactivation chains', () => {
+  const counts = Array.from({ length: 24 }, (_, i) => {
+    const r = fight([], { rounds: 1, prepare(ours) {
+      ours[0].silk = ordinary(9060085); ours[0].id = 100 + i;
+      const ally = cloneUnit(ours[0], 2, 2); ally.silk = ordinary(); ally.speed = 300; ours.push(ally);
+    } });
+    return playsOf(r.rec, 1).filter((p: any) => p.self_group === 1 && p.self_id === 100 + i && p.skill_id > 0).length;
+  });
+  assert.ok(counts.includes(1) && counts.includes(2));
+  const mixed = fight([], { rounds: 1, prepare(ours) {
+    ours[0].realm = 3; ours[0].silk = ordinary(9060085); ours[0].silk.allyReactivateChance = 100;
+    const ally = cloneUnit(ours[0], 2, 2); ally.silk = ordinary(); ally.speed = 300;
+    ally.anger = 100; ally.talents.skillReactivate = true; ours.push(ally);
+  } });
+  assert.ok(playsOf(mixed.rec, 1).filter((p: any) => p.skill_id > 0).length < 12);
+});
+
 test('jinnang lower and upper skills resolve every configured family and retain negative critical chance in live hero units', () => {
   for (const [key, row] of Object.entries(data.sheet<any>('hero_jinnang_data', 'skillCfg'))) {
     const effect = silkEffectsOf(data, [silk(+key)]);
