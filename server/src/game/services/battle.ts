@@ -14,7 +14,7 @@ import { getFormationFor } from '../modules/formation.ts';
 import { currentHalo, findHero, getHeroes } from '../modules/hero.ts';
 import type { HeroEntity } from '../modules/hero.ts';
 import { titleAttrBonus } from '../modules/title.ts';
-import { heroAttrs, mergeFlat, teamTalentAuraOf } from './fighting.ts';
+import { heroAttrs, mergeFlat, teamTalentAuraOf, runeHandbookOf } from './fighting.ts';
 import { battleTalentsOf, type BattleTalents } from './battleTalents.ts';
 import { artifactAttrOf, equippedArtifactsOf } from '../modules/artifact.ts';
 import { guildSkillPer, guildActiveLevelAttr } from '../modules/guild.ts';
@@ -2897,7 +2897,7 @@ export function ourUnits(
     dmgPer: (formationHalo?.dmgPer ?? 0) + guildPer.dmgPer,
     dmgReducePer: formationHalo?.dmgReducePer ?? 0,
   };
-  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat);
+  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat);
   /** halo 的「伤害减免+5%/10%」不进战力，只在战斗结算里生效 */
   const haloDmgCut = Math.min(0.9, Math.max(0, (halo?.dmgReducePer ?? 0) / 1e4));
   /** 已占用的站位（保证同侧不重复，见下面 pos 的注释） */

@@ -20,7 +20,7 @@ import type { Player } from '../player.ts';
 import type { Session } from '../session.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { RES_ATTR } from '../services/attrs.ts';
-import { attrMapToList, fightCapacity, haloBonus, heroAttrs, heroLevelLimit, teamTalentAuraOf } from '../services/fighting.ts';
+import { attrMapToList, fightCapacity, haloBonus, heroAttrs, heroLevelLimit, teamTalentAuraOf, runeHandbookOf } from '../services/fighting.ts';
 import type { HaloBonus } from '../services/fighting.ts';
 import { canAfford, costByDesc, grantByDesc, parseDescriptors } from '../services/rewards.ts';
 import { addRes, costRes, getByLabel, getRes } from '../services/wallet.ts';
@@ -382,7 +382,8 @@ export class HeroModule implements GameModule {
             guildActiveLevelAttr(player, data),
             tacticsAttrOf(player, data, hero.id),
             /** ★ 战马图鉴（全队）：已领取的 `hero_horse_handbook.attr` */
-            player ? horseHandbookOf(data, player).flat : {}
+            player ? horseHandbookOf(data, player).flat : {},
+            runeHandbookOf(data, player).flat
           )
         : undefined;
     const extraFcBonus =
@@ -390,7 +391,7 @@ export class HeroModule implements GameModule {
         ? tacticsFcBonusOf(player, data, hero.id) +
           tacticsBookFcOf(player, data, hero.id) +
           /** ★ 战马图鉴固定战力 `power` */
-          horseHandbookOf(data, player).fcBonus
+          horseHandbookOf(data, player).fcBonus + runeHandbookOf(data, player).fcBonus
         : 0;
     const attrList = data ? this.attrList(hero, base, data, halo, extraFlat, teamAura) : [];
     return {
