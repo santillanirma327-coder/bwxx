@@ -92,6 +92,29 @@ async function main() {
     }
   };
   const fixtures = [
+    {name:'ordinary-silk-death-recast-observers',viewport:{width:900,height:1000},
+      record:generate([405150,105010],[305150,405130],{stars:[6,6],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].talents.allyDeathSkill=true;ours[1].hp=500;ours[1].speed=50;
+          for(const bid of[101,2501])ours[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900+bid});
+          ours[0].buffs.set(1701,{src:foes[1],left:20,duration:20,autoId:899});
+          foes[0].silk=silkEffectsOf(data,[{base_id:9060190}],foes[0].base_id);assert.equal(foes[0].silk.fatiguePowerPct,210);
+          foes[1].silk=silkEffectsOf(data,[{base_id:9060110}],foes[1].base_id);assert.equal(foes[1].silk.linkedActionAngerChance,65);
+          foes[0].anger=4;foes[0].speed=500;foes[0].anger_info.scope=6;
+          foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:898});
+          foes[1].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:897});} })},
+    {name:'ordinary-silk-death-recast-fatigue-lethal',viewport:{width:390,height:844},
+      record:generate([405150,105010],[105010,105020],{stars:[6,6],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].hp=1500;ours[0].talents.allyDeathSkill=true;ours[0].talents.allyDeathRepeat=true;
+          ours[1].hp=500;ours[1].speed=50;
+          for(const bid of[101,2501])ours[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900+bid});
+          foes[0].hp=400;foes[0].anger=4;foes[0].speed=500;foes[0].anger_info.scope=6;
+          for(const u of foes)u.buffs.set(2301,{src:ours[0],left:20,duration:20,autoId:9000+u.id});
+          foes[1].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:897});} })},
+    {name:'ordinary-silk-torn-counter-once',viewport:{width:900,height:1000},
+      record:generate([205160],[105010],{stars:[6],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].speed=50;ours[0].talents.tornCounter=true;
+          ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});
+          foes[0].buffs.set(2551,{src:ours[0],left:20,duration:20,stack:1,autoId:899});} })},
     {name:'ordinary-silk-split-real-death-recast',viewport:{width:900,height:1000},
       record:generate([405150,105010],[105030,105020,105010],{stars:[6,6],ordinarySilks:[[9060200],[]],maxRounds:3,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].silkSplitPoints=7;ours[0].talents.allyDeathSkill=true;ours[0].talents.skillAnger=4;
@@ -925,6 +948,21 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-death-recast-observers') {
+        assert.equal(fixture.record.our_hp_left['1'],996700);
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1&&u.id===1).anger,1);
+        assert.equal(fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===2501)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===27&&e.val===-2100).length,1);
+      }
+      if(fixture.name==='ordinary-silk-death-recast-fatigue-lethal') {
+        assert.equal(fixture.record.our_hp_left['1'],0);assert.equal(fixture.record.foe_hp_left['90001'],1000000);
+        assert.equal(fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.skill_id===4051502).length,1);
+      }
+      if(fixture.name==='ordinary-silk-torn-counter-once') {
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,2500);
+        assert.equal(fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.target_group===2&&!p.skill_id)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===5&&e.val===-500).length,1);
+      }
       if(fixture.name==='ordinary-silk-split-real-death-recast') {
         const counts=fixture.record.round_list.map(r=>r.skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.skill_id===4051502).length);
         assert.deepEqual(counts,[1,3,1]);
