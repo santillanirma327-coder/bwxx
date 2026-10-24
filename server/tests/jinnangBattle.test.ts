@@ -1443,6 +1443,113 @@ test('Zhuge Jin ordinary multi-target skill refunds two anger for each direct ki
     .filter((e:any)=>e.key===4&&e.val===4).length,1);
 });
 
+test('split and weakness ordinary silks load their actual descriptions and hero restrictions', () => {
+  const split=silkEffectsOf(data,[{base_id:9060200}],405150),weak=silkEffectsOf(data,[{base_id:9060250}],506030);
+  assert.equal(split.splitRepeatThreshold,8);assert.equal(split.splitTargetCount,3);assert.equal(weak.weakSkillStackChance,30);
+  assert.equal(silkEffectsOf(data,[{base_id:9060200}],105010).splitRepeatThreshold,0);
+  assert.equal(silkEffectsOf(data,[{base_id:9060250}],105010).weakSkillStackChance,0);
+});
+
+test('Lu Lingqi ordinary split earns eight actual repeated skills then expands one natural skill to three lowest-life targets', () => {
+  const r=fight([], {rounds:10,prepare(ours,foes){ours[0].silk=ordinary(9060200);ours[0].anger=4;ours[0].talents.skillAnger=4;
+    Object.assign(ours[0].anger_info,{scope:5,pickBy:'lowestHpPct'});
+    ours[0].talents.repeatSkill={chance:100,rate:100,onKill:false,isMagic:false};
+    for(let id=90001;id<90006;id++){const u=cloneUnit(foes[0],id,id-89999);u.hp=1000000-(id-90000)*10000;foes.push(u);}
+  }});
+  for(const round of[1,2,3,4,5,6,7,8,10])assert.equal(playsOf(r.rec,round).filter((p:any)=>p.self_group===1&&p.skill_id>0).length,2,String(round));
+  const ninth=playsOf(r.rec,9).filter((p:any)=>p.self_group===1&&p.skill_id>0);
+  assert.equal(ninth.length,4);assert.deepEqual(ninth.slice(0,3).map((p:any)=>p.target_id),[90005,90004,90003]);
+  assert.equal(r.ours[0].silkSplitPoints,2);assert.equal(r.ours[0].silkSplitReady,false);
+});
+
+test('Lu Lingqi ordinary split excludes natural casts and normal pursuits from points', () => {
+  for(const kind of['natural','normal']) {
+    const r=fight([], {rounds:9,prepare(ours){ours[0].silk=ordinary(9060200);ours[0].anger=4;ours[0].talents.skillAnger=4;
+      if(kind==='normal')ours[0].anger_info.extraNormal=true;
+    }});
+    assert.equal(r.ours[0].silkSplitPoints ?? 0,0,kind);assert.equal(r.ours[0].silkSplitReady ?? false,false,kind);
+  }
+});
+
+test('Lu Lingqi ordinary split counts no-trait repeated skills including her real ally-death cast', () => {
+  const repeats=fight([], {rounds:9,prepare(ours){ours[0].silk=ordinary(9060200);ours[0].anger=4;ours[0].talents.skillAnger=4;
+    ours[0].talents.repeatSkill={chance:100,rate:100,onKill:false,isMagic:false,noTraits:true};
+  }});
+  assert.equal(repeats.ours[0].silkSplitPoints,1);assert.equal(repeats.ours[0].silkSplitReady,false);
+  const deaths=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060200);ours[0].silkSplitPoints=7;ours[0].talents.allyDeathSkill=true;
+    const u=cloneUnit(ours[0],2,2);u.silk=ordinary();u.talents.allyDeathSkill=false;u.hp=500;u.speed=50;ours.push(u);
+    foes[0].anger=4;foes[0].speed=300;foes[0].anger_info.scope=6;foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});
+  }});
+  assert.equal(deaths.ours[0].silkSplitPoints,0);assert.equal(deaths.ours[0].silkSplitReady,true);
+  assert.equal(playsOf(deaths.rec,1).filter((p:any)=>p.self_group===1&&p.skill_id===deaths.ours[0].anger_skill).length,1);
+});
+
+test('Lu Lingqi ordinary split is retained through normal or skipped turns and repeated skills do not consume it', () => {
+  for(const kind of['normal','control','repeat']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060200);ours[0].silkSplitReady=true;
+      if(kind==='control')ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});
+      if(kind==='repeat'){
+        const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.silkSplitReady=false;ally.speed=300;ours.push(ally);
+        ours[0].talents.allyActionSkillEvery=1;
+      }
+      for(let id=90001;id<90004;id++){const u=cloneUnit(foes[0],id,id-89999);foes.push(u);}
+    }});
+    assert.equal(r.ours[0].silkSplitReady,true,kind);
+    assert.equal(r.ours[0].silkSplitPoints ?? 0,kind==='repeat'?1:0,kind);
+  }
+});
+
+test('Lu Lingqi ordinary split uses only visible non-exiled living enemies and consumes on an actual natural cast', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060200);ours[0].silkSplitReady=true;ours[0].anger=4;
+    Object.assign(ours[0].anger_info,{scope:5,pickBy:'lowestHpPct'});
+    for(let id=90001;id<90006;id++){const u=cloneUnit(foes[0],id,id-89999);foes.push(u);}
+    foes[0].hp=0;foes[1].buffs.set(2401,{src:foes[1],left:20,duration:20,autoId:900});
+    foes[2].buffs.set(1331,{src:foes[2],left:1,duration:1,roundEnd:1,autoId:901});
+  }});
+  assert.deepEqual(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.skill_id>0).map((p:any)=>p.target_id),[90003,90004,90005]);
+  assert.equal(r.ours[0].silkSplitReady,false);
+});
+
+test('demon Zhou Yu ordinary weakness observes independent real thirty-percent rolls after enemy skills', () => {
+  let success=0,failure=0;
+  for(let id=1;id<=200;id++) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].silk=ordinary(9060250);ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
+      foes[0].anger=4;foes[0].buffs.set(10971,{src:ours[0],left:20,duration:20,stack:1,autoId:900});
+    }});
+    assert.equal(r.ours[0].silkRollSerial,1);
+    if(r.foes[0].buffs.get(10971).stack===2)success++;else failure++;
+  }
+  assert.ok(success>35&&success<90,`${success} successes`);assert.equal(success+failure,200);
+});
+
+test('demon Zhou Yu ordinary weakness includes no-trait repeated skills and pure healing skills, caps and refreshes layers', () => {
+  for(const kind of['repeat','heal','cap']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk={...ordinary(9060250),weakSkillStackChance:100};
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].anger=4;
+      foes[0].buffs.set(10971,{src:ours[0],left:1,duration:2,stack:kind==='cap'?3:1,autoId:900});
+      if(kind==='repeat')foes[0].talents.repeatSkill={chance:100,rate:100,onKill:false,isMagic:false,noTraits:true};
+      if(kind==='heal')Object.assign(foes[0].anger_info,{isHeal:true,healTarget:'self',healPct:10});
+    }});
+    const buff=r.foes[0].buffs.get(10971);assert.equal(buff.stack,kind==='heal'?2:3,kind);assert.equal(buff.left,2,kind);
+    const grants=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===10971&&p.action_type===1);
+    assert.equal(grants.length,kind==='repeat'?2:1,kind);
+  }
+});
+
+test('demon Zhou Yu ordinary weakness never creates a missing status or triggers from normal or controlled turns', () => {
+  for(const kind of['missing','normal','control','immune','exile-observer']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk={...ordinary(9060250),weakSkillStackChance:100};
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].anger=kind==='normal'?0:4;
+      if(kind!=='missing')foes[0].buffs.set(10971,{src:ours[0],left:20,duration:20,stack:1,autoId:900});
+      if(kind==='control')foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:902});
+      if(kind==='immune')foes[0].talents.controlImmuneTypes=[43];
+      if(kind==='exile-observer')ours[0].buffs.set(1331,{src:foes[0],left:1,duration:1,roundEnd:1,autoId:903});
+    }});
+    assert.equal(r.foes[0].buffs.get(10971)?.stack,kind==='missing'?undefined:1,kind);
+    assert.equal(r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===10971&&p.action_type===1).length,0,kind);
+  }
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

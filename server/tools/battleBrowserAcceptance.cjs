@@ -92,6 +92,19 @@ async function main() {
     }
   };
   const fixtures = [
+    {name:'ordinary-silk-split-real-death-recast',viewport:{width:900,height:1000},
+      record:generate([405150,105010],[105030,105020,105010],{stars:[6,6],ordinarySilks:[[9060200],[]],maxRounds:3,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].silkSplitPoints=7;ours[0].talents.allyDeathSkill=true;ours[0].talents.skillAnger=4;
+          Object.assign(ours[0].anger_info,{scope:5,pickBy:'lowestHpPct'});ours[1].hp=500;ours[1].speed=50;
+          foes[0].anger=4;foes[0].speed=500;foes[0].anger_info.scope=6;
+          foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});} })},
+    ...[{id:1,stacks:[2],damage:[-850,-850]},{id:2,stacks:[],damage:[-850,-850]},{id:7,stacks:[2,3],damage:[-850,-700]}]
+      .map(choice=>({name:`ordinary-silk-weak-repeated-${choice.id}`,viewport:{width:choice.id===2?390:900,height:choice.id===2?844:1000},choice,
+        record:generate([506030],[105010],{stars:[6],ordinarySilks:[[9060250]],maxRounds:1,damageScale:1,
+          prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=choice.id;
+            ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].anger=4;
+            foes[0].buffs.set(10971,{src:ours[0],left:2,duration:2,stack:1,autoId:900});
+            foes[0].talents.repeatSkill={chance:100,rate:100,onKill:false,isMagic:false,noTraits:true};} })})),
     {name:'ordinary-silk-death-stacks-four-cap',viewport:{width:900,height:1000},
       record:generate([105160,105010,105020,105030,105040,105050],[105030],{stars:[6,6,6,6,6,6],ordinarySilks:[[9060220],[],[],[],[],[]],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].speed=500;foes[0].anger=4;foes[0].anger_info.scope=6;
@@ -912,6 +925,17 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-split-real-death-recast') {
+        const counts=fixture.record.round_list.map(r=>r.skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.skill_id===4051502).length);
+        assert.deepEqual(counts,[1,3,1]);
+      }
+      if(fixture.name.startsWith('ordinary-silk-weak-repeated-')) {
+        const round=fixture.record.round_list[0],grants=round.buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===10971&&p.action_type===1);
+        assert.deepEqual(grants.map(p=>p.stack),fixture.choice.stacks);
+        assert.deepEqual(round.skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===2&&p.skill_id>0)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===2).map(e=>e.val),fixture.choice.damage);
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1).silkRolls,2);
+      }
       if(fixture.name==='ordinary-silk-death-stacks-four-cap') {
         assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,2600);
         assert.equal(fixture.record.hero_stat.filter(u=>u.group===1&&u.id>0&&u.is_die===1).length,5);

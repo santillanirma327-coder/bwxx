@@ -85,6 +85,9 @@ export interface BattleUnit {
   onInvincibilityGranted?: () => void;
   onCutShieldGiven?: (target: BattleUnit) => void;
   silkAllyDeathStacks?: number;
+  silkSplitPoints?: number;
+  silkSplitReady?: boolean;
+  onSilkSkillCast?: () => void;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -371,6 +374,7 @@ function clearDeadState(ctx: GameContext, unit: BattleUnit) {
   unit.buffs.clear(); unit.shield = 0; unit.invincible = false;
   unit.silkState = {};
   unit.silkDrainPending = 0;
+  unit.silkSplitPoints = 0; unit.silkSplitReady = false;
   if (unit.maze) unit.maze.poison = [];
 }
 
@@ -1668,6 +1672,7 @@ function buildAction(
               (a, b) =>
                 (hp.get(a.id) ?? a.hp) - (hp.get(b.id) ?? b.hp) || a.pos - b.pos || a.id - b.id
             ).slice(0, Math.max(1, info.healCount));
+    if(useAnger&&!forced?.passive&&!forced?.allowDead)attacker.onSilkSkillCast?.();
     /**
      * ★★ 群体治疗也走**同一帧多条 play**（`sub_order` 都是 1）：
      *   客户端 `enemyIdGroup/friendIdGroup` 按 `target_id` 各自累积 ⇒ **一次治疗动画奶到所有人** ✓，
@@ -1864,9 +1869,19 @@ function buildAction(
     info.rate = Math.round(info.rate * (1 + Math.min(talents.tacticsBorrowAnger.cap, attacker.tacticsBorrowedAnger.amount * talents.tacticsBorrowAnger.pct) / 100));
   if (useAnger && !forced && talents.tacticsLowAngerSkillPenalty && skillStartingAnger < ANGER_SKILL_COST)
     info.rate = Math.round(info.rate * Math.max(0, 1 - talents.tacticsLowAngerSkillPenalty * (ANGER_SKILL_COST - skillStartingAnger) / 100));
+  const useSilkSplit=useAnger&&damageTraits&&!forced&&attacker.silkSplitReady;
+  if(useSilkSplit&&maximumAttackTargets(info)<(attacker.silk?.splitTargetCount ?? 0))
+    info={...info,scope:FoeScope.pick,pickCount:attacker.silk!.splitTargetCount};
   let picked = pickTargets(attacker, targets, info, hp, confusedIds);
   if (useAnger && talents.skillTargetReduction) picked = picked.slice(0, Math.max(1, picked.length - talents.skillTargetReduction));
   if (picked.length === 0) return skipPlay();
+  if(useSilkSplit)attacker.silkSplitReady=false;
+  // This item counts actual repeated casts, including her native no-trait death follow-up.
+  if(useAnger&&forced&&!forced.passive&&!forced.allowDead&&attacker.silk?.splitRepeatThreshold) {
+    attacker.silkSplitPoints=(attacker.silkSplitPoints ?? 0)+1;
+    if(attacker.silkSplitPoints>=attacker.silk.splitRepeatThreshold){attacker.silkSplitPoints=0;attacker.silkSplitReady=true;}
+  }
+  if(useAnger&&!forced?.passive&&!forced?.allowDead)attacker.onSilkSkillCast?.();
   if (useAnger && talents.silenceMissingTargets && buffInfoOf(ctx, info.buffId)?.effType === 6)
     info.buffChance = Math.min(100, info.buffChance + talents.silenceMissingTargets.pct *
       Math.max(0, talents.silenceMissingTargets.capacity - picked.length));
@@ -3985,8 +4000,10 @@ export function makeBattleRecord(
       const tacticsBarrierCopies: { target: BattleUnit; amount: number }[] = [];
       const invincibilityWakeups:{target:BattleUnit;bid:number;buff:NonNullable<ReturnType<BattleUnit['buffs']['get']>>}[]=[];
       const cutShieldAnger:{source:BattleUnit;target:BattleUnit;amount:number}[]=[];
+      const silkEnemySkills:BattleUnit[]=[];
       for (const unit of [...ours, ...foes]) {
         unit.silkRound = round;
+        unit.onSilkSkillCast=()=>silkEnemySkills.push(unit);
         unit.onInvincibilityAttempt=()=>{
           if(![...unit.buffs.keys()].some(bid=>buffInfoOf(ctx,bid)?.effType===24))return true;
           for(const observer of ours.includes(unit)?foes:ours) if(isLiving(observer,hp)&&!observer.buffs.has(1331)&&
@@ -4401,6 +4418,22 @@ export function makeBattleRecord(
         duration:buff.duration ?? buff.left,duration_left:0,caster_id:buff.src.id,caster_group:groupOf(buff.src),
         target_id:target.id,target_group:groupOf(target),target_change_effs:[]}]});
       for(const {source,target,amount}of cutShieldAnger.splice(0))if(isLiving(source,hp)&&isLiving(target,hp))grantAnger(source,target,amount);
+      for(const actor of silkEnemySkills.splice(0)) {
+        if(!isLiving(actor,hp)||actor.buffs.has(1331))continue;
+        for(const observer of alive(ours.includes(actor)?foes:ours)) {
+          if(observer.buffs.has(1331)||!observer.silk?.weakSkillStackChance)continue;
+          const entry=[...actor.buffs].find(([bid])=>buffInfoOf(ctx,bid)?.effType===43);
+          if(!entry)break;
+          const [bid,previous]=entry;
+          if(!attemptStatus(ctx,actor,bid,observer,observer.silk.weakSkillStackChance))continue;
+          const duration=Math.max(1,previous.duration ?? previous.left),stack=Math.min(3,(previous.stack ?? 1)+1);
+          const buff=setBattleBuff(ctx,actor,bid,{...previous,src:observer,left:duration,duration,stack,noDamageTraits:false,
+            ...(previous.roundEnd!==undefined?{roundEnd:round+duration-1}:{})});
+          lifecycleBuffs.push({order:++order,buff_play_list:[{order:0,sub_order:1,action_type:1,auto_id:buff.autoId ?? 0,
+            buff_id:bid,stack,duration,duration_left:buff.left,caster_id:observer.id,caster_group:groupOf(observer),
+            target_id:actor.id,target_group:groupOf(actor),target_change_effs:[]}]});
+        }
+      }
       while(silkDamageEvents.length) {
         const {source,target,anger,hpPct}=silkDamageEvents.shift()!;
         if(!isLiving(source,hp)||!isLiving(target,hp)||source.buffs.has(1331)||target.buffs.has(1331))continue;

@@ -121,6 +121,9 @@ export interface SilkEffects {
   livingShuDamagePct: number;
   livingOtherDamagePct: number;
   killNextRoundCrit: boolean;
+  splitRepeatThreshold: number;
+  splitTargetCount: number;
+  weakSkillStackChance: number;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -162,7 +165,8 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     atLeastFourDamagePct: 0, fewerFourHpPct: 0, fewerFourHealPct: 0,
     skillIgnoreInvincibleShield: false, skillAfterAnger: 0, stealthCleanseOthers: false,
     fatiguePowerPct: 0, sleepUnwakeableByInvincibility: false, cutShieldAngerFromRound: 0, cutShieldAnger: 0,
-    allyDeathIndirectPct: 0, allyDeathIndirectCap: 0, livingShuDamagePct: 0, livingOtherDamagePct: 0, killNextRoundCrit: false };
+    allyDeathIndirectPct: 0, allyDeathIndirectCap: 0, livingShuDamagePct: 0, livingOtherDamagePct: 0, killNextRoundCrit: false,
+    splitRepeatThreshold: 0, splitTargetCount: 0, weakSkillStackChance: 0 };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -234,6 +238,8 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9060220) { out.allyDeathIndirectPct=p[0] ?? 0; out.allyDeathIndirectCap=Number(row.desc.match(/最多叠加(\d+)次/)?.[1] ?? 0); }
     if (id === 9060240) { out.livingShuDamagePct=p[0] ?? 0; out.livingOtherDamagePct=p[1] ?? 0; }
     if (id === 9060260) { out.directKillAnger+=Number(row.desc.match(/回复自身(\d+)点怒气/)?.[1] ?? 0); out.killNextRoundCrit=true; }
+    if (id === 9060200) { out.splitRepeatThreshold=Number(row.desc.match(/累计达到(\d+)点/)?.[1] ?? 0); out.splitTargetCount=Number(row.desc.match(/提升至(\d+)名/)?.[1] ?? 0); }
+    if (id === 9060250) out.weakSkillStackChance=p[0] ?? 0;
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;
