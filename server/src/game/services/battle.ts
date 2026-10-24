@@ -1812,6 +1812,10 @@ function buildAction(
     info.drainTarget = 'self';
   }
   if (useAnger && !forced?.noTraits && !forced?.passive && info.drainRate > 0) info.drainRate += (attacker.silk?.skillDrainBonusPct ?? 0) * 100;
+  if (useAnger && damageTraits && info.burnExecuteChance > 0 && info.burnExecuteBelowPct > 0) {
+    info.burnExecuteBelowPct = Math.max(info.burnExecuteBelowPct,attacker.silk?.executionBelowPct ?? 0);
+    info.burnExecuteChance = Math.min(100,info.burnExecuteChance+(attacker.silk?.executionChanceBonus ?? 0));
+  }
   if (useAnger && talents.skillTargetCount) info.pickCount = Math.max(info.pickCount, talents.skillTargetCount);
   if (useAnger && talents.statusChance && buffInfoOf(ctx, info.buffId)?.name.includes(talents.statusChance.name)) {
     info.buffChance = Math.min(100, talents.statusChance.additive
@@ -2314,6 +2318,9 @@ function buildAction(
       executed = true;
     }
     const protectedDeath = target.unyieldActive || !target.unyieldUsed && (targetTalents.unyieldRounds ?? 0) > 0;
+    if (damageTraits && foeGroup !== selfGroup && !protectedDeath &&
+      (executed && attacker.silk?.executionBansRevival || after <= 0 && targetBurning && attacker.silk?.burningKillBanChance &&
+        silkProc(attacker,target,9060100,attacker.silk.burningKillBanChance))) target.revivalBanned = true;
     const lootAnger = useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.lootSkillAnger &&
       foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed) ? Math.max(0,target.anger) : 0;
     silkLootedAnger += lootAnger;
