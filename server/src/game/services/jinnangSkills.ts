@@ -94,6 +94,8 @@ export interface SilkEffects {
   afterActionCutPct: number;
   skillAngerBarrierPct: number;
   deathStrikeHpPct: number;
+  abnormalAngerLoss: number;
+  abnormalHpPct: number;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -128,7 +130,8 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     preferLowestHp: false, surplusDamageStepPct: 0, surplusCutStepPct: 0, dispelInvincibleChance: 0, openingControlShield: false,
     nonlethalShare: false, shareReductionPct: 0, shieldCutBonusPct: 0, singleAngerLoss: 0, rowAngerLoss: 0,
     burnBlocksInvincible: false, poisonBlocksHealing: false, killFollowRatePct: 0, lootSkillAnger: false, damageDrainPct: 0,
-    lowestBarrierPct: 0, beforeActionCutPct: 0, afterActionCutPct: 0, skillAngerBarrierPct: 0, deathStrikeHpPct: 0 };
+    lowestBarrierPct: 0, beforeActionCutPct: 0, afterActionCutPct: 0, skillAngerBarrierPct: 0, deathStrikeHpPct: 0,
+    abnormalAngerLoss: 0, abnormalHpPct: 0 };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -182,6 +185,8 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9060084) { out.beforeActionCutPct = p[0] ?? 0; out.afterActionCutPct = p[1] ?? 0; }
     if (id === 9060087) out.skillAngerBarrierPct = p[0] ?? 0;
     if (id === 9060088) out.deathStrikeHpPct = p[0] ?? 0;
+    if (id === 9060081) out.abnormalAngerLoss = Number(row.desc.match(/怒气减少(\d+)点/)?.[1] ?? 0);
+    if (id === 9060083) out.abnormalHpPct = p[0] ?? 0;
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;

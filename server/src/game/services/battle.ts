@@ -78,6 +78,7 @@ export interface BattleUnit {
   silkDrainPending?: number;
   battleGroup?: number;
   silkActedRound?: number;
+  onSilkDamage?: (target: BattleUnit, damage: number, maxTargets: number) => void;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -204,7 +205,7 @@ export interface BattleUnit {
   /** ★ 处于**沉默**的回合数（`hero_stat.silence_count`；沉默只禁怒气技，不跳过出手） */
   silenceCount: number;
   /** 身上生效的增益（buff_id -> {left 剩余回合, src 施法者, value 增益数值(%, 仅增伤类用)}） */
-  buffs: Map<number, { left: number; src: BattleUnit; value?: number; stack?: number; autoId?: number; duration?: number; hits?: number; shieldLeft?: number; roundEnd?: number; healHpPct?: number; immuneTypes?: number[]; endAngerDown?: number; damageCut?: number; critDamageCut?: number; silkDotPct?: number; silkHealBlock?: boolean; silkInvincibleBlock?: boolean; noDamageTraits?: boolean }>;
+  buffs: Map<number, { left: number; src: BattleUnit; value?: number; stack?: number; autoId?: number; duration?: number; hits?: number; shieldLeft?: number; roundEnd?: number; healHpPct?: number; immuneTypes?: number[]; endAngerDown?: number; damageCut?: number; critDamageCut?: number; silkDotPct?: number; silkHealBlock?: boolean; silkInvincibleBlock?: boolean; noDamageTraits?: boolean; damageTargetCapacity?: number }>;
   /** 被控制（眩晕/麻痹/沉默/放逐/混乱）时跳过的出手次数 */
   skipTurns: number;
   /** 眩晕/麻痹等控制是否生效中（本回合是否还能出手） */
@@ -344,10 +345,12 @@ function damageLoss(unit: BattleUnit, before: number, damage: number): number {
   return Math.min(before, amount);
 }
 
-function recordDamage(source: BattleUnit, target: BattleUnit, amount: number, drainable = amount) {
+function recordDamage(source: BattleUnit, target: BattleUnit, amount: number, traitDamage = amount, maxTargets = 1) {
   source.dealt += amount;
-  if (source.silk?.damageDrainPct && source.battleGroup !== target.battleGroup && drainable > 0)
-    source.silkDrainPending = (source.silkDrainPending ?? 0) + drainable;
+  if (source.battleGroup !== target.battleGroup && traitDamage > 0) {
+    if (source.silk?.damageDrainPct) source.silkDrainPending = (source.silkDrainPending ?? 0) + traitDamage;
+    source.onSilkDamage?.(target,traitDamage,maxTargets);
+  }
 }
 
 function clearDeadState(ctx: GameContext, unit: BattleUnit) {
@@ -2165,7 +2168,7 @@ function buildAction(
         for (const [i,unit] of recipients.entries()) {
           const quota = Math.floor(total/recipients.length) + (i < total%recipients.length ? 1 : 0), oldHp = hp.get(unit.id) ?? unit.hp;
           const shield = unit.shield, loss = unit.invincible ? 0 : damageLoss(unit,oldHp,quota*(1-(unit.silk?.indirectCutPct ?? 0)/100));
-          hp.set(unit.id,Math.max(0,oldHp-loss)); recordDamage(attacker, unit, loss, damageTraits ? Math.min(oldHp,loss) : 0);
+          hp.set(unit.id,Math.max(0,oldHp-loss)); recordDamage(attacker, unit, loss, damageTraits ? Math.min(oldHp,loss) : 0,silkTargetCapacity);
           if (loss) pending.push({ order, indirect:true, hpDelta:-loss, bypassShield:shield, autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,
             casterId:attacker.id,casterGroup:selfGroup,targetId:unit.id,targetGroup:foeGroup });
           if (oldHp>0&&!isLiving(unit,hp)) clearDeadState(ctx,unit);
@@ -2197,7 +2200,7 @@ function buildAction(
       clearDeadState(ctx, target);
     }
     /** 累计真实伤害 —— 客户端结算面板直接读 hero_stat.total_dmg（偏移 445975） */
-    recordDamage(attacker, target, applied, damageTraits ? Math.min(before,applied) : 0);
+    recordDamage(attacker, target, applied, damageTraits ? Math.min(before,applied) : 0,silkTargetCapacity);
     totalApplied += applied;
     reactions.push({ source: target, attacker, sourceGroup: foeGroup, attackerGroup: selfGroup,
       damage: applied, normal: !useAnger, critical: isCrit, attackerBurning: hasType(attacker, 8), singleSkill: useAnger && info.pickCount === 1 &&
@@ -2222,7 +2225,7 @@ function buildAction(
         challengeDamageFactor(attacker) + femaleBurnDamage) * pursuitFactor * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
     if (indirectApplied > 0) {
       hp.set(target.id, Math.max(0, after - indirectApplied));
-      recordDamage(attacker, target, indirectApplied, damageTraits ? Math.min(after,indirectApplied) : 0);
+      recordDamage(attacker, target, indirectApplied, damageTraits ? Math.min(after,indirectApplied) : 0,silkTargetCapacity);
       const bypassShield = target.shield;
       if (indirectApplied === after) {
         clearDeadState(ctx, target);
@@ -2304,7 +2307,7 @@ function buildAction(
       const remaining = hp.get(target.id) ?? 0;
       hp.set(target.id, 0);
       applied += remaining;
-      recordDamage(attacker, target, remaining, damageTraits ? remaining : 0);
+      recordDamage(attacker, target, remaining, damageTraits ? remaining : 0,silkTargetCapacity);
       totalApplied += remaining;
       clearDeadState(ctx, target);
       target.executionSource = attacker;
@@ -2340,7 +2343,7 @@ function buildAction(
         const stack = [42, 43].includes(bi.effType) ? Math.min(bi.effType === 42 ? 2 : 3, Number(previous?.stack ?? 0) + 1) : 1;
         const autoId = previous?.autoId ?? ++autoIdSeq.v;
         let shieldDelta = 0;
-        const appliedBuff = setBattleBuff(ctx, target, info.buffId, { left: dur, src: attacker, stack, autoId, duration: dur, noDamageTraits: !damageTraits,
+        const appliedBuff = setBattleBuff(ctx, target, info.buffId, { left: dur, src: attacker, stack, autoId, duration: dur, noDamageTraits: !damageTraits, damageTargetCapacity:silkTargetCapacity,
           ...(useAnger && bi.effType === 1 && talents.skillStunEndAngerDown ? { endAngerDown: talents.skillStunEndAngerDown } : {}),
           ...(previous?.shieldLeft !== undefined ? { shieldLeft: previous.shieldLeft } : {}),
           ...(bi.effType === 2 && talents.dotPowerPct ? { value: talents.dotPowerPct } : {}) }, silkTargetCapacity);
@@ -2466,7 +2469,7 @@ function buildAction(
           applied * pct / 100 * (1 - reduction / 100) * Math.max(0,1-(attacker.silk?.shareReductionPct ?? 0)/100) / linked.length * (1 - (unit.silk?.indirectCutPct ?? 0) / 100));
         if (!loss) continue;
         hp.set(unit.id, Math.max(0, before - loss));
-        recordDamage(buff.src, unit, loss, buff.noDamageTraits ? 0 : Math.min(before,loss));
+        recordDamage(buff.src, unit, loss, buff.noDamageTraits ? 0 : Math.min(before,loss),linked.length);
         pending.push({ order, actionType: 2, hpDelta: -loss, bypassShield: unit.shield, autoId: buff.autoId ?? 0,
           buffId: bid, stack: buff.stack ?? 1, duration: buff.duration ?? buff.left,
           durationLeft: buff.left, casterId: buff.src.id,
@@ -2490,7 +2493,7 @@ function buildAction(
       const bi = buffInfoOf(ctx, info.buffId);
       const duration = Math.max(1, info.buffRounds || Number(bi?.desc.match(/(\d+)\s*回合/)?.[1] ?? 2));
       const autoId = target.buffs.get(info.buffId)?.autoId ?? ++autoIdSeq.v;
-      const appliedBuff = setBattleBuff(ctx, target, info.buffId, { left: duration, duration, src: attacker, autoId, noDamageTraits: !damageTraits,
+      const appliedBuff = setBattleBuff(ctx, target, info.buffId, { left: duration, duration, src: attacker, autoId, noDamageTraits: !damageTraits, damageTargetCapacity:silkTargetCapacity,
         ...(bi?.effType === 2 && talents.dotPowerPct ? { value: talents.dotPowerPct } : {}) }, silkTargetCapacity);
       pending.push({ order, autoId, buffId: info.buffId, stack: 1, duration: appliedBuff.duration ?? duration, durationLeft: appliedBuff.left,
         casterId: attacker.id, casterGroup: selfGroup, targetId: target.id, targetGroup: foeGroup });
@@ -2763,7 +2766,7 @@ function buildAction(
         const before = hp.get(target.id) ?? 0;
         const shield = target.shield;
         const loss = damageLoss(target, before, target.invincible || attacker.buffs.has(10701) ? 0 : amount * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
-        hp.set(target.id, Math.max(0, before - loss)); recordDamage(attacker, target, loss, damageTraits ? Math.min(before,loss) : 0);
+        hp.set(target.id, Math.max(0, before - loss)); recordDamage(attacker, target, loss, damageTraits ? Math.min(before,loss) : 0,silkTargetCapacity);
         if (loss) pending.push({ order, indirect: true, hpDelta: -loss, bypassShield: shield,
           autoId: 0, buffId: 0, stack: 1, duration: 0, durationLeft: 0,
           casterId: attacker.id, casterGroup: selfGroup, targetId: target.id, targetGroup: foeGroup });
@@ -4116,7 +4119,7 @@ export function makeBattleRecord(
           } else if (bi.effType !== 4 && !u.invincible) {
             const loss = damageLoss(u, before, delta);
             hp.set(u.id, Math.max(0, before - loss));
-            recordDamage(rec.src, u, loss, rec.noDamageTraits ? 0 : Math.min(before,loss));
+            recordDamage(rec.src, u, loss, rec.noDamageTraits ? 0 : Math.min(before,loss),rec.damageTargetCapacity ?? 1);
             if (bi.effType === 2) poisonDrain = Math.min(before, loss) * (rec.src.silk?.poisonDrainPct ?? 0) / 100;
             if (u.unyieldActive && loss) { emitBuff(2, -loss); emittedUnyieldDamage = true; }
           }
@@ -4125,7 +4128,7 @@ export function makeBattleRecord(
         if (hpDelta !== 0) emitBuff(2, hpDelta);
         else if (turnEffect && !emittedUnyieldDamage) emitBuff(2);
         if (poisonDrain > 0) mazeHeal(rec.src, rec.src, poisonDrain);
-        flushSilkDrain();
+        if (silkDamageEvents.length) flushPending(); else flushSilkDrain();
         if (!isLiving(u, hp)) {
           clearDeadState(ctx, u);
         }
@@ -4158,6 +4161,21 @@ export function makeBattleRecord(
     const roundBuffs: PendingBuff[] = [];
     const reactions: HitReaction[] = [];
     const silkDeathHits = new Map<BattleUnit,number>();
+    const silkDamageEvents: {source:BattleUnit;target:BattleUnit;anger:number;hpPct:number}[] = [];
+    for (const source of [...ours,...foes]) {
+      source.onSilkDamage=undefined;
+      if(!source.silk?.abnormalAngerLoss&&!source.silk?.abnormalHpPct)continue;
+      const angerUsed=new Set<BattleUnit>(),damageUsed=new Set<BattleUnit>();
+      source.onSilkDamage=(target,_damage,maxTargets)=>{
+        if(!isLiving(source,hp)||!isLiving(target,hp)||source.buffs.has(1331)||target.buffs.has(1331))return;
+        const types=new Set([...target.buffs.keys()].map(bid=>buffInfoOf(ctx,bid)?.effType ?? 0));
+        const anger=source.silk?.abnormalAngerLoss&&!angerUsed.has(target)&&[2,1,6,5,24,31,33].some(type=>types.has(type))?source.silk.abnormalAngerLoss:0;
+        const count=[8,2,1,6,5,26,24,31,33].filter(type=>types.has(type)).length;
+        const hpPct=source.silk?.abnormalHpPct&&!damageUsed.has(target)&&count?Math.min(3,count)*source.silk.abnormalHpPct/Math.max(1,maxTargets):0;
+        if(anger)angerUsed.add(target);if(hpPct)damageUsed.add(target);
+        if(anger||hpPct)silkDamageEvents.push({source,target,anger,hpPct});
+      };
+    }
     for (const unit of [...ours, ...foes]) unit.onStealthRemoved = () => {
       const side = ours.includes(unit) ? ours : foes;
       const group = ours.includes(unit) ? 1 : 2;
@@ -4319,6 +4337,15 @@ export function makeBattleRecord(
         ],
       }] });
       }
+      while(silkDamageEvents.length) {
+        const {source,target,anger,hpPct}=silkDamageEvents.shift()!;
+        if(!isLiving(source,hp)||!isLiving(target,hp)||source.buffs.has(1331)||target.buffs.has(1331))continue;
+        if(anger&&!angerReductionImmune(ctx,target,source)) {
+          const loss=Math.min(target.anger,anger);
+          if(loss){target.anger-=loss;target.angerSpent+=loss;target.onAngerLoss?.(loss);mazeEffect(source,target,EFF_ANGER,-loss);}
+        }
+        if(hpPct&&!source.buffs.has(10701))mazeDamage(source,target,target.hp_max*hpPct/100*(1-(target.silk?.indirectCutPct ?? 0)/100));
+      }
       for (const event of tacticsStatusCosts.splice(0)) {
         actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
           skill_id: 0, self_type: 1, self_id: event.target.id, self_group: groupOf(event.target), self_change_effs: [],
@@ -4365,6 +4392,7 @@ export function makeBattleRecord(
         grantAnger(observer, observer, add);
       }
       flushSilkDrain();
+      if(silkDamageEvents.length)flushPending();
     };
     const flushReactions = () => {
       for (const event of reactions.splice(0)) {
@@ -4548,7 +4576,7 @@ export function makeBattleRecord(
       // existing fatigue, sleep or torn statuses on another unit's clock.
       const loss = unit.invincible ? 0 : damageLoss(unit, before, amount);
       if (!loss) return;
-      hp.set(unit.id, Math.max(0, before - loss)); recordDamage(buff.src, unit, loss, buff.noDamageTraits ? 0 : Math.min(before,loss));
+      hp.set(unit.id, Math.max(0, before - loss)); recordDamage(buff.src, unit, loss, buff.noDamageTraits ? 0 : Math.min(before,loss),buff.damageTargetCapacity ?? 1);
       lifecycleBuffs.push({ order: ++order, buff_play_list: [{ order: 0, sub_order: 1,
         action_type: 2, auto_id: buff.autoId ?? 0, buff_id: bid, stack: buff.stack ?? 1,
         duration: buff.duration ?? buff.left, duration_left: buff.left,

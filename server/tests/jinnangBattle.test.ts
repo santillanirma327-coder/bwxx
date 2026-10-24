@@ -742,6 +742,91 @@ test('ordinary death strikes exclude inherited corpses, unyield false deaths and
   }
 });
 
+test('ordinary abnormal anger uses exactly seven documented types and includes suppression without granting immunity to loss', () => {
+  for(const [bid,expected]of[[201,1],[101,1],[601,1],[501,1],[1701,1],[2301,1],[2501,1],[801,0],[1901,0],[10901,0]]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060081);foes[0].anger=4;
+      foes[0].buffs.set(bid,{src:ours[0],left:20,duration:20,autoId:900});}});
+    assert.equal(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.target_group===2&&!p.skill_id)
+      .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===4&&e.val===-1).length,expected,String(bid));
+  }
+});
+
+test('ordinary abnormal life damage counts distinct types, caps three and preserves maximum target denominators with one survivor', () => {
+  for(const [scope,damage]of[[1,540000],[6,90000]]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(9060083);ours[0].anger_info.scope=scope;
+      ours[0].anger_info.extraNormal=true;
+      for(const bid of[201,202,801,101,601])foes[0].buffs.set(bid,{src:ours[0],left:20,duration:20,autoId:900+bid});}});
+    assert.equal(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&!p.skill_id&&p.target_group===2)
+      .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===5&&e.val===-damage).length,1);
+  }
+});
+
+test('ordinary abnormal events trigger once per wearer and target per global round and reset the next round', () => {
+  const r=fight([], {rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9060081,9060083);foes[0].anger=7;
+    foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});
+    const ally=cloneUnit(ours[0],2,2);ours.push(ally);}});
+  for(const round of[1,2]) {
+    const effs=playsOf(r.rec,round).filter((p:any)=>p.self_group===1&&!p.skill_id&&p.target_group===2).flatMap((p:any)=>p.target_change_effs);
+    assert.equal(effs.filter((e:any)=>e.key===4&&e.val===-1).length,2);
+    assert.equal(effs.filter((e:any)=>e.key===5&&e.val===-180000).length,2);
+  }
+});
+
+test('ordinary abnormal events observe successful new poison on its tick and keep the originating skill capacity', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060081,9060083);ours[0].anger=4;foes[0].anger=4;
+    Object.assign(ours[0].anger_info,{scope:6,buffId:201,buffChance:100,buffRounds:2});}});
+  const round=r.rec.round_list[0],dot=round.buff_action_list.find((a:any)=>a.buff_play_list.some((p:any)=>p.buff_id===201&&p.action_type===2));
+  const extra=round.skill_action_list.find((a:any)=>a.skill_play_list.some((p:any)=>!p.skill_id&&p.target_change_effs.some((e:any)=>e.key===5&&e.val===-30000)));
+  assert.ok(extra.order>dot.order);assert.equal(r.foes[0].buffs.get(201).damageTargetCapacity,6);
+  assert.ok(playsOf(r.rec,1).some((p:any)=>p.self_group===2&&p.skill_id===r.foes[0].normal_skill));
+});
+
+test('ordinary abnormal events require actual HP damage but can trigger from indirect damage behind a barrier', () => {
+  for(const indirect of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(9060081,9060083);
+      ours[0].anger_info.scope=1;
+      if(indirect)ours[0].anger_info.additionalHpPct=1;
+      foes[0].anger=4;foes[0].openingShieldPct=1;foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});}});
+    assert.equal(r.ours[0].dealt,indirect?190000:0);
+    assert.equal(r.foes[0].anger,indirect?3:4);assert.equal(r.foes[0].shield,9000);
+  }
+});
+
+test('ordinary abnormal events exclude no-trait kill pursuits and guardian transfers without recursion', () => {
+  for(const guardian of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060081,9060083,...(guardian?[]:[9050170]));
+      const other=cloneUnit(foes[0],90001,2);other.anger=4;
+      other.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});
+      if(guardian)other.silk=ordinary(9060070);else foes[0].hp=500;foes.push(other);}});
+    assert.equal(r.ours[0].dealt,guardian?1000:2250);assert.equal(r.foes[1].anger,4);
+  }
+});
+
+test('ordinary abnormal events honor anger immunity, indirect shelter and restraint independently', () => {
+  for(const restrained of[false,true]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060081,9060083);
+      if(restrained)ours[0].buffs.set(10701,{src:foes[0],left:20,duration:20,autoId:901});
+      foes[0].anger=4;foes[0].talents.angerImmune=!restrained;foes[0].silk=ordinary();foes[0].silk.indirectCutPct=30;
+      foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});}});
+    assert.equal(r.ours[0].dealt,restrained?1000:127000);assert.equal(r.foes[0].anger,restrained?3:4);
+  }
+});
+
+test('ordinary abnormal events never activate from a dead poison owner', () => {
+  const r=fight([], {hp:0,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060081,9060083);foes[0].anger=4;
+    const living=cloneUnit(ours[0],2,2);living.hp=1000000;living.silk=ordinary();living.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});ours.push(living);
+    foes[0].buffs.set(201,{src:ours[0],left:2,duration:2,autoId:900});}});
+  assert.equal(r.ours[0].dealt,1000);assert.equal(playsOf(r.rec,1).some((p:any)=>p.self_group===1&&p.self_id===1&&p.target_group===2&&!p.skill_id),false);
+});
+
+test('ordinary abnormal extra HP kills stay indirect and cannot award direct-kill anger theft or pursuits', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(9060083,9040040,9060020,9050170);
+    ours[0].anger_info.scope=1;foes[0].hp=10000;foes[0].anger=7;foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});
+    const other=cloneUnit(foes[0],90001,2);other.hp=1000000;foes.push(other);}});
+  assert.equal(r.ours[0].anger,0);assert.equal(r.rec.foe_hp_left['90000'],0);
+  assert.equal(r.rec.round_list[0].skill_action_list.filter((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===1&&p.skill_id>0)).length,1);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
