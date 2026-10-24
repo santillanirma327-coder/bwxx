@@ -1550,6 +1550,43 @@ test('demon Zhou Yu ordinary weakness never creates a missing status or triggers
   }
 });
 
+test('Lu Lingqi real no-trait death recast still triggers fatigue and an enemy linked-action observer', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].talents.allyDeathSkill=true;
+    for(const bid of[101,1701,2501])ours[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900+bid});
+    const ally=cloneUnit(ours[0],2,2);ally.talents.allyDeathSkill=false;ally.buffs.clear();ally.hp=500;ally.speed=50;ours.push(ally);
+    foes[0].silk={...ordinary(9060190,9060110),linkedActionAngerChance:100};foes[0].anger=4;foes[0].speed=300;foes[0].anger_info.scope=6;
+    foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:899});
+  }});
+  // 1000 direct + 40% of the ally's actual 500 loss + 2100 fatigue.
+  assert.equal(r.rec.our_hp_left['1'],996700);assert.equal(r.ours[0].anger,1);
+  assert.equal(r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===2501)
+    .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===27&&e.val===-2100).length,1);
+});
+
+test('fatigue after Lu Lingqi real ally-death skill kills its caster and prevents her awakened second recast', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].hp=1500;ours[0].talents.allyDeathSkill=true;ours[0].talents.allyDeathRepeat=true;
+    for(const bid of[101,2501])ours[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:900+bid});
+    const ally=cloneUnit(ours[0],2,2);ally.talents.allyDeathSkill=false;ally.buffs.clear();ally.hp=500;ally.speed=50;ours.push(ally);
+    foes[0].hp=400;foes[0].anger=4;foes[0].speed=300;foes[0].anger_info.scope=6;
+    foes[0].buffs.set(2301,{src:ours[0],left:20,duration:20,autoId:899});
+    const target=cloneUnit(foes[0],90001,2);target.hp=1000000;target.anger=0;target.speed=50;target.buffs.clear();
+    target.buffs.set(2301,{src:ours[0],left:20,duration:20,autoId:898});target.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:897});foes.push(target);
+  }});
+  assert.equal(r.rec.our_hp_left['1'],0);
+  assert.equal(r.rec.foe_hp_left['90001'],1000000);
+  assert.equal(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.self_id===1&&p.skill_id===r.ours[0].anger_skill).length,1);
+});
+
+test('Guan Yinping torn counter applies its indirect addition exactly once per actual counter', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].talents.tornCounter=true;ours[0].realm=2;ours[0].speed=50;
+    ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});
+    foes[0].buffs.set(2551,{src:ours[0],left:20,duration:20,stack:1,autoId:899});
+  }});
+  assert.equal(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.target_group===2&&!p.skill_id)
+    .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===5&&e.val===-500).length,1);
+  assert.equal(r.ours[0].dealt,2500);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

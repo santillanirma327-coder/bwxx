@@ -4685,6 +4685,7 @@ export function makeBattleRecord(
     let onArtifactDeath: (dead: BattleUnit) => void = () => {};
     const deathFollowups: { unit: BattleUnit; rate: number; hpPct: number }[] = [];
     let drainDeathFollowups = () => {};
+    let fatigueAfter: (attacker: BattleUnit, action: Record<string, unknown>) => void = () => {};
     let resolvingDeaths = false;
     const resolveDeaths = () => {
       syncMazeGuards();
@@ -4912,6 +4913,7 @@ export function makeBattleRecord(
               if (!cast) break;
               order++; actions.push(cast); flushPending(); flushReactions();
               if (repeat === 0) grantAnger(observer, observer, 2);
+              fatigueAfter(observer,cast);
               if (!(observer.lastActionKills ?? 0)) break;
             }
           }
@@ -4950,7 +4952,7 @@ export function makeBattleRecord(
     const reactivationChains = new Map<object, number[]>();
     let currentTurn: object = {};
     let turnIndex = 0;
-    const fatigueAfter = (attacker: BattleUnit, action: Record<string, unknown>) => {
+    fatigueAfter = (attacker: BattleUnit, action: Record<string, unknown>) => {
       const first = (action.skill_play_list as Record<string, unknown>[])[0];
       if (Number(first?.skill_id) <= 0) return;
       if(isLiving(attacker,hp)&&!attacker.buffs.has(1331)&&[...attacker.buffs.keys()].some(bid=>buffInfoOf(ctx,bid)?.effType===24)) {
