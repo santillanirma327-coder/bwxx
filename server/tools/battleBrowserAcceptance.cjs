@@ -77,6 +77,37 @@ async function main() {
     return record;
   }
   const fixtures = [
+    { name: 'ordinary-silk-healing-drain', viewport: { width: 900, height: 1000 },
+      record: generate([205030,105020], [105010,105030], {
+        stars: [6,6], ordinarySilks: [[9040060,9040140],[9040050]], maxRounds: 1, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = 1000; u.def = u.spellDef = 0;
+            u.speed = i < 2 ? 300 - i * 10 : 100; u.anger = 4; u.critRateBonus = -10000;
+            u.combatAttrs = new Map(Object.entries(u.silk?.flat || {}).map(([k,v]) => [+k,v])); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1,
+              pickCount: 1, buffId: 0, healPct: 0, drainPct: 0, drainRate: 0, isHeal: false });
+          }
+          ours[0].hp = 600000; ours[1].hp = 300000;
+          Object.assign(ours[0].anger_info, { isHeal: true, healTarget: 'all', healRate: 10000 });
+          Object.assign(ours[1].anger_info, { drainRate: 3000, drainTarget: 'self' });
+        } }) },
+    { name: 'ordinary-silk-poison-fire', viewport: { width: 390, height: 844 },
+      record: generate([405080,305020], [105010,105030], {
+        stars: [6,6], ordinarySilks: [[9040180,9040230,9050130],[9050070]], maxRounds: 3, damageScale: 1,
+        prepare(ours, foes) {
+          for (const [i,u] of [...ours,...foes].entries()) {
+            u.hp = u.hp_max = 1000000; u.atk = 1000; u.def = u.spellDef = 0;
+            u.speed = i < 2 ? 300 - i * 10 : 100; u.anger = 4; u.critRateBonus = -10000; u.combatAttrs = new Map(); u.dmgCut = 0;
+            u.talents = battleTalentsOf(data, { base_id: 0 });
+            for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1,
+              pickCount: 1, buffId: 0, healPct: 0, drainPct: 0, drainRate: 0 });
+          }
+          ours[0].hp = 500000;
+          for (const [i,u] of ours.entries()) Object.assign(u.anger_info, { buffId: [201,801][i], buffChance: 100, buffRounds: 2 });
+          for (const u of foes) u.silk = silkEffectsOf(data, [{ base_id: 9060040 }], u.base_id);
+        } }) },
     { name: 'ordinary-silk-reflect-kill-anger', viewport: { width: 900, height: 1000 },
       record: generate([105060,105010], [105010,105020], {
         stars: [6,6], ordinarySilks: [[9040020],[9040040]], maxRounds: 1, damageScale: 1,
@@ -679,6 +710,20 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if (fixture.name === 'ordinary-silk-healing-drain') {
+        const plays = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list);
+        for (const [id,amount] of [[1,1250],[2,1800]]) assert.ok(plays.some(p => p.self_group === 1 && p.self_id === 1 &&
+          p.target_id === id && p.target_change_effs.some(e => e.key === 5 && e.val === amount)));
+        assert.ok(plays.some(p => p.self_group === 1 && p.self_id === 2 && p.target_group === 1 && p.target_change_effs.some(e => e.key === 5 && e.val === 480)));
+        assert.equal(fixture.record.round_list[0].buff_action_list.flatMap(a => a.buff_play_list).filter(p => p.buff_id === 307 && p.action_type === 1).length, 2);
+      }
+      if (fixture.name === 'ordinary-silk-poison-fire') {
+        const buffs = fixture.record.round_list.flatMap(r => r.buff_action_list.flatMap(a => a.buff_play_list));
+        for (const [bid,damage] of [[201,1040],[801,130]]) {
+          assert.ok(buffs.some(p => p.buff_id === bid && p.action_type === 1 && p.duration === 3));
+          assert.equal(buffs.filter(p => p.buff_id === bid && p.target_change_effs.some(e => e.key === 27 && e.val === -damage)).length, 3);
+        }
+      }
       if (fixture.name === 'ordinary-silk-reflect-kill-anger') {
         const plays = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list);
         assert.ok(plays.some(p => !p.skill_id && p.target_group === 2 && p.target_id === 90000 && p.target_change_effs.some(e => e.key === 5 && e.val === -500)));

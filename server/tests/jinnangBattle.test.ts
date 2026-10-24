@@ -218,6 +218,107 @@ test('ordinary silk anger is granted per direct kill but excludes post-attack in
   assert.equal(single.ours[0].angerAdded, 1); assert.equal(area.ours[0].angerAdded, 2); assert.equal(indirect.ours[0].angerAdded, 0);
 });
 
+test('ordinary silk healing combines skill attributes with one pre-cast lowest target and grants the actual twelve-percent shield', () => {
+  const run = (skill: boolean) => fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].hp = 500000; ours[0].anger = skill ? 4 : 0; ours[0].silk = ordinary(9040060,9040140);
+    ours[0].combatAttrs = new Map(Object.entries(ours[0].silk.flat).map(([k,v]) => [+k,v]));
+    for (const info of [ours[0].normal_info,ours[0].anger_info]) Object.assign(info, { isHeal: true, healTarget: 'all', healRate: 10000 });
+    for (const id of [2,3]) { const ally = cloneUnit(ours[0], id, id); ally.hp = 300000; ally.silk = ordinary();
+      ally.buffs.set(101, { src: foes[0], left: 2, duration: 2, autoId: 500 + id }); ours.push(ally); }
+  } });
+  const heals = (r: any) => playsOf(r.rec, 1).filter((p: any) => p.self_group === 1 && p.self_id === 1 && p.skill_id > 0)
+    .map((p: any) => [p.target_id, p.target_change_effs.find((e: any) => e.key === 5)?.val]);
+  assert.deepEqual(heals(run(true)), [[1,1250],[2,1800],[3,1250]]);
+  assert.deepEqual(heals(run(false)), [[1,1000],[2,1000],[3,1000]]);
+  assert.deepEqual(directTo(run(true).rec, 1, 1, 1), [880]);
+  assert.deepEqual(directTo(run(false).rec, 1, 1, 1), [1000]);
+});
+
+test('ordinary silk drain adds eighteen percentage points only to an existing skill drain', () => {
+  const heals = (skill: boolean, drain: number, equipped = true) => {
+    const r = fight([], { hp: 500000, rounds: 1, prepare(ours) {
+      ours[0].anger = skill ? 4 : 0; ours[0].silk = equipped ? ordinary(9040050) : ordinary();
+      for (const info of [ours[0].normal_info,ours[0].anger_info]) Object.assign(info, { drainRate: drain, drainTarget: 'self' });
+    } });
+    return playsOf(r.rec, 1).filter((p: any) => p.self_group === 1 && p.target_group === 1)
+      .flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 5).map((e: any) => e.val);
+  };
+  assert.deepEqual(heals(true,3000), [480]); assert.deepEqual(heals(true,3000,false), [300]);
+  assert.deepEqual(heals(false,3000), [300]); assert.deepEqual(heals(true,0), []);
+});
+
+test('ordinary poison enhancement uses maximum targets, extends new poison and drains only its actual ticks', () => {
+  const run = (scope: number) => fight([], { hp: 500000, rounds: 2, prepare(ours) {
+    ours[0].anger = 4; ours[0].silk = ordinary(9040230,9050130,9040180);
+    Object.assign(ours[0].anger_info, { buffId: 201, buffChance: 100, buffRounds: 2, scope });
+  } });
+  for (const [scope, loss, gain] of [[1,1600,160], [6,1100,110]]) {
+    const r = run(scope), buffs = r.rec.round_list.flatMap((round: any) => round.buff_action_list.flatMap((a: any) => a.buff_play_list));
+    assert.ok(buffs.some((p: any) => p.buff_id === 201 && p.action_type === 1 && p.duration === 3 && p.duration_left === 3));
+    const ticks = buffs.filter((p: any) => p.buff_id === 201 && p.action_type === 2)
+      .flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 27).map((e: any) => e.val);
+    assert.deepEqual(ticks, [-loss,-loss]);
+    const healed = r.rec.round_list.flatMap((round: any) => round.skill_action_list.flatMap((a: any) => a.skill_play_list))
+      .filter((p: any) => !p.skill_id && p.self_group === 1 && p.target_id === 1)
+      .flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 5 && e.val > 0).map((e: any) => e.val);
+    assert.deepEqual(healed, [gain,gain]);
+  }
+});
+
+test('ordinary poison enhancement multiplies awakened poison power and does not rewrite an existing poison', () => {
+  const fresh = fight([], { rounds: 1, prepare(ours) {
+    ours[0].anger = 4; ours[0].silk = ordinary(9040230); ours[0].talents.dotPowerPct = 200;
+    Object.assign(ours[0].anger_info, { buffId: 201, buffChance: 100, buffRounds: 2, scope: 1 });
+  } });
+  const old = fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].silk = ordinary(9040230);
+    foes[0].buffs.set(201, { src: ours[0], value: 200, duration: 2, left: 2, autoId: 500 });
+  } });
+  const loss = (r: any) => r.rec.round_list[0].buff_action_list.flatMap((a: any) => a.buff_play_list)
+    .flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 27).map((e: any) => e.val);
+  assert.deepEqual(loss(fresh), [-3200]); assert.deepEqual(loss(old), [-2000]);
+});
+
+test('ordinary fire duration and poison or fire reduction preserve real durations and combine with talent reduction', () => {
+  for (const [bid, extension, expected] of [[801,9050070,90], [201,9050130,450]]) {
+    const r = fight([], { rounds: 1, prepare(ours, foes) {
+      ours[0].anger = 4; ours[0].silk = ordinary(extension);
+      foes[0].silk = ordinary(9060040); foes[0].talents.dotDamageCutPct = 20;
+      Object.assign(ours[0].anger_info, { buffId: bid, buffChance: 100, buffRounds: 2, scope: 1 });
+    } });
+    const buffs = r.rec.round_list[0].buff_action_list.flatMap((a: any) => a.buff_play_list);
+    assert.ok(buffs.some((p: any) => p.buff_id === bid && p.action_type === 1 && p.duration === 3));
+    assert.ok(buffs.some((p: any) => p.buff_id === bid && p.target_change_effs.some((e: any) => e.key === 27 && e.val === -expected)));
+  }
+});
+
+test('ordinary poison drain respects overheal limits and never revives a dead poison owner', () => {
+  const r = fight([], { hp: 999990, rounds: 1, prepare(ours, foes) {
+    ours[0].anger = 4; ours[0].silk = ordinary(9040180);
+    Object.assign(ours[0].anger_info, { buffId: 201, buffChance: 100, buffRounds: 2, scope: 1 });
+  } });
+  assert.equal(r.ours[0].healed, 10);
+  const dead = fight([], { hp: 0, rounds: 1, prepare(ours, foes) {
+    ours[0].silk = ordinary(9040180);
+    const ally = cloneUnit(ours[0], 2, 2); ally.hp = 1000000; ally.silk = ordinary(); ours.push(ally);
+    foes[0].buffs.set(201, { src: ours[0], left: 2, duration: 2, autoId: 500 });
+  } });
+  assert.equal(dead.rec.our_hp_left[1], 0); assert.equal(dead.ours[0].healed, 0);
+});
+
+test('real burn descriptions establish twenty-percent base ticks and extended poison expires after exactly three ticks', () => {
+  for (const id of [3040102,3040302,3050202,3050802,3050902,3051602])
+    assert.match(data.record<any>('skill_data','skillData',id).desc, /【燃烧】[^<]*攻击(?:力)?20%/);
+  const r = fight([], { rounds: 4, prepare(ours) {
+    ours[0].anger = 4; ours[0].challenge = { normalAngerCut: 2 }; ours[0].silk = ordinary(9050130);
+    Object.assign(ours[0].anger_info, { buffId: 201, buffChance: 100, buffRounds: 2, scope: 1 });
+  } });
+  const ticks = r.rec.round_list.map((round: any) => round.buff_action_list.flatMap((a: any) => a.buff_play_list)
+    .filter((p: any) => p.buff_id === 201 && p.target_change_effs.some((e: any) => e.key === 27)).length);
+  assert.deepEqual(ticks, [1,1,1,0]);
+  assert.equal(r.foes[0].buffs.has(201), false);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
@@ -522,7 +623,7 @@ test('jinnang curse augments successful new poison and fire independently withou
         .filter((p: any) => p.buff_id === bid && p.action_type === 2).flatMap((p: any) => p.target_change_effs).filter((e: any) => e.key === 27);
       assert.equal(ticks.length, 1); amounts.add(ticks[0].val);
     }
-    assert.deepEqual([...amounts].sort((a, b) => a - b), [-2000, -1000]);
+    assert.deepEqual([...amounts].sort((a, b) => a - b), bid === 801 ? [-400, -200] : [-2000, -1000]);
   }
 });
 

@@ -62,6 +62,14 @@ export interface SilkEffects {
   controlResistPct: number;
   reflectBonusPct: number;
   directKillAnger: number;
+  skillDrainBonusPct: number;
+  lowestHealBonusPct: number;
+  healShieldCutPct: number;
+  poisonDrainPct: number;
+  poisonPowerBonusPct: number;
+  poisonExtraRounds: number;
+  fireExtraRounds: number;
+  dotCutPct: number;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -89,7 +97,9 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     controlChancePct: 0, resistStatusPct: 0, breakShieldChance: 0, breakShieldPct: 0, indirectCutPct: 0,
     revealChance: 0, curseChance: 0, curseDotPct: 0, controlShieldCutPct: 0, hitWeakenChance: 0, hitWeakenPct: 0,
     directThresholdPct: 0, realmSharePct: 0, allyReactivateChance: 0, teamBarrierStepPct: 0, wearerBarrierBonusPct: 0,
-    attackStatusChance: {}, controlResistPct: 0, reflectBonusPct: 0, directKillAnger: 0 };
+    attackStatusChance: {}, controlResistPct: 0, reflectBonusPct: 0, directKillAnger: 0,
+    skillDrainBonusPct: 0, lowestHealBonusPct: 0, healShieldCutPct: 0, poisonDrainPct: 0,
+    poisonPowerBonusPct: 0, poisonExtraRounds: 0, fireExtraRounds: 0, dotCutPct: 0 };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -101,7 +111,7 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
       const value = Number(growth[2]) + Math.max(0, Math.trunc(heroLevel) - Number(growth[3])) * Number(growth[4]);
       for (const key of growth[1] === '攻击' ? [13] : growth[1] === '生命' ? [11] : [29, 30]) addFlat(key, value);
     }
-    for (const [label, key] of [['暴击伤害', 18], ['抗暴概率', 78], ['暴击概率', 77], ['伤害', 22], ['免伤', 23]] as const) {
+    for (const [label, key] of [['暴击伤害', 18], ['抗暴概率', 78], ['暴击概率', 77], ['伤害', 22], ['免伤', 23], ['技能治疗量', 99]] as const) {
       const match = row.desc.match(new RegExp(`^${label}\\+([\\d.]+)%`));
       if (match) addFlat(key, Number(match[1]) * 100);
     }
@@ -113,6 +123,14 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9040190) out.controlResistPct += p[0] ?? 0;
     if (id === 9040020) out.reflectBonusPct += p[0] ?? 0;
     if (id === 9040040) out.directKillAnger += Number(row.desc.match(/怒气增加(\d+)点/)?.[1] ?? 0);
+    if (id === 9040050) out.skillDrainBonusPct += p[0] ?? 0;
+    if (id === 9040060) out.lowestHealBonusPct += p[0] ?? 0;
+    if (id === 9040140) out.healShieldCutPct = p[1] ?? 0;
+    if (id === 9040180) out.poisonDrainPct += p[0] ?? 0;
+    if (id === 9040230) out.poisonPowerBonusPct += Number(row.desc.match(/（([\d.]+)\/最大攻击目标数量）%/)?.[1] ?? 0);
+    if (id === 9050070) out.fireExtraRounds += Number(row.desc.match(/持续回合数提升(\d+)回合/)?.[1] ?? 0);
+    if (id === 9050130) out.poisonExtraRounds += Number(row.desc.match(/持续回合数提升(\d+)回合/)?.[1] ?? 0);
+    if (id === 9060040) out.dotCutPct += p[0] ?? 0;
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;
