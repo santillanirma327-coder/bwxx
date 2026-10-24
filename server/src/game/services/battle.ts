@@ -79,6 +79,8 @@ export interface BattleUnit {
   battleGroup?: number;
   silkActedRound?: number;
   onSilkDamage?: (target: BattleUnit, damage: number, maxTargets: number) => void;
+  onInvincibilityAttempt?: () => boolean;
+  silkGuardianInvincible?: boolean;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -339,7 +341,8 @@ function damageLoss(unit: BattleUnit, before: number, damage: number): number {
   }
   if (before > 0 && amount >= before && mazeValue(unit, 26) && !unit.maze!.guardianUsed) {
     unit.maze!.guardianUsed = true; unit.maze!.guardianPending = true;
-    unit.invincible = !blocksInvincibility(unit);
+    unit.silkGuardianInvincible = canAcquireInvincibility(unit,7);
+    unit.invincible ||= unit.silkGuardianInvincible;
     return Math.max(0, before - 1);
   }
   return Math.min(before, amount);
@@ -893,6 +896,10 @@ function angerReductionImmune(ctx: GameContext, target: BattleUnit, source?: Bat
 
 function blocksInvincibility(unit: BattleUnit): boolean { return [...unit.buffs.values()].some(rec => rec.silkInvincibleBlock); }
 
+function canAcquireInvincibility(unit: BattleUnit, type: number): boolean {
+  return !([7,15].includes(type) && blocksInvincibility(unit)) && (type !== 7 || (unit.onInvincibilityAttempt?.() ?? true));
+}
+
 function canApplyStatus(ctx: GameContext, target: BattleUnit, bid: number, source?: BattleUnit): boolean {
   if (target.buffs.has(1331)) return false;
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
@@ -904,7 +911,7 @@ function canApplyStatus(ctx: GameContext, target: BattleUnit, bid: number, sourc
     if (buffInfoOf(ctx, id)?.effType === 28 && !rec.immuneTypes && [1, 5, 6, 23, 26, 38].includes(type)) return false;
     if (type === 5 && target.realm === 3 && buffInfoOf(ctx, id)?.effType === 4 && rec.src.talents?.hotRealmPalsyImmune) return false;
   }
-  return true;
+  return type !== 7 || (target.onInvincibilityAttempt?.() ?? true);
 }
 
 function silkProc(source: BattleUnit, target: BattleUnit, salt: number, chance: number): boolean {
@@ -3954,6 +3961,12 @@ export function makeBattleRecord(
       const tacticsBarrierCopies: { target: BattleUnit; amount: number }[] = [];
       for (const unit of [...ours, ...foes]) {
         unit.silkRound = round;
+        unit.onInvincibilityAttempt=()=>{
+          if(![...unit.buffs.keys()].some(bid=>buffInfoOf(ctx,bid)?.effType===24))return true;
+          for(const observer of ours.includes(unit)?foes:ours) if(isLiving(observer,hp)&&!observer.buffs.has(1331)&&
+            observer.silk?.linkedInvincibleBlockChance&&silkProc(observer,unit,9060120,observer.silk.linkedInvincibleBlockChance))return false;
+          return true;
+        };
         unit.onBuffCleared = (bid, buff) => {
           if ([7, 13, 15].includes(buffInfoOf(ctx, bid)?.effType ?? 0))
             unit.invincible = [...unit.buffs.keys()].some(id => [7, 13, 15].includes(buffInfoOf(ctx, id)?.effType ?? 0));
@@ -4216,8 +4229,8 @@ export function makeBattleRecord(
     };
     // Apply each status to the playback immediately after the action that caused it.
     // Buff and skill actions must occupy separate, consecutive order numbers.
-    const mazeBuff = (unit: BattleUnit, bid: number, duration: number, pctShield = 0, source = unit) => {
-      if ([7,15].includes(buffInfoOf(ctx,bid)?.effType ?? 0) && blocksInvincibility(unit)) return;
+    const mazeBuff = (unit: BattleUnit, bid: number, duration: number, pctShield = 0, source = unit, invincibilityChecked = false) => {
+      if (!invincibilityChecked && !canAcquireInvincibility(unit,buffInfoOf(ctx,bid)?.effType ?? 0)) return;
       const old = unit.buffs.get(bid); const autoId = old?.autoId ?? ++autoIdSeq.v;
       unit.buffs.set(bid, { left: duration, duration, src: source, autoId,
         roundEnd: round + duration - 1, shieldLeft: old?.shieldLeft ?? 0 });
@@ -4231,7 +4244,8 @@ export function makeBattleRecord(
     const syncMazeGuards = () => {
       for (const unit of [...ours, ...foes]) if (unit.maze?.guardianPending) {
         unit.maze.guardianPending = false; unit.maze.guardianEndRound = round;
-        mazeBuff(unit, 40050, 1);
+        const permission=unit.silkGuardianInvincible; unit.silkGuardianInvincible=undefined;
+        if(permission!==false&&isLiving(unit,hp))mazeBuff(unit,40050,1,0,unit,permission===true);
       }
     };
     const mazeEffect = (source: BattleUnit, target: BattleUnit, key: number, val: number) => {
@@ -4861,6 +4875,13 @@ export function makeBattleRecord(
     const fatigueAfter = (attacker: BattleUnit, action: Record<string, unknown>) => {
       const first = (action.skill_play_list as Record<string, unknown>[])[0];
       if (Number(first?.skill_id) <= 0) return;
+      if(isLiving(attacker,hp)&&!attacker.buffs.has(1331)&&[...attacker.buffs.keys()].some(bid=>buffInfoOf(ctx,bid)?.effType===24)) {
+        for(const observer of alive(ours.includes(attacker)?foes:ours)) if(!observer.buffs.has(1331)&&observer.silk?.linkedActionAngerChance&&
+          !angerReductionImmune(ctx,attacker,observer)&&silkProc(observer,attacker,9060110,observer.silk.linkedActionAngerChance)) {
+          const loss=Math.min(1,attacker.anger);
+          if(loss){attacker.anger-=loss;attacker.angerSpent+=loss;attacker.onAngerLoss?.(loss);mazeEffect(observer,attacker,EFF_ANGER,-loss);}
+        }
+      }
       const fatigued = [...attacker.buffs].filter(([bid]) => buffInfoOf(ctx, bid)?.effType === 33);
       const observers = alive(ours.includes(attacker) ? foes : ours).filter(unit => !unit.buffs.has(1331));
       for (const [bid, buff] of fatigued) {
@@ -5489,7 +5510,7 @@ export function makeBattleRecord(
     };
     const artifactStatus = (artifact: ArtifactActor, targets: BattleUnit[], bid: number, duration: number, atEnd = false, shieldPct = 0, bypassImmunity = false) => {
       for (const target of targets.filter(u => isLiving(u, hp) && !u.buffs.has(1331) && !artifactImmune(artifact, u))) {
-        if ([7,15].includes(buffInfoOf(ctx,bid)?.effType ?? 0) && blocksInvincibility(target)) continue;
+        if (bypassImmunity && !canAcquireInvincibility(target,buffInfoOf(ctx,bid)?.effType ?? 0)) continue;
         if (!bypassImmunity && !attemptStatus(ctx, target, bid, artifact.actor)) continue;
         const old = target.buffs.get(bid); const autoId = old?.autoId ?? ++autoIdSeq.v;
         setBattleBuff(ctx, target, bid, { left: duration, duration, src: artifact.actor, autoId,

@@ -76,7 +76,7 @@ async function main() {
     const record = makeBattleRecord(ctx, player, { type: options.relics ? 22 : 7, stageId: 0, sceneId: 101,
       foeName: 'Talent fixture', ourHp: options.ourHp, maxRounds: options.maxRounds, foes: briefs, ...extra });
     if (extra.ourUnits && extra.foeUnits) recordExpectations.set(record, [...extra.ourUnits, ...extra.foeUnits].map(unit =>
-      ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger, shield: unit.shield })));
+      ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger, shield: unit.shield, silkRolls: unit.silkRollSerial ?? 0 })));
     return record;
   }
   const prepareOrdinaryUnits = (ours, foes) => {
@@ -92,6 +92,30 @@ async function main() {
     }
   };
   const fixtures = [
+    {name:'ordinary-silk-linked-action-repeat',viewport:{width:390,height:844},
+      record:generate([405130],[105010],{stars:[6],ordinarySilks:[[9060110]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
+          foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});foes[0].anger=4;foes[0].talents.skillAnger=2;
+          Object.assign(foes[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});} })},
+    {name:'ordinary-silk-linked-guardian-corpse',viewport:{width:900,height:1000},blocked:true,
+      record:generate([405130],[105010],{stars:[6],ordinarySilks:[[9060120]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=4;ours[0].anger=4;ours[0].talents.ignoreInvincible=true;
+          ours[0].anger_info.additionalHpPct=1;foes[0].hp=500;
+          foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+          foes[0].maze={groups:new Map([[26,[1]]]),frontCollapse:0,poison:[]};} })},
+    ...[{id:1,blocked:true},{id:4,blocked:false}].flatMap(choice=>[
+      {name:`ordinary-silk-linked-shield-${choice.blocked?'blocked':'allowed'}`,viewport:{width:900,height:1000},blocked:choice.blocked,
+        record:generate([405130],[105010,105150],{stars:[6],ordinarySilks:[[9060120]],maxRounds:1,damageScale:1,
+          prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=choice.id;
+            ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].hp=500000;
+            foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+            foes[1].anger=4;foes[1].speed=50;foes[1].talents.invincibleAllyRounds=1;} })},
+      {name:`ordinary-silk-linked-guardian-${choice.blocked?'blocked':'allowed'}`,viewport:{width:390,height:844},blocked:choice.blocked,
+        record:generate([405130],[105010],{stars:[6],ordinarySilks:[[9060120]],maxRounds:1,damageScale:1,
+          prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=choice.id;ours[0].anger=4;ours[0].anger_info.extraNormal=true;
+            foes[0].hp=500;foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+            foes[0].maze={groups:new Map([[26,[1]]]),frontCollapse:0,poison:[]};} })}
+    ]),
     ...[
       {name:'ordinary-silk-execution-threshold-ban',silks:[9060090,9060100],id:6,hp:251000,skill:true,banned:true},
       {name:'ordinary-silk-execution-control-revival',silks:[],id:1,hp:101000,skill:true,banned:false},
@@ -833,6 +857,18 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-linked-action-repeat') {
+        const changes=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.target_group===2&&!p.skill_id).flatMap(p=>p.target_change_effs);
+        assert.equal(changes.filter(e=>e.key===4&&e.val===-1).length,2);
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===2).anger,0);
+      }
+      if(fixture.name.startsWith('ordinary-silk-linked-shield-')||fixture.name.startsWith('ordinary-silk-linked-guardian-')) {
+        const guardian=fixture.name.includes('-guardian-'),bid=guardian?40050:701;
+        const grants=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===bid&&p.action_type===1);
+        assert.equal(grants.length,fixture.blocked?0:1);assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1).silkRolls,1);
+        if(guardian)assert.equal(fixture.record.foe_hp_left['90000'],fixture.blocked?0:1);
+      }
       if(fixture.name.startsWith('ordinary-silk-execution-')) {
         assert.equal(fixture.record.hero_stat.find(u=>u.group===2&&u.id===90000).is_die,fixture.banned?1:0);
         assert.equal(fixture.record.foe_hp_left['90000'],fixture.banned?0:501000);

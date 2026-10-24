@@ -907,6 +907,115 @@ test('Zhang Zhao ordinary revival prohibition cannot leak into no-trait repeat s
   assert.equal(r.rec.foe_hp_left['90001'],0);assert.equal(r.foes[1].revivalBanned??false,false);
 });
 
+test('linked ordinary silks use the real Zuo Ci allowlist, one base anger and configured sixty-five or fifty percent chances', () => {
+  const entries=[9060110,9060120,9060110].map(base_id=>({base_id}));
+  const s=silkEffectsOf(data,entries,405130);assert.equal(s.flat['83'],1);
+  assert.equal(s.linkedActionAngerChance,65);assert.equal(s.linkedInvincibleBlockChance,50);
+  assert.equal(silkEffectsOf(data,entries,105010).linkedInvincibleBlockChance,0);
+});
+
+test('linked ordinary anger uses a real sixty-five-percent roll after the enemy action', () => {
+  let losses=0;
+  for(let id=1;id<=200;id++) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].silk=ordinary(9060110);
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
+      foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});}});
+    assert.ok([1,2].includes(r.foes[0].anger));losses+=Number(r.foes[0].anger===1);
+  }
+  assert.ok(losses>=110&&losses<=150,String(losses));
+});
+
+test('linked ordinary anger observes no-trait repeats but ignores skipped turns, immunity and an exiled wearer', () => {
+  for(const mode of['repeat','skip','immune','exile']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060110);ours[0].silk.linkedActionAngerChance=100;
+      ours[0].buffs.set(mode==='exile'?1331:101,{src:foes[0],left:20,duration:20,autoId:901});
+      foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+      if(mode==='repeat'){foes[0].anger=4;foes[0].talents.skillAnger=2;Object.assign(foes[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});}
+      if(mode==='skip')foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:902});
+      if(mode==='immune')foes[0].talents.angerImmune=true;
+      if(mode==='exile'){const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.buffs.clear();ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:903});ours.push(ally);}
+    }});
+    const changes=playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.target_group===2&&!p.skill_id)
+      .flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===4&&e.val===-1);
+    assert.equal(changes.length,mode==='repeat'?2:0,mode);
+  }
+});
+
+test('linked ordinary invincibility rejection rolls exactly once per actual ordinary shield and retains its real fifty percent', () => {
+  let blocked=0;
+  for(let id=1;id<=200;id++) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].silk=ordinary(9060120);
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].hp=500000;
+      foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+      const support=cloneUnit(foes[0],90001,2);support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=50;support.talents.invincibleAllyRounds=1;foes.push(support);
+    }});
+    assert.equal(r.ours[0].silkRollSerial,1);blocked+=Number(!r.foes[0].buffs.has(701));
+  }
+  assert.ok(blocked>=80&&blocked<=120,String(blocked));
+});
+
+test('linked ordinary invincibility rejection excludes drain and unremovable shields or unlinked targets', () => {
+  for(const mode of['drain','unremovable','unlinked']) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060120);ours[0].silk.linkedInvincibleBlockChance=100;
+      ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].hp=500000;
+      if(mode!=='unlinked')foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+      if(mode==='unremovable')foes[0].talents.firstRoundInvincible=true;
+      const support=cloneUnit(foes[0],90001,2);support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=50;support.talents.firstRoundInvincible=false;
+      if(mode==='drain')support.talents.invincibleDrainAllies=1;else if(mode==='unlinked')support.talents.invincibleAllyRounds=1;foes.push(support);
+    }});
+    const bid=mode==='drain'?703:mode==='unremovable'?10201:701;
+    assert.ok(r.rec.round_list[0].buff_action_list.some((a:any)=>a.buff_play_list.some((p:any)=>p.buff_id===bid&&p.target_id===90000&&p.action_type===1)),mode);
+    assert.equal(r.ours[0].silkRollSerial??0,0);
+  }
+});
+
+test('linked ordinary shield rejection preserves an existing shield when its refresh fails', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060120);ours[0].silk.linkedInvincibleBlockChance=100;
+    ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});foes[0].hp=500000;
+    foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});foes[0].invincible=true;
+    foes[0].buffs.set(701,{src:foes[0],left:20,duration:20,autoId:899});
+    const support=cloneUnit(foes[0],90001,2);support.invincible=false;support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=50;support.talents.invincibleAllyRounds=1;foes.push(support);
+  }});
+  assert.equal(r.foes[0].buffs.get(701).autoId,899);assert.equal(r.foes[0].invincible,true);
+  assert.equal(r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).some((p:any)=>p.buff_id===701&&p.action_type===1),false);
+});
+
+test('linked ordinary shield rejection ignores dead and exiled enemy wearers', () => {
+  for(const dead of[false,true]) {
+    const r=fight([], {hp:dead?0:1000000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060120);ours[0].silk.linkedInvincibleBlockChance=100;
+      if(!dead)ours[0].buffs.set(1331,{src:foes[0],left:20,duration:20,autoId:901});
+      const ally=cloneUnit(ours[0],2,2);ally.hp=1000000;ally.silk=ordinary();ally.buffs.clear();ally.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:902});ours.push(ally);
+      foes[0].hp=500000;foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+      const support=cloneUnit(foes[0],90001,2);support.hp=1000000;support.buffs.clear();support.anger=4;support.speed=50;support.talents.invincibleAllyRounds=1;foes.push(support);
+    }});
+    assert.equal(r.foes[0].buffs.has(701),true);
+  }
+});
+
+test('linked ordinary shield rejection samples lethal guardians once and cannot leave a phantom shield after rejection', () => {
+  let granted=0;
+  for(let id=1;id<=80;id++) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].silk=ordinary(9060120);ours[0].anger=4;ours[0].anger_info.extraNormal=true;
+      foes[0].hp=500;foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+      foes[0].maze={groups:new Map([[26,[1]]]),frontCollapse:0,poison:[]};
+    }});
+    const added=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).some((p:any)=>p.buff_id===40050&&p.action_type===1);
+    assert.equal(r.ours[0].silkRollSerial,1);assert.equal(r.rec.foe_hp_left['90000'],added?1:0);
+    assert.equal(r.foes[0].maze.guardianUsed,true);assert.equal(r.foes[0].silkGuardianInvincible,undefined);granted+=Number(added);
+  }
+  assert.ok(granted>=25&&granted<=55,String(granted));
+});
+
+test('linked guardian permission cannot add an invincibility buff to a corpse killed by an immunity-bypassing second hit', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=4;ours[0].silk=ordinary(9060120);ours[0].anger=4;
+    ours[0].talents.ignoreInvincible=true;ours[0].anger_info.additionalHpPct=1;
+    foes[0].hp=500;foes[0].buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900});
+    foes[0].maze={groups:new Map([[26,[1]]]),frontCollapse:0,poison:[]};
+  }});
+  assert.equal(r.rec.foe_hp_left['90000'],0);assert.equal(r.ours[0].silkRollSerial,1);
+  assert.equal(r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).some((p:any)=>p.buff_id===40050&&p.action_type===1),false);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
