@@ -56,7 +56,31 @@ async function main(){
     await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});HeroCtrl.gInst().opRuneHb();});
     await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi)?.lsColl?.source?.some(r=>+r.id===1&&r.status===2));
     await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi)?.cp3?.getVirtualElementAt(0)?.data?.id==1);
-    await page.waitForTimeout(500);await page.screenshot({path:path.join(output,'01-ready.png')});
+    const waitDecorations=()=>page.waitForFunction(()=>{
+      const view=ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi);let gold=0;
+      for(let i=0;i<view.lsColl.source.length;i++){
+        const row=view.cp3.getVirtualElementAt(i);if(!row||row.data?.id!=view.lsColl.source[i].id)continue;
+        for(const slot of row.itLs||[])if(slot.m_itemBaseData?.treasure_effect==1000349){
+          gold++;if(!slot.treasureEffect||slot.treasureEffect.m_curDataPath||slot.treasureEffect.m_movieClip)return false;
+        }
+      }
+      return gold>0&&!Object.values(McMgr.gInst().m_loadMcInfo).some(v=>v.resUrls.dataUrl.includes('/ui/1000349.json'));
+    });
+    await page.waitForTimeout(500);await waitDecorations();await page.screenshot({path:path.join(output,'01-ready.png')});
+    const decorationState=()=>page.evaluate(()=>{
+      const view=ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi),manager=McMgr.gInst(),items=[];
+      for(let i=0;i<view.lsColl.source.length;i++){
+        const row=view.cp3.getVirtualElementAt(i);if(!row||row.data?.id!=view.lsColl.source[i].id)continue;
+        for(const slot of row.itLs||[]){
+          const base=slot.m_itemBaseData,animation=slot.treasureEffect;
+          if(!base||!slot.m_itemView?.visible)continue;
+          items.push({book:row.data.id,id:base.base_id,effect:base.treasure_effect,loaded:!!animation?.m_movieClip,path:animation?.m_curDataPath||null});
+        }
+      }
+      return {items,invalidCached:Object.keys(manager.m_mcFactoryCache).filter(k=>k.includes('/ui/1000349.json')),
+        invalidPending:Object.values(manager.m_loadMcInfo).filter(v=>v.resUrls.dataUrl.includes('/ui/1000349.json')).length};
+    });
+    report.decorationsBefore=await decorationState();
     let start=report.packets.length;
     await page.evaluate(()=>ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi).cp3.getVirtualElementAt(0).cp1.dispatchEventWith(egret.TouchEvent.TOUCH_TAP,true));
     const activated=await waitPacket(start,20910);assert.equal(activated.res,1);assert.equal(activated.base_id,1);
@@ -68,8 +92,18 @@ async function main(){
     await page.screenshot({path:path.join(output,'02-activated.png')});report.checks.push('Native book button activates once and real hero HP/ATK/FC rise');
     await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi);v.cp2.viewport.scrollV=Math.max(0,v.cp2.viewport.contentHeight-v.cp2.viewport.height);v.cp3.validateNow();});
     await page.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.hRuneHbUi),i=v.lsColl.source.findIndex(r=>+r.id===1);const row=v.cp3.getVirtualElementAt(i);return row?.data?.id==1&&row.cp4.visible;});
-    await page.waitForTimeout(300);await page.screenshot({path:path.join(output,'03-activated-book-visible.png')});
+    await page.waitForTimeout(300);await waitDecorations();await page.screenshot({path:path.join(output,'03-activated-book-visible.png')});
     report.checks.push('Activated status is visible on the actual native book renderer');
+    report.decorationsAfter=await decorationState();
+    const gold=[...report.decorationsBefore.items,...report.decorationsAfter.items].filter(i=>i.effect==1000349);
+    assert.ok(gold.length>0,'Gold decoration must be exercised by actual visible native renderers');
+    assert.ok(gold.every(i=>!i.loaded&&i.path===null),'Invalid gold atlas must be released without a movie clip');
+    for(const state of [report.decorationsBefore,report.decorationsAfter]){
+      assert.deepEqual(state.invalidCached,[]);assert.equal(state.invalidPending,0);
+    }
+    const purple=[...report.decorationsBefore.items,...report.decorationsAfter.items].filter(i=>i.effect==1000348);
+    assert.ok(purple.some(i=>i.loaded),'Existing valid purple decoration must still play');
+    report.checks.push('Corrupt gold decoration is released after virtual-list reuse while valid purple decoration still plays');
     start=report.packets.length;await page.evaluate(()=>HeroCtrl.gInst().sd20910(1));assert.equal((await waitPacket(start,20910)).res,1);
     start=report.packets.length;await page.evaluate(()=>HeroCtrl.gInst().send20000());assert.deepEqual(heroStats(await waitPacket(start,20000)),report.after);
     report.checks.push('Replay activation is idempotent');
