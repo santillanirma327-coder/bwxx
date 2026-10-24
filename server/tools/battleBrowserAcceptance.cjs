@@ -92,6 +92,24 @@ async function main() {
     }
   };
   const fixtures = [
+    {name:'ordinary-silk-fatigue-repeated-actions',viewport:{width:900,height:1000},
+      record:generate([305150],[105010],{stars:[6],ordinarySilks:[[9060190]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].anger=4;
+          Object.assign(ours[0].anger_info,{buffId:2501,buffChance:100,buffRounds:1,requiresBurn:true});
+          foes[0].buffs.set(801,{src:ours[0],left:20,duration:20,autoId:900});
+          Object.assign(foes[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});} })},
+    ...[701,703].flatMap(bid=>[false,true].map(protectedSleep=>({name:`ordinary-silk-sleep-${bid}-${protectedSleep?'protected':'wakeup'}`,
+      viewport:{width:protectedSleep?390:900,height:protectedSleep?844:1000},bid,protectedSleep,
+      record:generate([506010],[105010,105020],{stars:[6],ordinarySilks:[protectedSleep?[9060210]:[]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
+          foes[0].hp=500000;foes[0].buffs.set(10901,{src:ours[0],left:20,duration:20,autoId:900});
+          foes[1].anger=4;foes[1].speed=500;
+          if(bid===701)foes[1].talents.invincibleAllyRounds=1;else foes[1].talents.invincibleDrainAllies=1;} })}))),
+    {name:'ordinary-silk-cut-shield-fourth-round',viewport:{width:900,height:1000},
+      record:generate([506020,105010,105020],[105030],{stars:[6,6,6],ordinarySilks:[[9060230],[],[]],maxRounds:4,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;ours[0].talents.skillAnger=4;
+          ours[0].talents.lowestCut={count:3,pct:36,rounds:1};
+          for(const u of ours.slice(1))u.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900+u.id});} })},
     ...[701,10201,703].map(bid=>({name:`ordinary-silk-skill-ignore-invincible-${bid}`,viewport:{width:900,height:1000},bid,
       record:generate([405140,105010],[105010],{stars:[6,6],ordinarySilks:[[9060160],[]],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].invincible=true;
@@ -883,6 +901,23 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-fatigue-repeated-actions') {
+        const ticks=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list)
+          .filter(p=>p.buff_id===2501&&p.action_type===2).flatMap(p=>p.target_change_effs).filter(e=>e.key===27);
+        assert.deepEqual(ticks.map(e=>e.val),[-2100,-2100]);
+      }
+      if(fixture.name.startsWith('ordinary-silk-sleep-')) {
+        const round=fixture.record.round_list[0],buffs=round.buff_action_list.flatMap(a=>a.buff_play_list);
+        assert.equal(buffs.filter(p=>p.buff_id===fixture.bid&&p.action_type===1).length,1);
+        assert.equal(buffs.filter(p=>p.buff_id===10901&&p.action_type===0).length,fixture.protectedSleep?0:1);
+        assert.equal(round.skill_action_list.some(a=>a.skill_play_list.some(p=>p.self_group===2&&p.self_id===90000&&p.skill_id>0)),!fixture.protectedSleep);
+      }
+      if(fixture.name==='ordinary-silk-cut-shield-fourth-round') {
+        for(const round of fixture.record.round_list)assert.equal(round.skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.target_group===1&&!p.skill_id).flatMap(p=>p.target_change_effs)
+          .filter(e=>e.key===4&&e.val===1).length,round.round===4?3:0);
+        assert.deepEqual(recordExpectations.get(fixture.record).filter(u=>u.group===1).map(u=>u.anger),[5,1,1]);
+      }
       if(fixture.name.startsWith('ordinary-silk-skill-ignore-invincible-')) {
         assert.equal(fixture.record.foe_hp_left['90000'],fixture.bid===703?1000000:999000);
         assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1&&u.id===1).anger,2);
