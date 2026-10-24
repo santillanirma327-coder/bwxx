@@ -89,6 +89,22 @@ async function main() {
     }
   };
   const fixtures = [
+    { name: 'ordinary-silk-all-drain-direct-indirect', viewport: { width: 900, height: 1000 },
+      record: generate([105020], [105010], {stars:[6],ordinarySilks:[[9050120,9040050]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].hp=500000;ours[0].anger=4;
+          Object.assign(ours[0].anger_info,{drainRate:3000,drainTarget:'self',additionalHpPct:2});} }) },
+    { name: 'ordinary-silk-all-drain-dot-reflection', viewport: { width: 390, height: 844 },
+      record: generate([405080,305020,105060], [105010], {stars:[6,6,6],
+        ordinarySilks:[[9050120,9040180],[9050120],[9050120,9040020]],maxRounds:2,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);
+          for(const u of ours)u.hp=500000;
+          for(const [i,u]of ours.slice(0,2).entries()){u.anger=4;Object.assign(u.anger_info,{buffId:[201,801][i],buffChance:100,buffRounds:2});}
+          ours[2].atk=2000;ours[2].talents.reflectPct=20;
+          Object.assign(foes[0].normal_info,{scope:5,pickBy:'topAtk',pickCount:1});} }) },
+    { name: 'ordinary-silk-all-drain-no-trait-pursuit', viewport: { width: 900, height: 1000 },
+      record: generate([205070], [105010,105020,105030], {stars:[6],ordinarySilks:[[9050120,9050170]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].hp=500000;
+          for(const [i,u]of foes.entries())u.hp=i===0?500:1000;} }) },
     { name: 'ordinary-silk-sharing-cut-shield', viewport: { width: 900, height: 1000 },
       record: generate([105060,205040,105020], [305010], {
         stars: [6,6,6], ordinarySilks: [[9050060],[9040100],[]], maxRounds: 1, damageScale: 1,
@@ -768,6 +784,20 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-all-drain-direct-indirect') {
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1).total_heal,4260);
+        const heals=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.target_group===1).flatMap(p=>p.target_change_effs).filter(e=>e.key===5&&e.val>0).map(e=>e.val);
+        assert.deepEqual(heals,[480,3780]);
+      }
+      if(fixture.name==='ordinary-silk-all-drain-dot-reflection') {
+        for(const [id,heal]of[[1,920],[2,432],[3,900]]) assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===id).total_heal,heal);
+      }
+      if(fixture.name==='ordinary-silk-all-drain-no-trait-pursuit') {
+        const unit=fixture.record.hero_stat.find(u=>u.group===1);
+        assert.equal(unit.total_dmg,1500);assert.equal(unit.total_heal,90);
+        assert.equal(fixture.record.hero_stat.filter(u=>u.group===2&&u.is_die).length,2);
+      }
       if(fixture.name==='ordinary-silk-sharing-cut-shield') {
         const round=fixture.record.round_list[0],plays=round.skill_action_list.flatMap(a=>a.skill_play_list);
         assert.equal(round.buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===304&&p.action_type===1).length,3);

@@ -534,6 +534,120 @@ test('ordinary burning prohibition blocks both ally invincibility paths and ends
   }
 });
 
+test('ordinary all-damage drain follows the full description, uses actual HP loss and settles once before retaliation', () => {
+  assert.equal(ordinary(9050120,9050120).damageDrainPct,18);
+  const run=(hp:number,shield=0)=>fight([], {hp:500000,rounds:1,prepare(ours,foes){
+    ours[0].silk=ordinary(9050120);foes[0].hp=hp;if(shield)foes[0].openingShieldPct=shield;
+  }});
+  for(const [hp,shield,expected]of[[1000000,0,180],[500,0,90],[1000000,1,0]]) {
+    const r=run(hp,shield);assert.equal(r.ours[0].healed,expected);
+    const actions=r.rec.round_list[0].skill_action_list;
+    const heal=actions.find((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===1&&p.target_group===1&&p.target_change_effs.some((e:any)=>e.key===5&&e.val>0)));
+    if(expected){assert.ok(heal);assert.equal(heal.skill_play_list[0].target_change_effs.find((e:any)=>e.key===5).val,expected);}
+    if(hp===1000000&&!shield)assert.ok(heal.order<actions.find((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===2&&p.skill_id>0)).order);
+  }
+});
+
+test('ordinary all-damage drain adds to existing skill drain without repeating either settlement', () => {
+  const r=fight([], {hp:500000,rounds:1,prepare(ours){ours[0].anger=4;ours[0].silk=ordinary(9050120,9040050);
+    ours[0].anger_info.drainRate=3000;ours[0].anger_info.drainTarget='self';}});
+  assert.equal(r.ours[0].healed,660);
+  assert.deepEqual(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.target_group===1).flatMap((p:any)=>p.target_change_effs)
+    .filter((e:any)=>e.key===5&&e.val>0).map((e:any)=>e.val),[480,180]);
+});
+
+test('ordinary all-damage drain counts post-attack indirect HP once, caps overkill and excludes invincible or zero-HP targets', () => {
+  for(const [hp,invincible,expected]of[[1000000,false,3780],[2000,false,360],[1000000,true,0],[0,false,0]]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].anger=4;ours[0].silk=ordinary(9050120);
+      ours[0].anger_info.additionalHpPct=2;foes[0].hp=hp;
+      if(invincible){foes[0].invincible=true;foes[0].buffs.set(701,{src:foes[0],duration:20,left:20,autoId:900});}
+    }});
+    assert.equal(r.ours[0].healed,expected);
+  }
+});
+
+test('ordinary all-damage drain includes poison and fire ticks and stacks poison-specific drain independently', () => {
+  for(const [bid,expected]of[[201,460],[801,216]]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours){ours[0].anger=4;ours[0].silk=ordinary(9050120,9040180);
+      Object.assign(ours[0].anger_info,{buffId:bid,buffChance:100,buffRounds:1});}});
+    assert.equal(r.ours[0].healed,expected);
+    const round=r.rec.round_list[0],dot=round.buff_action_list.find((a:any)=>a.buff_play_list.some((p:any)=>p.buff_id===bid&&p.action_type===2));
+    assert.ok(round.skill_action_list.some((a:any)=>a.order>dot.order&&a.skill_play_list.some((p:any)=>p.self_group===1&&p.target_group===1&&p.target_change_effs.some((e:any)=>e.key===5&&e.val===(bid===201?180:36)))));
+  }
+});
+
+test('ordinary all-damage drain includes reflected enemy HP damage but never creates an on-hit reaction loop', () => {
+  const r=fight([], {hp:500000,rounds:1,prepare(ours){ours[0].silk=ordinary(9050120,9040020);ours[0].talents.reflectPct=20;}});
+  assert.equal(r.ours[0].dealt,1500);assert.equal(r.ours[0].healed,270);
+  assert.deepEqual(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.target_group===1).flatMap((p:any)=>p.target_change_effs)
+    .filter((e:any)=>e.key===5&&e.val>0).map((e:any)=>e.val),[180,90]);
+});
+
+test('ordinary all-damage drain excludes no-trait guardian transfers but counts ordinary indirect redirects once', () => {
+  for(const redirect of[false,true]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9050120);
+      if(redirect)foes[0].silk=ordinary(9050060);
+      const ally=cloneUnit(foes[0],90001,2);ally.silk=redirect?ordinary():ordinary(9060070);
+      ally.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:100});foes.push(ally);
+    }});
+    assert.equal(r.ours[0].healed,redirect?180:108);assert.equal(r.ours[0].dealt,1000);
+  }
+});
+
+test('ordinary all-damage drain excludes no-trait kill pursuits and normal repeats but keeps trait-enabled repeats', () => {
+  const pursuit=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9050120,9050170);foes[0].hp=500;
+    const ally=cloneUnit(foes[0],90001,2);ally.hp=1000;foes.push(ally);}});
+  assert.equal(pursuit.ours[0].dealt,1500);assert.equal(pursuit.ours[0].healed,90);
+  for(const noTraits of[false,true]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours){ours[0].silk=ordinary(9050120);ours[0].anger=4;
+      ours[0].anger_info.extraNormal=true;ours[0].anger_info.extraNormalNoTraits=noTraits;}});
+    assert.equal(r.ours[0].dealt,2000);assert.equal(r.ours[0].healed,noTraits?180:360);
+  }
+});
+
+test('ordinary all-damage drain discards blocked or overhealed credit instead of saving it for a later turn', () => {
+  const full=fight([], {rounds:2,prepare(ours){ours[0].silk=ordinary(9050120);}});
+  assert.equal(full.ours[0].healed,180);
+  const blocked=fight([], {hp:500000,rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9050120);
+    ours[0].buffs.set(201,{src:foes[0],left:1,duration:1,autoId:900,silkHealBlock:true});}});
+  assert.equal(blocked.ours[0].healed,180);
+  assert.equal(playsOf(blocked.rec,1).some((p:any)=>p.target_group===1&&p.target_change_effs.some((e:any)=>e.key===5&&e.val>0)),false);
+});
+
+test('ordinary all-damage drain never revives a dead DOT owner or absorbs damage dealt to an ally', () => {
+  const dead=fight([], {hp:0,rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9050120);
+    const living=cloneUnit(ours[0],2,2);living.hp=1000000;living.silk=ordinary();living.buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});ours.push(living);
+    foes[0].buffs.set(201,{src:ours[0],left:2,duration:2,autoId:900});}});
+  assert.equal(dead.ours[0].healed,0);assert.equal(dead.rec.our_hp_left['1'],0);
+  const confused=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9050120);
+    ours[0].buffs.set(1901,{src:foes[0],left:20,duration:20,autoId:900});
+    const ally=cloneUnit(ours[0],2,2);ally.silk=ordinary();ally.buffs.clear();ours.push(ally);
+  }});
+  assert.ok(confused.ours[0].dealt>0);assert.equal(confused.ours[0].healed,0);
+});
+
+test('ordinary all-damage drain uses remaining HP during unyield and attributes linked damage to the link caster', () => {
+  const unyield=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9050120);ours[0].anger=4;
+    ours[0].anger_info.extraNormal=true;foes[0].hp=500;foes[0].unyieldActive=true;foes[0].unyieldUsed=true;foes[0].unyieldEndRound=3;}});
+  assert.equal(unyield.ours[0].dealt,2000);assert.equal(unyield.ours[0].healed,90);
+  for(const noDamageTraits of[false,true]) {
+    const link=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9050120);ours[0].talents.linkSharePct=40;
+      const other=cloneUnit(foes[0],90001,2);other.buffs.set(1701,{src:ours[0],left:20,duration:20,autoId:900,noDamageTraits});foes.push(other);
+    }});
+    assert.equal(link.ours[0].dealt,1400);assert.equal(link.ours[0].healed,noDamageTraits?180:252);
+  }
+});
+
+test('ordinary all-damage drain preserves the no-trait marker on DOT, fatigue and torn statuses applied by a no-trait repeat', () => {
+  for(const [bid,damage]of[[201,3000],[2501,3600],[2551,3000]]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours){ours[0].silk=ordinary(9050120);ours[0].anger=4;
+      Object.assign(ours[0].anger_info,{extraNormal:true,extraNormalNoTraits:true});
+      Object.assign(ours[0].normal_info,{buffId:bid,buffChance:100,buffRounds:2});}});
+    assert.equal(r.foes[0].buffs.get(bid).noDamageTraits,true);
+    assert.equal(r.ours[0].dealt,damage);assert.equal(r.ours[0].healed,180);
+  }
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
