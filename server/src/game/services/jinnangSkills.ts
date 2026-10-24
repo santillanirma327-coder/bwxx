@@ -58,6 +58,10 @@ export interface SilkEffects {
   allyReactivateChance: number;
   teamBarrierStepPct: number;
   wearerBarrierBonusPct: number;
+  attackStatusChance: Record<number, number>;
+  controlResistPct: number;
+  reflectBonusPct: number;
+  directKillAnger: number;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -84,7 +88,8 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     deathTeamDamageChance: 0, deathTeamDamagePct: 0, reviveAttackPct: 0, reviveEvasionPct: 0, dodgeCutPct: 0,
     controlChancePct: 0, resistStatusPct: 0, breakShieldChance: 0, breakShieldPct: 0, indirectCutPct: 0,
     revealChance: 0, curseChance: 0, curseDotPct: 0, controlShieldCutPct: 0, hitWeakenChance: 0, hitWeakenPct: 0,
-    directThresholdPct: 0, realmSharePct: 0, allyReactivateChance: 0, teamBarrierStepPct: 0, wearerBarrierBonusPct: 0 };
+    directThresholdPct: 0, realmSharePct: 0, allyReactivateChance: 0, teamBarrierStepPct: 0, wearerBarrierBonusPct: 0,
+    attackStatusChance: {}, controlResistPct: 0, reflectBonusPct: 0, directKillAnger: 0 };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -102,6 +107,12 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     }
     const anger = row.desc.match(/^基础怒气\+(\d+)/);
     if (anger) addFlat(83, Number(anger[1]));
+    const statusTypes: Record<number, number> = { 9040010: 6, 9040120: 1, 9040130: 5, 9040170: 8, 9040210: 2, 9050080: 8 };
+    const type = statusTypes[id];
+    if (type) out.attackStatusChance[type] = (out.attackStatusChance[type] ?? 0) + Number(row.desc.match(/（([\d.]+)\/最大攻击目标数量）%/)?.[1] ?? 0);
+    if (id === 9040190) out.controlResistPct += p[0] ?? 0;
+    if (id === 9040020) out.reflectBonusPct += p[0] ?? 0;
+    if (id === 9040040) out.directKillAnger += Number(row.desc.match(/怒气增加(\d+)点/)?.[1] ?? 0);
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;
