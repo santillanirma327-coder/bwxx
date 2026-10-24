@@ -1141,9 +1141,17 @@ function challengeDamageFactor(attacker: BattleUnit, isMagic?: boolean): number 
 }
 
 function attributeDamageFactor(attacker: BattleUnit, target: BattleUnit): number {
+  // Native language#12127: kill selects the TARGET faction, resistance selects
+  // the ATTACKER faction. Demon (5) has no corresponding 142..149 attribute.
+  // Their additive placement follows this local engine's existing 22/23
+  // channels; no original-server stacking formula is available in the client.
+  const realmRate = (unit: BattleUnit, realm: number, first: number) => Number.isInteger(realm) && realm >= 1 && realm <= 4
+    ? Math.max(0, toNum(unit.combatAttrs?.get(first + (realm - 1) * 2))) / 10000 : 0;
+  const kill = realmRate(attacker, target.realm, 142);
+  const resist = realmRate(target, attacker.realm, 143);
   const weaken = .18 * Math.min(3, target.buffs?.get(11011)?.stack ?? 0);
-  const cut = Math.min(.9, Math.max(0, toNum(target.dmgCut) + (target.combatAttrs?.get(23) ?? 0) / 10000) - weaken);
-  return (1 + Math.max(0, (attacker.combatAttrs?.get(22) ?? 0) / 10000)) * (1 - cut);
+  const cut = Math.min(.9, Math.max(0, toNum(target.dmgCut) + toNum(target.combatAttrs?.get(23)) / 10000 + resist) - weaken);
+  return (1 + Math.max(0, toNum(attacker.combatAttrs?.get(22)) / 10000) + kill) * (1 - cut);
 }
 
 export function calcDamage(
