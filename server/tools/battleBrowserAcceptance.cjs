@@ -92,6 +92,19 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[0,1].map(wake=>({name:`talent-attribute-damage-${wake?'awake':'ordinary'}`,viewport:{width:900,height:1000},wake,verifyShields:true,
+      record:generate([105010,205090],[105020],{stars:[9,9],wake,maxRounds:1,damageScale:1,
+        prepare(ours,foes){const skill=ours[0].combatAttrs.get(98),normal=ours[1].combatAttrs.get(100);prepareOrdinaryUnits(ours,foes);
+          assert.equal(skill,wake?4800:3000);assert.equal(normal,5000);
+          ours[0].combatAttrs.set(98,skill);ours[1].combatAttrs.set(100,normal);ours[0].anger=4;} })})),
+    ...[{name:'normal',skill:false,wake:0},{name:'skill',skill:true,wake:0},{name:'awake-skill',skill:true,wake:1}]
+      .map(choice=>({name:`talent-attribute-heal-${choice.name}`,viewport:{width:choice.wake?900:390,height:choice.wake?1000:844},choice,verifyShields:true,
+        record:generate([405030,405040],[105010],{stars:[6,9],wake:choice.wake,maxRounds:1,damageScale:1,
+          prepare(ours,foes){const skill=ours[0].combatAttrs.get(99),received=ours[1].combatAttrs.get(85);prepareOrdinaryUnits(ours,foes);
+            assert.equal(skill,choice.wake?4000:2500);assert.equal(received,choice.wake?8000:5000);
+            ours[0].combatAttrs.set(99,skill);ours[1].combatAttrs.set(85,received);ours[0].hp=500000;ours[1].hp=400000;ours[0].anger=choice.skill?4:0;
+            Object.assign(choice.skill?ours[0].anger_info:ours[0].normal_info,{isHeal:true,healTarget:choice.skill?'all':'lowest',healCount:1,healRate:10000});
+            ours[1].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:900});foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:901});} })})),
     ...[false,true].map(skill=>({name:`caoren-original-${skill?'skill':'normal'}-shared-hit-gap`,viewport:{width:skill?900:390,height:skill?1000:844},skill,verifyShields:true,
       record:generate([105080],[105010,105020],{stars:[6],maxRounds:1,damageScale:1,
         prepare(ours,foes){const realNormal={...ours[0].normal_info},realSkill={...ours[0].anger_info};prepareOrdinaryUnits(ours,foes);
@@ -953,6 +966,14 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('talent-attribute-damage-')) {
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===1).total_dmg,fixture.wake?1480:1300);
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===1&&u.id===2).total_dmg,1500);
+      }
+      if(fixture.name.startsWith('talent-attribute-heal-')) {
+        assert.equal(fixture.record.our_hp_left['1'],!fixture.choice.skill?500000:fixture.choice.wake?501400:501250);
+        assert.equal(fixture.record.our_hp_left['2'],!fixture.choice.skill?401500:fixture.choice.wake?402520:401875);
+      }
       if(fixture.name.startsWith('caoren-original-')) {
         const plays=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.skill_id>0);
         assert.deepEqual(plays.map(p=>p.target_id),fixture.skill?[90000,90001]:[90000]);
