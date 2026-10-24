@@ -93,6 +93,7 @@
  * ⇒ 见下方 `getMatrixHaloType()` / `haloBonus()`。
  */
 import type { GameData } from '../../data/configLoader.ts';
+import type { Player } from '../player.ts';
 import { weaponTalentAttrs, weaponTalentDesc } from './weaponTalents.ts';
 import { silkEffectsOf } from './jinnangSkills.ts';
 
@@ -893,7 +894,7 @@ export function attrMapToList(map: Map<number, number>): { key: number; value: n
  * **符文固定战力**（`hero_rune_data`）：
  * - 佩戴符文 `hero.rune_id` → `#2[rune_id].fight`（例 120000）；
  * - 每颗符石 `hero.soul_list[].soul_base_id` → `#5[soul_base_id].power`（例 15000）；
- * - 图鉴 `#4`（`rune_id_list` 命中）→ `power`。
+ * - 图鉴不属于佩戴者，按玩家已激活列表走 runeHandbookOf。
  *
  * 这些是配置里**直给的固定战力**（不是属性），所以走 fcBonus 通道加到属性 fc 上。
  */
@@ -1198,13 +1199,6 @@ export function runeFcBonusOf(data: GameData, hero: { rune_id?: unknown; soul_li
   if (runeId > 0) {
     const row = data.record<{ fight?: unknown }>('hero_rune_data', '2', runeId);
     bonus += Number(row?.fight ?? 0) || 0;
-    /** 图鉴 `#4`：`rune_id_list` 是一串逗号分隔的 rune_id */
-    for (const hb of data.records<Record<string, unknown>>('hero_rune_data', '4')) {
-      const ids = String(hb.rune_id_list ?? '')
-        .split(',')
-        .map((x) => Number(x.trim()) || 0);
-      if (ids.includes(runeId)) bonus += Number(hb.power ?? 0) || 0;
-    }
   }
   const souls = Array.isArray(hero.soul_list) ? (hero.soul_list as { soul_base_id?: unknown }[]) : [];
   for (const st of souls) {
@@ -1214,6 +1208,24 @@ export function runeFcBonusOf(data: GameData, hero: { rune_id?: unknown; soul_li
     bonus += Number(row?.power ?? 0) || 0;
   }
   return bonus;
+}
+
+/** Permanent player-level rune books; ownership/wearing alone never activates one. */
+export function runeHandbookOf(data: GameData, player: Pick<Player,'get'>): { flat: Record<string,number>; fcBonus: number } {
+  // Keep the existing save shape without importing the separately developed rune module.
+  const save=player.get<{runes?:unknown;books?:unknown}>('rune',()=>({runes:[],books:[]}));
+  const ids=new Set((Array.isArray(save?.books)?save.books:[])
+    .filter(value=>typeof value==='number'||typeof value==='string').map(Number).filter(id=>Number.isInteger(id)&&id>0));
+  const flat:Record<string,number>={};let fcBonus=0;
+  for(const id of ids) {
+    const book=data.record<{attr?:Record<string,unknown>;power?:unknown}>('hero_rune_data','4',id);
+    if(!book)continue;
+    const power=Number(book.power);if(Number.isFinite(power)&&power>0)fcBonus+=power;
+    for(const [key,raw]of Object.entries(book.attr ?? {})) {
+      const value=Number(raw);if(Number.isFinite(value)&&value!==0)flat[key]=(flat[key] ?? 0)+value;
+    }
+  }
+  return {flat,fcBonus};
 }
 
 /**

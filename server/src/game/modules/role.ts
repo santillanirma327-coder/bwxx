@@ -28,7 +28,7 @@ import { dragonUnlocked } from '../services/dragonArenaState.ts';
 import { crossRankUnlocked } from '../services/crossRank.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { RES_ATTR, ROLE_CONST, parseAttrObject } from '../services/attrs.ts';
-import { fightCapacity, heroFightCapacity, teamTalentAuraOf } from '../services/fighting.ts';
+import { fightCapacity, heroFightCapacity, teamTalentAuraOf, runeHandbookOf } from '../services/fighting.ts';
 import { artifactAttrOf } from './artifact.ts';
 import { guildSkillPer, guildActiveLevelAttr } from './guild.ts';
 import { mergeFlat } from '../services/fighting.ts';
@@ -416,13 +416,14 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
           guildActiveLevelAttr(player, data),
           tacticsAttrOf(player, data, hero.id),
           /** ★ 战马图鉴（全队）—— 与 `hero.ts: heroToProto` 同一口径 */
-          horseHandbookOf(data, player).flat
+          horseHandbookOf(data, player).flat,
+          runeHandbookOf(data, player).flat
         ),
         /** ★ 兵法固定战力（`tactics_data.power` + 图鉴 `power`）+ 战马图鉴 `power` */
         extraFcBonus:
           tacticsFcBonusOf(player, data, hero.id) +
           tacticsBookFcOf(player, data, hero.id) +
-          horseHandbookOf(data, player).fcBonus,
+          horseHandbookOf(data, player).fcBonus + runeHandbookOf(data, player).fcBonus,
       },
       base
     );
