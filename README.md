@@ -4,7 +4,7 @@
 
 ## 仓库与开发入口
 
-- 主仓库：<https://gitee.com/zhang99034/bwxx.git>，日常分支 `main`。
+- 主仓库：<https://gitee.com/zhang99034/bwxx.git>，集成分支 `main`，开发使用独立工作分支。
 - 本机工作目录：`D:\AI_project\bwxx-unified`。后续从 Gitee 获取代码、修改、验证、提交和推送。
 - 当前工作状态和唯一实施流水：[docs/项目评估与实施计划.md](docs/项目评估与实施计划.md)，先读顶部最新记录。
 - 新对话直接复制：[docs/继续开发提示词.md](docs/继续开发提示词.md)。
@@ -58,17 +58,19 @@ node tools/prepareAcceptanceClient.mjs --offline
 
 ## 日常同步
 
-多人协作时不要直接在 `main` 上并行开发。先读 [协作规范](docs/协作规范.md)，每个协作者使用自己的 `work/<协作者>-<主题>` 分支，验证后通过合并请求或主协作者合并回 `main`；`main` 只保留已合并并复验的代码。
+所有协作者按 [开发协作流程](docs/协作规范.md) 执行。新任务从最新 `origin/main` 创建独立分支；继续已有任务时使用原工作分支。
 
-```powershell
-git status --short
+```sh
+git status --short --branch
 git remote -v
-git pull --ff-only origin main
-# 修改、验证，并更新唯一流水
+git fetch origin
+# 仅新任务创建分支；替换为自己的协作者标识和任务名
+git switch -c work/alice-jinnang-20261024 origin/main
+# 在工作分支修改、验证，选择本任务文件提交
 git diff --check
-git add <本次相关文件>
+git add path/to/changed-file
 git commit -m "说明本次修改"
-git push origin main
+git push -u origin HEAD
 ```
 
-同步前先检查未提交改动；禁止硬重置、强推或覆盖别人提交。只提交本次已核对的改动，不上传存档与凭据。旧项目 `D:\AI_project\codex\bwxx` 不属于本仓库工作范围。
+分支同步、冲突处理和合入 `main` 的步骤见协作流程。存档与凭据保留本机。旧项目 `D:/AI_project/codex/bwxx` 不属于本仓库工作范围。
