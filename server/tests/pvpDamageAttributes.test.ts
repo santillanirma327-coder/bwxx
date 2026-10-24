@@ -25,6 +25,7 @@ test('PvP modifiers add to ordinary and faction channels, preserve weakness and 
   b.buffs.clear();b.combatAttrs.set(87,20000);assert.equal(hit(a,b),118);
   assert.equal(hit(unit({'86':NaN},true),unit({'87':Infinity},true)),1000);
   assert.equal(hit(unit({'86':-500},true),unit({'87':-500},true)),1000);
+  assert.equal(hit(unit({'22':500}),unit({'23':500})),998,'The same half-point rounding must hold for ordinary channels');
 });
 
 function fixture(){
