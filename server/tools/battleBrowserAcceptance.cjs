@@ -12,7 +12,7 @@ async function main() {
   const { applyMazeRelics } = await import('../src/game/services/mazeRelics.ts');
   const { battleTalentsOf } = await import('../src/game/services/battleTalents.ts');
   const { silkEffectsOf } = await import('../src/game/services/jinnangSkills.ts');
-  const { heroAttrs, runeAttrOf } = await import('../src/game/services/fighting.ts');
+  const { heroAttrs, runeAttrOf, runeHandbookOf } = await import('../src/game/services/fighting.ts');
   const { encodeFrame } = await import('../src/net/codec.ts');
   const { WORLD_DEPS } = await import('./testEnv.ts');
   const data = new GameData(path.resolve(__dirname, '../data/config'));
@@ -43,6 +43,7 @@ async function main() {
     });
     const modules = { hero: { heroes, next_id: 100, max_num: 100, buy_count: 0 },
       formation: { pos: Object.fromEntries(heroes.map(h => [h.id, h.id])) } };
+    if (options.runeBooks) modules.rune={runes:[],books:options.runeBooks};
     if (options.tactics) modules.tactics = { activated: Object.fromEntries(options.tactics.flat().map(id => [id, 1])),
       wear: Object.fromEntries(options.tactics.map((ids, i) => [i + 1, Object.fromEntries(ids.map((id, pos) => [pos + 1, id]))])),
       activeByColor: {}, bookTaken: {} };
@@ -77,7 +78,7 @@ async function main() {
       extra.ourHp = Object.fromEntries(extra.ourUnits.map(u => [u.id, u.hp]));
     }
     const record = makeBattleRecord(ctx, player, { type: options.relics ? 22 : 7, stageId: 0, sceneId: 101,
-      foeName: 'Talent fixture', ourHp: options.ourHp, maxRounds: options.maxRounds, foes: briefs, ...extra });
+      foeName: 'Talent fixture', ourHp: options.ourHp, maxRounds: options.maxRounds, pvp: options.pvp, foes: briefs, ...extra });
     if (extra.ourUnits && extra.foeUnits) recordExpectations.set(record, [...extra.ourUnits, ...extra.foeUnits].map(unit =>
       ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger, shield: unit.shield, silkRolls: unit.silkRollSerial ?? 0 })));
     return record;
@@ -95,6 +96,21 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[{name:'pve-control',pvp:false,damage:1000},{name:'competitive-npc',pvp:true,damage:998},
+      {name:'direct-life-shield',pvp:true,direct:true,shield:200,damage:998},
+      {name:'surprise-immunity',pvp:true,ignore:true,damage:1008}]
+      .map(choice=>({name:`pvp-attrs-${choice.name}`,viewport:{width:choice.direct?390:900,height:choice.direct?844:1000},choice,verifyShields:true,
+        record:generate([105010],[205010],{runeBooks:[4,5],pvp:choice.pvp,maxRounds:1,damageScale:1,
+          prepare(ours,foes){
+            const attack=ours[0].combatAttrs.get(86),cut=ours[0].combatAttrs.get(87);assert.equal(attack,500);assert.equal(cut,500);
+            const target=runeHandbookOf(data,{get(){return {runes:[],books:[4,5]};}}).flat;
+            assert.equal(target['86'],500);assert.equal(target['87'],500);
+            prepareOrdinaryUnits(ours,foes);ours[0].combatAttrs=new Map([[86,attack],[87,cut]]);
+            foes[0].combatAttrs=new Map([[86,target['86']],[87,target['87']]]);
+            if(choice.direct)ours[0].normal_info.directHpPct=.1;
+            if(choice.ignore)ours[0].silk=silkEffectsOf(data,[{base_id:9070010,pos:11,exattr:[{type:34,value:1072}]}],105010,100);
+            foes[0].hp_def=foes[0].shield=choice.shield??0;
+          }})})),
     ...[{name:'plain',damage:1000},{name:'kill-shu',kill:true,damage:1030},{name:'resist-wei',resist:true,damage:970},
       {name:'both',kill:true,resist:true,damage:999},{name:'mismatched-factions',kill:true,resist:true,mismatch:true,damage:1000},
       {name:'direct-life-shield',kill:true,resist:true,direct:true,shield:200,damage:999}]
@@ -996,6 +1012,14 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name.startsWith('pvp-attrs-')) {
+        const hits=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&p.target_group===2&&p.skill_id>0)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===2||e.key===3).map(e=>-e.val);
+        assert.deepEqual(hits,[fixture.choice.damage]);
+        assert.equal(fixture.record.foe_hp_left['90000'],1000000-fixture.choice.damage+(fixture.choice.shield??0));
+        assert.equal(fixture.record.our_hp_left['1'],fixture.choice.pvp?999002:999000);
+      }
       if(fixture.name.startsWith('realm-attrs-')) {
         const hits=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
           .filter(p=>p.self_group===1&&p.target_group===2&&p.skill_id>0)

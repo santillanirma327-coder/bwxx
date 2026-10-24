@@ -66,6 +66,29 @@ function addOpponent(f: ReturnType<typeof fixture>, online = false, zoneId = 1) 
   return player;
 }
 
+test('arena NPC challenges explicitly use competitive PvP attributes while preserving the identical ordinary stat snapshot',()=>{
+  function run(bonus:number){
+    const f=fixture();try{
+      const original=f.world.deps.data,adapter:any=Object.create(original);
+      adapter.record=(table:string,sheet:string,key:unknown)=>{
+        const row=original.record(table,sheet,key);
+        // Keep all ordinary stats/power identical to isolate the mode gate.
+        return table==='hero_rune_data'&&sheet==='4'&&Number(key)===4?{...row,attr:{'86':bonus},power:0}:row;
+      };
+      f.world.deps.data=adapter;f.world.deps.config.battle={damageScale:1,critRateBase:0};
+      f.player.set('rune',{runes:[],books:[4]});const foe=f.opponent();
+      f.call(14202,{order:foe.order,id:foe.id});assert.equal(f.last(14202).res,1);
+      const record=f.last(14002);assert.equal(record.role_list[1].type,1);
+      const first=record.round_list.flatMap((r:any)=>r.skill_action_list).flatMap((a:any)=>a.skill_play_list)
+        .find((p:any)=>p.self_group===1&&p.target_group===2&&p.skill_id>0);
+      const damage=first.target_change_effs.filter((e:any)=>e.key===2||e.key===3).reduce((n:number,e:any)=>n-e.val,0);
+      return {entry:record.role_list.map((r:any)=>r.hero_list),damage};
+    }finally{f.db.close();}
+  }
+  const plain=run(0),boost=run(5000);assert.deepEqual(boost.entry,plain.entry);
+  assert.ok(plain.damage>0);assert.ok(Math.abs(boost.damage-plain.damage*1.5)<=1,`${plain.damage}->${boost.damage}`);
+});
+
 test('rank worship rewards and marker commit together, reset at local midnight and survive reopen', () => {
   const f = fixture();
   try {

@@ -77,6 +77,8 @@ export interface BattleUnit {
   /** Actual HP damage awaiting one post-frame all-damage drain settlement. */
   silkDrainPending?: number;
   battleGroup?: number;
+  /** Per-encounter mode, reset by makeBattleRecord; never a hero/save attribute. */
+  pvpBattle?: boolean;
   silkActedRound?: number;
   onSilkDamage?: (target: BattleUnit, damage: number, maxTargets: number) => void;
   onInvincibilityAttempt?: () => boolean;
@@ -1146,12 +1148,17 @@ function attributeDamageFactor(attacker: BattleUnit, target: BattleUnit): number
   // Their additive placement follows this local engine's existing 22/23
   // channels; no original-server stacking formula is available in the client.
   const realmRate = (unit: BattleUnit, realm: number, first: number) => Number.isInteger(realm) && realm >= 1 && realm <= 4
-    ? Math.max(0, toNum(unit.combatAttrs?.get(first + (realm - 1) * 2))) / 10000 : 0;
+    ? Math.max(0, toNum(unit.combatAttrs?.get(first + (realm - 1) * 2))) : 0;
   const kill = realmRate(attacker, target.realm, 142);
   const resist = realmRate(target, attacker.realm, 143);
-  const weaken = .18 * Math.min(3, target.buffs?.get(11011)?.stack ?? 0);
-  const cut = Math.min(.9, Math.max(0, toNum(target.dmgCut) + toNum(target.combatAttrs?.get(23)) / 10000 + resist) - weaken);
-  return (1 + Math.max(0, toNum(attacker.combatAttrs?.get(22)) / 10000) + kill) * (1 - cut);
+  const pvp = attacker.pvpBattle === true && target.pvpBattle === true;
+  const pvpDamage = pvp ? Math.max(0, toNum(attacker.combatAttrs?.get(86))) : 0;
+  const pvpCut = pvp ? Math.max(0, toNum(target.combatAttrs?.get(87))) : 0;
+  const weaken = 1800 * Math.min(3, target.buffs?.get(11011)?.stack ?? 0);
+  const cut = Math.min(9000, Math.max(0, toNum(target.dmgCut) * 10000 + toNum(target.combatAttrs?.get(23)) + resist + pvpCut) - weaken);
+  // Combine basis points before dividing: 5%/5% must yield .9975 rather
+  // than 1.05*.95=.9974999999999999 and rounding an exact 997.5 to 997.
+  return (10000 + Math.max(0, toNum(attacker.combatAttrs?.get(22))) + kill + pvpDamage) * (10000 - cut) / 1e8;
 }
 
 export function calcDamage(
@@ -2118,7 +2125,8 @@ function buildAction(
     const surplusCut = Math.max(0, -teamSurplus) * (target.silk?.surplusCutStepPct ?? 0);
     const damageTarget = silkCut || reductionFactor !== 1 || surplusCut ? { ...target,
       dmgCut: (target.dmgCut + silkCut / 100) * reductionFactor,
-      combatAttrs: new Map(target.combatAttrs).set(23, ((target.combatAttrs?.get(23) ?? 0) + surplusCut * 100) * reductionFactor) } : target;
+      combatAttrs: new Map(target.combatAttrs).set(23, ((target.combatAttrs?.get(23) ?? 0) + surplusCut * 100) * reductionFactor)
+        .set(87, (target.combatAttrs?.get(87) ?? 0) * reductionFactor) } : target;
     let dmg = calcDamage(damageAttacker, damageTarget, damageInfo, order, isCrit, battleCfg,
       dmgUpPctOf(ctx, attacker) + (attacker.damageStackPct ?? 0) +
       (attacker.tacticsTemporaryDamage?.round === round ? attacker.tacticsTemporaryDamage.pct : 0) + missingHpSteps * talents.lostHpDamagePct +
@@ -3725,6 +3733,8 @@ export function makeBattleRecord(
   player: Player,
   opts: {
     type: number;
+    /** Explicit competitive mode (including arena NPCs); real foePlayer defaults to PvP. */
+    pvp?: boolean;
     stageId: number;
     sceneId: number;
     forceWin?: boolean;
@@ -3811,6 +3821,8 @@ export function makeBattleRecord(
   const maxRounds = Number.isSafeInteger(opts.maxRounds) && opts.maxRounds! > 0
     ? Math.min(MAX_ROUND, opts.maxRounds!) : MAX_ROUND;
   const ours = opts.ourUnits ?? ourUnits(ctx, player, opts.assist, opts.formationSign, opts.positions);
+  const pvpBattle = opts.pvp === true || (opts.pvp === undefined && !!opts.foePlayer);
+  for (const unit of ours) unit.pvpBattle = pvpBattle;
   /**
    * ★ **把「我方上阵人数」传给敌方生成** —— 敌方数量/属性按我方缩放，
    *   否则新号（1 个武将）第一关就要 1 打 5，必败（用户实测）。
@@ -3890,7 +3902,7 @@ export function makeBattleRecord(
     // Separate actor namespace: artifact position 1 may coexist with hero id 1.
     const actor = { id: -snapshot.base_id - (snapshot.group === 2 ? 1000000000 : 0), base_id: snapshot.base_id, name: snapshot.name,
       lev: snapshot.lev, star: snapshot.star, pos: snapshot.id, speed: 0, anger: 0, hp: 1, hp_max: 1,
-      hp_def: 0, sworn: 0, realm: 0, skin_id: 0, wake_lev: 0, soul_id: 0,
+      hp_def: 0, sworn: 0, realm: 0, skin_id: 0, wake_lev: 0, soul_id: 0, pvpBattle,
       normal_skill: 0, anger_skill: snapshot.skill_id, normal_info: defaultSkillInfo(), anger_info: defaultSkillInfo(),
       talents: battleTalentsOf(ctx.world.deps.data, { base_id: 0 }), combatAttrs: new Map(),
       atk: Number(snapshot.attrs['13'] ?? 0), def: Number(snapshot.attrs['29'] ?? 0), spellDef: Number(snapshot.attrs['30'] ?? 0),
@@ -3949,10 +3961,13 @@ export function makeBattleRecord(
     opts.stages && opts.stages.length > 0
       ? opts.stages
       : [{ foes: opts.foes ?? [], foeName: opts.foeName, stageId: opts.stageId }];
-  const foesOf = (g: BattleStageGroup): BattleUnit[] =>
-    opts.foeUnits ?? (g.foes.length > 0
+  const foesOf = (g: BattleStageGroup): BattleUnit[] => {
+    const units = opts.foeUnits ?? (g.foes.length > 0
       ? enemyUnitsFromBriefs(ctx, g.foes, ourCount, ourHpTotal, ourAtkAvg, {...newbieProfile, enabled: opts.newbieProtection})
       : generateEnemyUnits(ctx, g.stageId ?? opts.stageId, newbieProfile));
+    for (const unit of units) unit.pvpBattle = pvpBattle;
+    return units;
+  };
   let foes = foesOf(groups[0]);
   for (const a of artifacts) if (a.base_id === 13040060 && a.change_lev && a.star >= 3)
     for (const unit of a.group === 1 ? ours : foes) unit.artifactPursuitCutPct = a.star >= 6 ? 24 : a.star >= 4 ? 18 : 12;

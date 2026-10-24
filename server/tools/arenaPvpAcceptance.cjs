@@ -5,6 +5,7 @@ const path = require('node:path');
 const { chromium } = require('./browserRuntime.cjs');
 
 async function main() {
+  const pvpAttributes = process.argv.includes('--pvp-attributes');
   const { WsClient } = await import('../src/net/wsClient.ts');
   const { encodeFrame, decode, ByteReader } = await import('../src/net/codec.ts');
   const { Db } = await import('../src/db/db.ts');
@@ -19,7 +20,7 @@ async function main() {
   const stamp = Date.now(), origin = 'http://127.0.0.1:19000';
   const output = path.resolve(__dirname, '../data/runtime-verification', `arena-pvp-${stamp}`);
   await fs.mkdir(output, { recursive: true });
-  const report = { origin, accounts: [], errors: [], failedRequests: [], battles: [], checks: [] };
+  const report = { origin, pvpAttributes, accounts: [], errors: [], failedRequests: [], battles: [], checks: [] };
   const json = value => JSON.stringify(value, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2);
   const watch = (buffer, packets) => { const cmd = buffer.readUInt16LE(4); if (recv[cmd]) packets.push({ cmd, data: decode(recv[cmd], new ByteReader(buffer.subarray(6))) }); };
   async function waitPacket(packets, start, cmd) {
@@ -43,8 +44,10 @@ async function main() {
     for (let i = 0; i < 2; i++) {
       const { account, rid } = report.accounts[i];
       assert.equal(repo.getRole(rid).account_id, repo.findOrCreateAccount({ account, zoneId: 1 }).id);
-      repo.updateRoleFields(rid, { lev: 160 });
-      const hero = createHero(i ? 101010 : 105060, 1, i ? 1 : 100, i ? 1 : 5);
+      repo.updateRoleFields(rid, { lev: pvpAttributes ? 220 : 160 });
+      const hero = createHero(i ? 101010 : 105060, 1, i ? 1 : 100, i ? 1 : pvpAttributes ? 10 : 5);
+      if (pvpAttributes && !i) hero.stage=5;
+      if (pvpAttributes) repo.saveModule(rid,'rune',{runes:[],books:[4,5]});
       repo.saveModule(rid, 'hero', { heroes: [hero], next_id: 2, max_num: 100, buy_count: 0 });
       repo.saveModule(rid, 'formation', { pos: { [i ? '4' : '1']: 1 } });
       if (i) repo.saveModule(rid, 'tactics', { activated: { [tacticsRow.tactics_id]: 1 }, activeByColor: {},
@@ -75,9 +78,15 @@ async function main() {
         await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData); await page.evaluate(() => LoginCtrl.gInst().connectServer());
         await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo() && HangupCtrl.gInst().m_curStageId > 0);
       };
-      await login(); clients.push({ page, ask, packets, login });
+      await login();
+      if (pvpAttributes) {
+        const heroes=await ask(20000),attrs=heroes.list.find(h=>h.id===1).attr_list;
+        assert.equal(attrs.find(a=>a.key===86)?.value,500);assert.equal(attrs.find(a=>a.key===87)?.value,500);
+      }
+      clients.push({ page, ask, packets, login });
     }
     const [source, target] = clients, { page, ask, packets } = source;
+    if(pvpAttributes)report.checks.push('Both actual player hero queries carry activated handbook PvP enhancement/immunity 500');
     const checkPosition = async (client, info) => {
       const rank = await client.ask(15001, { type: 7, page: 1, num: 50 });
       assert.ok(info.pos > 0); assert.equal(info.pos, rank.self_rank);
@@ -95,6 +104,11 @@ async function main() {
     const targetRole = target.packets.findLast(packet => packet.cmd === 12011)?.data;
     assert.ok(targetRole);
     assert.equal(detail.fc, Number(targetRole.fc));
+    await page.waitForFunction(fc=>{
+      const view=ViewMgr.gInst().getViewByName(ViewConst.anInfoUi);
+      return view?.visible&&view.fightLabel?.text===String(fc)&&view.m_heroSlotGroup?.[3]?.m_itemData?.base_id===101010&&view.m_bonesNode?.isFinishLoaded;
+    },detail.fc);
+    await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(output, 'opponent-detail.png') });
     await page.evaluate(() => ArenaCtrl.gInst().closeEnemyDetail());
     report.checks.push('native opponent detail shows the actual back-row hero and FC');
