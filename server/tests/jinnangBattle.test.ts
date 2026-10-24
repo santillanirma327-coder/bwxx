@@ -1016,6 +1016,116 @@ test('linked guardian permission cannot add an invincibility buff to a corpse ki
   assert.equal(r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).some((p:any)=>p.buff_id===40050&&p.action_type===1),false);
 });
 
+test('gender and count ordinary silks load the actual individual hero restrictions and full values', () => {
+  for(const [item,hero]of[[9060130,105140],[9060140,205140],[9060150,305140],[9060180,205150]]) {
+    assert.ok(Object.values(silkEffectsOf(data,[{base_id:item}],hero)).some(v=>typeof v==='number'&&v>0));
+    assert.equal(silkEffectsOf(data,[{base_id:item}],403010).maleSkillDamagePct,0);
+  }
+  assert.equal(ordinary(9060130).femaleConfusionBonus,30);assert.equal(ordinary(9060130).maleSkillDamagePct,36);
+  assert.equal(ordinary(9060140).exactFourDamagePct,18);assert.equal(ordinary(9060140).fewerFourHpPct,10);
+  assert.equal(ordinary(9060150).femaleReactivateChance,40);assert.equal(ordinary(9060150).maleSkillDamagePct,36);
+  assert.equal(ordinary(9060180).atLeastFourDamagePct,18);assert.equal(ordinary(9060180).fewerFourHealPct,15);
+});
+
+test('gender ordinary damage adds thirty-six points only to male skill targets including percent-life direct skills', () => {
+  for(const item of[9060130,9060150])for(const sex of[1,2])for(const skill of[false,true])for(const pct of[0,2]) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(item);ours[0].anger=skill?4:0;
+      ours[0].anger_info.directHpPct=ours[0].normal_info.directHpPct=pct||undefined;foes[0].sex=sex;}});
+    assert.equal(r.hits(1)[0],-Math.round((pct?20000:1000)*(skill&&sex===1?1.36:1)));
+  }
+});
+
+test('gender ordinary confusion adds thirty points to female skill grants without dividing by maximum targets', () => {
+  let plain=0,bonus=0;
+  for(let id=1;id<=200;id++) {
+    const run=(gear:boolean)=>fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].anger=4;ours[0].silk=ordinary(...(gear?[9060130]:[]));
+      Object.assign(ours[0].anger_info,{scope:6,buffId:1901,buffChance:20,buffRounds:2});foes[0].sex=2;}}).foes[0].buffs.has(1901);
+    const base=run(false),enhanced=run(true);plain+=Number(base);bonus+=Number(enhanced);if(base)assert.equal(enhanced,true);
+  }
+  assert.ok(plain>=20&&plain<=60,String(plain));assert.ok(bonus>=80&&bonus<=120,String(bonus));assert.ok(bonus>plain);
+});
+
+test('gender ordinary confusion never enhances male, normal or non-confusion status grants', () => {
+  for(const [sex,skill,bid]of[[1,true,1901],[2,false,1901],[2,true,201]])for(let id=1;id<=60;id++) {
+    const run=(gear:boolean)=>fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].anger=skill?4:0;ours[0].silk=ordinary(...(gear?[9060130]:[]));foes[0].sex=sex;
+      Object.assign(skill?ours[0].anger_info:ours[0].normal_info,{scope:1,buffId:bid,buffChance:20,buffRounds:2});}}).foes[0].buffs.has(bid);
+    assert.equal(run(true),run(false));
+  }
+});
+
+test('target-count ordinary silks use actual selected counts for exactly four, at least four and fewer than four', () => {
+  for(const item of[9060140,9060180])for(const count of[1,3,4,5,6]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(item);ours[0].anger=4;ours[0].anger_info.scope=6;
+      for(let i=1;i<count;i++)foes.push(cloneUnit(foes[0],90000+i,i+1));
+      for(const u of foes)u.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900+u.id});
+    }});
+    assert.deepEqual(r.hits(1),Array(count).fill(item===9060140?count===4?-1180:-1000:count>=4?-1180:-1000));
+    assert.equal(r.ours[0].healed,item===9060180&&count<4?150000:0);
+    const extra=playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.target_group===2&&!p.skill_id).flatMap((p:any)=>p.target_change_effs).filter((e:any)=>e.key===5&&e.val===-100000);
+    assert.equal(extra.length,item===9060140&&count<4?count:0);
+  }
+});
+
+test('target-count ordinary skills exclude dead, exiled and hidden enemies from the selected snapshot', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060140);ours[0].anger=4;ours[0].anger_info.scope=6;
+    for(let i=1;i<6;i++)foes.push(cloneUnit(foes[0],90000+i,i+1));
+    for(const u of foes)u.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900+u.id});
+    foes[3].hp=0;foes[4].buffs.set(1331,{src:ours[0],left:20,duration:20,autoId:910});foes[5].buffs.set(2401,{src:foes[5],left:20,duration:20,autoId:911});
+  }});
+  const action=r.rec.round_list[0].skill_action_list.find((a:any)=>a.silkSkillSelection);
+  assert.equal(action.silkSkillSelection.count,3);assert.equal(r.ours[0].dealt,303000);
+});
+
+test('target-count ordinary damage holds the simultaneous selection even when an earlier target dies', () => {
+  for(const item of[9060140,9060180]) {
+    const r=fight([], {hp:500000,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(item);ours[0].anger=4;ours[0].anger_info.scope=6;foes[0].hp=500;
+      for(let i=1;i<4;i++){const u=cloneUnit(foes[0],90000+i,i+1);u.hp=1000000;foes.push(u);}
+      for(const u of foes)u.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900+u.id});
+    }});
+    assert.deepEqual(r.hits(1),[-500,-1180,-1180,-1180]);assert.equal(r.ours[0].healed,0);
+  }
+});
+
+test('fewer-than-four ordinary recovery respects heal blocking and caps and repeats only with traits enabled', () => {
+  for(const [hp,blocked,noTraits,expected]of[[950000,false,true,50000],[500000,true,true,0],[500000,false,true,150000],[500000,false,false,300000]]) {
+    const r=fight([], {hp,rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060180);ours[0].anger=4;
+      ours[0].talents.repeatSkill={onKill:false,rate:100,isMagic:true,noTraits,chance:100};
+      if(blocked)ours[0].buffs.set(201,{src:foes[0],left:20,duration:20,autoId:900,silkHealBlock:true});
+      foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:901});
+    }});
+    assert.equal(r.ours[0].healed,expected);
+  }
+});
+
+test('female-target ordinary reactivation uses a real forty-percent roll and succeeds at most once in a round', () => {
+  let extra=0;
+  for(let id=1;id<=200;id++) {
+    const r=fight([], {rounds:1,prepare(ours,foes){ours[0].id=id;ours[0].silk=ordinary(9060150);ours[0].anger=4;ours[0].talents.skillAnger=4;
+      foes[0].sex=2;foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});}});
+    const casts=r.rec.round_list[0].skill_action_list.filter((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===1&&p.skill_id===r.ours[0].anger_skill)).length;
+    assert.ok([1,2].includes(casts));extra+=casts-1;
+  }
+  assert.ok(extra>=60&&extra<=100,String(extra));
+});
+
+test('female-target ordinary reactivation resets its success cap next round and excludes male or normal selections', () => {
+  for(const [sex,skill]of[[2,true],[1,true],[2,false]]) {
+    const r=fight([], {rounds:2,prepare(ours,foes){ours[0].silk=ordinary(9060150);ours[0].silk.femaleReactivateChance=100;
+      ours[0].anger=skill?4:0;ours[0].talents.skillAnger=4;foes[0].sex=sex;
+      foes[0].buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900});}});
+    for(const round of r.rec.round_list)assert.equal(round.skill_action_list.filter((a:any)=>a.skill_play_list.some((p:any)=>p.self_group===1&&p.skill_id>0)).length,sex===2&&skill?2:1);
+  }
+});
+
+test('target-count ordinary bonuses cannot leak into no-trait repeat skill damage', () => {
+  const r=fight([], {rounds:1,prepare(ours,foes){ours[0].silk=ordinary(9060140);ours[0].anger=4;ours[0].anger_info.scope=6;
+    ours[0].talents.repeatSkill={onKill:false,rate:100,isMagic:true,noTraits:true,chance:100};
+    for(let i=1;i<4;i++)foes.push(cloneUnit(foes[0],90000+i,i+1));
+    for(const u of foes)u.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900+u.id});
+  }});
+  assert.equal(r.ours[0].dealt,5720);
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())

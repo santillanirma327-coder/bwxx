@@ -81,6 +81,7 @@ export interface BattleUnit {
   onSilkDamage?: (target: BattleUnit, damage: number, maxTargets: number) => void;
   onInvincibilityAttempt?: () => boolean;
   silkGuardianInvincible?: boolean;
+  silkFemaleReactRound?: number;
   /** Encounter-only rules; never persisted in a hero's progression. */
   challenge?: { damagePct?: number; physicalCutPct?: number; magicCutPct?: number; healCutPct?: number;
     normalAngerCut?: number; roundHpLossPct?: number; roundAnger?: number; buffIds?: number[] };
@@ -2067,7 +2068,11 @@ function buildAction(
     const silk = forced?.passive ? undefined : attacker.silk;
     const targetSilk = target.silk;
     const silkAbnormalCount = new Set([...target.buffs.keys()].map(id => buffInfoOf(ctx, id)?.effType).filter(type => [1, 2, 5, 6, 8].includes(type ?? 0))).size;
-    const silkDamage = (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
+    const conditionalSkillDamage = useAnger && damageTraits ?
+      (genderOf(target)===1 ? silk?.maleSkillDamagePct ?? 0 : 0) +
+      (picked.length===4 ? silk?.exactFourDamagePct ?? 0 : 0) +
+      (picked.length>=4 ? silk?.atLeastFourDamagePct ?? 0 : 0) : 0;
+    const silkDamage = conditionalSkillDamage + (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
       ((hp.get(attacker.id) ?? 0) < attacker.hp_max * .5 ? silk?.lowLifeDamagePct ?? 0 : 0) +
       silkAbnormalCount * (silk?.abnormalDamagePct ?? 0) + Math.min(attacker.silkRoundStacks ?? 0, 5) * (silk?.roundDamageStepPct ?? 0) +
       silkBonus(attacker.silkState, 'deathDamage', round) + (useAnger && !forced ? (silk?.overchargeDamagePct ?? 0) * Math.max(0, skillStartingAnger - ANGER_SKILL_COST) : 0);
@@ -2227,12 +2232,13 @@ function buildAction(
     const femaleBurnDamage = useAnger && targetBurning && genderOf(target) === 2 ? Math.round(applied * talents.femaleBurnIndirectPct / 100) : 0;
     const criticalSkillDamage = useAnger && isCrit ? Math.round(target.hp_max * talents.criticalSkillHpPct / 100) : 0;
     const additionalHpDamage = useAnger ? Math.round(target.hp_max * (info.additionalHpPct ?? 0) / 100) : 0;
+    const silkFewHpDamage = useAnger && damageTraits && picked.length<4 ? Math.round(target.hp_max*(attacker.silk?.fewerFourHpPct ?? 0)/100) : 0;
     if (target.suppressedHitRound !== round) { target.suppressedHitRound = round; target.suppressedHits = 0; }
     const suppressionDamage = applied > 0 && suppressedHpPct && (target.suppressedHits ?? 0) < 10
       ? Math.round(target.hp_max * suppressedHpPct / 100) : 0;
     if (suppressionDamage) target.suppressedHits = (target.suppressedHits ?? 0) + 1;
     const indirectApplied = damageLoss(target, after, (target.invincible && !talents.ignoreInvincible || attacker.buffs.has(10701)) ? 0 :
-      ((shieldExtra + angerHp + maleHp + countedSkillDamage + pursuitHp + criticalSkillDamage + additionalHpDamage + suppressionDamage + skillLifeCost * talents.skillLifeDamageFactor) *
+      ((shieldExtra + angerHp + maleHp + countedSkillDamage + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + suppressionDamage + skillLifeCost * talents.skillLifeDamageFactor) *
         challengeDamageFactor(attacker) + femaleBurnDamage) * pursuitFactor * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
     if (indirectApplied > 0) {
       hp.set(target.id, Math.max(0, after - indirectApplied));
@@ -2337,7 +2343,8 @@ function buildAction(
     }
     if (foeGroup !== selfGroup && !protectedDeath && applied >= before && targetBurning) attacker.lastBurningKills++;
     const extraStun = useAnger && !targetBurning && mazeValue(attacker, 71) > 0;
-    const statusChance = statusChanceOf(ctx, target, info.buffId, attacker, extraStun || info.highestRandom > 0 && targetIndex > 0 ? 50 : info.buffChance);
+    const femaleConfusionBonus = useAnger && damageTraits && genderOf(target)===2 && buffInfoOf(ctx,info.buffId)?.effType===26 ? attacker.silk?.femaleConfusionBonus ?? 0 : 0;
+    const statusChance = statusChanceOf(ctx, target, info.buffId, attacker, (extraStun || info.highestRandom > 0 && targetIndex > 0 ? 50 : info.buffChance)+femaleConfusionBonus);
     if (useAnger && !forced?.passive && foeGroup !== selfGroup && isLiving(target, hp) &&
       [1, 5, 6, 23, 26, 38].includes(buffInfoOf(ctx, info.buffId)?.effType ?? 0) &&
       (!info.requiresBurn || targetBurning || extraStun) && (!canApplyStatus(ctx, target, info.buffId, attacker) || buffRoll >= statusChance))
@@ -2503,7 +2510,8 @@ function buildAction(
       let seed = Math.imul(round, 0x9e3779b1) ^ Math.imul(order, 0x85ebca6b) ^
         Math.imul(target.id, 0xc2b2ae35) ^ Math.imul(attacker.id, 0x27d4eb2d);
       seed ^= seed >>> 16; seed = Math.imul(seed, 0x85ebca6b); seed ^= seed >>> 13;
-      if (!attemptStatus(ctx, target, info.buffId, attacker, 50, (seed >>> 0) % 100)) continue;
+      const femaleConfusionBonus = useAnger && damageTraits && genderOf(target)===2 && buffInfoOf(ctx,info.buffId)?.effType===26 ? attacker.silk?.femaleConfusionBonus ?? 0 : 0;
+      if (!attemptStatus(ctx, target, info.buffId, attacker, 50+femaleConfusionBonus, (seed >>> 0) % 100)) continue;
       const bi = buffInfoOf(ctx, info.buffId);
       const duration = Math.max(1, info.buffRounds || Number(bi?.desc.match(/(\d+)\s*回合/)?.[1] ?? 2));
       const autoId = target.buffs.get(info.buffId)?.autoId ?? ++autoIdSeq.v;
@@ -2801,6 +2809,7 @@ function buildAction(
     }
   }
   return { order, skill_play_list: plays, ...(silkLootedAnger ? { silkLootedAnger } : {}),
+    ...(useAnger&&damageTraits ? {silkSkillSelection:{count:picked.length,female:picked.some(u=>genderOf(u)===2)}} : {}),
     ...(silkSkillAngerTargets.size ? { silkSkillAngerTargets:[...silkSkillAngerTargets] } : {}) };
 }
 /**
@@ -3941,7 +3950,7 @@ export function makeBattleRecord(
       stats: [] as Record<string, unknown>[], gaStats: [] as Record<string, unknown>[], hpLeft: {} as Record<string, number>,
     };
     const startArtifactStats = artifacts.map(a => ({ dmg: a.actor.dealt, heal: a.actor.healed, add: a.actor.angerAdded, dec: a.actor.angerSpent, kills: a.kills }));
-    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; if (gi === 0) u.silkActedRound = undefined; }
+    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; if (gi === 0) {u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
     const startStats = new Map([...ours, ...foes].map(u => [u, { dealt: u.dealt, healed: u.healed, added: u.angerAdded, spent: u.angerSpent, palsy: u.palsyCount, stun: u.stunCount, silence: u.silenceCount }]));
     /**
      * ★ **每一关各自最多 `MAX_ROUND` 轮**（用这一关自己的计数，不能用全局 `round` 当界 ——
@@ -4915,6 +4924,16 @@ export function makeBattleRecord(
       const t = attacker.talents!;
       const eligibleAllies = () => alive(group === 1 ? ours : foes).filter(u => !u.buffs.has(1331));
       const skill = first.skill_id === attacker.anger_skill;
+      const selection=action.silkSkillSelection as {count:number;female:boolean}|undefined;
+      if(skill&&selection) {
+        if(selection.count<4&&attacker.silk?.fewerFourHealPct)mazeHeal(attacker,attacker,attacker.hp_max*attacker.silk.fewerFourHealPct/100);
+        if(selection.female&&attacker.silk?.femaleReactivateChance&&attacker.silkFemaleReactRound!==round&&
+          silkProc(attacker,attacker,9060150,attacker.silk.femaleReactivateChance)) {
+          attacker.silkFemaleReactRound=round;
+          const next={unit:attacker,group,foeGroup},chain=reactivationChains.get(currentTurn) ?? [];
+          reactivationChains.set(next,[...chain,attacker.id]);turnQueue.splice(turnIndex+1,0,next);
+        }
+      }
       if (skill && attacker.silk?.skillAngerBarrierPct) for (const id of new Set<number>(action.silkSkillAngerTargets as number[] ?? [])) {
         const target=eligibleAllies().find(u=>u.id===id);
         if(target)tacticsBarrier(attacker,target,target.hp_max*attacker.silk.skillAngerBarrierPct/100);

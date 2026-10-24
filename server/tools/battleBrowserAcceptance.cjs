@@ -92,6 +92,22 @@ async function main() {
     }
   };
   const fixtures = [
+    {name:'ordinary-silk-gender-female-confusion',viewport:{width:900,height:1000},
+      record:generate([105140],[305140,105010],{stars:[6],ordinarySilks:[[9060130]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=3;ours[0].anger=4;
+          Object.assign(ours[0].anger_info,{gender:2,noConfuse:true,scope:6,buffId:1901,buffChance:20,buffRounds:2});} })},
+    {name:'ordinary-silk-gender-female-reactivation',viewport:{width:390,height:844},
+      record:generate([305140],[305080],{stars:[6],ordinarySilks:[[9060150]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].id=4;ours[0].anger=4;ours[0].talents.skillAnger=4;} })},
+    {name:'ordinary-silk-gender-male-damage',viewport:{width:900,height:1000},
+      record:generate([105140,305140],[105010],{stars:[6,6],ordinarySilks:[[9060130],[9060150]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);for(const u of ours)u.anger=4;} })},
+    ...[3,4].map(count=>({name:`ordinary-silk-target-count-${count}`,viewport:{width:count===3?390:900,height:count===3?844:1000},
+      record:generate([205140,205150],[105010,105020,105030,105040].slice(0,count),{stars:[6,6],ordinarySilks:[[9060140],[9060180]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);for(const u of ours){u.anger=4;u.hp=500000;u.anger_info.scope=6;}} })})),
+    {name:'ordinary-silk-target-count-victory-healing',viewport:{width:900,height:1000},
+      record:generate([205150],[105010],{stars:[6],ordinarySilks:[[9060180]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;ours[0].hp=500000;foes[0].hp=500;} })},
     {name:'ordinary-silk-linked-action-repeat',viewport:{width:390,height:844},
       record:generate([405130],[105010],{stars:[6],ordinarySilks:[[9060110]],maxRounds:1,damageScale:1,
         prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].buffs.set(101,{src:foes[0],left:20,duration:20,autoId:901});
@@ -857,6 +873,23 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-gender-female-confusion') {
+        const buffs=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list);
+        assert.equal(buffs.filter(p=>p.buff_id===1901&&p.action_type===1&&p.target_id===90000).length,1);
+      }
+      if(fixture.name==='ordinary-silk-gender-female-reactivation')assert.equal(fixture.record.round_list[0].skill_action_list
+        .filter(a=>a.skill_play_list.some(p=>p.self_group===1&&p.skill_id===3051402)).length,2);
+      if(fixture.name==='ordinary-silk-gender-male-damage') {
+        const hits=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list).filter(p=>p.self_group===1&&p.skill_id>0)
+          .flatMap(p=>p.target_change_effs).filter(e=>e.key===2).map(e=>e.val);
+        assert.deepEqual(hits,[-1360,-1360]);
+      }
+      if(fixture.name==='ordinary-silk-target-count-3'||fixture.name==='ordinary-silk-target-count-4') {
+        const count=fixture.name.endsWith('3')?3:4,stats=fixture.record.hero_stat.filter(u=>u.group===1);
+        assert.equal(stats.find(u=>u.id===1).total_dmg,count===3?303000:4720);
+        assert.equal(stats.find(u=>u.id===2).total_heal,count===3?150000:0);
+      }
+      if(fixture.name==='ordinary-silk-target-count-victory-healing')assert.equal(fixture.record.our_hp_left['1'],650000);
       if(fixture.name==='ordinary-silk-linked-action-repeat') {
         const changes=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
           .filter(p=>p.self_group===1&&p.target_group===2&&!p.skill_id).flatMap(p=>p.target_change_effs);

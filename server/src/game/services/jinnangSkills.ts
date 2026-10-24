@@ -102,6 +102,13 @@ export interface SilkEffects {
   executionBansRevival: boolean;
   linkedActionAngerChance: number;
   linkedInvincibleBlockChance: number;
+  femaleConfusionBonus: number;
+  maleSkillDamagePct: number;
+  femaleReactivateChance: number;
+  exactFourDamagePct: number;
+  atLeastFourDamagePct: number;
+  fewerFourHpPct: number;
+  fewerFourHealPct: number;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -138,7 +145,9 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     burnBlocksInvincible: false, poisonBlocksHealing: false, killFollowRatePct: 0, lootSkillAnger: false, damageDrainPct: 0,
     lowestBarrierPct: 0, beforeActionCutPct: 0, afterActionCutPct: 0, skillAngerBarrierPct: 0, deathStrikeHpPct: 0,
     abnormalAngerLoss: 0, abnormalHpPct: 0, executionBelowPct: 0, executionChanceBonus: 0,
-    burningKillBanChance: 0, executionBansRevival: false, linkedActionAngerChance: 0, linkedInvincibleBlockChance: 0 };
+    burningKillBanChance: 0, executionBansRevival: false, linkedActionAngerChance: 0, linkedInvincibleBlockChance: 0,
+    femaleConfusionBonus: 0, maleSkillDamagePct: 0, femaleReactivateChance: 0, exactFourDamagePct: 0,
+    atLeastFourDamagePct: 0, fewerFourHpPct: 0, fewerFourHealPct: 0 };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -198,6 +207,10 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9060100) { out.executionChanceBonus=p[0] ?? 0; out.burningKillBanChance=p[1] ?? 0; out.executionBansRevival=true; }
     if (id === 9060110) out.linkedActionAngerChance=p[0] ?? 0;
     if (id === 9060120) out.linkedInvincibleBlockChance=p[0] ?? 0;
+    if (id === 9060130) { out.femaleConfusionBonus=p[0] ?? 0; out.maleSkillDamagePct+=p[1] ?? 0; }
+    if (id === 9060140) { out.exactFourDamagePct=p[0] ?? 0; out.fewerFourHpPct=p[1] ?? 0; }
+    if (id === 9060150) { out.femaleReactivateChance=p[0] ?? 0; out.maleSkillDamagePct+=p[1] ?? 0; }
+    if (id === 9060180) { out.atLeastFourDamagePct=p[0] ?? 0; out.fewerFourHealPct=p[1] ?? 0; }
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;
