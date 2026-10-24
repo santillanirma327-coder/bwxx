@@ -320,7 +320,7 @@ export class ArenaModule implements GameModule {
       ctx.session.send(NProto.R14202, { res: 0, msg: '对手不存在', order, id: BigInt(id) });
       return;
     }
-    const record = makeBattleRecord(ctx, player, { type: 7, stageId: 0, sceneId: 101,
+    const record = makeBattleRecord(ctx, player, { type: 7, pvp: true, stageId: 0, sceneId: 101,
       foeName: foe.name, foeUnits: foe.player ? foe.units.map((unit, i) => ({ ...unit, id: 90000 + i })) : foe.units, foePlayer: foe.player });
     (record.role_list[1] as Record<string, unknown>).id = foe.id;
     const win = record.result === 1;
