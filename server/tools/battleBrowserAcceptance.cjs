@@ -76,7 +76,39 @@ async function main() {
       ({ group: extra.ourUnits.includes(unit) ? 1 : 2, id: unit.id, anger: unit.anger, shield: unit.shield })));
     return record;
   }
+  const prepareOrdinaryUnits = (ours, foes) => {
+    for (const [i,u] of [...ours,...foes].entries()) {
+      u.hp = u.hp_max = 1000000; u.atk = 1000; u.def = u.spellDef = 0; u.speed = i < ours.length ? 400 - i * 10 : 100;
+      u.anger = 0; u.critRateBonus = -10000; u.antiCritBonus = 0; u.dmgCut = 0;
+      u.combatAttrs = new Map(Object.entries(u.silk?.flat || {}).map(([k,v]) => [+k,v]));
+      u.talents = battleTalentsOf(data, { base_id: 0 });
+      for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1, pickCount: 1,
+        buffId: 0, healRate: 0, healPct: 0, drainPct: 0, drainRate: 0, isHeal: false, extraNormal: false,
+        selfAnger: 0, teamAnger: 0, additionalHpPct: 0, directHpPct: undefined, consumeAllAnger: false,
+        fewerTargetBonus: 0, angerDamageRate: 0 });
+    }
+  };
   const fixtures = [
+    { name: 'ordinary-silk-charged-critical-priority', viewport: { width: 900, height: 1000 },
+      record: generate([105010,205070], [105060,105020], {
+        stars: [6,6], ordinarySilks: [[9050010,9050050],[9050160]], maxRounds: 2, damageScale: 1,
+        prepare(ours, foes) { prepareOrdinaryUnits(ours,foes); ours[0].anger = 6; foes[1].pos = 5; foes[1].hp = 600000; } }) },
+    { name: 'ordinary-silk-surplus-opening-control', viewport: { width: 390, height: 844 },
+      record: generate([105010,105020,105030], [105080], {
+        stars: [6,6,6], ordinarySilks: [[9050180],[9050190],[9050090]], maxRounds: 2, damageScale: 1,
+        prepare(ours, foes) {
+          prepareOrdinaryUnits(ours,foes); foes[0].anger = 4;
+          for (const info of [foes[0].normal_info,foes[0].anger_info]) Object.assign(info, { scope: 6, buffId: 101, buffChance: 100, buffRounds: 2 });
+        } }) },
+    { name: 'ordinary-silk-dispel-lowest-three', viewport: { width: 900, height: 1000 },
+      record: generate([205030,105010,105020,105030], [105060], {
+        stars: [6,6,6,6], ordinarySilks: [[9040060,9040140,9050020],[9050030],[],[]], maxRounds: 1, damageScale: 1,
+        prepare(ours, foes) {
+          prepareOrdinaryUnits(ours,foes); ours[0].anger = 4;
+          for (const [i,u] of ours.entries()) u.hp = [500000,100000,200000,300000][i];
+          Object.assign(ours[0].anger_info,{isHeal:true,healTarget:'all',healRate:10000});
+          foes[0].invincible = true; foes[0].buffs.set(701,{src:foes[0],duration:20,left:20,autoId:999});
+        } }) },
     { name: 'ordinary-silk-healing-drain', viewport: { width: 900, height: 1000 },
       record: generate([205030,105020], [105010,105030], {
         stars: [6,6], ordinarySilks: [[9040060,9040140],[9040050]], maxRounds: 1, damageScale: 1,
@@ -710,6 +742,28 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if (fixture.name === 'ordinary-silk-charged-critical-priority') {
+        const first = fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list);
+        const second = fixture.record.round_list[1].skill_action_list.flatMap(a=>a.skill_play_list);
+        assert.ok(first.some(p=>p.self_group===1&&p.self_id===1&&p.skill_id===1050101&&p.target_change_effs.some(e=>e.key===3)));
+        assert.ok(first.some(p=>p.self_group===1&&p.self_id===2&&p.target_id===90001&&p.skill_id>0));
+        assert.ok(second.some(p=>p.self_group===1&&p.self_id===1&&p.skill_id===1050102&&p.self_change_effs.some(e=>e.val===-8)&&
+          p.target_change_effs.some(e=>e.key===2&&e.val===-1600)));
+      }
+      if (fixture.name === 'ordinary-silk-surplus-opening-control') {
+        const first = fixture.record.round_list[0], buffs = first.buff_action_list.flatMap(a=>a.buff_play_list);
+        assert.ok(first.skill_action_list.flatMap(a=>a.skill_play_list).some(p=>p.self_group===1&&p.self_id===1&&p.target_change_effs.some(e=>e.key===2&&e.val===-1180)));
+        assert.ok(buffs.some(p=>p.buff_id===10501&&p.target_group===1&&p.target_id===3&&p.action_type===1));
+        assert.deepEqual(buffs.filter(p=>p.buff_id===101&&p.target_group===1&&p.action_type===1).map(p=>p.target_id).sort(),[1,2]);
+        assert.ok(fixture.record.round_list[1].buff_action_list.flatMap(a=>a.buff_play_list).some(p=>p.buff_id===101&&p.target_group===1&&p.target_id===3&&p.action_type===1));
+      }
+      if (fixture.name === 'ordinary-silk-dispel-lowest-three') {
+        const round = fixture.record.round_list[0], plays = round.skill_action_list.flatMap(a=>a.skill_play_list);
+        for(const [id,amount]of[[1,1250],[2,2120],[3,1570],[4,1570]]) assert.ok(plays.some(p=>p.self_group===1&&p.self_id===1&&p.target_id===id&&p.target_change_effs.some(e=>e.key===5&&e.val===amount)));
+        assert.ok(plays.some(p=>p.self_group===1&&p.self_id===2&&p.target_change_effs.some(e=>e.key===2&&e.val===0)));
+        assert.ok(plays.some(p=>p.self_group===1&&p.self_id===3&&p.target_change_effs.some(e=>e.key===2&&e.val===-1000)));
+        assert.ok(round.buff_action_list.flatMap(a=>a.buff_play_list).some(p=>p.buff_id===701&&p.action_type===0));
+      }
       if (fixture.name === 'ordinary-silk-healing-drain') {
         const plays = fixture.record.round_list[0].skill_action_list.flatMap(a => a.skill_play_list);
         for (const [id,amount] of [[1,1250],[2,1800]]) assert.ok(plays.some(p => p.self_group === 1 && p.self_id === 1 &&

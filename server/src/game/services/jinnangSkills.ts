@@ -70,6 +70,15 @@ export interface SilkEffects {
   poisonExtraRounds: number;
   fireExtraRounds: number;
   dotCutPct: number;
+  skillAngerRequirement: number;
+  overchargeDamagePct: number;
+  lowestThreeHealBonusPct: number;
+  normalAlwaysCrit: boolean;
+  preferLowestHp: boolean;
+  surplusDamageStepPct: number;
+  surplusCutStepPct: number;
+  dispelInvincibleChance: number;
+  openingControlShield: boolean;
 }
 
 export type SilkBonus = 'deathCut' | 'deathDamage' | 'reviveAttack' | 'reviveEvasion' |
@@ -99,7 +108,9 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     directThresholdPct: 0, realmSharePct: 0, allyReactivateChance: 0, teamBarrierStepPct: 0, wearerBarrierBonusPct: 0,
     attackStatusChance: {}, controlResistPct: 0, reflectBonusPct: 0, directKillAnger: 0,
     skillDrainBonusPct: 0, lowestHealBonusPct: 0, healShieldCutPct: 0, poisonDrainPct: 0,
-    poisonPowerBonusPct: 0, poisonExtraRounds: 0, fireExtraRounds: 0, dotCutPct: 0 };
+    poisonPowerBonusPct: 0, poisonExtraRounds: 0, fireExtraRounds: 0, dotCutPct: 0,
+    skillAngerRequirement: 0, overchargeDamagePct: 0, lowestThreeHealBonusPct: 0, normalAlwaysCrit: false,
+    preferLowestHp: false, surplusDamageStepPct: 0, surplusCutStepPct: 0, dispelInvincibleChance: 0, openingControlShield: false };
   const addFlat = (key: number, value: number) => { out.flat[String(key)] = (out.flat[String(key)] ?? 0) + value; };
   for (const id of new Set((Array.isArray(list) ? list : []).map(entry => Number(entry?.base_id)))) {
     const row = data.record<{ type: number; desc: string; limit: Record<string, string> }>('hero_jinnang_data', 'infoBase', id);
@@ -131,6 +142,14 @@ export function silkEffectsOf(data: GameData, list: unknown, heroBaseId?: number
     if (id === 9050070) out.fireExtraRounds += Number(row.desc.match(/持续回合数提升(\d+)回合/)?.[1] ?? 0);
     if (id === 9050130) out.poisonExtraRounds += Number(row.desc.match(/持续回合数提升(\d+)回合/)?.[1] ?? 0);
     if (id === 9060040) out.dotCutPct += p[0] ?? 0;
+    if (id === 9050010) { out.skillAngerRequirement = Number(row.desc.match(/怒气提升至(\d+)点/)?.[1] ?? 0); out.overchargeDamagePct = p[0] ?? 0; }
+    if (id === 9050020) out.lowestThreeHealBonusPct += p[0] ?? 0;
+    if (id === 9050030) out.dispelInvincibleChance += Number(row.desc.match(/（([\d.]+)\/最大攻击目标数量）%/)?.[1] ?? 0);
+    if (id === 9050050) out.normalAlwaysCrit = true;
+    if (id === 9050090) out.openingControlShield = true;
+    if (id === 9050160) out.preferLowestHp = true;
+    if (id === 9050180) out.surplusDamageStepPct += p[1] ?? 0;
+    if (id === 9050190) out.surplusCutStepPct += p[1] ?? 0;
     if (id === 9060060) out.directThresholdPct = p[0] ?? 0;
     if (id === 9060070) out.realmSharePct = p[0] ?? 0;
     if (id === 9060085) out.allyReactivateChance = p[0] ?? 0;

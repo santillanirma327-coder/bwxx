@@ -1102,6 +1102,12 @@ function challengeDamageFactor(attacker: BattleUnit, isMagic?: boolean): number 
   return (1 + (attacker.challenge?.damagePct ?? 0) / 100) * Math.max(0, 1 - typeCut / 100);
 }
 
+function attributeDamageFactor(attacker: BattleUnit, target: BattleUnit): number {
+  const weaken = .18 * Math.min(3, target.buffs?.get(11011)?.stack ?? 0);
+  const cut = Math.min(.9, Math.max(0, toNum(target.dmgCut) + (target.combatAttrs?.get(23) ?? 0) / 10000) - weaken);
+  return (1 + Math.max(0, (attacker.combatAttrs?.get(22) ?? 0) / 10000)) * (1 - cut);
+}
+
 export function calcDamage(
   attacker: BattleUnit,
   target: BattleUnit,
@@ -1127,12 +1133,9 @@ export function calcDamage(
   const crit = isCrit ? Math.max(1, cfg.critDamageMultiplier +
     ((attacker.combatAttrs?.get(18) ?? 0) - (target.combatAttrs?.get(70) ?? 0)) / 10000) : 1;
   /** ★ 目标常驻减伤（国家队 halo 的「伤害减免+N%」，不进战力、只进战斗） */
-  const weaken = .18 * Math.min(3, target.buffs?.get(11011)?.stack ?? 0);
-  const cut = Math.min(0.9, Math.max(0, toNum(target.dmgCut) + (target.combatAttrs?.get(23) ?? 0) / 10000) - weaken);
-  const enhance = 1 + Math.max(0, (attacker.combatAttrs?.get(22) ?? 0) / 10000);
   /** 4. 全局平衡旋钮（TypeScript 的调节能力）→ 5. 保底伤害 */
   const encounter = challengeDamageFactor(attacker, info.isMagic);
-  return Math.max(cfg.minDamage, Math.round(damageAfterDefense * crit * enhance * (1 - cut) * cfg.damageScale * encounter));
+  return Math.max(cfg.minDamage, Math.round(damageAfterDefense * crit * attributeDamageFactor(attacker, target) * cfg.damageScale * encounter));
 }
 
 /**
@@ -1270,7 +1273,7 @@ export function pickTargets(
 
   // Reference replay: living front rows block default attacks, even when the matching column is empty.
   const primary = (list: BattleUnit[]): BattleUnit => {
-    if (info.gender !== 0) return pickLowestHp(list, hp);
+    if (info.gender !== 0 || attacker.silk?.preferLowestHp) return pickLowestHp(list, hp);
     const front = list.filter(t => t.pos <= 3);
     const pool = front.length ? front : list;
     return pool.find(t => (t.pos - 1) % 3 === (attacker.pos - 1) % 3) ?? pickLowestHp(pool, hp);
@@ -1361,7 +1364,7 @@ export function pickTargets(
       }
       const n = Math.max(1, Math.min(info.pickCount, scoped.length));
       const sorted = [...scoped].sort((a, b) => {
-        switch (info.pickBy) {
+        switch (attacker.silk?.preferLowestHp ? 'lowestHp' : info.pickBy) {
           case 'lowestHp':
             return hpOf(a) - hpOf(b) || tie(a, b);
           case 'lowestHpPct':
@@ -1435,10 +1438,11 @@ function buildAction(
   let emittedSelf = false;
   const intrinsic = forced?.passive || forced?.noTraits ? battleTalentsOf(ctx.world.deps.data, { base_id: 0 })
     : (attacker.talents ??= battleTalentsOf(ctx.world.deps.data, attacker));
+  const requiredAnger = Math.max(ANGER_SKILL_COST, attacker.silk?.skillAngerRequirement ?? 0);
   const lifeAnger = !forced && !extraNormal && intrinsic.lifeForAnger && attacker.anger_skill > 0 &&
-    ![1, 6, 23, 26, 38].some(t => activeTypes.has(t)) ? Math.max(0, ANGER_SKILL_COST - attacker.anger) : 0;
+    ![1, 6, 23, 26, 38].some(t => activeTypes.has(t)) ? Math.max(0, requiredAnger - attacker.anger) : 0;
   const canUseAnger = forced ? forced.kind === 'skill' : !extraNormal && !activeTypes.has(6) && !activeTypes.has(26) &&
-    (attacker.anger + lifeAnger >= ANGER_SKILL_COST || !!intrinsic.tacticsLowAngerSkillPenalty) && attacker.anger_skill > 0;
+    (attacker.anger + lifeAnger >= requiredAnger || requiredAnger === ANGER_SKILL_COST && !!intrinsic.tacticsLowAngerSkillPenalty) && attacker.anger_skill > 0;
   const hasControl = activeTypes.has(23) || !forced && ([...activeTypes].some((t) => CONTROL_TYPES.has(t)) || (activeTypes.has(5) && !canUseAnger));
   if (hasControl) {
     /**
@@ -1552,7 +1556,7 @@ function buildAction(
   if (useAnger) {
     if (info.angerDamageRate > 0) info.rate = info.angerDamageRate * attacker.anger;
     const free = ((Math.imul(round, 73856093) ^ Math.imul(order, 19349663) ^ Math.imul(attacker.id, 83492791)) >>> 0) % 100 < talents.freeSkillChance;
-    const spent = forced || free ? 0 : info.consumeAllAnger ? attacker.anger : Math.min(attacker.anger, ANGER_SKILL_COST);
+    const spent = !forced && requiredAnger > ANGER_SKILL_COST ? attacker.anger : forced || free ? 0 : info.consumeAllAnger ? attacker.anger : Math.min(attacker.anger, ANGER_SKILL_COST);
     selfEffs.push({ key: EFF_ANGER_BASE, val: -spent });
     attacker.anger -= spent;
     if (!forced?.passive && spent > 0) attacker.onAngerLoss?.(spent);
@@ -1621,7 +1625,7 @@ function buildAction(
      *   所以"合并成一条"既不必要、还会让治疗动画只放一次却只显示一个飘字。
      */
     const plays: Record<string, unknown>[] = [];
-    const lowest = [...pool].sort((a,b) => (hp.get(a.id) ?? a.hp) - (hp.get(b.id) ?? b.hp) || a.pos - b.pos || a.id - b.id)[0];
+    const lowest = [...pool].sort((a,b) => (hp.get(a.id) ?? a.hp) - (hp.get(b.id) ?? b.hp) || a.pos - b.pos || a.id - b.id).slice(0,3);
     const cleanseTarget = useAnger && talents.healRealm?.cleanseLowest ? pool
       .filter(u => u.realm === talents.healRealm!.realm)
       .sort((a, b) => (hp.get(a.id) ?? 0) - (hp.get(b.id) ?? 0) || a.pos - b.pos)[0] : undefined;
@@ -1629,7 +1633,8 @@ function buildAction(
       const before = hp.get(t.id) ?? t.hp;
       const amount = healingAmount(attacker, t, (attacker.atk * (info.healRate || 10000)) / 10000 *
         (1 + Math.floor(Math.max(0, 1 - before / t.hp_max) * 10 + 1e-9) * talents.healMissingHpPct / 100), useAnger, false,
-        !forced?.noTraits && !forced?.passive && t === lowest ? attacker.silk?.lowestHealBonusPct ?? 0 : 0);
+        !forced?.noTraits && !forced?.passive ? (t === lowest[0] ? attacker.silk?.lowestHealBonusPct ?? 0 : 0) +
+          (lowest.includes(t) ? attacker.silk?.lowestThreeHealBonusPct ?? 0 : 0) : 0);
       const after = before <= 0 ? before : Math.min(t.hp_max, before + amount);
       hp.set(t.id, after);
       const gained = after - before;
@@ -1731,6 +1736,7 @@ function buildAction(
   };
   const visible = targets.filter(u => !hasType(u, 32));
   const targetTeam = forced?.targetTeam ?? targets;
+  const teamSurplus = allies.filter(u => isLiving(u, hp) && !u.buffs.has(1331)).length - targetTeam.filter(u => isLiving(u, hp) && !u.buffs.has(1331)).length;
   targets = visible;
   /**
    * ★ MIGRATE-2.1：「全体**未混乱**的女性武将」（邓艾）—— 预先算出带混乱（eff_type 26）
@@ -1967,7 +1973,7 @@ function buildAction(
       ([...attacker.buffs.keys()].some(bid => [1304, 1307, 1308, 1309].includes(bid)) ? 12 : 0) +
       (targetBurning ? info.burnCritUpPct + talents.burnCritPct + (useAnger ? talents.burnSkillCritPct : 0) : 0)
     );
-    const isCrit = forced?.fixedDamage === undefined && (talents.alwaysCrit || (round === 1 && talents.firstRoundCrit) ||
+    const isCrit = forced?.fixedDamage === undefined && (!useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.normalAlwaysCrit || talents.alwaysCrit || (round === 1 && talents.firstRoundCrit) ||
       attacker.guaranteedCritRound === round || (useAnger && talents.maleSkillCrit && genderOf(target) === 1) ||
       (extraNormal && talents.extraNormalCrit) || (((order * 31 + target.pos * 7 + attacker.id) >>> 0) % 100) < critChance);
     if (foeGroup !== selfGroup && useAnger && !forced?.passive && targetTalents.tacticsFirstOutputSkillImmune &&
@@ -2004,9 +2010,11 @@ function buildAction(
     const extraCritDamage = missingHpSteps * talents.lostHpCritDamagePct + stealthCritDamage + nuwaCrit + fatigueBurnCritical - intimidationCritCut +
       (round === 1 ? talents.firstRoundCritDamagePct : 0) +
       (useAnger && genderOf(target) === 1 ? talents.maleSkillCritDamagePct : 0);
-    const damageAttacker = dynamicAttack || extraCritDamage ? {
+    const surplusDamage = !forced?.noTraits && !forced?.passive ? Math.max(0, teamSurplus) * (attacker.silk?.surplusDamageStepPct ?? 0) : 0;
+    const damageAttacker = dynamicAttack || extraCritDamage || surplusDamage ? {
       ...attacker, atk: Math.round(attacker.atk * (1 + dynamicAttack / 100)),
-      combatAttrs: new Map(attacker.combatAttrs).set(18, (attacker.combatAttrs?.get(18) ?? 0) + extraCritDamage * 100),
+      combatAttrs: new Map(attacker.combatAttrs).set(18, (attacker.combatAttrs?.get(18) ?? 0) + extraCritDamage * 100)
+        .set(22, (attacker.combatAttrs?.get(22) ?? 0) + surplusDamage * 100),
     } : attacker;
     const silk = forced?.passive ? undefined : attacker.silk;
     const targetSilk = target.silk;
@@ -2014,15 +2022,16 @@ function buildAction(
     const silkDamage = (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
       ((hp.get(attacker.id) ?? 0) < attacker.hp_max * .5 ? silk?.lowLifeDamagePct ?? 0 : 0) +
       silkAbnormalCount * (silk?.abnormalDamagePct ?? 0) + Math.min(attacker.silkRoundStacks ?? 0, 5) * (silk?.roundDamageStepPct ?? 0) +
-      silkBonus(attacker.silkState, 'deathDamage', round);
+      silkBonus(attacker.silkState, 'deathDamage', round) + (useAnger && !forced ? (silk?.overchargeDamagePct ?? 0) * Math.max(0, skillStartingAnger - ANGER_SKILL_COST) : 0);
     const silkCut = (round <= 2 ? targetSilk?.openingCutPct ?? 0 : 0) +
       ((hp.get(target.id) ?? 0) < target.hp_max * .5 ? targetSilk?.lowLifeCutPct ?? 0 : 0) +
       Math.min(target.silkRoundStacks ?? 0, 5) * (targetSilk?.roundCutStepPct ?? 0) +
       silkBonus(target.silkState, 'dodgeCut', round) - silkBonus(target.silkState, 'reductionDown', round);
     const reductionFactor = 1 - (silk?.ignoreReductionPct ?? 0) / 100;
-    const damageTarget = silkCut || reductionFactor !== 1 ? { ...target,
+    const surplusCut = Math.max(0, -teamSurplus) * (target.silk?.surplusCutStepPct ?? 0);
+    const damageTarget = silkCut || reductionFactor !== 1 || surplusCut ? { ...target,
       dmgCut: (target.dmgCut + silkCut / 100) * reductionFactor,
-      combatAttrs: new Map(target.combatAttrs).set(23, (target.combatAttrs?.get(23) ?? 0) * reductionFactor) } : target;
+      combatAttrs: new Map(target.combatAttrs).set(23, ((target.combatAttrs?.get(23) ?? 0) + surplusCut * 100) * reductionFactor) } : target;
     let dmg = calcDamage(damageAttacker, damageTarget, damageInfo, order, isCrit, battleCfg,
       dmgUpPctOf(ctx, attacker) + (attacker.damageStackPct ?? 0) +
       (attacker.tacticsTemporaryDamage?.round === round ? attacker.tacticsTemporaryDamage.pct : 0) + missingHpSteps * talents.lostHpDamagePct +
@@ -2034,7 +2043,7 @@ function buildAction(
       mazeValue(attacker, 40) * Math.max(0, 1 - (hp.get(attacker.id) ?? 0) / attacker.hp_max) + silkDamage);
     if (target.maze?.vulnerabilityRound === round) dmg = Math.round(dmg * (1 + (target.maze.vulnerabilityPct ?? 0) / 100));
     if (info.directHpPct) dmg = Math.round(target.hp_max * info.directHpPct / 100 * challengeDamageFactor(attacker, damageInfo.isMagic) *
-      (1 + silkDamage / 100) * Math.max(0, 1 - silkCut / 100));
+      (1 + silkDamage / 100) * attributeDamageFactor(damageAttacker, damageTarget));
     if (useAnger && attacker.unyieldActive) dmg = Math.round(dmg * .5);
     if (useAnger) dmg += storedUnyieldDamage;
     if (hasType(attacker, 8) && targetTalents.burnIncomingCutPct) dmg = Math.round(dmg * (1 - targetTalents.burnIncomingCutPct / 100));
@@ -2373,6 +2382,10 @@ function buildAction(
         /** MIGRATE-1.1: 受击不再回怒，目标帧只有伤害 */
       ],
     });
+    if (!forced?.noTraits && !forced?.passive && foeGroup !== selfGroup && attacker.silk?.dispelInvincibleChance &&
+      [...target.buffs.keys()].some(bid => buffInfoOf(ctx,bid)?.effType === 7) &&
+      silkProc(attacker, target, 9050030, attacker.silk.dispelInvincibleChance / silkTargetCapacity))
+      for (const bid of [...target.buffs.keys()]) if (buffInfoOf(ctx,bid)?.effType === 7) clearBuff(target, bid, foeGroup);
     if (!wasLinked && applied > 0 && !talents.ignoreLinkShare) linkHits.push({ applied,
       reduction: Math.max(talents.linkShareReductionPct, useAnger && targetBurning ? talents.burnSkillLinkShareReductionPct ?? 0 : 0) });
   }
@@ -3889,6 +3902,14 @@ export function makeBattleRecord(
       const lifecycleBuffs: Record<string, unknown>[] = [];
       let order = 0;
       const alive = (list: BattleUnit[]): BattleUnit[] => list.filter((u) => isLiving(u, hp));
+      if (round === 1) for (const unit of alive([...ours,...foes])) {
+        if (!unit.silk?.openingControlShield || unit.buffs.has(10501) || unit.buffs.has(1331)) continue;
+        const bid = 10501, autoId = ++autoIdSeq.v;
+        unit.buffs.set(bid, { src: unit, autoId, duration: 1, left: 1, roundEnd: round, immuneTypes: [1,5,6] });
+        lifecycleBuffs.push({ order: ++order, buff_play_list: [{ order: 0, sub_order: 1, action_type: 1,
+          auto_id: autoId, buff_id: bid, stack: 1, duration: 1, duration_left: 1, caster_id: unit.id, caster_group: ours.includes(unit) ? 1 : 2,
+          target_id: unit.id, target_group: ours.includes(unit) ? 1 : 2, target_change_effs: [] }] });
+      }
       if (round === 1) for (const source of alive([...ours, ...foes])) {
         const status = source.talents?.openingIntimidation;
         if (!status || source.buffs.has(1331)) continue;
@@ -5553,7 +5574,7 @@ export function makeBattleRecord(
       // Cao Cao lends only the missing skill anger and retains at least four.
       // Voluntary transfers remain possible even though he is immune to enemy reductions.
       const blocked = [...attacker.buffs.keys()].some(bid => [1, 6, 23, 26, 38].includes(buffInfoOf(ctx, bid)?.effType ?? 0));
-      const missing = ANGER_SKILL_COST - attacker.anger;
+      const missing = Math.max(ANGER_SKILL_COST, attacker.silk?.skillAngerRequirement ?? 0) - attacker.anger;
       attacker.tacticsBorrowedAnger = undefined;
       if (attacker.talents?.tacticsBorrowAnger && missing > 0 && attacker.anger_skill > 0 && !blocked) {
         const donor = allies.filter(u => u !== attacker && u.realm === attacker.realm && u.anger - missing >= ANGER_SKILL_COST)
@@ -5564,7 +5585,7 @@ export function makeBattleRecord(
           grantAnger(donor, attacker, missing); attacker.tacticsBorrowedAnger = { round, amount: missing };
         }
       }
-      if (attacker.realm === 1 && attacker.anger < ANGER_SKILL_COST && missing > 0 && attacker.anger_skill > 0 && !blocked) {
+      if (attacker.realm === 1 && missing > 0 && attacker.anger_skill > 0 && !blocked) {
         const donor = allies.filter(u => u !== attacker && u.talents?.weiAngerReserve && u.anger - missing >= ANGER_SKILL_COST)
           .sort((a, b) => a.pos - b.pos || a.id - b.id)[0];
         if (donor) {

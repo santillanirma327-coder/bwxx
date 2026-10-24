@@ -319,6 +319,114 @@ test('real burn descriptions establish twenty-percent base ticks and extended po
   assert.equal(r.foes[0].buffs.has(201), false);
 });
 
+test('ordinary charged silk requires seven anger, consumes all natural anger and scales direct damage without charging repeats', () => {
+  const run = (anger: number, percentLife = false, repeat = false) => fight([], { rounds: 1, directHpPct: percentLife ? 1 : undefined, prepare(ours) {
+    ours[0].silk = ordinary(9050010); ours[0].anger = anger;
+    ours[0].talents.freeSkillChance = 100; ours[0].talents.tacticsLowAngerSkillPenalty = 10;
+    if (repeat) ours[0].talents.repeatSkill = { chance: 100, rate: 100, onKill: false, noTraits: true, isMagic: false };
+  } });
+  const six = run(6), seven = run(7), eight = run(8);
+  assert.equal(playsOf(six.rec,1).find((p: any) => p.self_group === 1 && p.skill_id > 0).skill_id, six.ours[0].normal_skill);
+  assert.equal(six.ours[0].anger, 8); assert.equal(seven.ours[0].anger, 0); assert.equal(eight.ours[0].anger, 0);
+  assert.deepEqual(seven.hits(1), [-1450]); assert.deepEqual(eight.hits(1), [-1600]);
+  assert.deepEqual(run(7,true).hits(1), [-14500]);
+  assert.deepEqual(run(8,false,true).hits(1), [-1600,-1000]);
+});
+
+test('ordinary normal critical silk overrides anti-critical chance but does not force skill criticals', () => {
+  for (const skill of [false,true]) {
+    const r = fight([], { rounds: 1, prepare(ours, foes) {
+      ours[0].silk = ordinary(9050050); ours[0].anger = skill ? 4 : 0; foes[0].antiCritBonus = 100000;
+    } });
+    const effects = playsOf(r.rec,1).filter((p: any) => p.self_group === 1 && p.skill_id > 0).flatMap((p: any) => p.target_change_effs);
+    assert.equal(effects.some((e: any) => e.key === 3), !skill);
+    assert.equal(effects.some((e: any) => e.key === 2), skill);
+  }
+});
+
+test('ordinary lowest-life priority changes single and row anchors without selecting a corpse or exiled target', () => {
+  for (const scope of [1,2,5]) {
+    const r = fight([], { rounds: 1, prepare(ours, foes) {
+      ours[0].silk = ordinary(9050160); ours[0].normal_info.scope = scope; ours[0].normal_info.pickBy = 'topAtk';
+      const low = cloneUnit(foes[0],90001,5); low.hp = 100000; foes.push(low);
+      const dead = cloneUnit(foes[0],90002,3); dead.hp = 0; foes.push(dead);
+      const exile = cloneUnit(foes[0],90003,6); exile.hp = 1; exile.buffs.set(1331,{src:ours[0],left:2,duration:2,autoId:500}); foes.push(exile);
+    } });
+    assert.deepEqual(playsOf(r.rec,1).filter((p: any) => p.self_group === 1 && p.skill_id > 0).map((p: any) => p.target_id), [90001]);
+  }
+});
+
+test('ordinary surplus damage adds to the base nine percent and uses the simultaneous attack snapshot', () => {
+  const r = fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].silk = ordinary(9050180); ours[0].combatAttrs = new Map([[22,900]]); ours[0].normal_info.scope = 6;
+    for (const id of [2,3]) { const ally = cloneUnit(ours[0],id,id); ally.silk = ordinary(); ally.combatAttrs = new Map(); ours.push(ally); }
+    foes[0].hp = 500; foes.push(cloneUnit(foes[0],90001,2)); foes[1].hp = 1000000;
+  } });
+  const hits = playsOf(r.rec,1).filter((p: any) => p.self_group === 1 && p.self_id === 1 && p.skill_id > 0)
+    .map((p: any) => [p.target_id,p.target_change_effs.find((e: any) => e.key === 2)?.val]);
+  assert.deepEqual(hits, [[90000,-500],[90001,-1135]]);
+});
+
+test('ordinary surplus reduction and normal damage attributes also apply to percent-life direct hits', () => {
+  const r = fight([], { rounds: 1, directHpPct: 1, prepare(ours, foes) {
+    ours[0].combatAttrs.set(22,500);
+    foes[0].silk = ordinary(9050190); foes[0].combatAttrs.set(23,900);
+    for (const id of [90001,90002]) { const ally = cloneUnit(foes[0],id,id-89999); ally.silk = ordinary(); ally.combatAttrs = new Map(); foes.push(ally); }
+  } });
+  assert.deepEqual(r.hits(1), [-8610]);
+});
+
+test('ordinary lowest-three healing adds only to the three pre-cast lowest eligible targets', () => {
+  const r = fight([], { rounds: 1, prepare(ours, foes) {
+    ours[0].hp = 500000; ours[0].anger = 4; ours[0].silk = ordinary(9040060,9040140,9050020);
+    ours[0].combatAttrs = new Map(Object.entries(ours[0].silk.flat).map(([k,v])=>[+k,v]));
+    Object.assign(ours[0].anger_info,{isHeal:true,healTarget:'all',healRate:10000});
+    for (const id of [2,3,4]) { const ally=cloneUnit(ours[0],id,id); ally.hp=(id-1)*100000; ally.silk=ordinary();
+      ally.buffs.set(101,{src:foes[0],left:2,duration:2,autoId:500+id}); ours.push(ally); }
+  } });
+  assert.deepEqual(playsOf(r.rec,1).filter((p:any)=>p.self_group===1&&p.self_id===1&&p.skill_id>0)
+    .map((p:any)=>[p.target_id,p.target_change_effs.find((e:any)=>e.key===5)?.val]), [[1,1250],[2,2120],[3,1570],[4,1570]]);
+});
+
+test('ordinary opening control shield lasts the entire first round and excludes confusion and poison', () => {
+  for (const bid of [101,501,601,1901,201]) {
+    const r = fight([], { rounds: 2, prepare(ours, foes) {
+      foes[0].silk=ordinary(9050090);
+      for (const info of [ours[0].normal_info,ours[0].anger_info]) Object.assign(info,{buffId:bid,buffChance:100,buffRounds:2});
+    } });
+    const grants=(round:number)=>r.rec.round_list[round-1].buff_action_list.flatMap((a:any)=>a.buff_play_list)
+      .filter((p:any)=>p.buff_id===bid&&p.action_type===1);
+    assert.equal(grants(1).length,[101,501,601].includes(bid)?0:1);
+    assert.equal(grants(2).length,1);
+    assert.ok(r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).some((p:any)=>p.buff_id===10501&&p.action_type===0));
+  }
+});
+
+test('ordinary invincibility removal is after the hit and preserves unremovable or life-draining shields', () => {
+  for (const bid of [701,10201,703]) {
+    const r=fight([], {rounds:2,prepare(ours,foes){
+      ours[0].silk=ordinary(9050030); foes[0].invincible=true;
+      foes[0].buffs.set(bid,{src:foes[0],left:20,duration:20,autoId:500});
+    }});
+    assert.ok(r.hits(1).every((n:number)=>n===0)); assert.ok(r.hits(2).every((n:number)=>n===(bid===701?-1000:0)));
+    const clears=r.rec.round_list[0].buff_action_list.flatMap((a:any)=>a.buff_play_list).filter((p:any)=>p.buff_id===bid&&p.action_type===0);
+    assert.equal(clears.length,bid===701?1:0);
+  }
+});
+
+test('ordinary invincibility removal retains the maximum target denominator and protects the first indirect hit', () => {
+  const results=(scope:number)=>Array.from({length:24},(_,i)=>{
+    const r=fight([], {rounds:1,prepare(ours,foes){
+      ours[0].id=100+i; ours[0].anger=4; ours[0].silk=ordinary(9050030);
+      ours[0].anger_info.scope=scope; ours[0].anger_info.additionalHpPct=20;
+      foes[0].invincible=true; foes[0].buffs.set(701,{src:foes[0],left:20,duration:20,autoId:500});
+    }});
+    assert.equal(r.rec.foe_hp_left[90000],1000000);
+    return r.rec.round_list[0].buff_action_list.some((a:any)=>a.buff_play_list.some((p:any)=>p.buff_id===701&&p.action_type===0));
+  });
+  assert.ok(results(1).every(Boolean)); const area=results(6); assert.ok(area.some(Boolean)&&area.some(n=>!n));
+});
+
 test('ordinary silks reach real hero battle snapshots through equipped instances without changing persisted equipment', () => {
   const heroes = [createHero(105060, 1, 100, 6), createHero(105020, 2, 100, 6), createHero(105010, 3, 100, 6)];
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
