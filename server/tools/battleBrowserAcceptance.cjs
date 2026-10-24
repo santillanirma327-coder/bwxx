@@ -29,8 +29,11 @@ async function main() {
       if (options.silks?.[i]) h.jinnang_list = Array.from({ length: Math.ceil(options.silks[i].length / 2) }, (_, pos) => ({
         id: 1000 + i * 2 + pos, base_id: 9070010, pos: 11 + pos,
         exattr: options.silks[i].slice(pos * 2, pos * 2 + 2).map((value, n) => ({ type: 34 + n, value, target: 0, desc: '' })) }));
-      if (options.ordinarySilks?.[i]) h.jinnang_list.push(...options.ordinarySilks[i].map((base_id, pos) => ({
-        id: 2000 + i * 10 + pos, base_id, pos: pos + 1, exattr: [] })));
+      if (options.ordinarySilks?.[i]) h.jinnang_list.push(...options.ordinarySilks[i].map((base_id, pos) => {
+        const limit=Object.values(data.record('hero_jinnang_data','infoBase',base_id)?.limit || {}).map(Number);
+        assert.ok(!limit.length||limit.includes(id),`Native fixture hero ${id} cannot wear ordinary silk ${base_id}`);
+        return {id:2000+i*10+pos,base_id,pos:pos+1,exattr:[]};
+      }));
       if (options.weaponLev) h.weapon_list.push({ id: 100 + i, pos: 1, lev: options.weaponLev,
         base_id: +data.record('hero_weapon_data', 'base_info', id).weapon_id });
       return h;
@@ -85,10 +88,24 @@ async function main() {
       for (const info of [u.normal_info,u.anger_info]) Object.assign(info, { rate: 10000, scope: 1, pickCount: 1,
         buffId: 0, healRate: 0, healPct: 0, drainPct: 0, drainRate: 0, isHeal: false, extraNormal: false,
         selfAnger: 0, teamAnger: 0, additionalHpPct: 0, directHpPct: undefined, consumeAllAnger: false,
-        fewerTargetBonus: 0, angerDamageRate: 0 });
+        fewerTargetBonus: 0, angerDamageRate: 0, gender: 0, noConfuse: false, fallback: undefined });
     }
   };
   const fixtures = [
+    { name: 'ordinary-silk-abnormal-area-rounds', viewport: { width: 900, height: 1000 },
+      record: generate([105140], [105010,105020], {stars:[6],ordinarySilks:[[9060081,9060083]],maxRounds:2,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;
+          ours[0].normal_info.scope=ours[0].anger_info.scope=6;ours[0].anger_info.extraNormal=true;
+          for(const u of foes){u.anger=4;for(const bid of[101,601,501])u.buffs.set(bid,{src:ours[0],left:20,duration:20,autoId:900+bid+u.id});}} }) },
+    { name: 'ordinary-silk-abnormal-new-poison', viewport: { width: 390, height: 844 },
+      record: generate([105140], [105010], {stars:[6],ordinarySilks:[[9060081,9060083]],maxRounds:2,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].anger=4;
+          Object.assign(ours[0].anger_info,{scope:6,buffId:201,buffChance:100,buffRounds:2});} }) },
+    { name: 'ordinary-silk-abnormal-indirect-kill', viewport: { width: 900, height: 1000 },
+      record: generate([205070], [105010,105020], {stars:[6],ordinarySilks:[[9060083,9040040,9060020,9050170]],maxRounds:1,damageScale:1,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].hp=10000;
+          for(const u of foes){u.anger=7;u.buffs.set(101,{src:ours[0],left:20,duration:20,autoId:900+u.id});}
+          Object.assign(ours[0].anger_info,{scope:5,pickCount:1,pickBy:'lowestHp'});} }) },
     { name: 'ordinary-silk-lowest-barrier-healing', viewport: { width: 900, height: 1000 },
       record: generate([205030,105010,105020,105030], [105010], {stars:[6,6,6,6],
         ordinarySilks:[[9060082],[],[],[]],maxRounds:1,damageScale:1,
@@ -803,6 +820,20 @@ async function main() {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
+      if(fixture.name==='ordinary-silk-abnormal-area-rounds') {
+        for(const round of fixture.record.round_list){const effs=round.skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&!p.skill_id&&p.target_group===2).flatMap(p=>p.target_change_effs);
+          assert.equal(effs.filter(e=>e.key===4&&e.val===-1).length,2);assert.equal(effs.filter(e=>e.key===5&&e.val===-90000).length,2);}
+      }
+      if(fixture.name==='ordinary-silk-abnormal-new-poison') {
+        for(const [i,damage]of[30000,180000].entries())assert.equal(fixture.record.round_list[i].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===1&&!p.skill_id&&p.target_group===2).flatMap(p=>p.target_change_effs).filter(e=>e.key===5&&e.val===-damage).length,1);
+      }
+      if(fixture.name==='ordinary-silk-abnormal-indirect-kill') {
+        assert.equal(recordExpectations.get(fixture.record).find(u=>u.group===1).anger,0);
+        assert.equal(fixture.record.round_list[0].skill_action_list.filter(a=>a.skill_play_list.some(p=>p.self_group===1&&p.skill_id>0)).length,1);
+        assert.equal(fixture.record.hero_stat.find(u=>u.group===2&&u.id===90000).is_die,1);
+      }
       if(fixture.name==='ordinary-silk-lowest-barrier-healing') {
         const grants=fixture.record.round_list[0].buff_action_list.flatMap(a=>a.buff_play_list).filter(p=>p.buff_id===1001&&p.action_type===1);
         assert.deepEqual(grants.map(p=>p.target_id).sort(),[2,3,4]);
