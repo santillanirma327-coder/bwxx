@@ -1,487 +1,94 @@
-/**
- * ★★★ **寻宝**（客户端 `XunBCtrl` / `XunBUi`，协议 `30601` ~ `30604`）—— 2026-10-09 从零实现。
- *
- * > 用户报：「普通的寻宝活动里面是空的，把他按规则写上去」。
- * > 真机现象：面板（幸运寻宝/高级寻宝 两个页签）打得开，但**中间 8 个格子全是空白底图**，
- * > 幸运值 0、寻宝记录空。
- * > 根因：`30601~30604` **一条都没实现**（`dianjiang.ts:188` / `index.ts:287` 早就标了"未实现"）
- * > ⇒ 客户端 `TreasureCtrl.reqDataBeforeEnter → send30601()` 拿到兜底全零 ⇒
- * > `treasure_list` 为空 ⇒ 格子没有 `base_id` ⇒ 画不出东西。
- *
- * ============================================================================
- * 一、协议（逐字段抄自 `server/data/protocol/{send,recv}.json`，不是猜的）
- * ============================================================================
- *
- * | 方向 | 字段 | 客户端消费点 |
- * |---|---|---|
- * | C→S `S30601 {}` | 空 | `TreasureCtrl.reqDataBeforeEnter`（`:1270528`）|
- * | S→C `R30601` | `luck_val, advance_luck_val, luck_list[{luck_id}], treasure_list[{type, item_list[{base_id, is_reward, num, box_index}]}], left_luck_time, left_advance_time, record_list[{type, name, base_id}]` | `sd30601Hdr`（`:1272481`）|
- * | C→S `S30602 {type, num_type}` | `num_type` 1=单抽 / 2=连抽 | `startTreasure(type, num)`（`:1271420`）|
- * | S→C `R30602` | `res, msg, type, num_type, item_list[{base_id, box_index}], record_list[], stop_base_id, luck` | `sd30602Hdr`（`:1274187`）|
- * | C→S `S30603 {luck_id}` | 领幸运值里程碑 | 视图 `cp1/cpI[t]` 的红点点击（`:3098561`）|
- * | S→C `R30603` | `res, msg, luck_id, luck, luck_list[]` | `sd30603Hdr`（`:1274925`）|
- * | C→S `S30604 {type}` | ⚠️ 字段名叫 `type`，客户端传的却是**格子序号** `_selIndex+1`（`:3097575`，按钮 `cp8` = 免费刷新）| 视图 |
- * | S→C `R30604` | `res, msg, type, item_list[{base_id, num, box_index}], next_time` | `sd30604Hdr`（`:1275301`）|
- *
- * ## ★ `is_reward` 的方向（很容易搞反）
- *
- * - `R30601`：`is_reward = 1` 表示这一格**还没被抽走**（客户端画成正常宝物）；
- * - `R30602`：客户端把本次抽到的格子置 `is_reward = 0`（`o.box_index == l.box_index && (o.is_reward = 0)`）；
- * - `R30604`：刷新后客户端把该页签的 `item_list` **整体替换**成新列表（`is_reward = 1`）。
- *
- * ⇒ 服务端语义：**`is_reward = 1` = 可抽，`0` = 已抽走**。
- *
- * ============================================================================
- * 二、配置 `treasure_data`（5 张分表，全部实测 dump 过）
- * ============================================================================
- *
- * | 分表 | 行数 | 字段 | 用途 |
- * |---|---|---|---|
- * | `#1` | 5 | `id, type, level_lower, level_upper, total=8, refresh_consume{gold 30}, single, multiple, times, reward{explore 10}, notice_id, reward_ids` | **档位**：`type`(1 幸运/2 高级) × 等级段 |
- * | `#2` | 10 | `id, type, luck_value, award` | 幸运值里程碑（100/300/500/700/1000，每 type 5 档）|
- * | `#3` | 49 | 键=位置，值 `{base_id, color}` | **奖池道具表**（按 JSON 行序，1-based）|
- * | `#4` | 40 | `id, box, weight, group, repeat_items, no_repeat_items` | 每个 reward id 落在**第几格** + 权重 |
- *
- * ## ★★★ 奖池是怎么对上道具的（这一步最容易卡住）
- *
- * `#4` 里**没有道具字段**，`#3` 的键又是 `base_id` 不是 1..40。对上它们的办法：
- * - `#1.reward_ids` 是**位置串**：`1,2,3,4,5,6,7,8`（1 档）/ `9..16` / `17..24` / `25..32` / `33..40`；
- * - 位置 i ⇒ 道具 = **`#3` 的第 i 行**（JSON 行序，1-based），格子 = `#4[i].box`，权重 = `#4[i].weight`；
- * - 自检：1 档 8 个权重 `10+100+55+285+30+280+90+150 = **1000**` ✓（每档都是 1000，正是权重分母）；
- * - 1 档 8 个道具依次是「5星随机碎片 / 5星魏国碎片 / 5星蜀国碎片 / 5星吴国碎片 / 5星群雄碎片 /
- *   4星随机碎片 / 4星魏国碎片 / 4星蜀国碎片」——低权重的第 1 格正是最稀有的 5 星随机碎片 ✓
- *   ⇒ 顺序解释成立（不是巧合）。
- *
- * ## 消耗（`#1`）
- *
- * | type | 单抽 `single` | 连抽 `multiple` | 连抽次数 `times` |
- * |---|---|---|---|
- * | 1 幸运寻宝 | 幸运藏宝图 `1000100` ×1 | ×12 | **15** |
- * | 2 高级寻宝 | 高级藏宝图 `1000090` ×1 | ×10 | **10** |
- *
- * 每次寻宝还给 `reward.explore`（寻宝积分 ×10，`attrs.ts` 里 `explore` = 资源 attr 8）。
- *
- * ============================================================================
- * 三、本实现的口径（配置没写清的地方标 ⏳）
- * ============================================================================
- *
- * - ⏳ **幸运值增长**：每次抽中一格 `luck + 1`（配置里没有"每次加多少"的键，取最小口径）；
- * - ⏳ **免费刷新周期**：`FREE_REFRESH_SEC = 3600`（`R30604.next_time = now + 3600`）。
- *   客户端「下次免费刷新」是倒计时；实测截图是 `00:00:00` ⇒ 首次进面板 `next_free = 0`（立刻可免费用）；
- * - ⏳ **刷新（`30604`）语义**：把**该格**的道具按权重重新抽一个（配置没写"刷新做什么"，
- *   但按钮 `cp8` 紧挨着"免费刷新"倒计时、且收费 30 元宝，重抽单格是唯一自洽的解释）；
- * - ⏳ **`stop_base_id`**：客户端只把它当事件参数传出去（`sendEvent(XunBConst.EVT4, stop_base_id)`），
- *   没有配置依据 ⇒ 这里发本次抽到的**最后一个** `base_id`；
- * - `S30604.type` 实际是**格子序号** ⇒ 服务端用"玩家当前页签"（`curType`，默认 1，抽奖时更新）定位棋盘。
- */
+/** 寻宝（XunBCtrl，S30601~30604）。原消费/槽位权重来自treasure_data；缺失奖池明确本地配置。 */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
-import { NProto } from '../../protocol/consts.ts';
-import type { Player } from '../player.ts';
-import { canAfford, costByDesc, grantByDesc, pushGainPopup } from '../services/rewards.ts';
-import { addRes } from '../services/wallet.ts';
-
-const TABLE = 'treasure_data';
-/** 幸运寻宝 */
-const TYPE_LUCK = 1;
-/** 高级寻宝 */
-const TYPE_ADV = 2;
-/** ⏳ 免费刷新间隔（秒）—— 配置无键，见文件头 §三 */
-const FREE_REFRESH_SEC = 3600;
-/** 寻宝记录最多留几条 */
+import { canAfford, costByDesc, grantByDesc, parseDescriptors, pushGainPopup } from '../services/rewards.ts';
+import { labelToAttr } from '../services/attrs.ts';
+import { TREASURE_LOCAL, treasureDay, treasureStat, type TreasureSave, type TreasureBoard } from '../services/treasureState.ts';
+type Row = Record<string, any>;
 const RECORD_MAX = 20;
-/** 资源 attr：寻宝积分（`attrs.ts` 的 `explore`） */
-const RES_EXPLORE = 8;
-
-interface Box {
-  base_id: number;
-  /** 1 = 可抽，0 = 已抽走（见文件头 §一） */
-  is_reward: number;
+function positive(n: unknown): number { const value=Number(n); if(!Number.isSafeInteger(value)||value<=0)throw Error('寻宝配置数值无效');return value; }
+function band(ctx: GameContext, type: number): Row {
+ const row=ctx.world.deps.data.records<Row>('treasure_data','1').find(r=>r.type===type&&ctx.session.player!.lev>=r.level_lower&&ctx.session.player!.lev<=r.level_upper);
+ if(!row||![1,2].includes(type))throw Error('寻宝类型或等级档位不存在');return row;
 }
-
-interface Board {
-  boxes: Box[];
-  luck: number;
-  /** 已领的幸运值里程碑 id（`#2.id`） */
-  luckList: number[];
-  /** 下次免费刷新的时间戳（0 = 现在就能免费用） */
-  nextFree: number;
-  records: { type: number; name: string; base_id: number }[];
-  /** 铺这张棋盘时用的 `#1.id`（等级段变了要重铺） */
-  bandId?: number;
+function descriptors(ctx:GameContext,raw:unknown,kind:'gain'|'loss') {
+ const parsed=parseDescriptors(raw),entries=raw&&typeof raw==='object'?('type' in raw?[raw]:Object.values(raw)):[];
+ if(!parsed.length||parsed.length!==entries.length)throw Error('寻宝奖励或消耗配置不完整');
+ for(const d of parsed){positive(d.num);if(d.type!==kind||(d.label==='item'?!ctx.world.deps.data.record('item_data','get_data',positive(d.base_id)):labelToAttr(d.label)===undefined||labelToAttr(d.label)!>=0))throw Error('寻宝奖励或消耗配置无效');}
+ return parsed;
 }
-
-interface TreasureSave {
-  boards?: Record<string, Board>;
-  /** 玩家当前页签（`S30604` 只给格子序号，靠它定位棋盘） */
-  curType?: number;
-  /**
-   * ★★★ **累计寻宝次数**（抽到的**格数**，只增不减）—— 2026-10-11 补，
-   * 给「**开服七日目标**」`#79~#84`「寻宝10/20/30/40/60/80次」用
-   * （`task_type 39 / trigger_type 104`）。
-   *
-   * ## 为什么不能用 `boards[].records`（那个 20 条上限是**故意**的）
-   * `records` 是**给客户端看的寻宝记录列表**（`R30601.record_list`），
-   * 上限 `RECORD_MAX = 20`，超出就 `splice` 掉最老的 —— 那是**展示需求**，
-   * **不要**为了任务去动它 ✗（改大了客户端列表会溢出，改小/改语义更糟）。
-   *
-   * ## 口径
-   * 单抽 +1、连抽 +`drawn.length`（幸运 15 / 高级 10，即**按抽到的格数**算）——
-   * 与 `recruit.ts`/`general.ts`「十连算 10 次」的既有口径一致（用户实测要求过）。
-   * ⚠️ 老存档没有这个键 ⇒ `saveOf()` 里 `?? 0` 兜底，**从今天开始累计**（不假装有历史）。
-   */
-  accDraw?: number;
+function gain(ctx:GameContext,raw:unknown){const plan=descriptors(ctx,raw,'gain'),got=grantByDesc(ctx.session.player!,raw);if(got.items.length+got.assets.length!==plan.length)throw Error('寻宝奖励发放不完整');return got;}
+function pool(ctx:GameContext,type:number,row=band(ctx,type)) {
+ const items=TREASURE_LOCAL.pools[type], ids=String(row.reward_ids??'').split(',').map(Number);
+ if(positive(row.total)!==8||items?.length!==8||ids.length!==8||new Set(ids).size!==8)throw Error('寻宝八格奖池配置不完整');
+ const result=ids.map((id,index)=>{const r=ctx.world.deps.data.record<Row>('treasure_data','4',id);const item=items[index];
+  if(!r||positive(r.box)!==index+1||!ctx.world.deps.data.record('item_data','get_data',positive(item.base_id)))throw Error('寻宝格子或道具配置无效');
+  return {...item,num:positive(item.num),weight:positive(r.weight)};});return result;
 }
-
-type Row = Record<string, unknown>;
-const num = (v: unknown, d = 0): number => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : d;
-};
-
-/* ------------------------------------------------------------------ */
-/* 配置读取                                                            */
-/* ------------------------------------------------------------------ */
-
-function rows(ctx: GameContext, sheet: string): Row[] {
-  return ctx.world.deps.data.records<Row>(TABLE, sheet);
+function layout(ctx:GameContext,type:number,row:Row){return pool(ctx,type,row).map(({base_id,num})=>({base_id,num,is_reward:1}));}
+function prepare(ctx:GameContext):TreasureSave {
+ const p=ctx.session.player!,s=p.get<TreasureSave>('treasure',()=>({boards:{},accDraw:0,dailyUsed:0})),day=treasureDay(ctx.world.now());s.boards??={};
+ const newDay=!!s.day&&s.day<day;if(!s.day||newDay){s.day=day;s.dailyUsed=0;}
+ for(const type of [1,2]){const row=band(ctx,type),key=String(type);let b=s.boards[key];
+  if(!b)b=s.boards[key]={boxes:[],luck:0,luckList:[],records:[],nextFree:0};
+  b.luck??=0;b.luckList??=[];b.records??=[];b.nextFree??=0;
+  const expected=pool(ctx,type,row);
+  if(newDay||b.bandId!==row.id||b.boxes?.length!==8||b.boxes.some((box,i)=>box.base_id!==expected[i].base_id||box.num!==expected[i].num))b.boxes=layout(ctx,type,row);
+  if(newDay)b.nextFree=0;b.bandId=row.id;
+ }
+ s.accDraw??=0;s.dailyUsed??=0;p.markDirty('treasure');return s;
 }
-
-/** 玩家等级落在哪个档（`#1`：type + 等级段） */
-function bandOf(ctx: GameContext, type: number, lev: number): Row | undefined {
-  return rows(ctx, '1').find(
-    (r) =>
-      num(r.type) === type && lev >= num(r.level_lower, 1) && lev <= num(r.level_upper, 999)
-  );
-}
-
-/**
- * 档位 → 8 个格子（`{box, base_id, weight}`）。
- *
- * 位置 i（1-based，来自 `#1.reward_ids`）⇒ 道具取 `#3` 的第 i 行、格子/权重取 `#4` 的 `id == i`。
- * 见文件头 §二 的"奖池是怎么对上道具的"。
- */
-function poolOf(ctx: GameContext, band: Row | undefined): { box: number; base_id: number; weight: number; color: number }[] {
-  if (!band) return [];
-  const items = rows(ctx, '3');
-  const slots = new Map<number, Row>();
-  for (const r of rows(ctx, '4')) slots.set(num(r.id), r);
-  const out: { box: number; base_id: number; weight: number; color: number }[] = [];
-  const ids = String(band.reward_ids ?? '')
-    .split(',')
-    .map((x) => Number(x.trim()))
-    .filter((n) => n > 0);
-  for (const pos of ids) {
-    const item = items[pos - 1];
-    const slot = slots.get(pos);
-    if (!item) continue;
-    out.push({
-      box: num(slot?.box, out.length + 1),
-      base_id: num(item.base_id),
-      weight: Math.max(1, num(slot?.weight, 1)),
-      color: num(item.color, 1),
-    });
-  }
-  return out;
-}
-
-/* ------------------------------------------------------------------ */
-/* 存档                                                                */
-/* ------------------------------------------------------------------ */
-
-function saveOf(player: Player): TreasureSave {
-  const s = player.get<TreasureSave>('treasure', () => ({}));
-  s.boards ??= {};
-  s.curType ??= TYPE_LUCK;
-  /** ★ 老存档兜底：`accDraw` 是 2026-10-11 新加的累计计数（见 `TreasureSave.accDraw`）*/
-  s.accDraw = Math.max(0, num(s.accDraw));
-  return s;
-}
-
-/** 新铺一张棋盘：每格取该档 `box == i` 的道具；没有就用第 i 个 */
-function freshBoard(ctx: GameContext, band: Row | undefined): Board {
-  const pool = poolOf(ctx, band);
-  const total = Math.max(1, num(band?.total, 8));
-  const boxes: Box[] = [];
-  for (let i = 1; i <= total; i++) {
-    const hit = pool.find((p) => p.box === i) ?? pool[(i - 1) % Math.max(1, pool.length)];
-    boxes.push({ base_id: hit?.base_id ?? 0, is_reward: 1 });
-  }
-  return { boxes, luck: 0, luckList: [], nextFree: 0, records: [] };
-}
-
-/** 取（必要时重铺）某页签的棋盘 —— 等级段变了会整盘重铺（老棋盘的道具不再适用） */
-function boardOf(ctx: GameContext, player: Player, save: TreasureSave, type: number): Board {
-  const band = bandOf(ctx, type, num(player.row.lev, 1));
-  const key = String(type);
-  const bandId = num(band?.id);
-  let b = save.boards![key];
-  /** ⚠️ 只在**换档**时重铺；同一档内保留玩家已抽/未抽的状态（换档后道具池完全不同） */
-  if (!b || b.boxes.length === 0 || (bandId > 0 && num(b.bandId, -1) !== bandId)) {
-    b = freshBoard(ctx, band);
-    b.bandId = bandId;
-    save.boards![key] = b;
-  }
-  b.boxes ??= [];
-  b.luckList ??= [];
-  b.records ??= [];
-  b.nextFree = num(b.nextFree);
-  b.luck = num(b.luck);
-  /** 棋盘格子数跟配置对齐（`total` 改了也能自愈） */
-  const total = Math.max(1, num(band?.total, 8));
-  const pool = poolOf(ctx, band);
-  while (b.boxes.length < total) {
-    const i = b.boxes.length + 1;
-    const hit = pool.find((p) => p.box === i) ?? pool[(i - 1) % Math.max(1, pool.length)];
-    b.boxes.push({ base_id: hit?.base_id ?? 0, is_reward: 1 });
-  }
-  return b;
-}
-
-/* ------------------------------------------------------------------ */
-/* 模块                                                                */
-/* ------------------------------------------------------------------ */
-
+function active(ctx:GameContext,s:TreasureSave){if(s.day!>treasureDay(ctx.world.now()))throw Error('寻宝时间尚未同步，请稍后再试');}
+function entry(type:number,b:TreasureBoard){return{type,item_list:b.boxes.map((x,i)=>({...x,num:x.num??1,box_index:i+1}))};}
+function milestones(ctx:GameContext){return ctx.world.deps.data.records<Row>('treasure_data','2');}
+function claims(s:TreasureSave){return Object.values(s.boards).flatMap(b=>b.luckList).sort((a,b)=>a-b).map(luck_id=>({luck_id}));}
+function pick(weights:number[]){let roll=Math.random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<weights.length;i++){roll-=weights[i];if(roll<0)return i;}return weights.length-1;}
 export class TreasureModule implements GameModule {
-  readonly name = 'treasure';
-
-  register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S30601, (ctx) => this.pushPanel(ctx));
-    reg.on(NProto.S30602, (ctx) => this.onDraw(ctx));
-    reg.on(NProto.S30603, (ctx) => this.onClaimLuck(ctx));
-    reg.on(NProto.S30604, (ctx) => this.onRefresh(ctx));
+ readonly name='treasure';
+ register(reg:ModuleRegistrar){for(const cmd of [30601,30602,30603,30604])reg.on(cmd,ctx=>this.mutate(ctx));}
+ private mutate(ctx:GameContext){const p=ctx.session.player;if(!p)return;const original=ctx.session,session=Object.create(original);
+  session.send=(cmd:number,payload:Record<string,unknown>)=>{const copy=structuredClone(payload);p.afterCommit(()=>original.send(cmd,copy));};
+  const send=original.send;ctx={...ctx,session};
+  try{p.commitMutation(()=>{this.dispatch(ctx);});}catch(error){ctx.world.log.error('寻宝结算失败 rid='+p.rid+' cmd='+ctx.cmd+': '+String(error));
+   const message=error instanceof Error&&!/partial SQL|write|database|sqlite/i.test(error.message)?error.message:'寻宝保存失败，请重试';
+   const saved=p.read<TreasureSave>('treasure'),type=Number(ctx.data.type),b=saved?.boards?.[type];
+   const payload=ctx.cmd===30601?{luck_val:0,advance_luck_val:0,luck_list:[],treasure_list:[],left_luck_time:0,left_advance_time:0,record_list:[]}:
+    ctx.cmd===30602?{res:0,msg:message,type,num_type:Number(ctx.data.num_type),item_list:[],record_list:[],stop_base_id:0,luck:b?.luck??0}:
+    ctx.cmd===30603?{res:0,msg:message,luck_id:Number(ctx.data.luck_id),luck:0,luck_list:saved?claims(saved):[]}:
+    {res:0,msg:message,type,item_list:[],next_time:b?.nextFree??0};send.call(original,ctx.cmd,payload);
   }
-
-  /** `S30601` → `R30601` 面板全量 */
-  private pushPanel(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const save = saveOf(player);
-    const b1 = boardOf(ctx, player, save, TYPE_LUCK);
-    const b2 = boardOf(ctx, player, save, TYPE_ADV);
-    /** 里程碑已领列表：两个页签的 `luck_id` 不重号，合并成一条即可（客户端按 `getLkCfg(id)` 反查 type） */
-    const luckList = [...b1.luckList, ...b2.luckList].sort((a, b) => a - b).map((id) => ({ luck_id: id }));
-    player.markDirty('treasure');
-    ctx.session.send(NProto.R30601, {
-      luck_val: b1.luck,
-      advance_luck_val: b2.luck,
-      luck_list: luckList,
-      treasure_list: [this.treasureEntry(TYPE_LUCK, b1), this.treasureEntry(TYPE_ADV, b2)],
-      left_luck_time: b1.nextFree,
-      left_advance_time: b2.nextFree,
-      record_list: [...b1.records].slice(-RECORD_MAX),
-    });
+ }
+ private dispatch(ctx:GameContext){switch(ctx.cmd){case 30601:return this.panel(ctx);case 30602:return this.draw(ctx);case 30603:return this.claim(ctx);case 30604:return this.refresh(ctx);}}
+ private panel(ctx:GameContext){const s=prepare(ctx);ctx.session.send(30601,{luck_val:s.boards[1].luck,advance_luck_val:s.boards[2].luck,luck_list:claims(s),treasure_list:[entry(1,s.boards[1]),entry(2,s.boards[2])],left_luck_time:s.boards[1].nextFree,left_advance_time:s.boards[2].nextFree,record_list:Object.values(s.boards).flatMap(b=>b.records).slice(-RECORD_MAX)});}
+ private draw(ctx:GameContext){const type=Number(ctx.data.type),numType=Number(ctx.data.num_type);if(![1,2].includes(type)||![1,2].includes(numType))throw Error('寻宝参数无效');
+  const row=band(ctx,type),times=numType===1?1:positive(row.times),cost=numType===1?row.single:row.multiple;descriptors(ctx,cost,'loss');descriptors(ctx,row.reward,'gain');
+  const s=prepare(ctx);active(ctx,s);if(s.dailyUsed!+times>TREASURE_LOCAL.dailyDrawLimit)throw Error('今日寻宝次数已用完');
+  if(!canAfford(ctx.session.player!,cost).ok)throw Error('藏宝图不足');if(!costByDesc(ctx.session.player!,cost))throw Error('藏宝图不足');
+  const b=s.boards[type],weights=pool(ctx,type,row).map(r=>r.weight),drawn:{base_id:number;box_index:number}[]=[],records:{type:number;name:string;base_id:number}[]=[],got={items:[] as {base_id:number;num:number}[],assets:[] as {label:string;num:number}[]};
+  for(let i=0;i<times;i++){const index=pick(weights),box=b.boxes[index];box.is_reward=0;drawn.push({base_id:box.base_id,box_index:index+1});
+   const g=gain(ctx,{0:{type:'gain',label:'item',base_id:box.base_id,num:box.num??1,bind:1}});got.items.push(...g.items);got.assets.push(...g.assets);
+   const bonus=structuredClone(row.reward);for(const d of Object.values(bonus) as any[])d.num=positive(d.num);const r=gain(ctx,bonus);got.items.push(...r.items);got.assets.push(...r.assets);
+   if(Number(ctx.world.deps.data.record<Row>('item_data','get_data',box.base_id)?.color)>=4)records.push({type,name:ctx.session.player!.name,base_id:box.base_id});
   }
-
-  private treasureEntry(type: number, b: Board): Record<string, unknown> {
-    return {
-      type,
-      item_list: b.boxes.map((x, i) => ({
-        base_id: x.base_id,
-        is_reward: x.is_reward,
-        num: 1,
-        box_index: i + 1,
-      })),
-    };
-  }
-
-  /**
-   * `S30602 {type, num_type}` → `R30602`
-   *
-   * `num_type` 1 = 单抽（1 格）/ 2 = 连抽（`#1.times` 格：幸运 15、高级 10）。
-   * 消耗取 `#1.single` / `#1.multiple`（藏宝图）。
-   */
-  private onDraw(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const save = saveOf(player);
-    const type = num(ctx.data.type, TYPE_LUCK);
-    const numType = num(ctx.data.num_type, 1);
-    const fail = (msg: string): void => {
-      ctx.session.send(NProto.R30602, { res: 0, msg, type, num_type: numType, item_list: [], record_list: [], stop_base_id: 0, luck: 0 });
-    };
-    if (type !== TYPE_LUCK && type !== TYPE_ADV) return fail('该寻宝类型不存在');
-    const band = bandOf(ctx, type, num(player.row.lev, 1));
-    if (!band) return fail('当前等级没有可用的寻宝档位');
-    const cost = (numType === 2 ? band.multiple : band.single) as Record<string, unknown> | undefined;
-    /**
-     * ⚠️ `canAfford()` 返回的是 **`{ok, lack?}` 对象**，不是布尔 ——
-     * 第一版我写成 `if (!canAfford(...))` ⇒ 对象恒为真 ⇒ **消耗检查形同虚设**
-     * （`treasureTest` 的"没有藏宝图也要被拦"当场抓到）。
-     */
-    if (!canAfford(player, cost).ok) return fail('藏宝图不足');
-    const board = boardOf(ctx, player, save, type);
-    save.curType = type;
-
-    const drawTimes = numType === 2 ? Math.max(1, num(band.times, 1)) : 1;
-    const pool = poolOf(ctx, band);
-    const drawn: { base_id: number; box_index: number }[] = [];
-    const granted: { base_id: number; num: number }[] = [];
-    for (let k = 0; k < drawTimes; k++) {
-      /** 全抽完 ⇒ 自动重铺（客户端把抽走的格子标 `is_reward=0`，8 格都 0 时没有可抽的了） */
-      if (!board.boxes.some((b) => b.is_reward === 1)) this.reshuffle(board, pool);
-      const idx = this.pickBox(board, pool);
-      if (idx < 0) break;
-      const box = board.boxes[idx];
-      box.is_reward = 0;
-      drawn.push({ base_id: box.base_id, box_index: idx + 1 });
-      granted.push({ base_id: box.base_id, num: 1 });
-      /** ⏳ 幸运值每次 +1（见文件头 §三） */
-      board.luck += 1;
-      board.records.push({ type, name: String(player.row.name ?? ''), base_id: box.base_id });
-      if (board.records.length > RECORD_MAX) board.records.splice(0, board.records.length - RECORD_MAX);
-    }
-    if (drawn.length === 0) return fail('寻宝盘异常，请重试');
-    if (cost) costByDesc(player, cost);
-    /**
-     * ★★★ **累计寻宝次数 += 本次抽到的格数**（2026-10-11 补，给「开服七日目标」`#79~#84`）。
-     *
-     * 位置：**消耗已扣、抽奖已成功之后**（上面刚过 `drawn.length === 0` 的兜底）——
-     * 失败分支（藏宝图不足/档位缺失/盘异常）在上面就 `return` 了，**不会**误加 ✗。
-     * 口径见 `TreasureSave.accDraw` 的注释（按格数算；**不动** `RECORD_MAX = 20`）。
-     */
-    save.accDraw = num(save.accDraw) + drawn.length;
-    /** 真正发货：逐件 `grantByDesc`（保持 `addItem` 的合并/推送链路） */
-    const real = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
-    for (const g of granted) {
-      const one = grantByDesc(player, { 0: { type: 'gain', label: 'item', base_id: g.base_id, bind: 1, num: g.num } });
-      real.items.push(...one.items);
-      real.assets.push(...one.assets);
-    }
-    /** `#1.reward` = 寻宝积分（`explore`）×10 */
-    const reward = band.reward as Record<string, { label?: unknown; num?: unknown }> | undefined;
-    const exp = reward ? reward['0'] ?? reward[Object.keys(reward)[0] ?? ''] : undefined;
-    if (String(exp?.label ?? '') === 'explore' && num(exp?.num) > 0) {
-      addRes(player, RES_EXPLORE, num(exp?.num));
-    }
-    player.markDirty('treasure');
-    pushGainPopup(ctx.session, real);
-    ctx.session.send(NProto.R30602, {
-      res: 1,
-      msg: '',
-      type,
-      num_type: numType,
-      item_list: drawn,
-      record_list: [...board.records].slice(-drawn.length),
-      /** ⏳ 客户端只把它当事件参数传出去，取本次最后一格（见文件头 §三） */
-      stop_base_id: drawn[drawn.length - 1]?.base_id ?? 0,
-      luck: board.luck,
-    });
-    ctx.world.log.info(
-      `寻宝 rid=${player.rid} type=${type} num_type=${numType} 抽 ${drawn.length} 格 → ${drawn.map((d) => `${d.base_id}@${d.box_index}`).join(',')}`
-    );
-  }
-
-  /** `S30603 {luck_id}` → `R30603` 领幸运值里程碑 */
-  private onClaimLuck(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const save = saveOf(player);
-    const luckId = num(ctx.data.luck_id);
-    const row = rows(ctx, '2').find((r) => num(r.id) === luckId);
-    const fail = (msg: string): void => {
-      const b = boardOf(ctx, player, save, num(row?.type, TYPE_LUCK));
-      ctx.session.send(NProto.R30603, { res: 0, msg, luck_id: luckId, luck: b.luck, luck_list: [] });
-    };
-    if (!row) return fail('该幸运值奖励不存在');
-    const type = num(row.type, TYPE_LUCK);
-    const board = boardOf(ctx, player, save, type);
-    if (board.luckList.includes(luckId)) return fail('该幸运值奖励已领取');
-    const need = num(row.luck_value);
-    if (board.luck < need) return fail(`幸运值不足（需要 ${need}，当前 ${board.luck}）`);
-    const got = grantByDesc(player, row.award);
-    board.luck -= need;
-    board.luckList.push(luckId);
-    player.markDirty('treasure');
-    const b1 = boardOf(ctx, player, save, TYPE_LUCK);
-    const b2 = boardOf(ctx, player, save, TYPE_ADV);
-    pushGainPopup(ctx.session, got);
-    ctx.session.send(NProto.R30603, {
-      res: 1,
-      msg: '',
-      luck_id: luckId,
-      luck: board.luck,
-      luck_list: [...b1.luckList, ...b2.luckList].sort((a, b) => a - b).map((id) => ({ luck_id: id })),
-    });
-    ctx.world.log.info(`寻宝幸运值领取 rid=${player.rid} type=${type} luck_id=${luckId} 扣 ${need} 余 ${board.luck}`);
-  }
-
-  /**
-   * `S30604 {type}` → `R30604` —— ⚠️ 这里的 `type` 是**格子序号**（客户端 `_selIndex+1`）。
-   *
-   * 棋盘用"玩家当前页签"（`save.curType`）定位；免费则 `nextFree <= now`，否则扣 30 元宝
-   * （`#1.refresh_consume`）。
-   */
-  private onRefresh(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const save = saveOf(player);
-    const boxIndex = num(ctx.data.type);
-    const type = num(save.curType, TYPE_LUCK) === TYPE_ADV ? TYPE_ADV : TYPE_LUCK;
-    const board = boardOf(ctx, player, save, type);
-    const fail = (msg: string): void => {
-      ctx.session.send(NProto.R30604, { res: 0, msg, type, item_list: [], next_time: board.nextFree });
-    };
-    if (boxIndex < 1 || boxIndex > board.boxes.length) return fail('格子不存在');
-    const band = bandOf(ctx, type, num(player.row.lev, 1));
-    const now = Math.floor(ctx.world.now());
-    if (board.nextFree > now) {
-      const consume = band?.refresh_consume as Record<string, unknown> | undefined;
-      /** ⚠️ 同 `onDraw`：`canAfford` 返回对象，必须取 `.ok` */
-      if (!canAfford(player, consume).ok) return fail('元宝不足（刷新需要 30 元宝）');
-      if (consume) costByDesc(player, consume);
-    }
-    /** ⏳ 重抽该格的道具（按权重）—— 见文件头 §三 */
-    const pool = poolOf(ctx, band);
-    const pick = this.weightedPick(pool);
-    if (pick) board.boxes[boxIndex - 1] = { base_id: pick.base_id, is_reward: 1 };
-    board.nextFree = now + FREE_REFRESH_SEC;
-    player.markDirty('treasure');
-    ctx.session.send(NProto.R30604, {
-      res: 1,
-      msg: '',
-      type,
-      item_list: board.boxes.map((x, i) => ({ base_id: x.base_id, num: 1, box_index: i + 1 })),
-      next_time: board.nextFree,
-    });
-    ctx.world.log.info(`寻宝刷新 rid=${player.rid} type=${type} 格子=${boxIndex} → ${pick?.base_id ?? 0}`);
-  }
-
-  /* ------------------------- 内部 ------------------------- */
-
-  /** 按权重抽一个格子（返回下标，-1 = 没有可抽的） */
-  private pickBox(board: Board, pool: { box: number; base_id: number; weight: number }[]): number {
-    const cands: { idx: number; weight: number }[] = [];
-    board.boxes.forEach((b, i) => {
-      if (b.is_reward !== 1) return;
-      const hit = pool.find((p) => p.base_id === b.base_id);
-      cands.push({ idx: i, weight: Math.max(1, num(hit?.weight, 1)) });
-    });
-    if (cands.length === 0) return -1;
-    const total = cands.reduce((s, c) => s + c.weight, 0);
-    let roll = Math.random() * total;
-    for (const c of cands) {
-      roll -= c.weight;
-      if (roll <= 0) return c.idx;
-    }
-    return cands[cands.length - 1].idx;
-  }
-
-  private weightedPick<T extends { weight: number }>(pool: T[]): T | undefined {
-    if (pool.length === 0) return undefined;
-    const total = pool.reduce((s, p) => s + Math.max(1, num(p.weight, 1)), 0);
-    let roll = Math.random() * total;
-    for (const p of pool) {
-      roll -= Math.max(1, num(p.weight, 1));
-      if (roll <= 0) return p;
-    }
-    return pool[pool.length - 1];
-  }
-
-  /** 重铺棋盘（8 格全部恢复为可抽，道具按权重重抽） */
-  private reshuffle(board: Board, pool: { base_id: number; weight: number }[]): void {
-    board.boxes = board.boxes.map(() => {
-      const pick = this.weightedPick(pool);
-      return { base_id: pick?.base_id ?? 0, is_reward: 1 };
-    });
-  }
+  const max=Math.max(...milestones(ctx).filter(r=>r.type===type).map(r=>positive(r.luck_value)));if(!Number.isSafeInteger(max))throw Error('寻宝幸运值档位缺失');
+  b.luck=Math.min(max,b.luck+TREASURE_LOCAL.luckPerDraw*times);b.records.push(...records);b.records=b.records.slice(-RECORD_MAX);s.accDraw!+=times;s.dailyUsed!+=times;
+  const items=new Map<number,number>(),assets=new Map<string,number>();
+  for(const item of got.items)items.set(item.base_id,(items.get(item.base_id)??0)+item.num);
+  for(const item of got.assets)assets.set(item.label,(assets.get(item.label)??0)+item.num);
+  // The original client caches type8 until its wheel animation ends (including fast/repeat draws).
+  pushGainPopup({send:(cmd,payload)=>ctx.session.send(cmd,{...payload,notice_type:8})},
+    {items:[...items].map(([base_id,num])=>({base_id,num})),assets:[...assets].map(([label,num])=>({label,num}))});
+  ctx.session.send(30602,{res:1,msg:'',type,num_type:numType,item_list:drawn,record_list:records,stop_base_id:drawn.at(-1)!.box_index,luck:b.luck});
+  ctx.session.send(12391,{stat_list:[treasureStat(ctx.world,ctx.session.player!)]});
+ }
+ private claim(ctx:GameContext){const id=Number(ctx.data.luck_id),row=milestones(ctx).find(r=>r.id===id);if(!Number.isSafeInteger(id)||!row)throw Error('幸运值奖励不存在');
+  const s=prepare(ctx);active(ctx,s);const b=s.boards[row.type],need=positive(row.luck_value);if(!b||b.luck<need)throw Error('幸运值不足');if(b.luckList.includes(id))throw Error('幸运值奖励已领取');
+  const got=gain(ctx,row.award);b.luckList.push(id);const all=milestones(ctx).filter(r=>r.type===row.type),max=Math.max(...all.map(r=>positive(r.luck_value)));
+  if(b.luck>=max&&all.every(r=>b.luckList.includes(r.id))){b.luck=Math.max(0,b.luck-max);b.luckList=[];}
+  ctx.session.send(30603,{res:1,msg:'',luck_id:id,luck:b.luck,luck_list:claims(s)});pushGainPopup(ctx.session,got);
+ }
+ private refresh(ctx:GameContext){const type=Number(ctx.data.type);if(![1,2].includes(type))throw Error('寻宝类型不存在');const row=band(ctx,type),s=prepare(ctx);active(ctx,s);
+  const b=s.boards[type],now=Math.floor(ctx.world.now());if(b.nextFree>now){descriptors(ctx,row.refresh_consume,'loss');if(!canAfford(ctx.session.player!,row.refresh_consume).ok||!costByDesc(ctx.session.player!,row.refresh_consume))throw Error('刷新元宝不足');}
+  else b.nextFree=Math.floor((now+28800)/86400)*86400-28800+86400;
+  b.boxes=layout(ctx,type,row);ctx.session.send(30604,{res:1,msg:'',type,item_list:entry(type,b).item_list,next_time:b.nextFree});
+ }
 }
