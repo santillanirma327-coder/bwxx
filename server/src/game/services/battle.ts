@@ -1,3 +1,4 @@
+import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
 /**
  * 战斗战报生成（协议 14002，服务端 -> 客户端推送）。
@@ -119,6 +120,10 @@ export interface BattleUnit {
   /** 怒气技能 id（hero_data.heroBase.anger_skill） */
   anger_skill: number;
   talents?: BattleTalents;
+  soulBook?: SoulBookEffects;
+  soulBarrierRound?: number;
+  soulStrikeRound?: number;
+  soulBookRollSerial?: number;
   exiledTalents?: BattleTalents;
   artifactPursuitCutPct?: number;
   combatAttrs?: Map<number, number>;
@@ -382,23 +387,24 @@ function clearDeadState(ctx: GameContext, unit: BattleUnit) {
   if (unit.maze) unit.maze.poison = [];
 }
 
-function indirectEffects(shield: number, key: number, delta: number) {
+function indirectEffects(shield: number, key: number, delta: number, restoreShield = shield) {
   return [
     ...(shield > 0 && delta < 0 ? [{ key: 44, val: -shield }] : []),
     { key, val: delta },
-    ...(shield > 0 && delta < 0 ? [{ key: 44, val: shield }] : []),
+    ...(restoreShield > 0 && delta < 0 ? [{ key: 44, val: restoreShield }] : []),
   ];
 }
 
 /** A refreshed shield replaces its own balance; unrelated shields retain theirs. */
-function replaceShield(unit: BattleUnit, bid: number, amount: number, copied = false): number {
+function replaceShield(unit: BattleUnit, bid: number, amount: number, copied = false, additive = false): number {
   const rec = unit.buffs.get(bid)!;
   const before = unit.shield;
   const other = Math.max(0, before - (rec.shieldLeft ?? 0));
-  rec.shieldLeft = Math.max(0, Math.min(Math.round(amount * (1 + (unit.talents?.tacticsBarrierBoostPct ?? 0) / 100) *
+  rec.shieldLeft = Math.max(0, Math.min((additive ? rec.shieldLeft ?? 0 : 0) + Math.round(amount * (1 + (unit.talents?.tacticsBarrierBoostPct ?? 0) / 100) *
     Math.max(0, 1 - silkBonus(unit.silkState, 'shieldCut', unit.silkRound ?? 0) / 100)), unit.hp_max - other));
   unit.shield = other + rec.shieldLeft;
-  if (!copied && rec.shieldLeft > 0) unit.onBarrierAdded?.(rec.shieldLeft);
+  const granted = additive ? Math.max(0, unit.shield - before) : rec.shieldLeft;
+  if (!copied && granted > 0) unit.onBarrierAdded?.(granted);
   return unit.shield - before;
 }
 
@@ -841,6 +847,7 @@ interface PendingBuff {
   /** A separate HP attribute action; key 31 is reserved for execution deaths. */
   indirect?: boolean;
   bypassShield?: number;
+  restoreShield?: number;
   /** 所属动作的 order（与 skill_action_list 共用编号空间） */
   order: number;
   autoId: number;
@@ -931,6 +938,17 @@ function silkProc(source: BattleUnit, target: BattleUnit, salt: number, chance: 
   if (chance <= 0) return false;
   if (chance >= 100) return true;
   const serial = source.silkRollSerial = (source.silkRollSerial ?? 0) + 1;
+  let seed = Math.imul(source.id, 83492791) ^ Math.imul(target.id, 104729) ^
+    Math.imul(source.silkRound ?? 0, 73856093) ^ Math.imul(salt + serial, 19349663);
+  seed ^= seed >>> 16; seed = Math.imul(seed, 0x85ebca6b); seed ^= seed >>> 13;
+  return (seed >>> 0) / 0x100000000 * 100 < chance;
+}
+
+/** Keep book rolls independent of equipped silk triggers. */
+function soulBookProc(source: BattleUnit, target: BattleUnit, salt: number, chance: number): boolean {
+  if (chance <= 0) return false;
+  if (chance >= 100) return true;
+  const serial = source.soulBookRollSerial = (source.soulBookRollSerial ?? 0) + 1;
   let seed = Math.imul(source.id, 83492791) ^ Math.imul(target.id, 104729) ^
     Math.imul(source.silkRound ?? 0, 73856093) ^ Math.imul(salt + serial, 19349663);
   seed ^= seed >>> 16; seed = Math.imul(seed, 0x85ebca6b); seed ^= seed >>> 13;
@@ -1572,6 +1590,7 @@ function buildAction(
       self_type: 1, self_id: attacker.id, self_group: selfGroup, self_change_effs: [],
       target_id: attacker.id, target_group: selfGroup, target_change_effs: gain ? [{ key: EFF_ANGER, val: gain }] : [] }] };
   }
+  const soulTargetAnger = new Map(targets.map(u=>[u.id,u.anger]));
   const useAnger = canUseAnger;
   const skillId = useAnger ? attacker.anger_skill : attacker.normal_skill;
   const talents = forced?.noTraits ? battleTalentsOf(ctx.world.deps.data, { base_id: 0 })
@@ -1764,7 +1783,7 @@ function buildAction(
     // A valid cast still consumes its turn and anger when healing is suppressed.
     // Its action must reach the client, and its post-cast talents must still run.
     if (plays.length === 0) return null;
-    return { order, skill_play_list: plays };
+    return { order, skill_play_list: plays, soulBookTargets: healTargets.map(t=>t.id) };
   }
 
   /**
@@ -1902,6 +1921,10 @@ function buildAction(
   let picked = pickTargets(attacker, targets, info, hp, confusedIds);
   if (useAnger && talents.skillTargetReduction) picked = picked.slice(0, Math.max(1, picked.length - talents.skillTargetReduction));
   if (picked.length === 0) return skipPlay();
+  const soulHpPct=Number(ctx.world.deps.data.record<any>('hero_data','heroBase',attacker.base_id)?.career)===1
+    ? attacker.soulBook?.naturalHpOutput : attacker.soulBook?.naturalHpOther;
+  const soulHpDamage=useAnger&&!forced&&!extraNormal&&!attacker.buffs.has(1331)&&foeGroup!==selfGroup&&soulHpPct&&
+    skillStartingAnger>=(soulTargetAnger.get(picked[0].id)??picked[0].anger)?attacker.hp_max*soulHpPct/100/picked.length:0;
   if(useSilkSplit)attacker.silkSplitReady=false;
   // This item counts actual repeated casts, including her native no-trait death follow-up.
   if(useAnger&&forced&&!forced.passive&&!forced.allowDead&&attacker.silk?.splitRepeatThreshold) {
@@ -2028,6 +2051,7 @@ function buildAction(
     }
   }
 
+  const soulBookTargets: number[] = [];
   for (const [targetIndex, target] of picked.entries()) {
     if (!isLiving(target, hp)) continue;
     const ignoresInvincibility = talents.ignoreInvincible || useAnger && damageTraits && attacker.silk?.skillIgnoreInvincibleShield &&
@@ -2051,6 +2075,7 @@ function buildAction(
       emittedSelf = true;
       continue;
     }
+    soulBookTargets.push(target.id);
     const wasLinked = linkedAtStart.some(link => link.unit === target);
     /** 确定性暴击（无随机源，保证同一场战报可重放） */
     /**
@@ -2188,6 +2213,8 @@ function buildAction(
     if (target.tacticsHitRound !== round) { target.tacticsHitRound = round; target.tacticsHits = new Map(); }
     if (foeGroup !== selfGroup && targetTalents.tacticsSameEnemyCutPct)
       dmg = Math.round(dmg * Math.max(0, 1 - (target.tacticsHits!.get(attacker) ?? 0) * targetTalents.tacticsSameEnemyCutPct / 100));
+    if(foeGroup!==selfGroup&&!target.buffs.has(1331)&&target.soulBook?.hitCutChance&&
+      soulBookProc(target,attacker,8100,target.soulBook.hitCutChance))dmg=Math.round(dmg*(1-(target.soulBook.hitCut??0)/100));
     const pursuitFactor = extraNormal || forced && !forced.allowDead && !forced.passive ? 1 - (target.artifactPursuitCutPct ?? 0) / 100 : 1;
     dmg = Math.round(dmg * pursuitFactor);
     if (target.invincible && !ignoresInvincibility) {
@@ -2293,7 +2320,7 @@ function buildAction(
       ? Math.round(target.hp_max * suppressedHpPct / 100) : 0;
     if (suppressionDamage) target.suppressedHits = (target.suppressedHits ?? 0) + 1;
     const indirectApplied = damageLoss(target, after, (target.invincible && !ignoresInvincibility || attacker.buffs.has(10701)) ? 0 :
-      ((shieldExtra + lifeDamage(target, angerHp + maleHp + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + suppressionDamage) + countedSkillDamage + silkDeathDamage + skillLifeCost * talents.skillLifeDamageFactor) *
+      ((shieldExtra + lifeDamage(target, angerHp + maleHp + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + suppressionDamage + soulHpDamage) + countedSkillDamage + silkDeathDamage + skillLifeCost * talents.skillLifeDamageFactor) *
         challengeDamageFactor(attacker) + femaleBurnDamage) * pursuitFactor * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
     if (indirectApplied > 0) {
       hp.set(target.id, Math.max(0, after - indirectApplied));
@@ -2302,7 +2329,7 @@ function buildAction(
       if (indirectApplied === after) {
         clearDeadState(ctx, target);
       }
-      pending.push({ order, indirect: true, hpDelta: -indirectApplied, bypassShield,
+      pending.push({ order, indirect: true, hpDelta: -indirectApplied, bypassShield, restoreShield: target.shield,
         autoId: 0, buffId: 0, stack: 1, duration: 0, durationLeft: 0,
         casterId: attacker.id, casterGroup: selfGroup, targetId: target.id, targetGroup: foeGroup });
     }
@@ -2577,6 +2604,18 @@ function buildAction(
     }
   }
 
+  // Retaliatory book barriers resolve after this whole hit, including its indirect component.
+  if(foeGroup!==selfGroup)for(const target of picked){
+    const effect=target.soulBook;
+    if(!effect?.hitBarrierChance||!isLiving(target,hp)||target.unyieldActive||target.buffs.has(1331)||
+      !plays.some(p=>p.skill_id===skillId&&p.target_id===target.id&&!(p.target_change_effs as any[]).some(e=>e.key===1))||
+      !soulBookProc(target,attacker,8101,effect.hitBarrierChance))continue;
+    const bid=1001,old=target.buffs.get(bid),autoId=old?.autoId??++autoIdSeq.v;
+    target.buffs.set(bid,{left:MAX_ROUND,duration:MAX_ROUND,src:target,autoId,shieldLeft:old?.shieldLeft??0,roundEnd:Number.MAX_SAFE_INTEGER});
+    const shieldDelta=replaceShield(target,bid,target.hp_max*(effect.hitBarrier??0)/100,false,true);
+    pending.push({order,autoId,buffId:bid,stack:1,duration:MAX_ROUND,durationLeft:MAX_ROUND,
+      casterId:target.id,casterGroup:foeGroup,targetId:target.id,targetGroup:foeGroup,shieldDelta});
+  }
   if (conditionalDrain > 0 && (hp.get(attacker.id) ?? 0) > 0) {
     const before = hp.get(attacker.id)!;
     const gain = Math.min(attacker.hp_max - before, Math.round(conditionalDrain *
@@ -2866,7 +2905,7 @@ function buildAction(
       }
     }
   }
-  return { order, skill_play_list: plays, ...(silkLootedAnger ? { silkLootedAnger } : {}),
+  return { order, skill_play_list: plays, soulBookTargets, ...(silkLootedAnger ? { silkLootedAnger } : {}),
     ...(useAnger&&damageTraits ? {silkSkillSelection:{count:picked.length,female:picked.some(u=>genderOf(u)===2)}} : {}),
     ...(silkSkillAngerTargets.size ? { silkSkillAngerTargets:[...silkSkillAngerTargets] } : {}) };
 }
@@ -3027,6 +3066,7 @@ export function ourUnits(
       normal_skill: normalSkill,
       anger_skill: angerSkill,
       talents: battleTalentsOf(data, { ...hero, tactics_list: tacticsListOf(player, hero) }),
+      soulBook: soulBookEffectsOf(data, player),
       silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id, hero.lev),
       combatAttrs: attrs,
       normal_info: skillInfoOf(ctx, normalSkill),
@@ -4343,7 +4383,8 @@ export function makeBattleRecord(
       actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
         skill_id: 0, self_type: 1, self_id: source.id, self_group: ours.includes(source) ? 1 : 2,
         self_change_effs: [], target_id: target.id, target_group: ours.includes(target) ? 1 : 2,
-        target_change_effs: key === EFF_HP && val < 0 ? indirectEffects(target.shield, key, val) : [{ key, val }] }] });
+        target_change_effs: key === EFF_HP && val < 0 ? indirectEffects(target.shield, key, val,
+          isLiving(target,hp) || !target.unyieldUsed && (target.talents?.unyieldRounds??0)>0 ? target.shield : 0) : [{ key, val }] }] });
     };
     const mazeHeal = (source: BattleUnit, target: BattleUnit, amount: number) => {
       if (!isLiving(target, hp) || target.unyieldActive) return;
@@ -4391,13 +4432,13 @@ export function makeBattleRecord(
           caster_id: buff.src.id, caster_group: groupOf(buff.src), target_id: target.id, target_group: groupOf(target), target_change_effs: [] }] });
       }
     };
-    const tacticsBarrier = (source: BattleUnit, target: BattleUnit, amount: number, copied = false) => {
+    const tacticsBarrier = (source: BattleUnit, target: BattleUnit, amount: number, copied = false, additive = false) => {
       if (amount <= 0 || !isLiving(target, hp) || target.unyieldActive || target.buffs.has(1331) || source.buffs.has(1331)) return;
       const bid = 1001; const old = target.buffs.get(bid); const autoId = old?.autoId ?? ++autoIdSeq.v;
       // No duration is stated for these barriers: retain them until consumed.
       target.buffs.set(bid, { left: MAX_ROUND, duration: MAX_ROUND, src: source, autoId,
         shieldLeft: old?.shieldLeft ?? 0, roundEnd: Number.MAX_SAFE_INTEGER });
-      const shieldDelta = replaceShield(target, bid, amount, copied);
+      const shieldDelta = replaceShield(target, bid, amount, copied, additive);
       lifecycleBuffs.push({ order: ++order, buff_play_list: [{ order: 0, sub_order: 1, action_type: 1,
         auto_id: autoId, buff_id: bid, stack: 1, duration: MAX_ROUND, duration_left: MAX_ROUND,
         caster_id: source.id, caster_group: groupOf(source), target_id: target.id, target_group: groupOf(target),
@@ -4433,7 +4474,7 @@ export function makeBattleRecord(
             skill_id: 0, self_type: 1, self_id: pb.casterId, self_group: pb.casterGroup,
             self_change_effs: [], target_id: pb.targetId, target_group: pb.targetGroup,
             target_change_effs: [...(pb.shieldDelta ? [{ key: 44, val: pb.shieldDelta }] : []),
-              ...indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0)] }] });
+              ...indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0, pb.restoreShield ?? pb.bypassShield ?? 0)] }] });
           continue;
         }
         lifecycleBuffs.push({ order: buffOrder, buff_play_list: [{
@@ -4751,6 +4792,11 @@ export function makeBattleRecord(
           const group = ours.includes(dead) ? 1 : 2; const side = group === 1 ? ours : foes;
           const enemy = group === 1 ? foes : ours;
           const talent = dead.talents!;
+          // One party-wide reaction per actual death, never one copy per surviving owner.
+          if(dead.soulBook?.deathHeal||dead.soulBook?.deathBarrier)for(const target of alive(side).filter(u=>u!==dead&&!u.buffs.has(1331))){
+            mazeHeal(target,target,target.hp_max*(dead.soulBook.deathHeal??0)/100);
+            tacticsBarrier(target,target,target.hp_max*(dead.soulBook.deathBarrier??0)/100,false,true);
+          }
           const father = !dead.unyieldUsed && talent.unyieldRounds > 0;
           const encounterRevive = talent.runeDungeon?.selfRevive;
           const deaths = dead.encounterDeaths ?? 0;
@@ -5026,6 +5072,28 @@ export function makeBattleRecord(
       }
       resolveDeaths();
     };
+    const afterSoulBookAction = (attacker: BattleUnit, action: Record<string, unknown>) => {
+      const group = ours.includes(attacker) ? 1 : 2; const foeGroup = group === 1 ? 2 : 1;
+      const first = (action.skill_play_list as Record<string, unknown>[])[0];
+      if (Number(first?.skill_id) <= 0 || !isLiving(attacker, hp)) return;
+      const eligibleAllies = () => alive(group === 1 ? ours : foes).filter(u => !u.buffs.has(1331));
+      const skill = first.skill_id === attacker.anger_skill;
+      if(skill&&!attacker.buffs.has(1331)){
+        const career=Number(ctx.world.deps.data.record<any>('hero_data','heroBase',attacker.base_id)?.career),book=attacker.soulBook;
+        const plays=action.skill_play_list as any[];
+        const hitIds=new Set<number>(action.soulBookTargets as number[] ?? []);
+        if(book?.skillBarrier&&[3,4].includes(career)&&attacker.soulBarrierRound!==round&&hitIds.size){
+          attacker.soulBarrierRound=round;
+          const recipients=eligibleAllies().filter(u=>!u.unyieldActive).sort((a,b)=>mazeRollValue(attacker,a,8300)-mazeRollValue(attacker,b,8300)||a.pos-b.pos).slice(0,hitIds.size);
+          for(const target of recipients)tacticsBarrier(attacker,target,attacker.hp_max*book.skillBarrier/100,false,true);
+        }
+        const damaged=new Set<number>(plays.filter(p=>p.target_group===foeGroup&&hitIds.has(p.target_id)&&p.target_change_effs.some((e:any)=>[2,3,5,26,27,31,41].includes(e.key)&&e.val<0)).map(p=>p.target_id));
+        if(book?.skillStrike&&[1,2].includes(career)&&attacker.soulStrikeRound!==round&&damaged.size&&!attacker.buffs.has(10701)){
+          attacker.soulStrikeRound=round;
+          for(const target of alive(group===1?foes:ours).filter(u=>damaged.has(u.id)))mazeDamage(attacker,target,attacker.atk*book.skillStrike/100*challengeDamageFactor(attacker)*(1-(target.silk?.indirectCutPct??0)/100));
+        }
+      }
+    };
     const afterAction = (attacker: BattleUnit, action: Record<string, unknown>, mode: 'turn' | 'repeatSkill' | 'followNormal' = 'turn', angerEffects = true) => {
       const group = ours.includes(attacker) ? 1 : 2; const foeGroup = group === 1 ? 2 : 1;
       const extra = mode === 'followNormal';
@@ -5035,6 +5103,7 @@ export function makeBattleRecord(
       const t = attacker.talents!;
       const eligibleAllies = () => alive(group === 1 ? ours : foes).filter(u => !u.buffs.has(1331));
       const skill = first.skill_id === attacker.anger_skill;
+      afterSoulBookAction(attacker,action);
       if (skill && t.runeDungeon?.skillHealPct) mazeHeal(attacker, attacker, attacker.hp_max * t.runeDungeon.skillHealPct / 100);
       if (skill && t.runeDungeon?.skillStatus) {
         const status = t.runeDungeon.skillStatus;
@@ -5378,6 +5447,7 @@ export function makeBattleRecord(
         onArtifactFollowup(attacker, next, buffStart);
         if (ownFollow) afterAction(attacker, next, 'followNormal');
         else if (skillTraits) afterAction(attacker, next, 'repeatSkill');
+        else afterSoulBookAction(attacker, next);
         fatigueAfter(attacker, next);
         onArtifactAfterAction(attacker, next, false);
         queue.push({ actor: attacker, action: next, natural: false, kills: nextKills, ownFollow });
@@ -5685,7 +5755,7 @@ export function makeBattleRecord(
           actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
             skill_id: 0, self_type: 2, self_id: artifact.id, self_group: artifact.group, self_change_effs: [],
             target_id: pb.targetId, target_group: pb.targetGroup,
-            target_change_effs: indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0) }] });
+            target_change_effs: indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0, pb.restoreShield ?? pb.bypassShield ?? 0) }] });
         } else roundBuffs.push(pb);
       }
       flushPending(); resolveDeaths();
@@ -6245,7 +6315,8 @@ export function makeBattleRecord(
       const list = [...ours.map((u, i) => stat({ ...u, hp: hp.get(u.id) ?? u.hp }, 1)),
                     ...foes.map((u, i) => stat({ ...u, hp: hp.get(u.id) ?? u.hp }, 2))];
       while (list.length < 8) {
-        list.push(stat({ ...(ours[0] ?? foes[0]), id: 0, base_id: 0, name: '', hp: 0 } as BattleUnit, 1));
+        list.push(stat({ ...(ours[0] ?? foes[0]), id: 0, base_id: 0, name: '', hp: 0, unyieldActive: false,
+          dealt: 0, healed: 0, angerAdded: 0, angerSpent: 0, palsyCount: 0, stunCount: 0, silenceCount: 0 } as BattleUnit, 1));
       }
       return list;
     })(),

@@ -44,6 +44,7 @@ async function main() {
     const modules = { hero: { heroes, next_id: 100, max_num: 100, buy_count: 0 },
       formation: { pos: Object.fromEntries(heroes.map(h => [h.id, h.id])) } };
     if (options.runeBooks) modules.rune={runes:[],books:options.runeBooks};
+    if (options.soulBook) modules.soulBook=options.soulBook;
     if (options.tactics) modules.tactics = { activated: Object.fromEntries(options.tactics.flat().map(id => [id, 1])),
       wear: Object.fromEntries(options.tactics.map((ids, i) => [i + 1, Object.fromEntries(ids.map((id, pos) => [pos + 1, id]))])),
       activeByColor: {}, bookTaken: {} };
@@ -53,7 +54,7 @@ async function main() {
         return [i + 1, { id, help_id: 0, lev: 100, star: Math.min(changed ? 7 : 5, options.artifactStars?.[i] ?? 0), change_lev: changed ? 1 : 0 }];
       })) };
     const player = { rid: 1, name: 'Talent playback', row: { rid: 1, lev: options.artifacts ? 160 : 150, gold: 0 },
-      get(key, init) { return modules[key] ??= init(); }, markDirty() {} };
+      read(key) { return modules[key]; }, get(key, init) { return modules[key] ??= init(); }, markDirty() {} };
     const deps = WORLD_DEPS(data);
     deps.config.newbieProtection = { enabled: false };
     deps.config.battle = { damageScale: options.damageScale ?? 5, critRateBase: 0, ...options.battleConfig };
@@ -96,6 +97,37 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[{name:'lethal-hp',group:3,skill:6},{name:'lethal-atk',group:4,skill:8},{name:'lethal-revival',group:4,skill:8,revive:true}].map(choice=>({
+      name:'soulbook-'+choice.name,viewport:{width:900,height:1000},verifyShields:true,
+      record:generate([105010],[205010],{damageScale:1,maxRounds:1,
+        soulBook:{groups:{[choice.group]:{souls:{},skills:{[choice.skill]:1}}},resetAt:{},collections:[]},
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].hp=200;
+          foes[0].hp_def=foes[0].shield=20000;foes[0].buffs.set(1001,{src:foes[0],left:99,duration:99,roundEnd:Number.MAX_SAFE_INTEGER,autoId:9001,shieldLeft:20000});
+          if(choice.revive)foes[0].talents.runeDungeon={selfRevive:{chance:100,decrease:20,hpPct:20}};
+        }})})),
+    ...['natural-hp','retaliatory','death','skill-barrier','skill-strike'].map(name=>({
+      name:'soulbook-'+name,viewport:{width:name==='skill-barrier'?390:900,height:name==='skill-barrier'?844:1000},verifyShields:true,
+      record:generate(name==='death'?[105010,205010,305010]:name==='skill-barrier'?[105060,305030]:name==='skill-strike'?[105010,105070]:[105010],
+        name==='death'?[205010]:[205010,305010],{damageScale:1,maxRounds:name==='retaliatory'?3:1,
+          soulBook:{groups:{1:{souls:{},skills:name==='death'?{2:1}:{}},2:{souls:{},skills:name==='retaliatory'?{4:4}:{}},
+            3:{souls:{},skills:name==='natural-hp'?{6:1}:{}},4:{souls:{},skills:name==='skill-barrier'?{7:1}:name==='skill-strike'?{8:1}:{}}},collections:[],resetAt:{}},
+          prepare(ours,foes){
+            prepareOrdinaryUnits(ours,foes);
+            if(name==='natural-hp'){
+              ours[0].anger=4;ours[0].anger_info.scope=6;
+              for(const u of foes)u.hp_def=u.shield=20000;
+            }
+            if(name==='retaliatory')ours[0].hp_def=ours[0].shield=20000;
+            if(name==='death'){
+              ours[0].hp=1;ours[1].hp=ours[2].hp=500000;foes[0].speed=500;foes[0].atk=2000;
+            }
+            if(name==='skill-barrier'){
+              for(const u of ours){u.anger=4;u.hp=600000;u.anger_info.scope=6;}
+              Object.assign(ours[1].anger_info,{isHeal:true,healTarget:'all',healRate:10000});
+              ours[0].talents.repeatSkill={chance:100,rate:100,onKill:false,isMagic:false};
+            }
+            if(name==='skill-strike')for(const u of ours){u.anger=4;u.anger_info.scope=6;u.talents.repeatSkill={chance:100,rate:100,onKill:false,isMagic:false};}
+          }})})),
     ...[{name:'pve-control',pvp:false,damage:1000},{name:'competitive-npc',pvp:true,damage:998},
       {name:'direct-life-shield',pvp:true,direct:true,shield:200,damage:998},
       {name:'surprise-immunity',pvp:true,ignore:true,damage:1008}]
@@ -1011,6 +1043,17 @@ async function main() {
   try {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
+      if(fixture.name.startsWith('soulbook-')){
+        const plays=fixture.record.round_list.flatMap(r=>r.skill_action_list.flatMap(a=>a.skill_play_list));
+        const buffs=fixture.record.round_list.flatMap(r=>r.buff_action_list.flatMap(a=>a.buff_play_list));
+        if(fixture.name==='soulbook-natural-hp')for(const hp of Object.values(fixture.record.foe_hp_left))assert.equal(hp,955000);
+        if(fixture.name==='soulbook-death'){
+          assert.equal(fixture.record.our_hp_left[1],0);
+          assert.equal(plays.filter(p=>p.target_group===1&&p.target_change_effs.some(e=>e.key===5&&e.val===150000)).length,2);
+        }
+        if(['soulbook-retaliatory','soulbook-skill-barrier','soulbook-death'].includes(fixture.name))assert.ok(buffs.some(p=>p.buff_id===1001&&p.action_type===1&&p.target_change_effs.some(e=>e.key===44&&e.val>0)),'Missing actual book barrier');
+        if(fixture.name==='soulbook-skill-strike')assert.equal(plays.filter(p=>p.self_group===1&&p.skill_id===0&&p.target_change_effs.some(e=>e.key===5&&e.val===-400)).length,4);
+      }
       await fs.writeFile(path.join(output, fixture.name + '-record.json'), JSON.stringify(fixture.record, null, 2));
       if(fixture.name.startsWith('pvp-attrs-')) {
         const hits=fixture.record.round_list[0].skill_action_list.flatMap(a=>a.skill_play_list)
