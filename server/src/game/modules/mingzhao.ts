@@ -30,7 +30,9 @@ import { unitHeroes } from '../services/units.ts';
 import { makeBattleRecord } from '../services/battle.ts';
 import type { FoeBrief } from '../services/battle.ts';
 import { heroFightCapacity } from '../services/fighting.ts';
-import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards } from '../services/mingzhaoRules.ts';
+import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards, dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
+export { dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
+import { settleMingzhaoRanking, recordMingzhaoRanking, mingzhaoRankRows } from '../services/mingzhaoRanking.ts';
 
 /** 配置表名（`server/data/config/config/dungeon_rune_data.json`） */
 const TABLE = 'dungeon_rune_data';
@@ -195,24 +197,17 @@ export function getMingzhaoSave(player: Player): MingzhaoSave {
 /* ------------------------------------------------------------------ */
 
 /** 本地 `YYYY-MM-DD`（次数按"天"重置，与 `language.json:15021` 第 4 条"每天会重置次数"对应）*/
-export function dayKeyOf(now: number): string {
-  return new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10);
-}
+
 
 /**
  * 本周起点 = **最近一个周一 00:00**（秒级时间戳）。
  * 出处：`language.json:15025` 第 1/2 条「**每周**统计…排行榜**每周日 23:50** 进行结算」
  *   + `SymbolUi.initWeek` 的 1..7 就是周一..周日（`:72215-72223`）。
  */
-export function weekStartOf(now: number): number {
-  const shifted = now + 8 * 3600, dow = new Date(shifted * 1000).getUTCDay() || 7;
-  return Math.floor(shifted / 86400) * 86400 - 8 * 3600 - (dow - 1) * 86400;
-}
+
 
 /** 现在是周几（1=周一 … 7=周日）—— 直接喂 `R11150.week_day`（`initWeek` `:72215`）*/
-export function weekDayOf(now: number): number {
-  return new Date((now + 8 * 3600) * 1000).getUTCDay() || 7;
-}
+
 
 /* ------------------------------------------------------------------ */
 /* 配置小工具                                                          */
@@ -398,7 +393,9 @@ export class MingzhaoModule implements GameModule {
       const saved = structuredClone(payload);
       player.afterCommit(() => ctx.session.send(cmd, saved));
     };
-    try { player.commitMutation(() => {
+    try {
+      settleMingzhaoRanking(ctx.world);
+      player.commitMutation(() => {
       action({ ...ctx, session, reply: session.send });
       player.afterCommit(() => ctx.world.invalidateRank());
     }); } catch (error) {
@@ -739,6 +736,7 @@ export class MingzhaoModule implements GameModule {
     if (battle.allWin) {
       save.score += gained; save.scoreTime = now; save.lastClearId = floorId;
       save.zlExp = Math.min(MINGZHAO_LOCAL.credential.maxExp, save.zlExp + MINGZHAO_LOCAL.credential.expPerVictory);
+      recordMingzhaoRanking(ctx.world, player);
     }
 
     /**
@@ -949,33 +947,10 @@ export class MingzhaoModule implements GameModule {
    *   `zone_id` 照发。`baseCfg` 的 5 个 `kf_*` 门槛**未实现**（§五）。
    */
   private onRank(ctx: GameContext): void {
-    const player = ctx.session.player;
-    const limit = 100;
-    const rows: { rank: number; zone_id: number; role_id: number; name: string; score: number; t: number }[] = [];
-    for (const e of ctx.world.rankEntries()) {
-      const p = e.player;
-      /** ★ 只读、**不 rollover**（离线玩家是临时 Player，rollover 会写内存脏数据）—— 同 actBs.ts */
-      const s = p.read<MingzhaoSave>('mingzhao');
-      if (!s || s.weekStart !== weekStartOf(ctx.world.now()) || !Number.isSafeInteger(s.score) || s.score <= 0 ||
-        (player && p.row.zone_id !== player.row.zone_id)) continue;
-      rows.push({
-        rank: 0,
-        zone_id: num(p.row.zone_id, 1),
-        role_id: num(p.rid),
-        name: String(p.name ?? ''),
-        score: s.score,
-        t: num(s.scoreTime),
-      });
-    }
-    rows.sort((a, b) => b.score - a.score || a.t - b.t || a.role_id - b.role_id);
-    const mine = player ? rows.findIndex((r) => r.role_id === num(player.rid)) + 1 : 0;
-    const myScore = rows.find(row => row.role_id === player?.rid)?.score ?? 0;
-    const top = rows.slice(0, limit);
-    top.forEach((r, i) => (r.rank = i + 1));
+    const rows = mingzhaoRankRows(ctx.world), own = rows.findIndex(row => row.rid === ctx.session.player?.rid);
     ctx.session.send(NProto.R11154, {
-      rank_list: top.map((r) => ({ rank: r.rank, zone_id: r.zone_id, role_id: r.role_id, name: r.name, score: r.score })),
-      my_rank: mine,
-      my_score: myScore,
+      rank_list: rows.slice(0, 100).map((row, index) => ({ rank: index + 1, zone_id: row.zone, role_id: row.rid, name: row.name, score: row.score })),
+      my_rank: own + 1, my_score: own >= 0 ? rows[own].score : 0,
     });
   }
 

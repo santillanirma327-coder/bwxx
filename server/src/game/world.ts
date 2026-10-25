@@ -14,6 +14,7 @@ import { settleActBs } from './modules/actBs.ts';
 import { refreshSiege } from './modules/siege.ts';
 import { settleOnlineGift } from './modules/olgift.ts';
 import { settleTrialRanking } from './services/trialRanking.ts';
+import { settleMingzhaoRanking } from './services/mingzhaoRanking.ts';
 import { settleSwordSeason } from './services/swordState.ts';
 import { settleDragonSeason } from './services/dragonArenaState.ts';
 import { settleQuickActivity } from './services/quickActivity.ts';
@@ -127,6 +128,10 @@ export class World {
     if (this.timer) return;
     try { settleTrialRanking(this); }
     catch (error) { this.log.error(`守卫荆州排行启动结算失败，将重试: ${String(error)}`); }
+    if (this.modules.some(m => m.name === 'mingzhao')) {
+      try { settleMingzhaoRanking(this, true); }
+      catch (error) { this.log.error(`冥沼排行启动结算失败，将重试: ${String(error)}`); }
+    }
     try { settleSwordSeason(this); }
     catch (error) { this.log.error(`剑门赛期启动结算失败，将重试: ${String(error)}`); }
     try { settleDragonSeason(this); }
@@ -151,6 +156,10 @@ export class World {
     catch (error) { this.log.error('龙战赛期结算失败，将重试: '+String(error)); }
     try { settleTrialRanking(this); }
     catch (error) { this.log.error(`守卫荆州排行每日结算失败，将重试: ${String(error)}`); }
+    if (this.modules.some(m => m.name === 'mingzhao')) {
+      try { settleMingzhaoRanking(this, true); }
+      catch (error) { this.log.error(`冥沼排行每周结算失败，将重试: ${String(error)}`); }
+    }
     try { settleSwordSeason(this); }
     catch (error) { this.log.error(`剑门赛期结算失败，将重试: ${String(error)}`); }
     try { settleGuildBoss(this); }

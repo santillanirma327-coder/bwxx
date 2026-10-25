@@ -8,6 +8,12 @@ export const MINGZHAO_LOCAL = JSON.parse(readFileSync(new URL('../../../data/loc
   repeatClearCooldownSeconds: number;
 };
 const rule = MINGZHAO_LOCAL;
+export function dayKeyOf(now: number): string { return new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10); }
+export function weekDayOf(now: number): number { return new Date((now + 8 * 3600) * 1000).getUTCDay() || 7; }
+export function weekStartOf(now: number): number {
+  const shifted = now + 8 * 3600;
+  return Math.floor(shifted / 86400) * 86400 - 8 * 3600 - (weekDayOf(now) - 1) * 86400;
+}
 if (rule.enemies.templatesByDay.length !== 7 || [...rule.enemies.templatesByDay,
   rule.enemies.firstLevel, rule.enemies.levelPerFloor, rule.enemies.secondTeamLevelBonus, rule.enemies.firstStar, rule.enemies.floorsPerStar, rule.enemies.maxStar,
   ...Object.values(rule.drops), ...Object.values(rule.score), ...Object.values(rule.credential), rule.repeatClearCooldownSeconds]

@@ -127,7 +127,7 @@ test('weekly and daily rollover failure preserves old score, attempts, teams and
 });
 
 test('rank query never initializes absent progress or ranks a stale previous week', t => {
-  const f = fixture(t), s = getMingzhaoSave(f.p); s.score = 12; f.p.markDirty('mingzhao'); f.p.flush(true);
+  const f = fixture(t), s = getMingzhaoSave(f.p); s.score = 12; s.scoreTime = f.world.now(); f.p.markDirty('mingzhao'); f.p.flush(true);
   assert.equal(f.call(11154).my_score, 12); const before = snapshot(f.p);
   f.world.now = () => s.weekStart + 8 * 86400; assert.equal(f.call(11154).rank_list.length, 0); assert.equal(f.call(11154).my_score, 0);
   assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before);
