@@ -1018,6 +1018,10 @@ export class RuneModule implements GameModule {
       addItem(player, soulId, 1, 1);
       player.markDirty('bag');
     }
+    // rv17061 immediately rebuilds the next cost panel from PropsCtrl's bag.
+    // Queue its full replacement before success; the transaction wrapper still
+    // defers both packets until commit and discards them together on rollback.
+    new BagModule().pushChange(ctx, StorageType.backpack);
     reply(1, '');
     this.audit(ctx,
       `魂石合成 rid=${player.rid} hero=${heroId} pos=${pos} → ${soulId}(${String(target.name ?? '')})` +

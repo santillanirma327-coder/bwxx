@@ -8,6 +8,7 @@ import { RuneModule, getRuneSave } from '../src/game/modules/rune.ts';
 import { createHero, getHeroes } from '../src/game/modules/hero.ts';
 import { addItem, countItem, getBag } from '../src/game/services/item.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
+import { StorageType } from '../src/game/modules/bag.ts';
 
 const data = new GameData('data/config');
 const hero = (p: Player, id = 1) => getHeroes(p).heroes.find(h => h.id === id)!;
@@ -122,4 +123,24 @@ test('quick composition handles large stacks as counts and consumes only the exa
   assert.equal(f.call(17061, { hero_id: 0, soul_id: 8230108, type: 1, pos: 0 }).res, 1);
   assert.equal(countItem(f.player, 8230101), 1_000_000_000 - 128); assert.equal(countItem(f.player, 8230108), 1);
   assert.deepEqual(totals(f.player), before); assert.deepEqual(state(f.cold()), state(f.player));
+});
+
+test('compose sends the committed full inventory before success opens the next native cost panel', t => {
+  const f = fixture(t); hero(f.player).soul_list = [{ pos: 2, soul_base_id: 8110102 }];
+  addItem(f.player, 8110101, 1); addItem(f.player, 8110102, 3); f.prepare();
+  const received: any[] = []; let savedAtAck = -1;
+  // The handler's session wrapper ultimately calls this callback; record the real packet order.
+  const module = new RuneModule(), handlers = new Map<number, any>();
+  module.register({ on: (cmd, h) => handlers.set(cmd, h) });
+  const world: any = { deps: { ...WORLD_DEPS(data), repo: f.repo }, now: () => 1795000000, log: { info() {}, error() {}, warn() {} }, invalidateRank() {} };
+  const session: any = { world, player: f.player, send: (cmd: number, payload: any) => {
+    if (cmd === 17061 && payload.res === 1) savedAtAck = countItem(f.cold(), 8110102);
+    received.push({ cmd, data: structuredClone(payload) });
+  } };
+  handlers.get(17061)({ cmd: 17061, data: { hero_id: 1, soul_id: 8110103, type: 1, pos: 2 }, world, session, reply: session.send });
+  assert.equal(received.findLast(p => p.cmd === 17061)?.data.res, 1);
+  const ack = received.findIndex(p => p.cmd === 17061), bag = received.findIndex(p => p.cmd === 17000 && p.data.storagetype === StorageType.backpack);
+  assert.ok(bag >= 0 && bag < ack, 'Native success handler must already have the new inventory');
+  assert.equal(received[bag].data.items.find((it: any) => it.base_id === 8110102)?.quantity, 2);
+  assert.equal(savedAtAck, 2, 'Inventory notification must follow database commit');
 });
