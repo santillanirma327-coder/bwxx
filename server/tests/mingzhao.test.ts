@@ -42,9 +42,9 @@ function fixture(opts: { lev?: number; heroLev?: number; gold?: number } = {}) {
 
   const lv = opts.heroLev ?? 220;
   /** ★ base_id 必须真的在 `hero_data#heroBase` 里（共 100 个），否则会被当"已没有的武将"过滤 */
-  const BASES = [105090, 105100, 105110, 105120, 105060, 105070];
+  const BASES = [105090, 105100, 105110, 105120, 105060, 105070, 205090, 205100, 205110, 205120, 205060, 205070];
   const heroes = BASES.map((b, i) => createHero(b, i + 1, lv, 9));
-  player.set('hero', { heroes, next_id: 7, max_num: 200, buy_count: 0 });
+  player.set('hero', { heroes, next_id: 13, max_num: 200, buy_count: 0 });
   player.set('formation', { pos: { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6 } });
   addRes(player, RES_ATTR.gold, opts.gold ?? 5_000_000);
 
@@ -158,7 +158,8 @@ test('S11154 排行榜：rank_list 是数组，my_rank/my_score 有值', () => {
 test('S11156 存阵容 → S11157 拉回来一致；空布阵被拒', () => {
   const f = fixture();
   try {
-    f.call(11156, { list: [1, 2, 3, 4, 5, 6].map((id) => ({ pos: id, id })) });
+    f.call(11156, { list: [46, 47].map((type, i) => ({ type,
+      pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) })) });
     const r56 = f.last(11156);
     assert.equal(Number(r56.res), 1, `存阵容应成功（msg=${r56.msg}）`);
 

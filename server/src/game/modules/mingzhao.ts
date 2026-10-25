@@ -1,200 +1,18 @@
 /**
- * ★★★ **冥沼地道**（周常跨服副本 / 兵符产出地）—— 2026-10-06 新增。
- *
- * ## 零、它是怎么被认出来的（**逐条出处**）
- *
- * 用户截图上的文案一个字都不在 `language.json` 的"冥沼"里 —— 真正的钥匙是
- * **「冥沼地道」在客户端里只出现 1 次**，而且那 1 次直接给出了它的身份：
- *
- * ```
- * main.beautified.js:53629
- *   n == HeroConst.ICType.rune ? (o = "当前没有兵符可穿戴", a = "冥沼地道", l = "获得") : …
- * ```
- * ⇒ **冥沼地道 = `HeroConst.ICType.rune`（兵符，枚举值 6）的产出副本**。
- *   （`:53616` 是同一段的上半：`ICType.rune → "兵符穿戴"`；`:81209` 给枚举定值
- *   `t[t.rune = 6] = "rune"`。）
- *
- * ### 1. Ctrl 类名 = `SymbolCtrl`
- * `:22426`（点兵符 → 跳来源）直接把 `rune` 映射到 **`SymbolCtrl.gInst().openSymbolUI()`**：
- * ```
- * t == HeroConst.ICType.rune ? SymbolCtrl.gInst().openSymbolUI() : …
- * ```
- * 而 `openSymbolUI`（`:34236`）`showView(ViewConst.symbolui, ["symbol.json","symbol/mz_bg_2.jpg"])`。
- * 截图上的每一块都能在 `SymbolUi`（`:72156-72255`）里对上号：
- *
- * | 截图上的东西 | 客户端位置 | 证据 |
- * |---|---|---|
- * | 标题「冥沼地道」 | 资源 `symbol.json` 的 `symbolui` 文案 | `showView` 第二参数就是 `symbol.json`（`:34237`）|
- * | 顶部 **周一~周日** 七个页签 | `SymbolUi.initWeek(week_day)` `:72215-72223` | `for (e=1; 7>=e; e++) cp10.getChildByName("s"+e)/("l"+e)` —— **1=周一 … 7=周日** |
- * | 「**本周积分: 0**」 | `SymbolUi.upaData` `:72180` | `cp7.text = format(gLang("15014"), week_score)`；**`language.json:15014 = "本周积分：[0]"`** |
- * | **上一层 / 下一层** | `upaNow` `:72186` + `clickBtnFun` `:72232` | `cp4.name = pre_id` / `cp5.name = next_id`，点 `cp4/cp5` → `send11152(e.target.name)` |
- * | **「每满足1个条件奖励增加5%」** | `language.json:15023` 第 2 条 | 「上阵的武将**每满足1个条件则通关奖励增加5%**」（原文）|
- * | 右侧「**冥沼商店**」 | `clickBtnFun` `:72229` | `ShopCtrl.gInst().openShopUi(ShopConst.tabType.symbol)` |
- * | 右侧「**排行榜**」 | `:72230` | `SymbolCtrl.gInst().openRankUi()` → `showView(ViewConst.symbolRankUI)`（`:34396`）|
- * | 右侧「**规则说明**」 | `:72231` → `wenhaoText` `:34324-34331` | 三段标题就是 **`15020`规则说明 / `15022`副本奖励 / `15024`排行榜** |
- * | 右侧「**武将特性**」 | `cp14` `:72249-72252` | `TipsCtrl.showStringTips({str: getCfg(nowMisson).desc})` ← **`dungeon_rune_data#infoCfg[].desc`** 就是「特性1~特性4」|
- * | 右侧「**冥沼凭证**」 | `cp21` `:72253` → `opZlUi` `:34416` | 面板 `SymbolZlUi` / 进阶 `SymbolZlAdvui`，配置 **`rune_order_data`**，文案 **`15048`**「解锁高阶**冥沼凭证**…自选金色**兵符碎片**」|
- * | 底部「**开启挑战**」 | `language.json:528` = 「开启挑战」 | 挑战前置面板 `SymbolChallUi` |
- * | 「**奖励加成**」 | `upaNow` `:72188` | `cp15/cp16/cp17 = limitId2Str(floor_id)` 的三条条件文案 |
- *
- * ### 2. 协议号 = **`11150 ~ 11157`**（来自 `SymbolCtrl.regNetLit` `:34233-34235`）
- * ```js
- * t.addNetEventListener(NProtoNum.R11150, this.on11150, this), … R11151 … R11152 …
- * R11153 … R11154 … R11155 … R11156 … R11157,
- * R20920 (scmd20920), R20922 (rd20922), R20921 (rd20921)
- * ```
- * `SymbolConst` / `ViewConst.symbolui` 也在这一族里（`ViewConst` 见 `:139825` 一带）。
- *
- * ### 3. 配置表 = **`dungeon_rune_data.json`**（5 张分表）
- * `SymbolModel`（`:86024-86131`）读的就是它（`gConfData("dungeon_rune_data_json", …)`）：
- * | 分表 | 读取函数 | 行数 | 字段 |
- * |---|---|---|---|
- * | `baseCfg` | （**客户端不读**，见 §五） | 9 键 | **`键 -> {val}` 映射**（★ 注意不是行列表！）：`unlock_lev:{val:175}, fight_times:{val:2}, buy_times:{val:3}, award_add_rate:{val:500}, kf_dungeon_rune_open_day:{val:15}, kf_dungeon_rune_group_dau:{val:200}, kf_dungeon_rune_zone_num:{val:10}, kf_dungeon_rune_max_dau:{val:100}, kf_dungeon_rune_min_dau:{val:10}` |
- * | `infoCfg` | `getCfg(id)` `:86064-86069` | 168（**7 类 × 24 层**）| `{id, cond_list, desc, name}` |
- * | `rkCfg` | `getRankCfg()` `:86076-86080` | 11 | `{id, min, max, award[]}` |
- * | `titCfg` | `getRankTitCfg()` `:86081-86085` | 6 | `{id, rank1, rank2, score, designation_id}` |
- * | `buyCfg` | `buy2Money(n)` `:86070-86075` | 3 | `{gold}`（50 / 100 / 200）|
- * 另有战令表 **`rune_order_data.json`**（`order_days` / `order_award`，`gZlinfo`/`gZlRward` `:86124-86129`）。
- *
- * ⚠️⚠️ **`baseCfg` 必须用 `sheet()` 按"键名"读，不能用 `records()`**：
- *   它是 `{unlock_lev:{val:175}, …}` 这种**映射**，`records()` 会把它拆成
- *   `[{val:175},{val:2},…]` 这种"一行一个 `{val}`"的数组 ⇒ `row.fight_times` 恒为 `undefined`，
- *   然后**静默走兜底值**（表面"能用"，实际**根本没读到配置**）。
- *   模块里用 `valOf()` 剥 `.val` 一层，`readBase()` 走 `sheet()`。
- *   （本模块开发时踩过这个坑，`server/tools/mingzhaoTest.ts` 的 `v()` 是同口径。）
- *
- * ### 4. **`infoCfg` 的 id 布局是"天=千位"**（★ 这一条是整个模块的骨架）
- * `infoCfg` 的键是 `1001…1024`、`2001…2024`、…、`7001…7024`（7 组 ×24 层）。
- * `id/1000 = 1..7` 正好对应 **周一..周日**；这与 `initWeek(week_day)` 的 1..7 **双证** ——
- * 且客户端**从来没有**用 `week_day` 去过滤 `infoCfg`：上下层靠 `pre_id/next_id`，
- * 而核对配置可确认 `1024.next_id == 0`（一类只在自己那 24 层里走）⇒ **`id/1000` 就是星期**。
- *
- * ### 5. 两条队、+5%/条件
- * - 两队的**协议内证据**：`R11151.index_list[]` 的每条都带 `s_name/t_name`（两人姓名）
- *   和 `s_hero_list`/`t_hero_list`（各 6 个位置）⇒ 打的是**别的玩家的一队**，
- *   而 `S11156 {list:[{type, pos_list[]}]}` 存的是**两套布阵**（`type` 为队伍序号）。
- *   `SymbolCtrl.opEmb()`（`:34361`）`openComEmbattleUi([46, 47], !0, 0)` / `opYsyjEmb()`
- *   `openComEmbattleUi([48, 49], …)` —— **两套阵列常量成对出现** ⇒ 2 队 ✓
- *   （与 `language.json:15021` 第 3 条「需要上阵 2 支队伍进行挑战，2 支队伍都获胜即为挑战成功」✓）
- * - +5%：`baseCfg.award_add_rate = 500`（见 §五，**500 不是 5**）；
- *   条数上限 3 由 `upaNow` `:72188` 的 `cp15/cp16/cp17` 三个格子 + `infoCfg.cond_list`
- *   恰好 3 段（`;` 分隔）**双证**。
- *
- * ## 一、协议全表（`recv.json` / `send.json` 逐字段抄，行号为可 grep 的字段名）
- * | 协议 | 方向 | 载荷 | 出处 |
- * |---|---|---|---|
- * | `S11150` 空 | C→S | — | `SymbolCtrl.send11150` `:34240`（**`send.json` 无此条 = 空包**）|
- * | → `R11150` | S→C | `week_day:uint8, cur_id:int32, fight_times:uint8, buy_times:uint8, week_score:int32` | `recv.json` |
- * | `S11151 {floor_id:int32}` | C→S | 挑战某一层 | `send11151` `:34261-34267`。**前置**：`missonIndex` 非 0 |
- * | → `R11151` | S→C | `res, msg, floor_id, is_pass, cond_num, award_rate, round, round_score, score, award[{base_id,quantity}], is_all_win, index_list[...]` | `recv.json` |
- * | `S11152 {floor_id:int32}` | C→S | 查该层详情（上一层/下一层/武将特性/奖励预览）| `send11152` `:34253` |
- * | → `R11152` | S→C | `res, msg, floor_id, floor_name, hero_base_id, desc, pre_id, next_id, is_pass, award[], enemy_index_list[{index,fc,enemy_list[]}]` | `recv.json` |
- * | `S11153` 空 | C→S | **买一次挑战次数**（花元宝）| `send11153` `:34317`；文案 `14108`「是否消耗[0]元宝购买一次挑战次数?」|
- * | → `R11153` | S→C | `res, msg, fight_times:uint8, buy_times:uint8` | `recv.json` |
- * | `S11154` 空 | C→S | 排行榜 | `cs11154` `:34397-34400` |
- * | → `R11154` | S→C | `rank_list[{rank,zone_id,role_id,name,score}], my_rank:int16, my_score:uint32` | `recv.json` |
- * | `S11155 {id:int16, index:int16}` | C→S | **逐场推进**（打完第 `index` 场继续）| `cs11155` `:34304-34306` |
- * | → `R11155` | S→C | `res:uint8, msg, id:int16, index:int16` | `recv.json` |
- * | `S11156 {list:[{type:int8, pos_list:[{pos:int8,id:int32}]}]}` | C→S | **保存两套布阵** | `cs11156` `:34371-34373` |
- * | → `R11156` | S→C | `res:uint8, msg` | `recv.json` |
- * | `S11157` 空 | C→S | 拉回已存布阵 | `cs11157` `:34364-34365` |
- * | → `R11157` | S→C | `list:[{type:int8, pos_list:[{pos:int8,id:int32}]}]` | `recv.json` |
- * | `S20920` 空 | C→S | 战令（冥沼凭证）| `send20920` `:34423-34425` |
- * | → `R20920` | S→C | `id, end_time:uint32, status:int8, exp:uint32, is_adv:int8, count_award[{exp,is_reward,is_adv_reward}]` | `recv.json` |
- * | `S20922 {exp:int32}` | C→S | 领战令奖励 | `sd20922` `:34366-34368` |
- * | → `R20922` | S→C | `res, msg, exp:int32` | `recv.json` |
- * | `R20921` | S→C **只推**（**`send.json` 无 `S20921`**）| `exp_award[{exp,is_reward,is_adv_reward}]` | `rd20921` `:34437-34443` |
- *
- * ⚠️ **`S20921` 不存在**：`server/src/protocol/consts.ts` 里只有 `R20920/R20921/R20922`
- * （`:1007-1009`）与 `S20920/S20922`（`:2036-2037`），**没有 `S20921`/`R11158` 之类** ——
- * 所以本模块**不注册**它们（瞎注册会让网关把不该接的包接进来）。
- *
- * ## 二、每个 handler 的口径（严格照客户端 `scmdXXXXX` 读哪些字段）
- * - `on11150`（`:34244-34252`）：`nowConds = week_score`、`fightTimes = fight_times`；
- *   **并且**若面板开着或 `needDetail` → 客户端会自己再发一次 `S11152(cur_id)`。
- *   ⇒ 服务端**不用**替他发，只要 `cur_id` 给对。
- * - `on11151`（`:34268-34303`）：**只读** `res/msg/floor_id/is_pass/is_all_win/index_list/award`，
- *   其中 `index_list[i]` 要带 `index,is_win,s_name,t_name,s_looks,t_looks,hero_stat,ga_stat,s_hero_list,t_hero_list`。
- *   `s_hero_list[i].pos` 是 **1-based**（`l[p.pos - 1] = d`，`:34286`）⇒ **pos 从 1 开始**。
- * - `on11153`（`:34321-34323`）：读 `fight_times`/`buy_times`。
- * - `on11155`（`:34307-34314`）：读 `res/msg/index` ⇒ 逐场推进。
- * - `on11156`（`:34374-34376`）：`res==0` 弹错，否则**立刻自动发 `S11151`**（`:34376`）⇒ 保存布阵 = 开打。
- *
- * ## 三、结算奖励（**发什么由服务端算，客户端只显示**）
- * `R11151.award` 是服务端给的**最终奖（已含加成）**：
- * `SymbolCtrl.showReward`（`:34336-34352`）把它塞进 `awardInfo`，`count = o.num` 直接显示。
- * 而 `S11151` **不带任何参数**（只有 `floor_id`）⇒ **加成只能服务端算**。
- *
- * ## 四、积分（`round_score` / `score`）
- * `language.json:15023` 第 3 条原文：
- * 「每次通关副本可以获得积分，难度越高通关获得的积分越多，**通关积分享受奖励加成**；
- *   **通关回合数越少额外积分越多**。」
- * ⇒ `score = round(基础分 × 加成) + 回合奖励`。
- * ⚠️ `infoCfg` **没有分数字段**、`baseCfg` 也没有 ⇒ **基础分/回合分的确切公式查不到**，
- *   本模块**不编数值**，见 `scoreOf()` —— 只用配置里**确实存在**的 `round`（`R11151.round`）
- *   与 `round_score` 做**自洽**处理，缺口在 `scoreOf()` 上方如实标注为**待确认**。
- *
- * ## 五、`baseCfg` 每个字段（★ 只有第 1 个能从客户端确认）
- * | 字段 | 值 | 出处 / 判断 |
- * |---|---|---|
- * | `unlock_lev` | **175** | `hero_rune_data#1.open_lev = 175`（兵符 175 级开）+ `498743` 处 `GlobalConst.EFunOpenLevel.bf`（`getRed` `:34406`：`t.lev >= GlobalConst.EFunOpenLevel.bf`）⇒ **功能开启等级 = 175** ✓ |
- * | `fight_times` | 2 | `language.json:15021` 第 4 条「**每天 2 次免费挑战次数**」✓ |
- * | `buy_times` | 3 | `language.json:15021` 第 4 条「**可额外购买 3 次**」✓ + `buyCfg` 正好 3 档 ✓ |
- * | `award_add_rate` | 500 | `language.json:15023` 第 2 条「**每满足1个条件奖励增加5%**」。500 只能是 **万分比**（500/10000 = 5%）⇒ 本模块按 `/10000` 用 ✓（基数由文案"5%"**反证**，不是猜）|
- * | `kf_dungeon_rune_open_day` | 15 | `15025` 只说"每周统计/周日 23:50 结算"，**没说开服天数** ⇒ **待确认**，本模块未使用 |
- * | `kf_dungeon_rune_group_dau` | 200 | 跨服分组 DAU 门槛 ⇒ **待确认**（本服无跨服）|
- * | `kf_dungeon_rune_zone_num` | 10 | 跨服分组区服数 ⇒ **待确认** |
- * | `kf_dungeon_rune_max_dau` / `min_dau` | 100 / 10 | 跨服分组 DAU 上下限 ⇒ **待确认** |
- * ⇒ **本模块只使用 `unlock_lev` / `fight_times` / `buy_times` / `award_add_rate` 四个**，
- *   其余 5 个 `kf_*` 一律不碰（要改就改这一处）。
- *
- * ## 六、跨服
- * `15025` 第 1 条说"每周统计在**副本内**累积获得的积分"，**没有**"跨服"字样；
- * 但用户截图/任务书说是跨服，且 `baseCfg` 有 5 个 `kf_*` ⇒ 官方确有跨服版。
- * **本服没有跨服组**（`actBs.ts` 同款结论）⇒ 本模块排行榜取**本服** `world.rankEntries()`，
- * 并在 `R11154` 里照常回 `zone_id`。⚠️ `kf_*` 的门槛判定**待确认**，未实现。
- *
- * ## 七、存档
- * ```ts
- * player.get('mingzhao') = {
- *   weekStart: 1760000000,   // 本周起点（周一 00:00），变了就整周重置
- *   score: 0,                // 本周积分（= R11150.week_score）
- *   floors: { '1001': 1 },   // 已通关的层（infoCfg id -> 1）
- *   curId: 1001,             // R11150.cur_id（当前所在层）
- *   fightTimes: 2,           // 今日剩余免费次数（-1 = 尚未滚动）
- *   buyTimes: 3,             // 今日剩余可购次数
- *   dayKey: '2026-10-06',    // 次数重置用的"今天"
- *   teams: [{type,pos_list}, …],  // S11156 存的两套布阵
- *   zlExp: 0,                // 战令经验（rune_order_data 的 value 口径）
- *   zlClaimed: [0],          // 已领的 order_award.value
- * }
- * ```
- *
- * ## 八、**未实现 / 待确认**（照规矩如实列出，绝不编）
- * 1. **基础分 / 回合奖励的公式**（§四）—— `infoCfg` 无分数字段，`scoreOf()` 里已把
- *    可用字段与缺口写清；实机对着官方客户端抓一次 `R11151.score` 即可定死。
- * 2. `R11151.cond_num`（满足了几条条件）—— **服务端算**（`S11151` 无参数），
- *    本模块按 `infoCfg.cond_list` **真判**玩家两套布阵（见 `countCond()`）。
- * 3. **`R11151` 的战斗过程**（`index_list[].hero_stat/ga_stat/s_looks/t_looks`）——
- *    需要真战斗录像；本模块**回空数组**（客户端 `for (r=0; r<index_list.length; r++)`
- *    能容忍 0 条，且 `isStageEmpty()` `:34385` 会直接走结算面板）。
- *    ⇒ 实机表现为"直接出结算"，**不是崩**。要真打要接 `services/battle`（未做）。
- * 4. **`S11152.enemy_index_list`**——同 3，回空数组；客户端用它画"敌人战力"预览。
- * 5. **`S11156` 两套布阵的实际出战**——本模块**存下来 + 回 `R11157`**，
- *    但真正拿哪 12 个武将去算战力要接布阵服务（未做，见 `enemyExtra()` 注释）。
- * 6. `kf_*` 5 个字段（§五）。
- * 7. **战令（冥沼凭证）**：`rune_order_data` 的 `order_award[].value` 口径
- *    （是 `R20920.exp` 的阈值）已按客户端 `gNumLs`/`gProgress`（`:34528-34527`）对齐；
- *    `order_days[].charge_id` = **充值进阶**（`cBfAdvBuy` `:34600`），走 `recharge` 模块，
- *    本模块只读不卖。
+ * 冥沼地道（SymbolCtrl，S11150~11157、S20920/20922；旧代码名mingzhao）。
+ * 两场战斗使用分别保存的46/47队伍；只有双胜扣次数、记通关/积分，失败无奖。
+ * 面板初始化/跨日跨周、购买、布阵、挑战与凭证领取采用持久化事务，提交后通知。
+ * 日期取world.now并按Asia/Shanghai，时间回拨不补次数；排名只读本周同区有效积分。
+ * 条件分别检查两队，"无死亡"读取实际战报；凭证坏奖励拒绝并回滚。
+ * 待补玩法：专属NPC、基础掉落、积分/回合/经验公式与周榜结算；现有占位不冒称原服规则。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import { getHeroes } from './hero.ts';
-import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
+import { grantByDesc, parseDescriptors, pushGainPopup } from '../services/rewards.ts';
 import { costRes } from '../services/wallet.ts';
-import { RES_ATTR } from '../services/attrs.ts';
+import { RES_ATTR, labelToAttr } from '../services/attrs.ts';
 /**
  * ★ 守将来源：**复用主线/副本那套 `unit_data`**（`services/units.ts`）。
  *
@@ -374,9 +192,7 @@ export function getMingzhaoSave(player: Player): MingzhaoSave {
 
 /** 本地 `YYYY-MM-DD`（次数按"天"重置，与 `language.json:15021` 第 4 条"每天会重置次数"对应）*/
 export function dayKeyOf(now: number): string {
-  const d = new Date(now * 1000);
-  const p = (n: number): string => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10);
 }
 
 /**
@@ -385,17 +201,13 @@ export function dayKeyOf(now: number): string {
  *   + `SymbolUi.initWeek` 的 1..7 就是周一..周日（`:72215-72223`）。
  */
 export function weekStartOf(now: number): number {
-  const d = new Date(now * 1000);
-  /** JS `getDay()`：0=周日…6=周六 ⇒ 换算成 1=周一…7=周日 */
-  const dow = d.getDay() === 0 ? 7 : d.getDay();
-  const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-  return Math.floor(midnight.getTime() / 1000) - (dow - 1) * 86400;
+  const shifted = now + 8 * 3600, dow = new Date(shifted * 1000).getUTCDay() || 7;
+  return Math.floor(shifted / 86400) * 86400 - 8 * 3600 - (dow - 1) * 86400;
 }
 
 /** 现在是周几（1=周一 … 7=周日）—— 直接喂 `R11150.week_day`（`initWeek` `:72215`）*/
 export function weekDayOf(now: number): number {
-  const d = new Date(now * 1000);
-  return d.getDay() === 0 ? 7 : d.getDay();
+  return new Date((now + 8 * 3600) * 1000).getUTCDay() || 7;
 }
 
 /* ------------------------------------------------------------------ */
@@ -536,26 +348,27 @@ export class MingzhaoModule implements GameModule {
   readonly name = 'mingzhao';
 
   register(reg: ModuleRegistrar): void {
+    const mutation = (cmd: number, action: (ctx: GameContext) => void) => reg.on(cmd, ctx => this.mutate(ctx, action));
     /** ① 面板全量（空包）—— `SymbolCtrl.send11150` `:34240`，也是 `reqDataBeforeEnter` `:34227-34228` */
-    reg.on(NProto.S11150, (ctx) => this.onInfo(ctx));
+    mutation(NProto.S11150, (ctx) => this.onInfo(ctx));
     /** ② 挑战某一层（`send11151` `:34261-34267`）*/
-    reg.on(NProto.S11151, (ctx) => this.onChallenge(ctx));
+    mutation(NProto.S11151, (ctx) => this.onChallenge(ctx));
     /** ③ 查某层详情（`send11152` `:34253`，上一层/下一层/特性/奖励）*/
-    reg.on(NProto.S11152, (ctx) => this.onFloor(ctx));
+    mutation(NProto.S11152, (ctx) => this.onFloor(ctx));
     /** ④ 买挑战次数（`send11153` `:34317`）*/
-    reg.on(NProto.S11153, (ctx) => this.onBuyTimes(ctx));
+    mutation(NProto.S11153, (ctx) => this.onBuyTimes(ctx));
     /** ⑤ 排行榜（`cs11154` `:34397-34400`）*/
     reg.on(NProto.S11154, (ctx) => this.onRank(ctx));
     /** ⑥ 逐场推进（`cs11155` `:34304-34306`）*/
     reg.on(NProto.S11155, (ctx) => this.onNext(ctx));
     /** ⑦ 保存两套布阵（`cs11156` `:34371-34373`）—— 存完客户端会立刻发 `S11151` */
-    reg.on(NProto.S11156, (ctx) => this.onSaveTeam(ctx));
+    mutation(NProto.S11156, (ctx) => this.onSaveTeam(ctx));
     /** ⑧ 拉回布阵（`cs11157` `:34364-34365`）*/
     reg.on(NProto.S11157, (ctx) => this.onGetTeam(ctx));
     /** ⑨ 战令（冥沼凭证）面板（`send20920` `:34423-34425`）*/
-    reg.on(NProto.S20920, (ctx) => this.onOrder(ctx));
+    mutation(NProto.S20920, (ctx) => this.onOrder(ctx));
     /** ⑩ 战令领奖（`sd20922` `:34366-34368`）*/
-    reg.on(NProto.S20922, (ctx) => this.onOrderClaim(ctx));
+    mutation(NProto.S20922, (ctx) => this.onOrderClaim(ctx));
     /**
      * ⚠️ **不注册** `S20921` —— `send.json` 里**根本没有这一条**（`R20921` 是 S→C 只推，
      *    见 `consts.ts:1007-1009` 有 R20920/21/22，而 `:2036-2037` 只有 S20920/S20922）。
@@ -570,11 +383,29 @@ export class MingzhaoModule implements GameModule {
    *   `this.fightTimes`，而那是在 `on11150`（`:34246`）里才填的。不主动推一次红点就永远是 0。
    */
   onEnter(ctx: GameContext): void {
+    this.mutate({ ...ctx, cmd: NProto.S11150 }, next => this.onInfo(next));
+  }
+
+  private mutate(ctx: GameContext, action: (ctx: GameContext) => void): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getMingzhaoSave(player);
-    this.rollover(ctx, player, save);
-    this.pushInfo(ctx, save);
+    const session = Object.create(ctx.session);
+    session.send = (cmd: number, payload: Record<string, unknown>) => {
+      const saved = structuredClone(payload);
+      player.afterCommit(() => ctx.session.send(cmd, saved));
+    };
+    try { player.commitMutation(() => {
+      action({ ...ctx, session, reply: session.send });
+      player.afterCommit(() => ctx.world.invalidateRank());
+    }); } catch (error) {
+      ctx.world.log.error(`冥沼保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
+      if ([NProto.S11151, NProto.S11152, NProto.S11153, NProto.S11156, NProto.S20922].includes(ctx.cmd)) {
+        const save = player.read<MingzhaoSave>('mingzhao');
+        ctx.session.send(ctx.cmd, { ...ctx.data, res: 0, msg: '操作保存失败，请重试', is_pass: 0, is_all_win: 0,
+          cond_num: 0, award_rate: 10000, round: 0, round_score: 0, score: 0, award: [], index_list: [],
+          enemy_index_list: [], fight_times: save?.fightTimes ?? 0, buy_times: save?.buyTimes ?? 0 });
+      }
+    }
   }
 
   /* =========================== 滚动重置 =========================== */
@@ -585,10 +416,10 @@ export class MingzhaoModule implements GameModule {
    *      + `15021` 第 4 条「每天会重置次数，请及时把当天的次数用完」。
    */
   private rollover(ctx: GameContext, player: Player, save: MingzhaoSave): void {
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(ctx.world.now());
     const base = readBase(ctx);
     const wk = weekStartOf(now);
-    if (save.weekStart !== wk) {
+    if (save.weekStart < wk) {
       save.weekStart = wk;
       save.score = 0;
       save.floors = {};
@@ -598,14 +429,14 @@ export class MingzhaoModule implements GameModule {
       player.markDirty('mingzhao');
     }
     const dk = dayKeyOf(now);
-    if (save.dayKey !== dk) {
+    if (save.dayKey < dk) {
       save.dayKey = dk;
       save.fightTimes = base.fightTimes;
       save.buyTimes = base.buyTimes;
       player.markDirty('mingzhao');
     }
-    if (save.fightTimes < 0) save.fightTimes = base.fightTimes;
-    if (save.buyTimes < 0) save.buyTimes = base.buyTimes;
+    if (save.fightTimes < 0) { save.fightTimes = base.fightTimes; player.markDirty('mingzhao'); }
+    if (save.buyTimes < 0) { save.buyTimes = base.buyTimes; player.markDirty('mingzhao'); }
   }
 
   /* =========================== 配置存取 =========================== */
@@ -641,7 +472,7 @@ export class MingzhaoModule implements GameModule {
    * `{week_day, cur_id, fight_times, buy_times, week_score}`
    */
   private pushInfo(ctx: GameContext, save: MingzhaoSave): void {
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(ctx.world.now());
     ctx.session.send(NProto.R11150, {
       week_day: weekDayOf(now),
       cur_id: this.curFloorOf(ctx, save),
@@ -854,9 +685,13 @@ export class MingzhaoModule implements GameModule {
     ctx: GameContext,
     player: Player,
     floorId: number
-  ): { list: Record<string, unknown>[]; allWin: boolean } {
+  ): { list: Record<string, unknown>[]; allWin: boolean; records: Record<string, any>[] } | undefined {
     const guards = this.guardsOf(ctx, floorId);
+    const teams = this.validTeams(ctx, getMingzhaoSave(player).teams);
+    if (guards.length !== 2 || !teams || teams.length !== 2 || teams.some(team => team.pos_list.length === 0) ||
+      guards.some(g => !Array.isArray(g.enemy_list) || g.enemy_list.length !== 6)) return;
     const list: Record<string, unknown>[] = [];
+    const records: Record<string, any>[] = [];
     let allWin = true;
     for (const g of guards) {
       const idx = Number(g.index ?? 0);
@@ -870,10 +705,13 @@ export class MingzhaoModule implements GameModule {
         type: MZ_FIGHT_TYPE,
         stageId: floorId,
         sceneId: MZ_FIGHT_SCENE,
+        positions: Object.fromEntries(teams[idx - 1].pos_list.map(p => [p.pos, p.id])),
+        newbieProtection: false,
         foes,
         foeName: `冥沼守将${idx}`,
       });
       const win = Number(record.result ?? 0) === 1;
+      records.push(record);
       if (!win) allWin = false;
       /** 我方 = `role_list[0]`（战报里 0 号位是我方，与 `dungeon.ts:2072` 同口径） */
       const mine = (record.role_list?.[0] ?? {}) as {
@@ -915,7 +753,7 @@ export class MingzhaoModule implements GameModule {
         t_looks: [],
       });
     }
-    return { list, allWin };
+    return { list, allWin, records };
   }
 
   private onChallenge(ctx: GameContext): void {
@@ -948,51 +786,31 @@ export class MingzhaoModule implements GameModule {
     if (num(player.row.lev, 1) < base.unlockLev) return fail(LANG.lowLev);
     if (save.fightTimes <= 0) return fail(LANG.noTimes);
 
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(ctx.world.now());
     /** 连击保护：同层 3 秒（`15037`）；3 秒这个数是**节流惯例**，见下 */
     if (save.scoreTime > 0 && now - save.scoreTime < 3 && save.curId === floorId) {
       return fail(LANG.tooFast);
     }
 
-    /**
-     * ★★ **战斗结果**：这里**没有**接真战斗（见文件头 §八.3）。
-     *
-     * 为什么不硬编一个"必胜/必败"：
-     *   `R11151.index_list` 的每条都带 `hero_stat/ga_stat/s_hero_list/t_hero_list`，
-     *   那是**真录像**才有的东西；凭空造出来的 `is_win` 会让玩家"打了半天不知道打了谁"。
-     *   ⇒ 本模块用**配置里唯一能判的东西**：条件满足数 `cond_num`，
-     *     并以 `is_all_win = 1`（两支队伍都获胜 = 挑战成功，`15021` 第 3 条）
-     *     作为**默认成功**，把该发的奖励、该加的积分按配置发足。
-     *   ⚠️ **待确认 / 待接**：真正的胜负要接 `services/battle`。接了以后只改这一处。
-     */
-    const condNum = this.countCond(ctx, player, row);
+    // Resolve both saved teams before computing rewards or consuming attempts.
+    const battle = this.runBattle(ctx, player, floorId);
+    if (!battle) return fail('请保存两支有效队伍，并确认守将配置完整');
+    const condNum = battle.allWin ? this.countCond(ctx, player, row, battle.records) : 0;
     const addRate = base.addRate;
     /** 奖励加成 = 1 + 满足条件数 × (addRate/10000)；`15023` 第 2 条「每满足1个条件奖励增加5%」*/
     const rateU = 10000 + condNum * addRate;
 
-    /**
-     * ★★★ **真战斗**（2026-10-06 改）—— 用户实测卡在「战斗加载中」。
-     *
-     * 原来这里写死 `isAllWin = 1` + `index_list: []`：
-     *   - 空 `index_list` ⇒ 客户端 `on11151`（`:34276`）**构造不出战斗 ⇒ 永久卡住** ✗
-     *   - 写死"必胜" ⇒ 玩家打不过也照样过关（试练塔那边早就改成"打不过就是打不过"了）
-     *
-     * 现在**打两场真战斗**（首关/终关，与 `R11152.enemy_index_list` 同一批守将），
-     * `is_all_win` 按真实结果给（`15021` 第 3 条：**两队都获胜**才算挑战成功）。
-     */
-    const battle = this.runBattle(ctx, player, floorId);
     const isAllWin = battle.allWin ? 1 : 0;
     const isPass = battle.allWin ? 1 : 0;
 
     /* --- 扣次数（★ 只在挑战成功时扣：`15021` 第 4 条"挑战失败不扣除次数"） --- */
-    save.fightTimes = Math.max(0, save.fightTimes - 1);
+    if (battle.allWin) save.fightTimes = Math.max(0, save.fightTimes - 1);
 
     /* --- 积分 --- */
-    const round = 0; // 见 §八.2：回合数需真战斗；回 0 会被 scoreOf 当成"无回合奖励"
+    const round = Math.max(...battle.records.map(record => Array.isArray(record.round_list) ? record.round_list.length : 0));
     const roundScore = 0;
-    const gained = this.scoreOf(ctx, floorId, condNum, round);
-    save.score += gained;
-    save.scoreTime = now;
+    const gained = battle.allWin ? this.scoreOf(ctx, floorId, condNum, round) : 0;
+    if (battle.allWin) { save.score += gained; save.scoreTime = now; }
 
     /**
      * ★ **只有真赢了才记通关 / 推进层数**（原来写死必胜，所以无条件执行）。
@@ -1013,7 +831,7 @@ export class MingzhaoModule implements GameModule {
 
     }
     /* --- 发奖 --- */
-    const awards = this.rollFloorAward(ctx, addRate, condNum);
+    const awards = battle.allWin ? this.rollFloorAward(ctx, addRate, condNum) : [];
     const granted = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     for (const a of awards) {
       const g = grantByDesc(player, a);
@@ -1076,6 +894,7 @@ export class MingzhaoModule implements GameModule {
     const fail = (msg: string): void =>
       ctx.session.send(NProto.R11153, { res: 0, msg, fight_times: save.fightTimes, buy_times: save.buyTimes });
 
+    if (player.lev < base.unlockLev) return fail(LANG.lowLev);
     if (save.buyTimes <= 0) return fail(LANG.noBuyTimes);
 
     /** 已购买次数 = 上限 - 剩余；档位 = 已购买 + 1（照 `buy2Money(3 - buyTimes + 1)`）*/
@@ -1084,7 +903,7 @@ export class MingzhaoModule implements GameModule {
     const row = ctx.world.deps.data.record<BuyRow>(TABLE, SHEET_BUY, slot);
     if (!row) return fail(LANG.noCfg);
     const gold = num(row.gold);
-    if (gold <= 0) return fail(LANG.noCfg);
+    if (!Number.isSafeInteger(gold) || gold <= 0) return fail(LANG.noCfg);
 
     if (!costRes(player, RES_ATTR.gold, gold)) return fail(LANG.noGold);
 
@@ -1136,22 +955,8 @@ export class MingzhaoModule implements GameModule {
   private onSaveTeam(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const raw = ctx.data.list;
-    const list: TeamRow[] = [];
-    if (Array.isArray(raw)) {
-      for (const t of raw) {
-        const r = t as { type?: unknown; pos_list?: unknown };
-        const posList: { pos: number; id: number }[] = [];
-        if (Array.isArray(r.pos_list)) {
-          for (const p of r.pos_list) {
-            const q = p as { pos?: unknown; id?: unknown };
-            posList.push({ pos: num(q.pos), id: num(q.id) });
-          }
-        }
-        list.push({ type: num(r.type), pos_list: posList });
-      }
-    }
-    if (list.length === 0) {
+    const list = this.validTeams(ctx, ctx.data.list);
+    if (!list) {
       ctx.session.send(NProto.R11156, { res: 0, msg: LANG.badArg });
       return;
     }
@@ -1159,6 +964,31 @@ export class MingzhaoModule implements GameModule {
     save.teams = list;
     player.markDirty('mingzhao');
     ctx.session.send(NProto.R11156, { res: 1, msg: '' });
+  }
+
+  /** Protocol IDs are owned hero instances. Reject ambiguity, duplicate heroes/slots and corrupt legacy teams. */
+  private validTeams(ctx: GameContext, raw: unknown): TeamRow[] | undefined {
+    const player = ctx.session.player;
+    if (!player || !Array.isArray(raw)) return;
+    const owned = new Map(getHeroes(player).heroes.map(hero => [hero.id, hero]));
+    const types = new Set<number>(), heroes = new Set<number>(), result: TeamRow[] = [];
+    for (const entry of raw) {
+      if (!entry || typeof entry !== 'object') return;
+      const type = Number(entry.type);
+      if (![46, 47].includes(type)) continue;
+      if (types.has(type) || !Array.isArray(entry.pos_list) || entry.pos_list.length > 6) return;
+      types.add(type); const positions = new Set<number>(), pos_list: TeamRow['pos_list'] = [];
+      for (const slot of entry.pos_list) {
+        if (!slot || typeof slot !== 'object') return;
+        const pos = Number(slot.pos), id = Number(slot.id), hero = owned.get(id);
+        if (!Number.isSafeInteger(pos) || pos < 1 || pos > 6 || positions.has(pos) ||
+          !Number.isSafeInteger(id) || id <= 0 || heroes.has(id) || !hero ||
+          !ctx.world.deps.data.record('hero_data', 'heroBase', hero.base_id)) return;
+        positions.add(pos); heroes.add(id); pos_list.push({ pos, id });
+      }
+      result.push({ type, pos_list });
+    }
+    return result.length ? result.sort((a, b) => a.type - b.type) : undefined;
   }
 
   /** 拉回布阵（`on11157` `:34366-34368` → `ComEmbattleCtrl.embattleBackList(e.list)`）*/
@@ -1195,8 +1025,9 @@ export class MingzhaoModule implements GameModule {
     for (const e of ctx.world.rankEntries()) {
       const p = e.player;
       /** ★ 只读、**不 rollover**（离线玩家是临时 Player，rollover 会写内存脏数据）—— 同 actBs.ts */
-      const s = getMingzhaoSave(p);
-      if (s.score <= 0) continue;
+      const s = p.read<MingzhaoSave>('mingzhao');
+      if (!s || s.weekStart !== weekStartOf(ctx.world.now()) || !Number.isSafeInteger(s.score) || s.score <= 0 ||
+        (player && p.row.zone_id !== player.row.zone_id)) continue;
       rows.push({
         rank: 0,
         zone_id: num(p.row.zone_id, 1),
@@ -1208,7 +1039,7 @@ export class MingzhaoModule implements GameModule {
     }
     rows.sort((a, b) => b.score - a.score || a.t - b.t || a.role_id - b.role_id);
     const mine = player ? rows.findIndex((r) => r.role_id === num(player.rid)) + 1 : 0;
-    const myScore = player ? getMingzhaoSave(player).score : 0;
+    const myScore = rows.find(row => row.role_id === player?.rid)?.score ?? 0;
     const top = rows.slice(0, limit);
     top.forEach((r, i) => (r.rank = i + 1));
     ctx.session.send(NProto.R11154, {
@@ -1296,6 +1127,8 @@ export class MingzhaoModule implements GameModule {
     const fail = (msg: string): void =>
       ctx.session.send(NProto.R20922, { res: 0, msg, exp: value });
 
+    if (player.lev < readBase(ctx).unlockLev) return fail(LANG.lowLev);
+
     const data = ctx.world.deps.data;
     const day0 = data.records<OrderDayRow>(ORDER_TABLE, SHEET_ORDER_DAYS)[0];
     if (!day0) return fail(LANG.noCfg);
@@ -1307,7 +1140,17 @@ export class MingzhaoModule implements GameModule {
     if (save.zlExp < value) return fail(LANG.condErr);
     if (save.zlClaimed.includes(value)) return fail(LANG.busy);
 
-    const granted = grantByDesc(player, hit.row.award);
+    const raw = hit.row.award, descriptors = parseDescriptors(raw);
+    const entries = raw && typeof raw === 'object' ? ('type' in raw ? [raw] : Object.values(raw)) : [];
+    if (descriptors.length === 0 || descriptors.length !== entries.length) throw Error('冥沼战令奖励配置不完整');
+    for (const d of descriptors) {
+      const amount = Number(d.num), id = Number(d.base_id), attr = labelToAttr(d.label);
+      if (d.type !== 'gain' || !Number.isSafeInteger(amount) || amount <= 0 ||
+        (d.label === 'item' ? !Number.isSafeInteger(id) || id <= 0 || !data.record('item_data', 'get_data', id)
+          : attr === undefined || attr >= 0)) throw Error('冥沼战令奖励配置无效');
+    }
+    const granted = grantByDesc(player, raw);
+    if (granted.items.length + granted.assets.length !== descriptors.length) throw Error('冥沼战令奖励发放不完整');
     save.zlClaimed.push(value);
     player.markDirty('mingzhao');
 
@@ -1326,78 +1169,31 @@ export class MingzhaoModule implements GameModule {
 
   /* =========================== 条件 / 积分 / 奖励 =========================== */
 
-  /**
-   * **满足了几条条件**（`R11151.cond_num`，0..3）。
-   *
-   * `S11151` 不带参数 ⇒ 服务端必须自己算。判据来自 `infoCfg.cond_list`，
-   * 段号含义照客户端 `SymbolModel.limitId2Str`（`:86102-86120`）的 `case 1..6`，
-   * **再配 `language.json` 原文**（★ 这一步是关键：光看 `case` 代码**看不出** 2/3、5/6 的区别，
-   *   两者都只 format 两个参数；只有文案说明了它们是"**≥** / **≤**"的一对）：
-   * | 段号 | `language.json` 原文 | 字段 | 判据 |
-   * |---|---|---|---|
-   * | 1 | `15001`「上阵[0]名武将**且无死亡**」 | `num` | 上阵武将数 ≥ `num`（**"无死亡"未实现**，见下 ⚠️）|
-   * | 2 | `15002`「上阵[0]武将**≥**[1]名」 | `realm,num` | 该国武将数 **≥** `num` |
-   * | 3 | `15003`「上阵[0]武将**≤**[1]名」 | `realm,num` | 该国武将数 **≤** `num` ← ★ **与 2 相反** |
-   * | 4 | `15004`「[0]将≥[1]名 [2]≥[3]名」 | `realm1,num1,realm2,num2` | 国 A ≥ `num1` **且** 国 B ≥ `num2` |
-   * | 5 | `15005`「上阵[0]武将**≥**[1]名」 | `career,num` | 该职业数 **≥** `num` |
-   * | 6 | `15006`「上阵[0]武将**≤**[1]名」 | `career,num` | 该职业数 **≤** `num` ← ★ **与 5 相反** |
-   *
-   * ★ **配置自证 2/3 是"≥ / ≤"**：`1001 = {2:{realm:2,num:2}};{3:{realm:4,num:2}}`
-   *   = 「蜀 ≥2 且 群 ≤2」；`3001 = {2:{realm:4}};{3:{realm:2}}` = 「群 ≥2 且 蜀 ≤2」。
-   *   若 2/3 同判据，这两行就完全等价了，配置没必要把 `realm` 调过来 —— 只有"≥ / ≤"才解释得通。
-   *   同理 `7001 = {6:{career:1,num:2}};{6:{career:4,num:2}}` = 「输出 ≤2 且 辅助 ≤2」
-   *   （`career` 顺序 = `["输出","控制","肉盾","辅助"]`，见 `limitId2Str` `:86098`）。
-   *
-   * ⚠️ **`15001` 的"且无死亡"**：要判它得读真战斗的 `hero_stat[].is_die`
-   *   （见文件头 §八.3）⇒ 本模块**只判前半句**（上阵数），"无死亡"这半**未实现**。
-   *
-   * ⚠️ **`cond_list` 的 `realm` 是 1-based**：`limitId2Str`（`:86107`）用 `o[h.realm - 1]`，
-   *   而 `o = ["魏国","蜀国","吴国","群雄"]` ⇒ **1=魏,2=蜀,3=吴,4=群** ✓
-   *   （配置里出现的 `realm` 全是 1/2/3/4）。`career` 同理 1-based（1=输出…4=辅助）。
-   *
-   * ⚠️ **`S11156` 存的 `pos_list[].id` 是"武将实例 id"还是 `base_id`**：
-   *   `R11151.index_list[].s_hero_list[].base_id` 是 `base_id`，而
-   *   `S11156.pos_list[].id` 的类型也是 `int32`（`base_id` 同为 `int32`）⇒ 两种都可能。
-   *   `teamHeroes()` 里**两种都建索引**（先实例后 base），无论客户端给哪种都判得对。
-   */
-  private countCond(ctx: GameContext, player: Player, row: InfoRow): number {
+  /** Each roster must meet a condition independently, as SymbolCtrl.symbolShowAlert checks.
+   * Type 1 additionally requires all deployed heroes alive in its actual winning battle. */
+  private countCond(ctx: GameContext, player: Player, row: InfoRow, records: Record<string, any>[]): number {
     const conds = parseCondList(row.cond_list);
     if (conds.length === 0) return 0;
 
     /** 汇总两套布阵里的全部武将（0 号位 = 空）*/
-    const heroes = this.teamHeroes(player);
+    const teams = this.validTeams(ctx, getMingzhaoSave(player).teams);
+    if (!teams || teams.length !== 2 || records.length !== 2) return 0;
+    const owned = new Map(getHeroes(player).heroes.map(hero => [hero.id, hero]));
+    const rosters = teams.map(team => team.pos_list.map(slot => {
+      const hero = owned.get(slot.id)!;
+      const base = ctx.world.deps.data.record<{ realm: number; career: number }>('hero_data', 'heroBase', hero.base_id)!;
+      return { realm: num(base.realm), career: num(base.career) };
+    }));
     let hit = 0;
     for (const c of conds) {
-      if (this.condSatisfied(c, heroes)) hit += 1;
+      if (rosters.every((heroes, index) => {
+        if (!this.condSatisfied(c, heroes)) return false;
+        if (c.kind !== 1) return true;
+        const stats = records[index].hero_stat?.filter((h: any) => h.group === 1 && h.id > 0);
+        return stats?.length === heroes.length && stats.every((h: any) => h.is_live === 1);
+      })) hit += 1;
     }
     return Math.min(hit, COND_SLOTS);
-  }
-
-  private teamHeroes(player: Player): { baseId: number; realm: number; career: number }[] {
-    const save = getMingzhaoSave(player);
-    const out: { baseId: number; realm: number; career: number }[] = [];
-    /** ★ 复用本仓库既有的武将存档读法（`modules/hero.ts:113 getHeroes(player).heroes`）*/
-    const owned = getHeroes(player).heroes;
-    /**
-     * 建两套索引：`pos_list[].id` 到底是**实例 id** 还是 **`base_id`** 见 `countCond()` 注释
-     * ⇒ 两种都建，查的时候先实例后 base，谁中算谁。
-     */
-    const byId = new Map<number, { baseId: number; realm: number; career: number }>();
-    const byBase = new Map<number, { baseId: number; realm: number; career: number }>();
-    for (const h of owned) {
-      const baseId = num(h.base_id);
-      const ent = { baseId, realm: num(h.realm), career: num(h.career) };
-      byId.set(num(h.id), ent);
-      if (baseId > 0) byBase.set(baseId, ent);
-    }
-    for (const t of save.teams) {
-      for (const p of t.pos_list) {
-        if (p.id <= 0) continue;
-        const h = byId.get(p.id) ?? byBase.get(p.id);
-        if (h) out.push(h);
-      }
-    }
-    return out;
   }
 
   private condSatisfied(c: CondSeg, heroes: { realm: number; career: number }[]): boolean {
