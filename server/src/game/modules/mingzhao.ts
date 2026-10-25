@@ -5,7 +5,7 @@
  * 日期取world.now并按Asia/Shanghai，时间回拨不补次数；排名只读本周同区有效积分。
  * 条件分别检查两队，"无死亡"读取实际战报；凭证坏奖励拒绝并回滚。
  * 专属NPC映射/数值、掉落/积分/回合/经验公式为集中本地兼容规则；不冒称原服平衡。
- * 周榜按原表结算；凭证35日周期/进阶/到期补领同事务。待补关卡特殊战斗特性和战报字段。
+ * 周榜按原表结算；凭证35日周期/进阶/到期补领同事务；七类战斗特性使用独立临时天赋。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
@@ -29,6 +29,7 @@ import { unitHeroes } from '../services/units.ts';
  */
 import { makeBattleRecord } from '../services/battle.ts';
 import type { FoeBrief } from '../services/battle.ts';
+import { mingzhaoEnemyUnits } from '../services/mingzhaoCombat.ts';
 import { heroFightCapacity } from '../services/fighting.ts';
 import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards, dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
 export { dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
@@ -574,7 +575,7 @@ export class MingzhaoModule implements GameModule {
         sceneId: MZ_FIGHT_SCENE,
         positions: Object.fromEntries(teams[idx - 1].pos_list.map(p => [p.pos, p.id])),
         newbieProtection: false,
-        foes,
+        foeUnits: mingzhaoEnemyUnits(ctx, foes, floorId),
         foeName: `冥沼守将${idx}`,
       });
       const win = Number(record.result ?? 0) === 1;
@@ -587,12 +588,14 @@ export class MingzhaoModule implements GameModule {
         looks?: Record<string, unknown>[];
       };
       const foe = (record.role_list?.[1] ?? {}) as { name?: string; hero_list?: Record<string, unknown>[] };
+      const stagesByPos = new Map(teams[idx - 1].pos_list.map(slot =>
+        [slot.pos, getHeroes(player).heroes.find(hero => hero.id === slot.id)?.stage ?? 0]));
       list.push({
         index: idx,
         is_win: win ? 1 : 0,
-        s_zone_id: 1,
+        s_zone_id: player.row.zone_id,
         s_name: String(mine.name ?? player.row.name ?? ''),
-        t_zone_id: 1,
+        t_zone_id: player.row.zone_id,
         t_name: String(foe.name ?? `冥沼守将${idx}`),
         /** 结算面板的统计（战报自带） */
         hero_stat: record.hero_stat ?? [],
@@ -603,8 +606,8 @@ export class MingzhaoModule implements GameModule {
           base_id: Number(h.base_id ?? 0),
           lev: Number(h.lev ?? 1),
           star: Number(h.star ?? 1),
-          /** ⚠️ heroToProto 里**没有** stage 字段 ⇒ 恒 0（不要发 undefined） */
-          stage: 0,
+          stage: stagesByPos.get(Number(h.pos)) ?? 0,
+          realm: Number(ctx.world.deps.data.record<Record<string, unknown>>('hero_data', 'heroBase', Number(h.base_id))?.realm ?? 0),
           weak_lev: Number(h.wake_lev ?? 0),
         })),
         t_hero_list: (foe.hero_list ?? []).map((h) => ({
@@ -612,8 +615,9 @@ export class MingzhaoModule implements GameModule {
           base_id: Number(h.base_id ?? 0),
           lev: Number(h.lev ?? 1),
           star: Number(h.star ?? 1),
-          /** ⚠️ heroToProto 里**没有** stage 字段 ⇒ 恒 0（不要发 undefined） */
+          /** NPC briefs have no career-stage progression. */
           stage: 0,
+          realm: Number(ctx.world.deps.data.record<Record<string, unknown>>('hero_data', 'heroBase', Number(h.base_id))?.realm ?? 0),
           weak_lev: Number(h.wake_lev ?? 0),
         })),
         s_looks: mine.looks ?? [],

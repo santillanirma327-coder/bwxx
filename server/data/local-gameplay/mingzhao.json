@@ -1,7 +1,7 @@
 {
   "source": "Local playable restoration, not recovered 8827 balance. dungeon_rune_data has no enemy map, per-floor drop table, base-score or round-bonus numbers. Keep its 7x24 floor identities, conditions, 5% condition rate, daily quotas, purchase prices and rank/credential rewards.",
   "enemies": {
-    "source": "Existing six-gold-hero unit templates, with explicit local level progression and real calculated power. Special floor traits still require a separate combat audit.",
+    "source": "Existing six-gold-hero unit templates, with explicit local level progression and real calculated power. Encounter passives follow original infoCfg descriptions; unspecified skill details are listed under combat.",
     "templatesByDay": [102006, 102007, 102008, 102009, 102006, 102007, 102008],
     "firstLevel": 100,
     "levelPerFloor": 8,
@@ -19,5 +19,10 @@
     "settlementMailDays": 30
   },
   "repeatClearCooldownSeconds": 3,
+  "combat": {
+    "source": "Original infoCfg descriptions specify immunity, reductions, resurrection, healing, round drain and poison bonuses. They omit the added control kind/chance/duration and the original poison caster formation. Locally, skill targets receive guaranteed one-round stun (101) on day 2 and two-round ATK poison (201) on day 6. These are compatibility choices, not recovered 8827 skill or enemy balance. A round aura applies once per side, not once per guard; the explicit 8% environment drain bypasses guards' percentage-damage immunity.",
+    "control": { "id": 101, "rounds": 1, "chance": 100 },
+    "poison": { "id": 201, "rounds": 2, "chance": 100 }
+  },
   "rounding": "Floor each condition-adjusted base/round score component and item amount. Add base+round components for total score. Only an actual two-team victory grants drops, points or credential experience."
 }

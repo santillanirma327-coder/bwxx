@@ -167,6 +167,7 @@ export interface BattleUnit {
   tornAtDeath?: boolean;
   reviveUsed?: boolean;
   reviveCount?: number;
+  encounterDeaths?: number;
   revivalBanned?: boolean;
   skillCounterRound?: number;
   skillCastCount?: number;
@@ -953,7 +954,10 @@ function attemptStatus(ctx: GameContext, target: BattleUnit, bid: number, source
 function setBattleBuff(ctx: GameContext, target: BattleUnit, bid: number, rec: BattleUnit['buffs'] extends Map<number, infer T> ? T : never, maxTargets = 1) {
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
   const source = rec.src;
-  if (type === 2 && source.silk?.poisonBlocksHealing) rec.silkHealBlock = true;
+  if (type === 2 && (source.silk?.poisonBlocksHealing || source.talents?.runeDungeon?.poisonHealBlock)) rec.silkHealBlock = true;
+  if (type === 2 && source.talents?.runeDungeon?.poisonPowerBonusPct) rec.value =
+    (rec.value ?? Number(buffInfoOf(ctx, bid)?.desc.match(/([\d.]+)%/)?.[1] ?? 100)) *
+    (1 + source.talents.runeDungeon.poisonPowerBonusPct / 100);
   if (type === 8 && source.silk?.burnBlocksInvincible) rec.silkInvincibleBlock = true;
   if (type === 2 && source.silk?.poisonPowerBonusPct) rec.value = (rec.value ?? Number(buffInfoOf(ctx, bid)?.desc.match(/([\d.]+)%/)?.[1] ?? 100)) *
     (1 + source.silk.poisonPowerBonusPct / Math.max(1, maxTargets) / 100);
@@ -1142,6 +1146,11 @@ function challengeDamageFactor(attacker: BattleUnit, isMagic?: boolean): number 
   return (1 + (attacker.challenge?.damagePct ?? 0) / 100) * Math.max(0, 1 - typeCut / 100);
 }
 
+/** Only HP-derived damage is blocked; ATK poison, fixed damage and HP costs remain separate. */
+function lifeDamage(target: BattleUnit, amount: number): number {
+  return target.talents?.runeDungeon?.lifeDamageImmune ? 0 : amount;
+}
+
 function attributeDamageFactor(attacker: BattleUnit, target: BattleUnit): number {
   // Native language#12127: kill selects the TARGET faction, resistance selects
   // the ATTACKER faction. Demon (5) has no corresponding 142..149 attribute.
@@ -1187,7 +1196,9 @@ export function calcDamage(
     ((attacker.combatAttrs?.get(18) ?? 0) - (target.combatAttrs?.get(70) ?? 0)) / 10000) : 1;
   /** ★ 目标常驻减伤（国家队 halo 的「伤害减免+N%」，不进战力、只进战斗） */
   /** 4. 全局平衡旋钮（TypeScript 的调节能力）→ 5. 保底伤害 */
-  const encounter = challengeDamageFactor(attacker, info.isMagic);
+  const t = target.talents?.runeDungeon;
+  const encounter = challengeDamageFactor(attacker, info.isMagic) * Math.max(0, 1 - (t?.directCutPct ?? 0) / 100) *
+    Math.max(0, 1 - (t?.realmDirectCut?.realms.includes(attacker.realm) ? t.realmDirectCut.pct : 0) / 100);
   return Math.max(cfg.minDamage, Math.round(damageAfterDefense * crit * attributeDamageFactor(attacker, target) * cfg.damageScale * encounter));
 }
 
@@ -2137,8 +2148,8 @@ function buildAction(
       mazeValue(attacker, 39) * Math.max(0, (hp.get(target.id) ?? 0) / target.hp_max) +
       mazeValue(attacker, 40) * Math.max(0, 1 - (hp.get(attacker.id) ?? 0) / attacker.hp_max) + silkDamage);
     if (target.maze?.vulnerabilityRound === round) dmg = Math.round(dmg * (1 + (target.maze.vulnerabilityPct ?? 0) / 100));
-    if (info.directHpPct) dmg = Math.round(target.hp_max * info.directHpPct / 100 * challengeDamageFactor(attacker, damageInfo.isMagic) *
-      (1 + silkDamage / 100) * attributeDamageFactor(damageAttacker, damageTarget));
+    if (info.directHpPct) dmg = lifeDamage(target, Math.round(target.hp_max * info.directHpPct / 100 * challengeDamageFactor(attacker, damageInfo.isMagic) *
+      (1 + silkDamage / 100) * attributeDamageFactor(damageAttacker, damageTarget)));
     if (useAnger && attacker.unyieldActive) dmg = Math.round(dmg * .5);
     if (useAnger) dmg += storedUnyieldDamage;
     if (hasType(attacker, 8) && targetTalents.burnIncomingCutPct) dmg = Math.round(dmg * (1 - targetTalents.burnIncomingCutPct / 100));
@@ -2281,7 +2292,7 @@ function buildAction(
       ? Math.round(target.hp_max * suppressedHpPct / 100) : 0;
     if (suppressionDamage) target.suppressedHits = (target.suppressedHits ?? 0) + 1;
     const indirectApplied = damageLoss(target, after, (target.invincible && !ignoresInvincibility || attacker.buffs.has(10701)) ? 0 :
-      ((shieldExtra + angerHp + maleHp + countedSkillDamage + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + silkDeathDamage + suppressionDamage + skillLifeCost * talents.skillLifeDamageFactor) *
+      ((shieldExtra + lifeDamage(target, angerHp + maleHp + pursuitHp + criticalSkillDamage + additionalHpDamage + silkFewHpDamage + suppressionDamage) + countedSkillDamage + silkDeathDamage + skillLifeCost * talents.skillLifeDamageFactor) *
         challengeDamageFactor(attacker) + femaleBurnDamage) * pursuitFactor * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
     if (indirectApplied > 0) {
       hp.set(target.id, Math.max(0, after - indirectApplied));
@@ -2309,7 +2320,7 @@ function buildAction(
           const source = allies.find(u => (u.talents?.sleepBreakHpPct ?? 0) === sleepDamagePct);
           const remaining = hp.get(target.id) ?? 0;
           const loss = target.invincible || source?.buffs.has(10701) ? 0 : damageLoss(target, remaining,
-            target.hp_max * sleepDamagePct / 100 * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
+            lifeDamage(target, target.hp_max * sleepDamagePct / 100) * (1 - (target.silk?.indirectCutPct ?? 0) / 100));
           if (loss && source) {
             const bypassShield = target.shield;
             hp.set(target.id, remaining - loss); recordDamage(source, target, loss, Math.min(remaining,loss));
@@ -4464,7 +4475,7 @@ export function makeBattleRecord(
           const loss=Math.min(target.anger,anger);
           if(loss){target.anger-=loss;target.angerSpent+=loss;target.onAngerLoss?.(loss);mazeEffect(source,target,EFF_ANGER,-loss);}
         }
-        if(hpPct&&!source.buffs.has(10701))mazeDamage(source,target,target.hp_max*hpPct/100*(1-(target.silk?.indirectCutPct ?? 0)/100));
+        if(hpPct&&!source.buffs.has(10701))mazeDamage(source,target,lifeDamage(target,target.hp_max*hpPct/100)*(1-(target.silk?.indirectCutPct ?? 0)/100));
       }
       for (const event of tacticsStatusCosts.splice(0)) {
         actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
@@ -4478,7 +4489,7 @@ export function makeBattleRecord(
         if (type === 1 && event.endAngerDown) grantAnger(event.source, event.target, -event.endAngerDown);
         if (type === 2 && groupOf(event.source) !== groupOf(event.target) && event.source.talents?.tacticsPoisonClearDamagePct &&
           !event.source.buffs.has(1331) && !event.source.buffs.has(10701))
-          mazeDamage(event.source, event.target, event.target.hp_max * event.source.talents.tacticsPoisonClearDamagePct / 100);
+          mazeDamage(event.source, event.target, lifeDamage(event.target, event.target.hp_max * event.source.talents.tacticsPoisonClearDamagePct / 100));
         if (![1, 2, 5, 6, 8, 26].includes(type)) continue;
         for (const observer of alive(groupOf(event.target) === 1 ? ours : foes)) {
           if (observer === event.target || !observer.talents?.tacticsAllyClearSame || observer.buffs.has(1331)) continue;
@@ -4740,9 +4751,14 @@ export function makeBattleRecord(
           const enemy = group === 1 ? foes : ours;
           const talent = dead.talents!;
           const father = !dead.unyieldUsed && talent.unyieldRounds > 0;
-          const reviver = father || dead.revivalBanned ? undefined : alive(side).find(u =>
+          const encounterRevive = talent.runeDungeon?.selfRevive;
+          const deaths = dead.encounterDeaths ?? 0;
+          if (encounterRevive) dead.encounterDeaths = deaths + 1;
+          const selfRevive = !father && !dead.revivalBanned && encounterRevive &&
+            mazeRoll(dead, dead, 11151 + deaths, Math.max(0, encounterRevive.chance - deaths * encounterRevive.decrease));
+          const reviver = father || dead.revivalBanned ? undefined : selfRevive ? dead : alive(side).find(u =>
             (u.reviveCount ?? (u.reviveUsed ? 1 : 0)) < (mazeValue(u, 76) ? 2 : 1) && (u.talents?.revivePct ?? 0) > 0);
-          if (reviver) { reviver.reviveUsed = true; reviver.reviveCount = (reviver.reviveCount ?? 0) + 1; }
+          if (reviver && !selfRevive) { reviver.reviveUsed = true; reviver.reviveCount = (reviver.reviveCount ?? 0) + 1; }
           const deathSkill = talent.deathSkill;
           // Flags belong on the fatal frame: the native client scans them before damage.
           const frames = [...actions, ...lifecycleBuffs].sort((a, b) => Number(b.order) - Number(a.order));
@@ -4776,7 +4792,7 @@ export function makeBattleRecord(
             const target = alive(enemy).filter(u=>!u.buffs.has(1331)).sort((a,b)=>b.atk-a.atk||a.pos-b.pos||a.id-b.id)[0];
             if (target) {
               const hits=silkDeathHits.get(target) ?? 0,before=hp.get(target.id) ?? 0;
-              mazeDamage(dead,target,target.hp_max*silk.deathStrikeHpPct/100*Math.pow(.5,hits)*(1-(target.silk?.indirectCutPct ?? 0)/100));
+              mazeDamage(dead,target,lifeDamage(target,target.hp_max*silk.deathStrikeHpPct/100)*Math.pow(.5,hits)*(1-(target.silk?.indirectCutPct ?? 0)/100));
               if ((hp.get(target.id) ?? 0)<before) silkDeathHits.set(target,hits+1);
             }
           }
@@ -4908,7 +4924,7 @@ export function makeBattleRecord(
             }
           }
           if (reviver) {
-            const pct = dead.realm === reviver.realm ? reviver.talents!.reviveRealmPct : reviver.talents!.revivePct;
+            const pct = selfRevive ? encounterRevive!.hpPct : dead.realm === reviver.realm ? reviver.talents!.reviveRealmPct : reviver.talents!.revivePct;
             const restored = Math.max(1, Math.round(dead.hp_max * pct / 100));
             hp.set(dead.id, restored); dead.deathHandled = false; dead.tornAtDeath = false; dead.weakAtDeath = false; dead.suppressedAtDeath = false; dead.sleepingAtDeath = false;
             dead.executionSource = undefined; reviver.healed += restored;
@@ -5018,6 +5034,19 @@ export function makeBattleRecord(
       const t = attacker.talents!;
       const eligibleAllies = () => alive(group === 1 ? ours : foes).filter(u => !u.buffs.has(1331));
       const skill = first.skill_id === attacker.anger_skill;
+      if (skill && t.runeDungeon?.skillHealPct) mazeHeal(attacker, attacker, attacker.hp_max * t.runeDungeon.skillHealPct / 100);
+      if (skill && t.runeDungeon?.skillStatus) {
+        const status = t.runeDungeon.skillStatus;
+        const targets = new Set<number>((action.skill_play_list as any[]).filter(p => p.target_group !== group).map(p => p.target_id));
+        for (const target of alive(group === 1 ? foes : ours).filter(u => targets.has(u.id))) {
+          if (!attemptStatus(ctx, target, status.id, attacker, status.chance)) continue;
+          mazeBuff(target, status.id, status.rounds, 0, attacker);
+          // Skill statuses expire on the target's turns, unlike round-end auras.
+          delete target.buffs.get(status.id)!.roundEnd;
+          // Use the shared status hooks, including poison power and healing prohibition.
+          setBattleBuff(ctx, target, status.id, target.buffs.get(status.id)!);
+        }
+      }
       const selection=action.silkSkillSelection as {count:number;female:boolean}|undefined;
       if(skill&&selection) {
         if(selection.count<4&&attacker.silk?.fewerFourHealPct)mazeHeal(attacker,attacker,attacker.hp_max*attacker.silk.fewerFourHealPct/100);
@@ -5664,7 +5693,7 @@ export function makeBattleRecord(
       // Xuanyuan's animation only applies its opening marks; its later splash has no attack-hurt frame.
       const xuanyuanSplash = artifact.base_id === 13040020 && !mark;
       const plays = targets.filter(u => isLiving(u, hp) && !u.buffs.has(1331) && !artifactImmune(artifact, u) &&
-        !(u.talents?.artifactLifeImmune && !execute && fixedAmount === undefined)).map(target => {
+        !((u.talents?.artifactLifeImmune || u.talents?.runeDungeon?.lifeDamageImmune) && !execute && fixedAmount === undefined)).map(target => {
         const before = hp.get(target.id) ?? 0;
         const shield = target.shield;
         const protectedDeath = execute && (target.unyieldActive || !target.unyieldUsed && (target.talents?.unyieldRounds ?? 0) > 0);
@@ -5928,6 +5957,20 @@ export function makeBattleRecord(
     }
     resolveDeaths(); drainDeathFollowups();
     // Encounter rules finish each surviving round on the same HP/anger ledger as skills.
+    if (alive(ours).length && alive(foes).length) {
+      // One aura per side, rather than six copies of the same dungeon rule.
+      const sources = [alive(ours).find(u => u.talents?.runeDungeon?.roundBothHpLossPct || u.talents?.runeDungeon?.roundEnemyAngerLoss),
+        alive(foes).find(u => u.talents?.runeDungeon?.roundBothHpLossPct || u.talents?.runeDungeon?.roundEnemyAngerLoss)];
+      const living = alive([...ours, ...foes]);
+      for (const source of sources) {
+        const t = source?.talents?.runeDungeon;
+        if (!source || !t) continue;
+        // The explicit environmental drain affects both sides, including its immune guards.
+        if (t.roundBothHpLossPct) for (const unit of living) mazeDamage(source, unit, unit.hp_max * t.roundBothHpLossPct / 100);
+        if (t.roundEnemyAngerLoss) for (const unit of alive(ours.includes(source) ? foes : ours)) grantAnger(source, unit, -t.roundEnemyAngerLoss);
+      }
+      resolveDeaths(); drainDeathFollowups(); flushReactions();
+    }
     if (alive(ours).length && alive(foes).length) {
       const source = alive(foes)[0];
       for (const unit of alive(ours)) if (unit.challenge?.roundHpLossPct)

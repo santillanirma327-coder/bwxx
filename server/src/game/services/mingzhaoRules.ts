@@ -6,6 +6,7 @@ export const MINGZHAO_LOCAL = JSON.parse(readFileSync(new URL('../../../data/loc
   score: { pointsPerFloor: number; referenceRounds: number; pointsPerSavedRound: number };
   credential: { expPerVictory: number; maxExp: number; cycleSource: string; settlementMailDays: number }; rounding: string;
   repeatClearCooldownSeconds: number;
+  combat: { source: string; control: { id: number; rounds: number; chance: number }; poison: { id: number; rounds: number; chance: number } };
 };
 const rule = MINGZHAO_LOCAL;
 export function dayKeyOf(now: number): string { return new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10); }
@@ -19,6 +20,7 @@ if (rule.enemies.templatesByDay.length !== 7 || [...rule.enemies.templatesByDay,
   ...Object.values(rule.drops), ...Object.values(rule.score), rule.credential.expPerVictory, rule.credential.maxExp,
   rule.credential.settlementMailDays, rule.repeatClearCooldownSeconds]
   .some(n => !Number.isSafeInteger(n) || n <= 0) || rule.enemies.firstStar > rule.enemies.maxStar || rule.enemies.maxStar > 15) throw Error('Invalid local Mingzhao configuration');
+for (const status of [rule.combat.control, rule.combat.poison]) if (![status.id, status.rounds, status.chance].every(n => Number.isSafeInteger(n) && n > 0) || status.chance > 100 || status.rounds > 30) throw Error('Invalid local Mingzhao combat status');
 
 export function mingzhaoFloorRule(floorId: number) {
   const day = Math.floor(floorId / 1000), floor = floorId % 1000;

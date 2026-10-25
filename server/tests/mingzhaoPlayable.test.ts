@@ -125,3 +125,19 @@ test('next difficulty requires a true prior clear and category unlocks survive w
   assert.equal(getMingzhaoSave(f.cold()).floors['1001'], 1); assert.equal(f.call(11151, { floor_id: 1003 }).res, 0);
   assert.equal(f.call(11151, { floor_id: 1002 }).is_all_win, 1);
 });
+
+test('settlement formation metadata retains each owned hero stage, awakening and real faction in its own zone', t => {
+  const f = fixture(t); f.p.updateRole({ zone_id: 23 });
+  for (const h of getHeroes(f.p).heroes) { h.stage = h.id % 7; h.wake_lev = h.id % 2; }
+  f.p.markDirty('hero'); f.p.flush(true);
+  const r = f.call(11151, { floor_id: 1001 }); assert.equal(r.res, 1);
+  for (const [index, team] of r.index_list.entries()) {
+    assert.equal(team.s_zone_id, 23); assert.equal(team.t_zone_id, 23);
+    for (const slot of team.s_hero_list) {
+      const h = getHeroes(f.p).heroes.find(h => h.id === slot.pos + index * 6)!;
+      assert.equal(slot.stage, h.stage); assert.equal(slot.weak_lev, h.wake_lev);
+      assert.equal(slot.realm, data.record<any>('hero_data', 'heroBase', h.base_id).realm);
+    }
+    assert.ok(team.t_hero_list.every((h: any) => h.realm === data.record<any>('hero_data', 'heroBase', h.base_id).realm));
+  }
+});
