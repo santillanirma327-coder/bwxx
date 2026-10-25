@@ -12,7 +12,12 @@
   },
   "drops": { "itemId": 88, "baseAmount": 200, "amountPerFloor": 25 },
   "score": { "pointsPerFloor": 100, "referenceRounds": 20, "pointsPerSavedRound": 5 },
-  "credential": { "expPerVictory": 1, "maxExp": 90 },
+  "credential": {
+    "expPerVictory": 1,
+    "maxExp": 90,
+    "cycleSource": "Local compatibility epoch starts at the first eligible visit, retaining legacy earned experience and claims. Duration comes from original order_days.days (35). On expiry, earned unclaimed normal/paid rewards are mailed atomically before starting one fresh epoch; missed epochs are not backfilled.",
+    "settlementMailDays": 30
+  },
   "repeatClearCooldownSeconds": 3,
   "rounding": "Floor each condition-adjusted base/round score component and item amount. Add base+round components for total score. Only an actual two-team victory grants drops, points or credential experience."
 }

@@ -5,15 +5,15 @@
  * 日期取world.now并按Asia/Shanghai，时间回拨不补次数；排名只读本周同区有效积分。
  * 条件分别检查两队，"无死亡"读取实际战报；凭证坏奖励拒绝并回滚。
  * 专属NPC映射/数值、掉落/积分/回合/经验公式为集中本地兼容规则；不冒称原服平衡。
- * 待补：关卡特殊战斗特性、凭证周期/进阶与周榜结算。
+ * 周榜按原表结算；凭证35日周期/进阶/到期补领同事务。待补关卡特殊战斗特性和战报字段。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import { getHeroes } from './hero.ts';
-import { grantByDesc, parseDescriptors, pushGainPopup } from '../services/rewards.ts';
+import { pushGainPopup } from '../services/rewards.ts';
 import { costRes } from '../services/wallet.ts';
-import { RES_ATTR, labelToAttr } from '../services/attrs.ts';
+import { RES_ATTR } from '../services/attrs.ts';
 /**
  * ★ 守将来源：**复用主线/副本那套 `unit_data`**（`services/units.ts`）。
  *
@@ -33,6 +33,7 @@ import { heroFightCapacity } from '../services/fighting.ts';
 import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards, dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
 export { dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
 import { settleMingzhaoRanking, recordMingzhaoRanking, mingzhaoRankRows } from '../services/mingzhaoRanking.ts';
+import { prepareMingzhaoOrder, mingzhaoOrderPayload, mingzhaoOrderAwards, grantMingzhaoRewards } from '../services/mingzhaoOrder.ts';
 
 /** 配置表名（`server/data/config/config/dungeon_rune_data.json`） */
 const TABLE = 'dungeon_rune_data';
@@ -133,64 +134,8 @@ interface OrderAwardRow {
 /* 存档                                                                */
 /* ------------------------------------------------------------------ */
 
-export interface TeamRow {
-  type: number;
-  pos_list: { pos: number; id: number }[];
-}
-
-export interface MingzhaoSave {
-  /** 本周起点（周一 00:00 秒级时间戳）；变了 ⇒ 整周重置 */
-  weekStart: number;
-  /** 本周积分（`R11150.week_score`）*/
-  score: number;
-  /** 已通关层：`infoCfg.id` -> 1 */
-  floors: Record<string, number>;
-  /** 当前所在层（`R11150.cur_id`）；0 = 还没打过，用最小 id */
-  curId: number;
-  /** 今日剩余**免费**挑战次数（`R11150.fight_times`）*/
-  fightTimes: number;
-  /** 今日剩余**可购**次数（`R11150.buy_times`）*/
-  buyTimes: number;
-  /** 次数重置用的"今天"（`YYYY-MM-DD`，按本地时区）*/
-  dayKey: string;
-  /** 最近一次得分时间（同分按先达成排名，见 `15025` 第 1 条）*/
-  scoreTime: number;
-  /** Last successful floor, distinct from curId which points at the next floor. */
-  lastClearId?: number;
-  /** `S11156` 存的两套布阵 */
-  teams: TeamRow[];
-  /** 战令经验（`R20920.exp`）*/
-  zlExp: number;
-  /** 已领的 `order_award.value` */
-  zlClaimed: number[];
-  /** 累计通关次数（日志用）*/
-  totalPass: number;
-}
-
-export function getMingzhaoSave(player: Player): MingzhaoSave {
-  const s = player.get<MingzhaoSave>('mingzhao', () => ({
-    weekStart: 0,
-    score: 0,
-    floors: {},
-    curId: 0,
-    fightTimes: -1,
-    buyTimes: -1,
-    dayKey: '',
-    scoreTime: 0,
-    teams: [],
-    zlExp: 0,
-    zlClaimed: [],
-    totalPass: 0,
-  }));
-  s.floors ??= {};
-  s.teams ??= [];
-  s.zlClaimed ??= [];
-  s.score = Number(s.score ?? 0);
-  s.curId = Number(s.curId ?? 0);
-  s.zlExp = Number(s.zlExp ?? 0);
-  s.totalPass = Number(s.totalPass ?? 0);
-  return s;
-}
+export { getMingzhaoSave, type MingzhaoSave, type TeamRow } from '../services/mingzhaoState.ts';
+import { getMingzhaoSave, type MingzhaoSave, type TeamRow } from '../services/mingzhaoState.ts';
 
 /* ------------------------------------------------------------------ */
 /* 时间小工具                                                          */
@@ -438,6 +383,7 @@ export class MingzhaoModule implements GameModule {
     }
     if (save.fightTimes < 0) { save.fightTimes = base.fightTimes; player.markDirty('mingzhao'); }
     if (save.buyTimes < 0) { save.buyTimes = base.buyTimes; player.markDirty('mingzhao'); }
+    prepareMingzhaoOrder(ctx);
   }
 
   /* =========================== 配置存取 =========================== */
@@ -956,123 +902,38 @@ export class MingzhaoModule implements GameModule {
 
   /* ----------------------------- 20920 / 20922 ----------------------------- */
 
-  /**
-   * 战令（冥沼凭证）面板。
-   * 客户端 `scmd20920`（`:34428-34436`）读
-   * `id / end_time / status / exp / is_adv / count_award[{exp,is_reward,is_adv_reward}]`。
-   *
-   * 语义对照（全部照客户端，不自造）：
-   * - `count_award` = **`rune_order_data#order_award` 的全部行**，按 `value` 升序；
-   *   `is_reward` = 「普通档是否已领」、`is_adv_reward` = 「进阶档是否已领」
-   *   （`gNumLs(1)` 取 `is_reward==1` 的 `exp` 列表 = 已领普通档，
-   *    `gNumLs(2)` 取 `is_adv_reward==1` = 已领进阶档，`:34528-34533`）。
-   * - `exp` = 已累计经验（`zlInfo.num`，`:34433`）。
-   * - `is_adv` = 是否已解锁**进阶**（`_isAcTop = isAdv > 0`，`:34433`；
-   *   `cBfAdvBuy` `:34600-34615` 在 `!isAdv` 时引导去充值 `order_days[].charge_id`）
-   *   ⇒ 走 `recharge` 模块（`recharge.ts: PRIVILEGE`），本模块**只读不卖**。
-   * - `status` = `0` 时 `cGAdvRw/cNAdvRw`（`:34492/34499`）恒返回 undefined ⇒ **未开启**。
-   *   ⚠️ 开启窗口（`order_days[].days = 35`？）**待确认** —— `15048` 只说"解锁高阶冥沼凭证"，
-   *     没说活动期。本模块按"有 `order_days` 配置就开（status=1）"处理，且**不编天数**。
-   * - `id` = `order_days` 的 `term_id`。
-   */
   private onOrder(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const days = data.records<OrderDayRow>(ORDER_TABLE, SHEET_ORDER_DAYS);
-    const day0 = days[0];
-    const save = getMingzhaoSave(player);
-    if (!day0) {
-      ctx.session.send(NProto.R20920, {
-        id: 0,
-        end_time: 0,
-        status: 0,
-        exp: save.zlExp,
-        is_adv: 0,
-        count_award: [],
-      });
-      return;
-    }
-    const termId = num(day0.term_id, 1);
-    const awards = this.orderAwards(ctx, termId);
-    ctx.session.send(NProto.R20920, {
-      id: termId,
-      /** `eTime` = 活动结束时间戳；配置里**没有明确的活动起止** ⇒ 发 0（客户端 `cBfAdvBuy` 会算 `r = (0 - now)/86400 < 0` ⇒ 直接走充值，不弹天数提示）*/
-      end_time: 0,
-      status: 1,
-      exp: save.zlExp,
-      is_adv: 0,
-      count_award: awards.map((a) => ({
-        exp: a.value,
-        is_reward: save.zlClaimed.includes(a.value) ? 1 : 0,
-        is_adv_reward: 0,
-      })),
-    });
+    ctx.session.send(NProto.R20920, mingzhaoOrderPayload(ctx));
   }
 
-  /** `order_award` 内属于 `termId` 的行，按 `value` 升序 */
-  private orderAwards(ctx: GameContext, termId: number): { value: number; row: OrderAwardRow }[] {
-    return ctx.world.deps.data
-      .records<OrderAwardRow>(ORDER_TABLE, SHEET_ORDER_AWARD)
-      .map((row) => ({ value: num(row.value), row, term: num(row.term_id, 1) }))
-      .filter((e) => e.term === termId)
-      .sort((a, b) => a.value - b.value);
-  }
-
-  /**
-   * 领战令奖励。`S20922 {exp}` —— 客户端 `sd20922(t)` 传的是**该档的 `value`**
-   * （`gZLRwardLs` 里 `n.num = r.value`，`:34476`；`sd20922(e.num)` `:155238`）。
-   * 判定照客户端 `cMzZlItemRed`（`:34555-34565`）+ `gZlRwLs`（`:34450-34460`）：
-   *   可领 ⇔ `已累计 exp >= value` 且**尚未领过**。
-   */
+  /** Claim both eligible unpaid lanes, including advanced-only catch-up after activation. */
   private onOrderClaim(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const value = num(ctx.data.exp);
-    const fail = (msg: string): void =>
-      ctx.session.send(NProto.R20922, { res: 0, msg, exp: value });
-
+    const value = Number(ctx.data.exp);
+    const fail = (msg: string) => ctx.session.send(NProto.R20922, { res: 0, msg, exp: value });
     if (player.lev < readBase(ctx).unlockLev) return fail(LANG.lowLev);
-
-    const data = ctx.world.deps.data;
-    const day0 = data.records<OrderDayRow>(ORDER_TABLE, SHEET_ORDER_DAYS)[0];
-    if (!day0) return fail(LANG.noCfg);
-    const termId = num(day0.term_id, 1);
-    const hit = this.orderAwards(ctx, termId).find((a) => a.value === value);
-    if (!hit) return fail(LANG.noCfg);
-
-    const save = getMingzhaoSave(player);
+    if (!Number.isSafeInteger(value) || value < 0) return fail(LANG.badArg);
+    const config = prepareMingzhaoOrder(ctx), save = getMingzhaoSave(player);
+    if (!config || ctx.world.now() < save.zlStart!) return fail('本期冥沼凭证尚未开放');
+    const row = mingzhaoOrderAwards(ctx.world.deps.data, Number(config.term_id)).find(row => row.value === value);
+    if (!row) return fail(LANG.noCfg);
     if (save.zlExp < value) return fail(LANG.condErr);
-    if (save.zlClaimed.includes(value)) return fail(LANG.busy);
-
-    const granted = this.grantStrict(ctx, hit.row.award);
-    save.zlClaimed.push(value);
-    player.markDirty('mingzhao');
-
-    ctx.session.send(NProto.R20922, { res: 1, msg: '', exp: value });
-    if (granted.items.length > 0 || granted.assets.length > 0) pushGainPopup(ctx.session, granted);
-    ctx.session.send(NProto.R20921, {
-      exp_award: this.orderAwards(ctx, termId).map((a) => ({
-        exp: a.value, is_reward: save.zlClaimed.includes(a.value) ? 1 : 0, is_adv_reward: 0,
-      })),
-    });
-  }
-
-  private grantStrict(ctx: GameContext, raw: unknown) {
-    const data = ctx.world.deps.data, player = ctx.session.player!;
-    const descriptors = parseDescriptors(raw);
-    const entries = raw && typeof raw === 'object' ? ('type' in raw ? [raw] : Object.values(raw)) : [];
-    if (descriptors.length === 0 || descriptors.length !== entries.length) throw Error('冥沼战令奖励配置不完整');
-    for (const d of descriptors) {
-      const amount = Number(d.num), id = Number(d.base_id), attr = labelToAttr(d.label);
-      if (d.type !== 'gain' || !Number.isSafeInteger(amount) || amount <= 0 ||
-        (d.label === 'item' ? !Number.isSafeInteger(id) || id <= 0 || !data.record('item_data', 'get_data', id)
-          : attr === undefined || attr >= 0)) throw Error('冥沼战令奖励配置无效');
+    const normal = !save.zlClaimed.includes(value), advanced = save.zlAdv === 1 && !save.zlAdvClaimed!.includes(value);
+    if (!normal && !advanced) return fail('奖励已领取');
+    const got = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
+    for (const raw of [...(normal ? [row.award] : []), ...(advanced ? [row.award2] : [])]) {
+      const grant = grantMingzhaoRewards(ctx, raw); got.items.push(...grant.items); got.assets.push(...grant.assets);
     }
-    const granted = grantByDesc(player, raw);
-    if (granted.items.length + granted.assets.length !== descriptors.length) throw Error('冥沼战令奖励发放不完整');
-    return granted;
+    if (normal) save.zlClaimed.push(value);
+    if (advanced) save.zlAdvClaimed!.push(value);
+    player.markDirty('mingzhao');
+    ctx.session.send(NProto.R20922, { res: 1, msg: '', exp: value });
+    pushGainPopup(ctx.session, got);
+    ctx.session.send(NProto.R20921, { exp_award: mingzhaoOrderPayload(ctx).count_award });
   }
+
+  private grantStrict(ctx: GameContext, raw: unknown) { return grantMingzhaoRewards(ctx, raw); }
 
   /* =========================== 条件 / 积分 / 奖励 =========================== */
 

@@ -4,7 +4,7 @@ export const MINGZHAO_LOCAL = JSON.parse(readFileSync(new URL('../../../data/loc
   source: string; enemies: { source: string; templatesByDay: number[]; firstLevel: number; levelPerFloor: number; secondTeamLevelBonus: number; firstStar: number; floorsPerStar: number; maxStar: number };
   drops: { itemId: number; baseAmount: number; amountPerFloor: number };
   score: { pointsPerFloor: number; referenceRounds: number; pointsPerSavedRound: number };
-  credential: { expPerVictory: number; maxExp: number }; rounding: string;
+  credential: { expPerVictory: number; maxExp: number; cycleSource: string; settlementMailDays: number }; rounding: string;
   repeatClearCooldownSeconds: number;
 };
 const rule = MINGZHAO_LOCAL;
@@ -16,7 +16,8 @@ export function weekStartOf(now: number): number {
 }
 if (rule.enemies.templatesByDay.length !== 7 || [...rule.enemies.templatesByDay,
   rule.enemies.firstLevel, rule.enemies.levelPerFloor, rule.enemies.secondTeamLevelBonus, rule.enemies.firstStar, rule.enemies.floorsPerStar, rule.enemies.maxStar,
-  ...Object.values(rule.drops), ...Object.values(rule.score), ...Object.values(rule.credential), rule.repeatClearCooldownSeconds]
+  ...Object.values(rule.drops), ...Object.values(rule.score), rule.credential.expPerVictory, rule.credential.maxExp,
+  rule.credential.settlementMailDays, rule.repeatClearCooldownSeconds]
   .some(n => !Number.isSafeInteger(n) || n <= 0) || rule.enemies.firstStar > rule.enemies.maxStar || rule.enemies.maxStar > 15) throw Error('Invalid local Mingzhao configuration');
 
 export function mingzhaoFloorRule(floorId: number) {

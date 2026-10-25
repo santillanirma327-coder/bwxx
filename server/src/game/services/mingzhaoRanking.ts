@@ -1,6 +1,6 @@
 import type { World } from '../world.ts';
 import { Player } from '../player.ts';
-import type { MingzhaoSave } from '../modules/mingzhao.ts';
+import type { MingzhaoSave } from './mingzhaoState.ts';
 import type { TitleSave } from '../modules/title.ts';
 import { parseDescriptors } from './rewards.ts';
 import { dayKeyOf, weekStartOf } from './mingzhaoRules.ts';
