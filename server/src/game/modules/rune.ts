@@ -781,6 +781,7 @@ export class RuneModule implements GameModule {
     const src = findHero(player, srcId);
     const tar = findHero(player, tarId);
     if (!src || !tar) return reply(0, '武将不存在');
+    if (srcId === tarId) return reply(0, '不能抢占同一武将的魂石');
     const srcList = this.soulListOf(src);
     const from = srcList.find((s) => Number(s.pos ?? 0) === srcPos);
     if (!from) return reply(0, '源槽位没有魂石');
@@ -944,16 +945,20 @@ export class RuneModule implements GameModule {
     if (slotOk) {
       const req = realms[pos - 1] ?? 0;
       if (req !== 0 && Number(target.realm ?? 0) !== req) return reply(0, '该槽位只能镶嵌对应阵营的魂石');
+      if (this.soulListOf(hero!).some(s => Number(s.pos) !== pos &&
+        Number(this.soulRow(data, Number(s.soul_base_id))?.group) === targetGroup)) {
+        return reply(0, '同一兵符中同名魂石只能镶嵌 1 个');
+      }
     }
 
-    /** 组装材料单位（每个单位 = 1 颗魂石 + 它的一级当量） */
-    const units: { soulId: number; value: number; fromSlot: boolean }[] = [];
-    if (slotOk && hero) {
-      const cur = this.soulListOf(hero).find((s) => Number(s.pos ?? 0) === pos);
-      const curId = Number(cur?.soul_base_id ?? 0) || 0;
+    /** 按种类计数，避免按背包数量展开；旧槽未被选作材料时必须返还。 */
+    const units: { soulId: number; value: number; fromSlot: boolean; count: number }[] = [];
+    const cur = slotOk && hero ? this.soulListOf(hero).find(s => Number(s.pos) === pos) : undefined;
+    const curId = Number(cur?.soul_base_id ?? 0) || 0;
+    if (curId > 0) {
       const curRow = this.soulRow(data, curId);
-      if (curId > 0 && curRow && Number(curRow.group ?? 0) === targetGroup && Number(curRow.level ?? 0) < targetLevel) {
-        units.push({ soulId: curId, value: this.lvOneNum(data, curId), fromSlot: true });
+      if (curRow && Number(curRow.group ?? 0) === targetGroup && Number(curRow.level ?? 0) < targetLevel) {
+        units.push({ soulId: curId, value: this.lvOneNum(data, curId), fromSlot: true, count: 1 });
       }
     }
     const bagAvail = new Map<number, number>();
@@ -968,22 +973,29 @@ export class RuneModule implements GameModule {
     }
     for (const [bid, cnt] of bagAvail) {
       const value = this.lvOneNum(data, bid);
-      for (let i = 0; i < cnt; i++) units.push({ soulId: bid, value, fromSlot: false });
+      if (Number.isSafeInteger(cnt) && cnt > 0 && Number.isSafeInteger(value) && value > 0) {
+        units.push({ soulId: bid, value, fromSlot: false, count: cnt });
+      }
     }
 
     /**
      * 选料：**非快速合成**只允许用直接下级 `comb_soul_id`（与客户端 `gHyCbCost` 展示的完全一致）；
      * **快速合成**（`type == 1`）才允许用同组任意低等级魂石。
      */
-    const pool = (type === 1 ? units : units.filter((u) => u.soulId === matId)).sort((a, b) => a.value - b.value);
+    // 原客户端 gClLs 由高到低列材料；当前配置的当量为 2 的幂。
+    // 每次最多扣剩余当量，绝不因凑满而多扣一颗；同级优先用已镶嵌材料。
+    const pool = (type === 1 ? units : units.filter((u) => u.soulId === matId))
+      .sort((a, b) => b.value - a.value || Number(b.fromSlot) - Number(a.fromSlot));
     let acc = 0;
     const take: typeof pool = [];
     for (const u of pool) {
       if (acc >= needValue) break;
-      take.push(u);
-      acc += u.value;
+      const count = Math.min(u.count, Math.floor((needValue - acc) / u.value));
+      if (count <= 0) continue;
+      take.push({ ...u, count });
+      acc += u.value * count;
     }
-    if (acc < needValue) {
+    if (!Number.isSafeInteger(needValue) || needValue <= 0 || acc !== needValue) {
       return reply(0, `魂石不足（当量 ${acc}/${needValue}）`);
     }
 
@@ -992,11 +1004,12 @@ export class RuneModule implements GameModule {
       if (u.fromSlot) {
         if (hero) hero.soul_list = this.soulListOf(hero).filter((s) => Number(s.pos ?? 0) !== pos);
       } else {
-        removeItem(player, u.soulId, 1);
+        if (!removeItem(player, u.soulId, u.count)) throw Error('魂石合成扣料失败');
       }
     }
     /** 出料：镶进槽位（槽位非法 ⇒ 进背包） */
     if (slotOk && hero) {
+      if (curId > 0 && !take.some(u => u.fromSlot)) addItem(player, curId, 1, 1);
       const list = this.soulListOf(hero).filter((s) => Number(s.pos ?? 0) !== pos);
       list.push({ pos, soul_base_id: soulId });
       hero.soul_list = list;
@@ -1008,7 +1021,7 @@ export class RuneModule implements GameModule {
     reply(1, '');
     this.audit(ctx,
       `魂石合成 rid=${player.rid} hero=${heroId} pos=${pos} → ${soulId}(${String(target.name ?? '')})` +
-        ` 消耗[${take.map((u) => u.soulId).join(',')}] 当量${acc}/${needValue} type=${type}`
+        ` 消耗[${take.map((u) => `${u.soulId}x${u.count}`).join(',')}] 当量${acc}/${needValue} type=${type}`
     );
     this.afterChange(ctx);
   }
