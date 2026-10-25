@@ -1,0 +1,27 @@
+{
+  "source": "Local playable restoration. Original flame-path difficulties 10-30 reference missing unit IDs; use the existing difficulty-9 six-hero template with explicit adjustable levels. These are provisional local values, not recovered 8827 balance.",
+  "conditionSelection": "Slot 1 uses conditions_1[0]; slots 2/3 cycle their own conditions_2/conditions_3 pools by barrier index. The original per-barrier selection seed is unavailable.",
+  "missingEnemies": [
+    { "difficulty": 10, "rawUnits": [1020010, 1020310], "templateUnit": 102009, "level": 195, "star": 9 },
+    { "difficulty": 11, "rawUnits": [1020011, 1020311], "templateUnit": 102009, "level": 205, "star": 9 },
+    { "difficulty": 12, "rawUnits": [1020012, 1020312], "templateUnit": 102009, "level": 215, "star": 9 },
+    { "difficulty": 13, "rawUnits": [1020013, 1020313], "templateUnit": 102009, "level": 225, "star": 9 },
+    { "difficulty": 14, "rawUnits": [1020014, 1020314], "templateUnit": 102009, "level": 235, "star": 9 },
+    { "difficulty": 15, "rawUnits": [1020015, 1020315], "templateUnit": 102009, "level": 245, "star": 9 },
+    { "difficulty": 16, "rawUnits": [1020016, 1020316], "templateUnit": 102009, "level": 255, "star": 9 },
+    { "difficulty": 17, "rawUnits": [1020017, 1020317], "templateUnit": 102009, "level": 265, "star": 9 },
+    { "difficulty": 18, "rawUnits": [1020018, 1020318], "templateUnit": 102009, "level": 275, "star": 9 },
+    { "difficulty": 19, "rawUnits": [1020019, 1020319], "templateUnit": 102009, "level": 285, "star": 9 },
+    { "difficulty": 20, "rawUnits": [1020020, 1020320], "templateUnit": 102009, "level": 295, "star": 9 },
+    { "difficulty": 21, "rawUnits": [1020021, 1020321], "templateUnit": 102009, "level": 305, "star": 9 },
+    { "difficulty": 22, "rawUnits": [1020022, 1020322], "templateUnit": 102009, "level": 315, "star": 9 },
+    { "difficulty": 23, "rawUnits": [1020023, 1020323], "templateUnit": 102009, "level": 325, "star": 9 },
+    { "difficulty": 24, "rawUnits": [1020024, 1020324], "templateUnit": 102009, "level": 335, "star": 9 },
+    { "difficulty": 25, "rawUnits": [1020025, 1020325], "templateUnit": 102009, "level": 345, "star": 9 },
+    { "difficulty": 26, "rawUnits": [1020026, 1020326], "templateUnit": 102009, "level": 355, "star": 9 },
+    { "difficulty": 27, "rawUnits": [1020027, 1020327], "templateUnit": 102009, "level": 365, "star": 9 },
+    { "difficulty": 28, "rawUnits": [1020028, 1020328], "templateUnit": 102009, "level": 375, "star": 9 },
+    { "difficulty": 29, "rawUnits": [1020029, 1020329], "templateUnit": 102009, "level": 385, "star": 9 },
+    { "difficulty": 30, "rawUnits": [1020030, 1020330], "templateUnit": 102009, "level": 395, "star": 9 }
+  ]
+}

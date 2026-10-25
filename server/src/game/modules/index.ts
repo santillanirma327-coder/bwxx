@@ -96,8 +96,9 @@ import { SiegeModule } from './siege.ts';
  *   子模块在 `activity/` 目录，见 `activity/index.ts` 头注。
  */
 import { ActivityModule } from './activity/index.ts';
-// Audited RuneModule only; other migrated modules remain isolated.
+// Audited migrations are released independently.
 import { RuneModule } from './rune.ts';
+import { YanshanModule } from './yanshan.ts';
 
 /**
  * 模块注册顺序 = 进场时 onEnter 的下发顺序，请保持登录/角色在前的顺序。
@@ -169,5 +170,6 @@ export function createModules(): GameModule[] {
   /** ★ 活动系统（Python 独有模块移植 MIGRATE-3.3）*/
   new ActivityModule(),
   new RuneModule(),
+  new YanshanModule(),
   ];
 }
