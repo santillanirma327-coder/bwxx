@@ -1,6 +1,11 @@
 {
   "source": "Local playable restoration. Original flame-path difficulties 10-30 reference missing unit IDs; use the existing difficulty-9 six-hero template with explicit adjustable levels. These are provisional local values, not recovered 8827 balance.",
   "conditionSelection": "Slot 1 uses conditions_1[0]; slots 2/3 cycle their own conditions_2/conditions_3 pools by barrier index. The original per-barrier selection seed is unavailable.",
+  "reset": {
+    "source": "Local weekly cycle, not a recovered original schedule. Monday 00:00 Asia/Shanghai; eligible unclaimed boxes defer resetting until claimed. Keep previously validated immediate advancement below the highest difficulty; repeat the highest tier only at a weekly boundary.",
+    "periodSeconds": 604800,
+    "anchorUnix": 1792339200
+  },
   "missingEnemies": [
     { "difficulty": 10, "rawUnits": [1020010, 1020310], "templateUnit": 102009, "level": 195, "star": 9 },
     { "difficulty": 11, "rawUnits": [1020011, 1020311], "templateUnit": 102009, "level": 205, "star": 9 },

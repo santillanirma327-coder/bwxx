@@ -10,8 +10,8 @@ async function main() {
   await fs.mkdir(output, { recursive: true });
   const bases = [105010, 205010, 305010, 405010, 105020, 205020, 105030, 205030, 305030, 405030, 105040, 205040];
   for (const id of bases) assert.ok(data.record('hero_data', 'heroBase', id), 'Missing fixture hero ' + id);
-  const create = (weak, late = 0, offline = false) => {
-    const d = new Db(runtime.dbFile), r = new Repo(d), account = 'yanshan_native_' + stamp + (offline ? '_offline' : late ? '_tier' + late : weak ? '_loss' : '_win');
+  const create = (weak, late = 0, offline = false, cycle = '') => {
+    const d = new Db(runtime.dbFile), r = new Repo(d), account = 'yanshan_native_' + stamp + (cycle ? '_' + cycle : offline ? '_offline' : late ? '_tier' + late : weak ? '_loss' : '_win');
     try {
       const a = r.findOrCreateAccount({ account, zoneId: 1 }), p = new Player(r, r.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '焰败' : '焰胜') + String(stamp).slice(-5), lev: late ? 330 : 220, career: 0, sex: 1, realm: 0, gold: 0 }));
       const roster = late ? [105010, 105020, 105030, 105040, 105050, 105060, 105070, 105080, 105130, 105140, 105150, 105160] : bases;
@@ -21,13 +21,23 @@ async function main() {
       p.set('yanshan', { difficulty: offline ? 29 : late ? late - 1 : weak ? 8 : 0,
         rounds: offline ? { '29': { cond: {}, stars, passed: {}, firstGot: {}, starClaimed: [], passClaimed: 0 } } : {},
         teams: [], perfect: 0, notice: 0, needReset: 0, opened: offline ? 1 : 0 });
+      if (cycle) {
+        const s = p.read('yanshan'), complete = cycle === 'highest-complete';
+        const keys = Array.from({ length: complete ? 10 : 4 }, (_, i) => i + 1);
+        s.nextReset = 1; s.opened = 1;
+        s.rounds[s.difficulty] = { cond: Object.fromEntries(keys.map(b => [b, [1, 1, 1]])),
+          stars: Object.fromEntries(keys.map(b => [b, 3])), passed: Object.fromEntries(keys.map(b => [b, 1])),
+          firstGot: Object.fromEntries(keys.map(b => [b, 1])), starClaimed: complete ? [10, 20, 30] : [], passClaimed: complete ? 1 : 0 };
+      }
       assert.equal(p.flush(true), true); return { account, rid: p.rid, weak, late };
     } finally { d.close(); }
   };
   const strong = create(false), weak = create(true), lateFixtures = process.argv.includes('--late-difficulty') ? [create(false, 10), create(false, 30)] : [];
   const offlineRank = process.argv.includes('--rank') ? create(false, 0, true) : null;
+  const cycleFixtures = process.argv.includes('--weekly-reset') ? [create(false, 30, false, 'highest-complete'), create(false, 0, false, 'pending')] : [];
+  if (process.argv.includes('--cycle-only')) assert.ok(cycleFixtures.length, '--cycle-only requires --weekly-reset');
   const recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json')));
-  const report = { origin: runtime.origin, isolatedFixture: true, strong, weak, lateFixtures, offlineRank, checks: [], packets: [], requests: [], errors: [], failedRequests: [] };
+  const report = { origin: runtime.origin, isolatedFixture: true, strong, weak, lateFixtures, offlineRank, cycleFixtures, checks: [], packets: [], requests: [], errors: [], failedRequests: [] };
   const browser = await chromium.launch({ headless: true }); let page, current;
   const saved = fixture => {
     const d = new Db(runtime.dbFile), r = new Repo(d), p = new Player(r, r.getRole(fixture.rid));
@@ -110,6 +120,7 @@ async function main() {
     await page.waitForFunction(star => { const y = YsyjCtrl.gInst()._yjDt; return star === 9999 ? y.aWard_state === 2 : y.rwList.find(r => r.star === star)?.is_reward === 2; }, star);
   };
   try {
+    if (!process.argv.includes('--cycle-only')) {
     await login(strong); await page.waitForTimeout(300); await page.screenshot({ path: path.join(output, '01-panel.png') });
     const first = await challenge(1); assert.equal(first.is_all_win, 1); assert.equal(saved(strong).scraps, 600); assert.equal(saved(strong).save.rounds['0'].firstGot['1'], 1);
     if (offlineRank) await ranking(0, first.cond_list.filter(c => c.has_star).length, 'after-clear');
@@ -142,6 +153,29 @@ async function main() {
       else { assert.deepEqual(result.award, []); assert.deepEqual(before.save.rounds['29'].stars, {}); }
       await page.close(); await login(fixture); assert.deepEqual(saved(fixture), before);
       report.checks.push(`Native local tier ${fixture.late} shows configured opponents, resolves a real ${fixture.late === 10 ? 'win with one reward' : 'loss without rewards'} and survives cold login`);
+    }
+    }
+    if (cycleFixtures.length) {
+      const [highest, pending] = cycleFixtures;
+      if (page) await page.close(); await login(highest);
+      let s = saved(highest); assert.equal(s.save.difficulty, 29); assert.deepEqual(s.save.rounds['29'].firstGot, {});
+      assert.equal(await page.evaluate(() => YsyjCtrl.gInst()._yjDt.star), 0); assert.ok(s.save.nextReset > Date.now() / 1000);
+      await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.ysyjui).cp12.text.includes('后重置'));
+      await page.screenshot({ path: path.join(output, 'cycle-highest-new-round.png') });
+      assert.equal(report.packets.filter(p => p.account === highest.account && p.cmd === 11330 && p.data.is_reset).length, 1);
+      await page.close(); await login(highest); assert.deepEqual(saved(highest), s);
+      assert.equal(report.packets.filter(p => p.account === highest.account && p.cmd === 11330 && p.data.is_reset).length, 1);
+      report.checks.push('Seeded overdue completed highest tier restarts empty once, displays real next-reset countdown and stays empty after cold login without free rewards');
+
+      await page.close(); await login(pending); assert.equal(await page.evaluate(() => YsyjCtrl.gInst()._yjDt.star), 12);
+      assert.equal(saved(pending).save.nextReset, 1); await claim(10); assert.equal(saved(pending).scraps, 500);
+      let start = report.packets.length; await page.evaluate(() => YsyjCtrl.gInst().sd11336(10)); assert.equal((await waitPacket(start, 11336)).res, 0);
+      await open(); assert.equal(await page.evaluate(() => YsyjCtrl.gInst()._yjDt.star), 0);
+      assert.deepEqual(saved(pending).save.rounds['0'].firstGot, {}); await page.screenshot({ path: path.join(output, 'cycle-pending-claimed-reset.png') });
+      assert.equal((await challenge(1)).is_all_win, 1); assert.equal(saved(pending).scraps, 1100);
+      assert.deepEqual((await challenge(1)).award, []); s = saved(pending); assert.equal(s.scraps, 1100);
+      await page.close(); await login(pending); assert.deepEqual(saved(pending), s);
+      report.checks.push('Seeded overdue pending box remains claimable once through native button; after reset a genuine repeat first clear grants once and exact inventory survives cold login');
     }
     assert.ok(report.requests.some(r => r.cmd === 11337)); assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
   } catch (e) { report.passed = false; report.error = e.stack || e.message; if (page) { report.debug = await page.evaluate(() => ({ panel: YsyjCtrl.gInst()._yjDt, stage: YsyjCtrl.gInst()._curIndex, result: YsyjCtrl.gInst()._rtDat })).catch(() => null); await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {}); } }
