@@ -396,7 +396,19 @@ export class RuneModule implements GameModule {
   /* 20903 / 20904 / 20906 / 20908 / 20909 —— 兵符穿戴                      */
   /* ==================================================================== */
 
-  /** 穿戴兵符的公共校验：武将存在 + 星级够（`hero_star_limit = 10`）+ 兵符已合成 */
+  /** Native rune tab: role open_lev, gIsSBf(max_star > 9), then gBfLock. */
+  private checkHeroWearable(ctx: GameContext, hero: HeroEntity): { ok: true } | { ok: false; msg: string } {
+    const data = ctx.world.deps.data;
+    const openLevel = Number(data.record<{ val?: number }>('hero_rune_data', '1', 'open_lev')?.val ?? 175);
+    if (ctx.session.player!.lev < openLevel) return { ok: false, msg: `主角达到 ${openLevel} 级开启兵符` };
+    const base = data.record<{ max_star?: number }>('hero_data', 'heroBase', hero.base_id);
+    if (Number(base?.max_star ?? 0) <= 9) return { ok: false, msg: '该武将不支持穿戴兵符' };
+    const starLimit = Number(data.record<{ val?: number }>('hero_rune_data', '1', 'hero_star_limit')?.val ?? 10);
+    if (Number(hero.star ?? 0) < starLimit) return { ok: false, msg: `需要 ${starLimit} 星武将才能穿戴兵符` };
+    return { ok: true };
+  }
+
+  /** 穿戴公共门槛 + 兵符配置和已合成校验。 */
   private checkWearable(
     ctx: GameContext,
     hero: HeroEntity,
@@ -404,11 +416,10 @@ export class RuneModule implements GameModule {
   ): { ok: true } | { ok: false; msg: string } {
     const data = ctx.world.deps.data;
     const player = ctx.session.player!;
+    const eligible = this.checkHeroWearable(ctx, hero);
+    if (!eligible.ok) return eligible;
     if (!this.runeRow(data, runeId)) return { ok: false, msg: '没有这个兵符' };
     if (!getRuneSave(player).runes.includes(runeId)) return { ok: false, msg: '还没有合成这个兵符' };
-    const starLimit =
-      Number((data.record<{ val?: unknown }>('hero_rune_data', '1', 'hero_star_limit')?.val as unknown) ?? 10) || 10;
-    if (Number(hero.star ?? 0) < starLimit) return { ok: false, msg: `需要 ${starLimit} 星武将才能穿戴兵符` };
     return { ok: true };
   }
 
@@ -548,6 +559,8 @@ export class RuneModule implements GameModule {
     if (!hero) return reply(0, '武将不存在');
 
     const save = getRuneSave(player);
+    const eligible = this.checkHeroWearable(ctx, hero);
+    if (!eligible.ok) return reply(0, eligible.msg);
     let changed = false;
     /** ① 挑兵符 */
     if (Number(hero.rune_id ?? 0) <= 0) {
@@ -653,6 +666,8 @@ export class RuneModule implements GameModule {
     if (!hero) return reply(0, '武将不存在');
     const runeId = Number(hero.rune_id ?? 0) || 0;
     if (runeId <= 0) return reply(0, '请先穿戴兵符');
+    const eligible = this.checkHeroWearable(ctx, hero);
+    if (!eligible.ok) return reply(0, eligible.msg);
     const realms = this.slotRealms(data, runeId);
     if (pos < 1 || pos > realms.length) return reply(0, '魂石槽不存在');
 
@@ -782,6 +797,8 @@ export class RuneModule implements GameModule {
     const tar = findHero(player, tarId);
     if (!src || !tar) return reply(0, '武将不存在');
     if (srcId === tarId) return reply(0, '不能抢占同一武将的魂石');
+    const eligible = this.checkHeroWearable(ctx, tar);
+    if (!eligible.ok) return reply(0, eligible.msg);
     const srcList = this.soulListOf(src);
     const from = srcList.find((s) => Number(s.pos ?? 0) === srcPos);
     if (!from) return reply(0, '源槽位没有魂石');
@@ -943,6 +960,8 @@ export class RuneModule implements GameModule {
     const realms = runeId > 0 ? this.slotRealms(data, runeId) : [];
     const slotOk = !!hero && runeId > 0 && pos >= 1 && pos <= realms.length;
     if (slotOk) {
+      const eligible = this.checkHeroWearable(ctx, hero!);
+      if (!eligible.ok) return reply(0, eligible.msg);
       const req = realms[pos - 1] ?? 0;
       if (req !== 0 && Number(target.realm ?? 0) !== req) return reply(0, '该槽位只能镶嵌对应阵营的魂石');
       if (this.soulListOf(hero!).some(s => Number(s.pos) !== pos &&
