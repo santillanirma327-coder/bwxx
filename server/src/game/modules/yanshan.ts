@@ -5,7 +5,7 @@
  * 原有效敌人配置优先，缺失的10~30档只按data/local-gameplay/yanshan.json精确补齐，
  * 数值和每关条件池轮转是明确标注的本地规则，不冒称恢复8827原服平衡。
  * 首通、星数/终点宝箱、布阵、开启/提示及难度推进均在事务落盘后通知。
- * 满30星且全部领奖后推进；原数据没有重置周期，当前不编造原服时间表。
+ * 满30星且全部领奖后推进；最高档/未满星轮按明确标注的本地周一周期重置，待领奖不丢失。
  * R11337不存在，提示已读只保存不回包。验证与范围见docs/reverse/yanshan-settlement.md。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
@@ -16,7 +16,7 @@ import { getHeroes, type HeroEntity } from './hero.ts';
 import { grantByDesc, parseDescriptors, pushGainPopup, labelItemId, type GrantResult } from '../services/rewards.ts';
 import { labelToAttr } from '../services/attrs.ts';
 import { heroFightCapacity } from '../services/fighting.ts';
-import { localYanshanEnemy } from '../services/yanshanRules.ts';
+import { localYanshanEnemy, nextYanshanReset } from '../services/yanshanRules.ts';
 /** ★ 关卡节点头像：`dungeon_flame_path_data#2.unit_id_1` 是个**不存在的单位 id**，见 §八.1 */
 import { unitBossId, unitHeroes } from '../services/units.ts';
 import { enemyUnitsFromBriefs, makeBattleRecord, ourUnits, type BattleUnit } from '../services/battle.ts';
@@ -121,6 +121,8 @@ export interface YanshanSave {
   needReset: number;
   /** 是否已经开过一次面板（首次开启才有 notice=1）*/
   opened: number;
+  /** Local next weekly boundary (Unix seconds); legacy progress receives a future boundary on first panel. */
+  nextReset?: number;
 }
 
 function emptyRound(): YanshanRound {
@@ -555,28 +557,20 @@ export class YanshanModule implements GameModule {
 
   /* ----------------------------- 轮次滚动 ----------------------------- */
 
-  /**
-   * 难度推进 / 提示处理。
-   *
-   * ★★ **本模块不按时间滚动**（理由见 §八.3：全库没有重置周期字段）——
-   *   只按 `language.json:15212` 里**唯一写了条件**的那条走：
-   *   「每当完美收集 10 个关卡的 **30 颗星**，**下次重置时难度就会提升 1 级**」。
-   *
-   * ⚠️ **"下次重置" 的时点**：官方那句里的"重置"按 `R11330.reset_time` 应该是个**定时**事件，
-   *   但本服拿不到周期（§八.3）。退而求其次，本模块把"本轮真正结束"定义成
-   *   **本轮已集满 30 星、并且本轮该领的奖都领完了**（3 个星数档 + 终点宝箱）——
-   *   这是唯一既不用编周期、又不会让玩家**看不到自己那一轮的奖励**的时点：
-   *   如果一集满 30 星就立刻换难度，`R11330.start_award` 的 30 星档和 `pass_award`
-   *   会因为 `roundOf(新难度)` 是空的而**永远领不到**（本模块开发时踩过，冒烟台抓到）。
-   *   想改成"定时重置"只需在 `rollover` 里换成时间比较；想手动结束本轮用 `resetRound()`。
-   *
-   * `is_reset`：本轮刚结束的那一次查询发 1（客户端会关掉面板，`:36777`），
-   * 玩家再开面板时就能看到提示（`rv11330` 的 `notice_type` 分支 `:36780-36797`）。
-   */
+  /** Panel-only rollover, in the enclosing persistence transaction. Unclaimed eligible boxes defer it. */
   private rollover(ctx: GameContext, player: Player, save: YanshanSave): void {
     const data = ctx.world.deps.data;
     const maxDiff = Math.max(0, maxDifficulty(data) - 1);
-    if (num(save.difficulty) > maxDiff) save.difficulty = maxDiff;
+    const difficulty = Number(save.difficulty);
+    if (!Number.isSafeInteger(difficulty) || difficulty < 0 || difficulty > maxDiff) {
+      save.difficulty = Number.isSafeInteger(difficulty) ? Math.max(0, Math.min(maxDiff, difficulty)) : 0;
+      player.markDirty('yanshan');
+    }
+    const now = Math.floor(ctx.world.now());
+    if (!Number.isSafeInteger(save.nextReset) || save.nextReset! <= 0) {
+      save.nextReset = nextYanshanReset(now);
+      player.markDirty('yanshan');
+    }
 
     /** 首次进入：`15201`「恭喜您开启了炎山焰径副本」*/
     if (!save.opened) {
@@ -585,20 +579,21 @@ export class YanshanModule implements GameModule {
       player.markDirty('yanshan');
     }
 
-    if (!save.perfect) return;
-    /** ★ 本轮还有没领的奖 ⇒ 先别结束本轮（见上面那段注释）*/
+    const round = roundOf(save, save.difficulty);
+    // Derive perfectness from durable stars, including older highest-tier saves whose flag was cleared.
+    const perfect = Array.from({ length: BARRIERS }, (_, i) => round.stars[String(i + 1)]).every(star => star === COND_SLOTS);
+    const due = now >= save.nextReset!;
+    if (!due && (!perfect || save.difficulty === maxDiff)) return;
     if (this.hasUnclaimed(save)) return;
-    /** 本轮已集满 30 星且奖励领完 ⇒ 结束本轮 */
+
     save.perfect = 0;
     save.needReset = 1;
-    if (num(save.difficulty) < maxDiff) {
-      save.difficulty = num(save.difficulty) + 1;
-      /** `notice_type = 2` ⇒ `15203`「上一轮达成完美通关，本轮重置后的难度提升至：难度[0]」*/
-      save.notice = 2;
-    } else {
-      /** `notice_type = 4` ⇒ `15204`「已经完美通关了最高难度，本轮重置后的难度仍为：难度[0]」*/
-      save.notice = 4;
-    }
+    const upgrade = perfect && save.difficulty < maxDiff;
+    if (upgrade) save.difficulty++;
+    // Preserve other tiers' historical records, both formations, and all already granted inventory.
+    save.rounds[String(save.difficulty)] = emptyRound();
+    save.notice = perfect ? (upgrade ? 2 : 4) : 3;
+    if (due) save.nextReset = nextYanshanReset(now);
     player.markDirty('yanshan');
   }
 
@@ -616,24 +611,6 @@ export class YanshanModule implements GameModule {
       if (allStars >= star && !round.starClaimed.includes(star)) return true;
     }
     return false;
-  }
-
-  /**
-   * ★ **手动结束本轮**（GM / 运维用）—— **故意不看"奖励有没有领完"**，
-   *   也是 `notice_type = 3`（`15202`「上轮未达到完美通关，本轮重置后的难度仍为」）
-   *   唯一可能的来源：本模块没有定时重置（§八.3）。
-   */
-  resetRound(player: Player, opts: { upgrade: boolean } = { upgrade: false }): void {
-    const save = getYanshanSave(player);
-    save.perfect = 0;
-    save.needReset = 1;
-    if (opts.upgrade) {
-      save.difficulty = num(save.difficulty) + 1;
-      save.notice = 2;
-    } else {
-      save.notice = 3;
-    }
-    player.markDirty('yanshan');
   }
 
   /* ----------------------------- 11330 面板 ----------------------------- */
@@ -699,12 +676,7 @@ export class YanshanModule implements GameModule {
       difficulty: diff,
       all_barriers: BARRIERS,
       pass_barriers: passNum,
-      /**
-       * ⚠️ `reset_time` = **0**：全库查不到重置周期（§八.3）。
-       *   客户端 `timerFunc` `:76390-76392` 只在 `e > 0` 时刷新 `15206`，
-       *   回 0 ⇒ 倒计时停在默认文案，**不会崩、也不会显示假时间**。
-       */
-      reset_time: 0,
+      reset_time: save.nextReset ?? 0,
       all_stars: allStars,
       start_award: starAward,
       barriers_data: barriers,
