@@ -18,6 +18,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 寻宝也已接入原生单抽/连抽、双页刷新、累计幸运值领奖及原子存档；缺失奖池使用明确标注的可调本地配置，见[寻宝记录](docs/reverse/treasure-settlement.md)。
 
+将星录已接入原生培养、心愿单、阵图重置、原子返还及武将基础属性/战力；五类技能战斗触发仍待接线，详见[将星录记录](docs/reverse/soulbook-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
