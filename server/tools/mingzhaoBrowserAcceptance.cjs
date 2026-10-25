@@ -5,6 +5,7 @@ async function main() {
   const runtime = settings(); assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/'));
   const combat = process.argv.includes('--combat');
   if (combat) assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/mingzhao-combat/'), 'Clock tests require their dedicated database');
+  if (process.argv.includes('--monday')) assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/mingzhao-records/'), 'Monday replay clock requires its dedicated database');
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
   const { createHero } = await import('../src/game/modules/hero.ts'), { addRes, getByLabel } = await import('../src/game/services/wallet.ts');
   const { getMingzhaoSave } = await import('../src/game/modules/mingzhao.ts');
@@ -39,7 +40,11 @@ async function main() {
     await page.waitForTimeout(200);
   };
   const login = async fixture => {
-    if (page) await page.close(); current = fixture; page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    if (page) {
+      (report.nativeEventErrors ??= []).push(...await page.evaluate(() => (globalThis.__mzPlayback ?? []).filter(p => p.error)));
+      await page.close();
+    }
+    current = fixture; page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
     page.on('pageerror', e => report.errors.push(e.stack || e.message)); page.on('requestfailed', r => report.failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
     page.on('console', m => { if (['warning', 'error'].includes(m.type())) (report.consoleWarnings ??= []).push(m.text()); });
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
@@ -53,6 +58,19 @@ async function main() {
     assert.equal(new URL(report.ws).port, process.env.WS_PORT || '19011'); await open();
     await page.evaluate(() => {
       globalThis.__mzPlayback = [];
+      globalThis.__mzFinished = [];
+      const mgr = EntityMgr.gInst(), finish = mgr.finishRoundFight;
+      mgr.finishRoundFight = function() {
+        const record = FightCtrl.gInst().m_roundFightData;
+        if (this.getIsFighting() && record?.type === FightConst.ERoundFightType.symbol) {
+          const actors = record.role_list.flatMap(role => role.hero_list.map(h => {
+            const actor = this.getHeroById(h.id, role.group), hp = actor?.getFightAttri('curHp');
+            return { id: h.id, group: role.group, hp: Number(hp?.dataNum ?? hp ?? 0), dead: !actor || actor.getIsDead() };
+          }));
+          __mzFinished.push({ result: record.result, actors, stats: record.hero_stat });
+        }
+        return finish.apply(this, arguments);
+      };
       const net = NetMgr.gInst(), dispatch = net.dispatchEvent;
       net.dispatchEvent = function(event) {
         try { return dispatch.apply(this, arguments); }
@@ -81,12 +99,25 @@ async function main() {
     assert.equal(result.index_list.length, 2);
     for (let i = 0; i < 2; i++) assert.deepEqual(result.index_list[i].hero_stat.filter(h => h.group === 1 && h.id > 0).map(h => h.id), teams[i].pos_list.map(s => s.id));
     await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 1 && FightCtrl.gInst().m_fightType === FightConst.ERoundFightType.symbol && EntityMgr.gInst().getIsFighting());
-    await page.screenshot({ path: path.join(output, current.weak ? '07-native-defeat-battle.png' : '06-native-first-battle.png') });
+    await page.waitForFunction(() => { const m = EntityMgr.gInst(), r = FightCtrl.gInst().m_roundFightData;
+      return r?.role_list?.some(role => role.hero_list.some(h => !!m.getHeroById(h.id, role.group))); });
+    await page.waitForTimeout(500); await page.screenshot({ path: path.join(output, current.weak ? '07-native-defeat-battle.png' : '06-native-first-battle.png') });
     // Let native animation completion request encounter 2 and open the final result itself.
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible && !EntityMgr.gInst().getIsFighting(), null, { timeout: 180000 });
     const played = report.packets.slice(start).filter(p => p.cmd === 14002 && p.data.type === 33);
     assert.equal(played.length, 2); assert.ok(played.every(p => p.data.round_list.length > 0));
     assert.deepEqual(played.map(p => p.data.result), result.index_list.map(r => r.is_win));
+    const endings = await page.evaluate(() => __mzFinished.slice(-2)); assert.equal(endings.length, 2);
+    const storedRecords = withRepo(repo => saved(current).save.lastBattle.records.map(id => repo.getBattleRecord(1, id)));
+    for (const [index, ending] of endings.entries()) {
+      for (const actor of ending.actors) {
+        const stat = ending.stats.find(s => s.id === actor.id && s.group === actor.group);
+        assert.ok(stat); assert.equal(actor.dead || actor.hp <= 0, stat.is_die === 1, `native actor ${actor.group}/${actor.id} differs from settlement`);
+        if (actor.group === 1) assert.equal(Math.max(0, actor.hp), Math.max(0, Number(storedRecords[index].our_hp_left[actor.id])), `native final HP differs for ${actor.id}`);
+      }
+      assert.equal(ending.actors.some(a => a.group === 1 && !a.dead && a.hp > 0) && !ending.actors.some(a => a.group === 2 && !a.dead && a.hp > 0), ending.result === 1);
+    }
+    (report.nativeEndings ??= []).push(...endings.map(e => ({ result: e.result, actors: e.actors })));
     await page.waitForTimeout(400); await page.screenshot({ path: path.join(output, current.weak ? '05-loss-result.png' : '02-win-result.png') });
     if (process.argv.includes('--records') && !current.weak) {
       const before = saved(current);
@@ -112,11 +143,21 @@ async function main() {
   };
   try {
     await login(strong); assert.equal(saved(strong).save.fightTimes, 2);
+    if (process.argv.includes('--monday')) {
+      clockChanged = true;
+      await native(10110, () => NetMgr.gInst().sendMsg(10110, { cmd: '设服务器时间 2026-10-26 12:00:00' }));
+      await login(strong);
+    }
     const firstFloor = await page.evaluate(() => SymbolCtrl.gInst().getCurlModel().missonIndex);
     const win = await challenge(firstFloor); assert.equal(win.is_all_win, 1); assert.ok(win.score > 0);
     let fruits = saved(strong).fruit;
     assert.equal(saved(strong).save.fightTimes, 1); assert.equal(saved(strong).save.floors[firstFloor], 1); assert.deepEqual(saved(strong).formation, { pos: { '1': 1 } });
-    assert.deepEqual((await native(11157, () => SymbolCtrl.gInst().cs11157())).list, teams);
+    // The native response fills ComEmbattleCtrl's active editor; open that editor first.
+    assert.deepEqual((await native(11157, () => SymbolCtrl.gInst().opEmb())).list, teams);
+    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.comEmbattleUi)?.modelItemList?.filter(i => i.getItemData()).length === 6);
+    assert.deepEqual(await page.evaluate(() => ComEmbattleCtrl.gInst().getSendList()), teams);
+    await page.screenshot({ path: path.join(output, '09-native-saved-formation.png') });
+    await page.evaluate(() => ComEmbattleCtrl.gInst().closeComEmbattleUi());
     report.checks.push('Native detail and team-save resolve two actual saved teams; a real victory durably consumes one attempt and leaves the main formation intact');
     for (let i = 0; i < 3; i++) { const r = await native(11153, () => SymbolCtrl.gInst().send11153()); assert.equal(r.res, 1); assert.equal(r.buy_times, 2 - i); }
     assert.equal(saved(strong).gold, 250); assert.equal(saved(strong).save.fightTimes, 4); assert.equal((await native(11153, () => SymbolCtrl.gInst().send11153())).res, 0);
@@ -170,7 +211,8 @@ async function main() {
     const after = saved(weak); assert.equal(after.save.fightTimes, initial.save.fightTimes); assert.equal(after.save.score, 0); assert.deepEqual(after.save.floors, initial.save.floors);
     await login(weak); assert.deepEqual(saved(weak), after);
     report.checks.push('Actual native defeat returns two real records without consuming attempts, adding score, advancing progress or granting rewards, including cold login');
-    assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
+    (report.nativeEventErrors ??= []).push(...await page.evaluate(() => (globalThis.__mzPlayback ?? []).filter(p => p.error)));
+    assert.deepEqual(report.nativeEventErrors, []); assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
   } catch (error) { report.passed = false; report.error = error.stack || String(error); if (page) {
     report.debug = await page.evaluate(() => ({ model: SymbolCtrl.gInst().getCurlModel().missonIndex, stage: SymbolCtrl.gInst()._curIndex,
       info: SymbolCtrl.gInst()._fightInfo, playback: globalThis.__mzPlayback, fighting: EntityMgr.gInst().getIsFighting(), fightType: FightCtrl.gInst().m_fightType,
