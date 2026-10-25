@@ -252,10 +252,10 @@ export function parseCondList(raw: unknown): CondSeg[] {
  * 失败文案统一取 `language.json` 的原文（出处列在每条后面）。
  * ⚠️ 拿不到语言表时用同义短句兜底，避免 `msg` 为空导致客户端不弹提示。
  */
-/** 冥沼战斗在战报里的 type（本仓库未占用的号；客户端只用 index_list，不校验它） */
-const MZ_FIGHT_TYPE = 60;
-/** 冥沼战斗场景 id（客户端播录像时自己换背景） */
-const MZ_FIGHT_SCENE = 1;
+/** Original FightConst.ERoundFightType.symbol; drives native playback completion. */
+const MZ_FIGHT_TYPE = 33;
+/** Existing original fight_scene entry; 1 is absent and makes the native handler throw. */
+const MZ_FIGHT_SCENE = 101;
 
 const LANG = {
   /** `528`「开启挑战」*/
@@ -668,6 +668,10 @@ export class MingzhaoModule implements GameModule {
     // Resolve both saved teams before computing rewards or consuming attempts.
     const battle = this.runBattle(ctx, player, floorId);
     if (!battle) return fail('请保存两支有效队伍，并确认守将配置完整');
+    // Both records, the reference and the economic result share this player transaction.
+    save.lastBattle = { floorId, records: battle.records.map((record, index) =>
+      ctx.world.deps.repo.insertBattleRecord(player.row.zone_id, player.rid,
+        { ...record, mingzhao: { floorId, index: index + 1 } })) };
     const condNum = battle.allWin ? this.countCond(ctx, player, row, battle.records) : 0;
     const addRate = base.addRate;
     /** 奖励加成 = 1 + 满足条件数 × (addRate/10000)；`15023` 第 2 条「每满足1个条件奖励增加5%」*/
@@ -796,35 +800,25 @@ export class MingzhaoModule implements GameModule {
 
   /* ----------------------------- 11155 ----------------------------- */
 
-  /**
-   * **逐场推进**。客户端 `cs11155(id, index)` 在每场战斗录播结束后调（`remainStage` `:34379`），
-   * 服务端回 `{res,msg,id,index}` 然后客户端 `opFRUi(index)`。
-   * ⚠️ 本模块没有真战斗（§八.3）⇒ 第 1 场之后 `isStageEmpty()`（`:34385`）就已经为真，
-   *   客户端**根本不会**发 `S11155`。这里仍然实现（幂等回显），
-   *   一是为了实机接真战斗后不改协议层，二是防止客户端某些路径下真的发上来时**石沉大海**。
-   */
+  /** Native progression and both result-row replay buttons share this read-only query. */
   private onNext(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
     const id = num(ctx.data.id);
     const index = num(ctx.data.index);
-    const save = getMingzhaoSave(player);
-    const all = infoRows(ctx);
-    const inDay = all.filter((e) => dayOfFloor(e.id) === dayOfFloor(id));
-    if (!this.infoOf(ctx, id)) {
-      ctx.session.send(NProto.R11155, { res: 0, msg: LANG.noCfg, id, index });
-      return;
-    }
-    /** 合法 `index` 是 1..该层场次数；本模块无场次配置 ⇒ 只挡越界（`index <= 0`）*/
-    if (index <= 0 || index > Math.max(1, inDay.length)) {
-      ctx.session.send(NProto.R11155, { res: 0, msg: LANG.badArg, id, index });
-      return;
-    }
-    const nxt = inDay[index - 1]?.id ?? id;
-    save.curId = nxt;
-    player.markDirty('mingzhao');
+    const last = player.read<MingzhaoSave>('mingzhao')?.lastBattle;
+    const fail = (msg: string) => ctx.session.send(NProto.R11155, { res: 0, msg, id, index });
+    if (!Number.isSafeInteger(id) || !Number.isSafeInteger(index) || index < 1 || index > 2 ||
+      !last || last.floorId !== id || !Array.isArray(last.records) || last.records.length !== 2) return void fail('战报不存在或已过期');
+    const recordId = last.records[index - 1];
+    if (!Number.isSafeInteger(recordId) || recordId <= 0) return void fail('战报不存在或已过期');
+    let record: Record<string, any> | undefined;
+    try { record = ctx.world.deps.repo.getBattleRecord(player.row.zone_id, recordId); }
+    catch (error) { ctx.world.log.error(`冥沼录像读取失败 rid=${player.rid}: ${String(error)}`); return void fail('战报读取失败，请稍后重试'); }
+    if (!record || record.type !== MZ_FIGHT_TYPE || record.mingzhao?.floorId !== id || record.mingzhao?.index !== index ||
+      Number(record.role_list?.[0]?.id) !== player.rid || !Array.isArray(record.round_list) || record.round_list.length === 0) return void fail('战报不存在或已过期');
     ctx.session.send(NProto.R11155, { res: 1, msg: '', id, index });
-    this.pushInfo(ctx, save);
+    ctx.session.send(NProto.R14002, { ...record, record_type: 0, is_skip: 0 });
   }
 
   /* ----------------------------- 11156 / 11157 ----------------------------- */

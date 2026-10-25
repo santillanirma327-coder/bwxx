@@ -24,6 +24,8 @@ export interface MingzhaoSave {
   scoreTime: number;
   /** Last successful floor, distinct from curId which points at the next floor. */
   lastClearId?: number;
+  /** Latest settled challenge, win or loss; SQL records commit with this reference and rewards. */
+  lastBattle?: { floorId: number; records: number[] };
   /** `S11156` 存的两套布阵 */
   teams: TeamRow[];
   /** 战令经验（`R20920.exp`）*/

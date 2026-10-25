@@ -139,7 +139,10 @@ test('genuine defeat retains every attempt, score and progress, with two loss re
   assert.equal(result.res, 1); assert.equal(result.is_all_win, 0); assert.equal(result.index_list.length, 2);
   assert.equal(getMingzhaoSave(f.p).fightTimes, before.save.fightTimes);
   assert.equal(result.score, 0); assert.deepEqual(result.award, []);
-  assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before);
+  const lastBattle = getMingzhaoSave(f.p).lastBattle;
+  assert.equal(lastBattle?.floorId, 1024); assert.equal(lastBattle?.records.length, 2);
+  assert.deepEqual(snapshot(f.p), { ...before, save: { ...before.save, lastBattle } });
+  assert.deepEqual(snapshot(f.cold()), snapshot(f.p));
 });
 
 test('both real battles use their own saved six-hero team and do not overwrite main formation', t => {
