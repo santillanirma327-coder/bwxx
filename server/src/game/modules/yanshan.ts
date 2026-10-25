@@ -159,27 +159,19 @@ function roundOf(save: YanshanSave, difficulty: number): YanshanRound {
   return r;
 }
 
-/**
- * ★★ **排行榜用（只读）**：难度 + 星数。
- *
- * `rank.ts` / `world.rankEntries()` 调它时**绝不能**走 `getYanshanSave()` 之外的东西 ——
- * 尤其**不许**调 `rollover()`：`world.rankEntries()` 对**离线玩家**用的是临时 `Player`，
- * 在那里改存档只会污染内存（`mingzhao.ts` 的 `onRank` 有同款注释）。
- */
-export function ysyjRankOf(player: Player): { difficulty: number; stars: number } {
-  const s = player.get<YanshanSave>('yanshan', () => ({
-    difficulty: 0,
-    rounds: {},
-    teams: [],
-    perfect: 0,
-    notice: 0,
-    needReset: 0,
-    opened: 0,
-  }));
-  const d = num(s.difficulty);
+/** Read persisted/online progress without creating defaults, normalizing saves, or advancing rounds. */
+export function ysyjRankOf(player: Player, data: GameData): { difficulty: number; stars: number } | undefined {
+  const s = player.read<YanshanSave>('yanshan');
+  if (!s) return;
+  const d = Number(s.difficulty);
+  if (!Number.isSafeInteger(d) || d < 0 || d >= maxDifficulty(data)) return;
   const r = s.rounds?.[String(d)];
   let stars = 0;
-  if (r?.stars) for (let b = 1; b <= BARRIERS; b++) stars += num(r.stars[String(b)]);
+  for (let b = 1; b <= BARRIERS; b++) {
+    const star = Number(r?.stars?.[String(b)] ?? 0);
+    if (Number.isSafeInteger(star) && star >= 0 && star <= COND_SLOTS) stars += star;
+  }
+  if (!s.opened && d === 0 && stars === 0) return;
   return { difficulty: d, stars };
 }
 
@@ -548,7 +540,10 @@ export class YanshanModule implements GameModule {
       const saved = structuredClone(payload);
       player.afterCommit(() => ctx.session.send(cmd, saved));
     };
-    try { player.commitMutation(() => action({ ...ctx, session, reply: session.send })); }
+    try { player.commitMutation(() => {
+      action({ ...ctx, session, reply: session.send });
+      player.afterCommit(() => ctx.world.invalidateRank());
+    }); }
     catch (error) {
       ctx.world.log.error(`炎山保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
       // Panel and notice have no failure-response schema; never invent an R11337.

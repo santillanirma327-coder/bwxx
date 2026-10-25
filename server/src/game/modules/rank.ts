@@ -28,6 +28,7 @@ import { artifactCollectionScore, heroCollectionScore, compareCollection, crossR
 import type { CollectionScore, RankExtra } from '../services/crossRank.ts';
 import { rankDetailsHidden } from '../services/systemSettings.ts';
 import { quickRanked, quickTerm } from '../services/quickActivity.ts';
+import { ysyjRankOf } from './yanshan.ts';
 
 /** 客户端 `RankConst.RankType` */
 export const RANK_TYPE = {
@@ -201,6 +202,7 @@ export class RankModule implements GameModule {
     const player = ctx.session.player;
     if(type===RANK_TYPE.guild){this.onGuildQuery(ctx,page,num);return;}
     if(type===10){this.onQuickQuery(ctx,page,num);return;}
+    if(type===26){this.onYanshanQuery(ctx,page,num);return;}
     if([18,20].includes(type)){this.onCrossQuery(ctx,type,page,num);return;}
 
     /** 全体玩家（含离线）摘要：world 缓存 + 在线刷新 */
@@ -279,6 +281,28 @@ export class RankModule implements GameModule {
       desc: '',
       is_worship: WORSHIP_TYPES.has(type) && scored.length>0 ? worshiped : 1,
     });
+  }
+
+  /** Native flame-path board: difficulty first, then stars; include persisted offline progress. */
+  private onYanshanQuery(ctx: GameContext, page: number, num: number): void {
+    const player = ctx.session.player;
+    const scored = ctx.world.rankEntries().flatMap(entry => {
+      const p = entry.player;
+      if (p.lev < 185 || (player && p.row.zone_id !== player.row.zone_id)) return [];
+      const score = ysyjRankOf(p, ctx.world.deps.data);
+      return score ? [{ player: p, ...score }] : [];
+    }).sort((a, b) => b.difficulty - a.difficulty || b.stars - a.stars || a.player.rid - b.player.rid);
+    const start = (page - 1) * num;
+    const list: RankRow[] = scored.slice(start, start + num).map((score, i) => {
+      const p = score.player;
+      return { rank: start + i + 1, id: p.rid, role_id: p.rid, name: p.name, zone_id: p.row.zone_id,
+        platform: '', lev: p.lev, career: p.row.career, sex: p.row.sex, image: 0, looks: buildLooks(p),
+        val1: score.difficulty, val2: score.stars, val3: 0, val4: 0, desc: '', extra: [] };
+    });
+    const self = scored.findIndex(score => score.player.rid === player?.rid);
+    ctx.session.send(NProto.R15001, { type: 26, page, num, total: scored.length, list, self_rank: self + 1,
+      self_val1: self >= 0 ? scored[self].difficulty : 0, self_val2: self >= 0 ? scored[self].stars : 0,
+      self_val3: 0, self_val4: 0, desc: '', is_worship: 1 });
   }
 
   /** Real collection rankings over the local database, with privacy enforced on the wire. */

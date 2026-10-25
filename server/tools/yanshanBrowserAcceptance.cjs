@@ -10,20 +10,24 @@ async function main() {
   await fs.mkdir(output, { recursive: true });
   const bases = [105010, 205010, 305010, 405010, 105020, 205020, 105030, 205030, 305030, 405030, 105040, 205040];
   for (const id of bases) assert.ok(data.record('hero_data', 'heroBase', id), 'Missing fixture hero ' + id);
-  const create = (weak, late = 0) => {
-    const d = new Db(runtime.dbFile), r = new Repo(d), account = 'yanshan_native_' + stamp + (late ? '_tier' + late : weak ? '_loss' : '_win');
+  const create = (weak, late = 0, offline = false) => {
+    const d = new Db(runtime.dbFile), r = new Repo(d), account = 'yanshan_native_' + stamp + (offline ? '_offline' : late ? '_tier' + late : weak ? '_loss' : '_win');
     try {
       const a = r.findOrCreateAccount({ account, zoneId: 1 }), p = new Player(r, r.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '焰败' : '焰胜') + String(stamp).slice(-5), lev: late ? 330 : 220, career: 0, sex: 1, realm: 0, gold: 0 }));
       const roster = late ? [105010, 105020, 105030, 105040, 105050, 105060, 105070, 105080, 105130, 105140, 105150, 105160] : bases;
       p.set('hero', { heroes: roster.map((id, i) => ({ ...createHero(id, i + 1, late ? 330 : weak ? 1 : 220, late ? 15 : weak ? 1 : 10), stage: weak ? 0 : late ? 6 : 5, wake_lev: late ? 1 : 0 })), next_id: 13, max_num: 200, buy_count: 0 });
       p.set('formation', { pos: { '1': 1 } });
-      p.set('yanshan', { difficulty: late ? late - 1 : weak ? 8 : 0, rounds: {}, teams: [], perfect: 0, notice: 0, needReset: 0, opened: 0 });
+      const stars = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => [b, b === 10 ? 2 : 3]));
+      p.set('yanshan', { difficulty: offline ? 29 : late ? late - 1 : weak ? 8 : 0,
+        rounds: offline ? { '29': { cond: {}, stars, passed: {}, firstGot: {}, starClaimed: [], passClaimed: 0 } } : {},
+        teams: [], perfect: 0, notice: 0, needReset: 0, opened: offline ? 1 : 0 });
       assert.equal(p.flush(true), true); return { account, rid: p.rid, weak, late };
     } finally { d.close(); }
   };
   const strong = create(false), weak = create(true), lateFixtures = process.argv.includes('--late-difficulty') ? [create(false, 10), create(false, 30)] : [];
+  const offlineRank = process.argv.includes('--rank') ? create(false, 0, true) : null;
   const recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json')));
-  const report = { origin: runtime.origin, isolatedFixture: true, strong, weak, lateFixtures, checks: [], packets: [], requests: [], errors: [], failedRequests: [] };
+  const report = { origin: runtime.origin, isolatedFixture: true, strong, weak, lateFixtures, offlineRank, checks: [], packets: [], requests: [], errors: [], failedRequests: [] };
   const browser = await chromium.launch({ headless: true }); let page, current;
   const saved = fixture => {
     const d = new Db(runtime.dbFile), r = new Repo(d), p = new Player(r, r.getRole(fixture.rid));
@@ -51,7 +55,7 @@ async function main() {
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
     page.on('websocket', ws => { report.ws = ws.url(); ws.on('framesent', f => { if (typeof f.payload !== 'string') report.requests.push({ account: fixture.account, cmd: Buffer.from(f.payload).readUInt16LE(4) }); });
       ws.on('framereceived', f => { if (typeof f.payload === 'string') return; const b = Buffer.from(f.payload), cmd = b.readUInt16LE(4);
-        if ([11330, 11331, 11332, 11333, 11334, 11335, 11336].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
+        if ([11330, 11331, 11332, 11333, 11334, 11335, 11336, 15001].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
         if (cmd === 11337) report.errors.push('Unexpected nonexistent R11337');
       }); });
     await page.goto(runtime.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
@@ -61,6 +65,22 @@ async function main() {
     await page.waitForFunction(() => YsyjCtrl.gInst()._yjDt?.list?.length === 10);
   };
   const teams = [48, 49].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: i * 6 + pos })) }));
+  const ranking = async (difficulty, stars, label) => {
+    const start = report.packets.length;
+    await page.evaluate(() => ViewMgr.gInst().getViewByName(ViewConst.ysyjui).cp14.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
+    const rank = await waitPacket(start, 15001, r => r.type === 26);
+    assert.ok(rank.self_rank > 0); assert.equal(Number(rank.self_val1), difficulty); assert.equal(rank.self_val2, stars);
+    const offline = rank.list.find(r => Number(r.id) === offlineRank.rid);
+    assert.ok(offline, 'Persisted offline player must be visible on native board');
+    assert.equal(Number(offline.val1), 29); assert.equal(offline.val2, 29); assert.equal(rank.is_worship, 1);
+    await page.waitForFunction(({ difficulty, stars }) => {
+      const v = ViewMgr.gInst().getViewByName(ViewConst.faRankUi);
+      return v?.visible && v.cp3.text === `难度${difficulty}  ${stars}星` && v.listCol?.length > 0;
+    }, { difficulty, stars });
+    await page.waitForTimeout(500); await page.screenshot({ path: path.join(output, 'rank-' + label + '.png') });
+    await page.evaluate(() => DailyDungeonCtrl.gInst().closeFaRaUi());
+    report.checks.push(`Native leaderboard button renders live ${difficulty}/${stars} progress and persisted offline rank (${label})`);
+  };
   const challenge = async id => {
     let start = report.packets.length; await page.evaluate(id => YsyjCtrl.gInst().sd11332(id), id);
     const detail = await waitPacket(start, 11332); assert.equal(detail.res, 1);
@@ -92,6 +112,7 @@ async function main() {
   try {
     await login(strong); await page.waitForTimeout(300); await page.screenshot({ path: path.join(output, '01-panel.png') });
     const first = await challenge(1); assert.equal(first.is_all_win, 1); assert.equal(saved(strong).scraps, 600); assert.equal(saved(strong).save.rounds['0'].firstGot['1'], 1);
+    if (offlineRank) await ranking(0, first.cond_list.filter(c => c.has_star).length, 'after-clear');
     let start = report.packets.length; await page.evaluate(() => YsyjCtrl.gInst().sd11334()); assert.deepEqual((await waitPacket(start, 11334)).list, teams);
     assert.deepEqual((await challenge(1)).award, []); assert.equal(saved(strong).scraps, 600);
     report.checks.push('Native detail shows two real opponents; team-save triggers real battles using each saved roster, with a durable first clear and no replay reward');
@@ -107,6 +128,7 @@ async function main() {
     await page.close(); await login(strong); await page.waitForFunction(() => YsyjCtrl.gInst()._yjDt.diff === 1);
     assert.equal(saved(strong).save.difficulty, 1); assert.equal(saved(strong).scraps, 7500); assert.equal(saved(strong).books, 500);
     await page.screenshot({ path: path.join(output, '05-cold-next-difficulty.png') });
+    if (offlineRank) await ranking(1, 0, 'cold-next-difficulty');
     report.checks.push('Cold login retains both claim markers and exact inventory while advancing one difficulty only after all rewards are claimed');
     await page.close(); await login(weak); const loss = await challenge(1); assert.equal(loss.is_all_win, 0); assert.deepEqual(loss.award, []);
     assert.equal(saved(weak).scraps, 0); assert.deepEqual(saved(weak).save.rounds['8'].stars, {});
