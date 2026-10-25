@@ -1,5 +1,7 @@
 # 炎山焰径结算审计
 
+后续高难度/真实战斗星条件已补并独立合入main d1f59b1，当前规则和验收见[高难度记录](yanshan-difficulty.md)；下文保留前批“仅组合”阶段证据。
+
 2026-10-25：业务c965166保存在自有组合分支codex/yanshan-settlement-audit-20261025；主线仅合验收工具f870399→91e0530，尚未注册YanshanModule。继续在codex/yanshan-difficulty-combat-stars-20261025补高难度和战斗星条件，不把当前低难度验收当作整玩法完成。
 
 ## 已修复
