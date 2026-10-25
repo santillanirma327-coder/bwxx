@@ -102,6 +102,7 @@ import { YanshanModule } from './yanshan.ts';
 /** 冥沼地道：双队真战斗、原子收益、周榜、凭证及本次战报回放，共10个请求协议。 */
 import { MingzhaoModule } from './mingzhao.ts';
 import { TreasureModule } from './treasure.ts';
+import { SoulBookModule } from './soulBook.ts';
 
 /**
  * 模块注册顺序 = 进场时 onEnter 的下发顺序，请保持登录/角色在前的顺序。
@@ -177,5 +178,6 @@ export function createModules(): GameModule[] {
   /** 冥沼地道（S11150~11157、S20920/20922；R20921仅推送）。 */
   new MingzhaoModule(),
   new TreasureModule(),
+  new SoulBookModule(),
   ];
 }
