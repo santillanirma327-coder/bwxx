@@ -5,6 +5,7 @@ async function main() {
   const runtime = settings(); assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/'));
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
   const { createHero } = await import('../src/game/modules/hero.ts'), { addRes, getByLabel } = await import('../src/game/services/wallet.ts');
+  const { getMingzhaoSave } = await import('../src/game/modules/mingzhao.ts');
   const { RES_ATTR } = await import('../src/game/services/attrs.ts'), { decode, ByteReader } = await import('../src/net/codec.ts');
   const stamp = Date.now(), output = path.join(runtime.outputRoot, 'mingzhao-browser-' + stamp); await fs.mkdir(output, { recursive: true });
   const withRepo = fn => { const db = new Db(runtime.dbFile); try { return fn(new Repo(db)); } finally { db.close(); } };
@@ -13,7 +14,10 @@ async function main() {
     const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '沼败' : '沼胜') + String(stamp).slice(-5), lev: weak ? 220 : 330, career: 0, sex: 1, realm: 0, gold: 0 }));
     const bases = [105010, 105020, 105030, 105040, 105050, 105060, 105070, 105080, 105130, 105140, 105150, 105160];
     p.set('hero', { heroes: bases.map((id, i) => ({ ...createHero(id, i + 1, weak ? 1 : 330, weak ? 1 : 15), stage: weak ? 0 : 6, wake_lev: weak ? 0 : 1 })), next_id: 13, max_num: 200, buy_count: 0 });
-    p.set('formation', { pos: { '1': 1 } }); addRes(p, RES_ATTR.gold, 600); assert.ok(p.flush(true)); return { account, rid: p.rid, weak };
+    p.set('formation', { pos: { '1': 1 } }); addRes(p, RES_ATTR.gold, 600);
+    // Explicit fixture unlocks let the weak roster exercise a real final-floor defeat on any weekday.
+    if (weak) for (let day = 1; day <= 7; day++) for (let floor = 1; floor < 24; floor++) getMingzhaoSave(p).floors[day * 1000 + floor] = 1;
+    assert.ok(p.flush(true)); return { account, rid: p.rid, weak };
   });
   const strong = create(false), weak = create(true), report = { isolatedFixture: true, origin: runtime.origin, strong, weak, checks: [], packets: [], errors: [], failedRequests: [] };
   const saved = f => withRepo(repo => { const p = new Player(repo, repo.getRole(f.rid)); return { save: p.read('mingzhao'), gold: getByLabel(p, 'gold'), fruit: getByLabel(p, 'nether_fruit'), formation: p.read('formation') }; });
@@ -82,9 +86,11 @@ async function main() {
       for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.num === 0) { row.cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Order reward row not rendered'); });
     assert.equal(claim.res, 1); assert.equal(saved(strong).fruit, fruits + 300);
     await page.waitForFunction(() => SymbolCtrl.gInst().getZlInfo().countAward.some(a => a.exp === 0 && a.is_reward === 1));
-    await page.waitForTimeout(350); await page.screenshot({ path: path.join(output, '03-order-claimed.png') });
+    await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true, [ViewConst.symbolZlUi]: true }));
+    await page.waitForTimeout(450); await page.screenshot({ path: path.join(output, '03-order-claimed.png') });
     assert.equal((await native(20922, () => SymbolCtrl.gInst().sd20922(0))).res, 0);
     if (process.argv.includes('--playable')) {
+      await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true, [ViewConst.symbolZlUi]: true }));
       assert.equal((await native(20922, () => { const list = ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi).cp4;
         for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.num === 3) { row.cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Three-exp reward row missing'); })).res, 1);
       assert.equal(saved(strong).fruit, fruits + 600);
@@ -95,7 +101,7 @@ async function main() {
     report.checks.push('Actual rank button shows durable score and native credential row grants its configured 300 fruit once, preserving claims and exact inventory through cold login');
     await login(weak); const initial = saved(weak), highest = await page.evaluate(() => Math.floor(SymbolCtrl.gInst().getCurlModel().missonIndex / 1000) * 1000 + 24);
     const loss = await challenge(highest); assert.equal(loss.is_all_win, 0); assert.equal(loss.score, 0); assert.deepEqual(loss.award, []);
-    const after = saved(weak); assert.equal(after.save.fightTimes, initial.save.fightTimes); assert.equal(after.save.score, 0); assert.deepEqual(after.save.floors, {});
+    const after = saved(weak); assert.equal(after.save.fightTimes, initial.save.fightTimes); assert.equal(after.save.score, 0); assert.deepEqual(after.save.floors, initial.save.floors);
     await login(weak); assert.deepEqual(saved(weak), after);
     report.checks.push('Actual native defeat returns two real records without consuming attempts, adding score, advancing progress or granting rewards, including cold login');
     assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;

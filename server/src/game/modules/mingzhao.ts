@@ -426,7 +426,7 @@ export class MingzhaoModule implements GameModule {
     if (save.weekStart < wk) {
       save.weekStart = wk;
       save.score = 0;
-      save.floors = {};
+      // Difficulty unlocks are permanent per weekday category; only weekly ranking score resets.
       save.curId = 0;
       save.scoreTime = 0;
       /** ⚠️ 布阵**不**周重置（`S11156` 存在存档里就是为了跨周复用）*/
@@ -458,8 +458,9 @@ export class MingzhaoModule implements GameModule {
     const today = weekDayOf(ctx.world.now());
     const rows = infoRows(ctx).filter(floor => dayOfFloor(floor.id) === today);
     if (rows.length === 0) return 0;
-    if (save.curId > 0 && dayOfFloor(save.curId) === today && this.infoOf(ctx, save.curId)) return save.curId;
-    return rows[0]!.id;
+    const next = rows.find(floor => !save.floors[String(floor.id)])?.id ?? rows.at(-1)!.id;
+    if (save.curId > 0 && dayOfFloor(save.curId) === today && save.curId <= next && this.infoOf(ctx, save.curId)) return save.curId;
+    return next;
   }
 
   /* ----------------------------- 11150 ----------------------------- */
@@ -713,6 +714,7 @@ export class MingzhaoModule implements GameModule {
 
     const now = Math.floor(ctx.world.now());
     if (dayOfFloor(floorId) !== weekDayOf(now)) return fail('该副本仅在对应星期开放');
+    if (floorId % 1000 > 1 && !save.floors[String(floorId - 1)]) return fail('请先通关上一难度');
     /** 连击保护只针对刚打完的同一层，不能用指向下一层的curId。 */
     if (save.scoreTime > 0 && now - save.scoreTime < MINGZHAO_LOCAL.repeatClearCooldownSeconds && save.lastClearId === floorId) {
       return fail(LANG.tooFast);

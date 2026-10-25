@@ -26,6 +26,7 @@ function fixture(t: TestContext, weak = false) {
   new MingzhaoModule().register({ on: (cmd, h) => handlers.set(cmd, h) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world }); return packets.findLast(p => p.cmd === cmd)?.data; };
   call(11150); const s = getMingzhaoSave(p); s.teams = [46, 47].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) }));
+  if (weak) for (let floor = 1; floor < 24; floor++) s.floors[1000 + floor] = 1;
   p.markDirty('mingzhao'); p.flush(true);
   return { p, repo, world, call, packets, cold: () => new Player(repo, repo.getRole(p.rid)!) };
 }
@@ -114,4 +115,13 @@ test('each day opens its own category while an off-day battle cannot spend or ea
   assert.equal(f.call(11150).cur_id, 2001); const before = structuredClone(getMingzhaoSave(f.p));
   assert.equal(f.call(11151, { floor_id: 1001 }).res, 0); assert.deepEqual(getMingzhaoSave(f.cold()), before);
   assert.equal(getByLabel(f.cold(), 'nether_fruit'), 0); assert.equal(f.call(11151, { floor_id: 2001 }).res, 1);
+});
+
+test('next difficulty requires a true prior clear and category unlocks survive weekly score reset', t => {
+  const f = fixture(t); assert.equal(f.call(11151, { floor_id: 1002 }).res, 0);
+  assert.equal(getMingzhaoSave(f.cold()).fightTimes, 2); assert.equal(f.call(11151, { floor_id: 1001 }).is_all_win, 1);
+  const currentWeek = getMingzhaoSave(f.p).weekStart; f.world.now = () => currentWeek + 7 * 86400 + 12 * 3600;
+  const panel = f.call(11150); assert.equal(panel.week_score, 0); assert.equal(panel.cur_id, 1002);
+  assert.equal(getMingzhaoSave(f.cold()).floors['1001'], 1); assert.equal(f.call(11151, { floor_id: 1003 }).res, 0);
+  assert.equal(f.call(11151, { floor_id: 1002 }).is_all_win, 1);
 });

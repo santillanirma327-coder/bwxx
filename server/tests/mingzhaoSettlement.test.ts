@@ -28,7 +28,9 @@ function fixture(t: TestContext, level = 220) {
   const session: any = { player: p, send: (cmd: number, value: any) => { packets.push({ cmd, data: structuredClone(value) }); onSend?.(cmd, value); } };
   const module = new MingzhaoModule(); module.register({ on: (cmd, h) => handlers.set(cmd, h) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world }); return packets.findLast(p => p.cmd === cmd)?.data; };
-  call(11150); getMingzhaoSave(p).teams = teams(); getBag(p); getWallet(p); p.markDirty('mingzhao'); assert.ok(p.flush(true));
+  call(11150); getMingzhaoSave(p).teams = teams();
+  if (level === 1) for (let floor = 1; floor < 24; floor++) getMingzhaoSave(p).floors[1000 + floor] = 1;
+  getBag(p); getWallet(p); p.markDirty('mingzhao'); assert.ok(p.flush(true));
   return { p, repo, world, call, packets, session, module, cold: () => new Player(repo, repo.getRole(p.rid)!), onSend: (fn: typeof onSend) => { onSend = fn; } };
 }
 
