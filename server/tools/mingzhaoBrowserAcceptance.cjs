@@ -1,0 +1,94 @@
+// Isolated settlement acceptance. Remaining NPC/reward/season restoration is a separate audit.
+const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
+const { chromium, settings } = require('./browserRuntime.cjs');
+async function main() {
+  const runtime = settings(); assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/'));
+  const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
+  const { createHero } = await import('../src/game/modules/hero.ts'), { addRes, getByLabel } = await import('../src/game/services/wallet.ts');
+  const { RES_ATTR } = await import('../src/game/services/attrs.ts'), { decode, ByteReader } = await import('../src/net/codec.ts');
+  const stamp = Date.now(), output = path.join(runtime.outputRoot, 'mingzhao-browser-' + stamp); await fs.mkdir(output, { recursive: true });
+  const withRepo = fn => { const db = new Db(runtime.dbFile); try { return fn(new Repo(db)); } finally { db.close(); } };
+  const create = weak => withRepo(repo => {
+    const account = 'mingzhao_native_' + stamp + (weak ? '_loss' : '_win'), a = repo.findOrCreateAccount({ account, zoneId: 1 });
+    const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '沼败' : '沼胜') + String(stamp).slice(-5), lev: 220, career: 0, sex: 1, realm: 0, gold: 0 }));
+    const bases = [105090, 105100, 105110, 105120, 105060, 105070, 205090, 205100, 205110, 205120, 205060, 205070];
+    p.set('hero', { heroes: bases.map((id, i) => createHero(id, i + 1, weak ? 1 : 220, weak ? 1 : 9)), next_id: 13, max_num: 200, buy_count: 0 });
+    p.set('formation', { pos: { '1': 1 } }); addRes(p, RES_ATTR.gold, 600); assert.ok(p.flush(true)); return { account, rid: p.rid, weak };
+  });
+  const strong = create(false), weak = create(true), report = { isolatedFixture: true, origin: runtime.origin, strong, weak, checks: [], packets: [], errors: [], failedRequests: [] };
+  const saved = f => withRepo(repo => { const p = new Player(repo, repo.getRole(f.rid)); return { save: p.read('mingzhao'), gold: getByLabel(p, 'gold'), fruit: getByLabel(p, 'nether_fruit'), formation: p.read('formation') }; });
+  const recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json')));
+  const browser = await chromium.launch({ headless: true }); let page, current;
+  const wait = async (start, cmd, predicate = () => true) => {
+    for (let i = 0; i < 400; i++) { const p = report.packets.slice(start).find(p => p.account === current.account && p.cmd === cmd && predicate(p.data)); if (p) return p.data; await page.waitForTimeout(50); }
+    throw Error('Missing response ' + cmd);
+  };
+  const native = async (cmd, fn, args) => { const start = report.packets.length; await page.evaluate(fn, args); return wait(start, cmd); };
+  const open = async () => {
+    await page.evaluate(() => { ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }); SymbolCtrl.gInst().openSymbolUI(); });
+    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolui)?.visible && SymbolCtrl.gInst().getCurlModel().missonDetail?.floor_id > 0);
+  };
+  const login = async fixture => {
+    if (page) await page.close(); current = fixture; page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    page.on('pageerror', e => report.errors.push(e.stack || e.message)); page.on('requestfailed', r => report.failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
+    page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
+    page.on('websocket', ws => { report.ws = ws.url(); ws.on('framereceived', frame => {
+      if (typeof frame.payload === 'string') return; const b = Buffer.from(frame.payload), cmd = b.readUInt16LE(4);
+      if ((cmd >= 11150 && cmd <= 11157) || [20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
+    }); });
+    await page.goto(runtime.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
+    await page.evaluate(a => LoginCtrl.gInst().startLogin(a), fixture.account); await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
+    await page.evaluate(() => LoginCtrl.gInst().connectServer()); await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo() && HangupCtrl.gInst().m_curStageId > 0);
+    assert.equal(new URL(report.ws).port, process.env.WS_PORT || '19011'); await open();
+  };
+  const teams = [46, 47].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) }));
+  const challenge = async floor => {
+    const detail = await native(11152, floor => SymbolCtrl.gInst().send11152(floor), floor); assert.equal(detail.res, 1);
+    assert.equal(detail.enemy_index_list.length, 2); assert.ok(detail.enemy_index_list.every(e => e.enemy_list.length === 6));
+    await page.evaluate(() => SymbolCtrl.gInst().openChanll()); await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolChallUi)?.info?.floor_id > 0);
+    await page.waitForTimeout(250); await page.screenshot({ path: path.join(output, current.weak ? '04-loss-opponents.png' : '01-opponents.png') });
+    const start = report.packets.length; await page.evaluate(teams => SymbolCtrl.gInst().cs11156(teams), teams);
+    assert.equal((await wait(start, 11156)).res, 1); const result = await wait(start, 11151); assert.equal(result.res, 1);
+    assert.equal(result.index_list.length, 2);
+    for (let i = 0; i < 2; i++) assert.deepEqual(result.index_list[i].hero_stat.filter(h => h.group === 1 && h.id > 0).map(h => h.id), teams[i].pos_list.map(s => s.id));
+    await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 1 && ViewMgr.gInst().getViewByName(ViewConst.ggzjFrUi)?.visible);
+    await page.evaluate(() => SymbolCtrl.gInst().remainStage()); await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 2);
+    await page.evaluate(() => SymbolCtrl.gInst().remainStage()); await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible);
+    await page.waitForTimeout(400); await page.screenshot({ path: path.join(output, current.weak ? '05-loss-result.png' : '02-win-result.png') });
+    await page.evaluate(() => SymbolCtrl.gInst().closeRrUi()); await open(); return result;
+  };
+  try {
+    await login(strong); assert.equal(saved(strong).save.fightTimes, 2);
+    const win = await challenge(1001); assert.equal(win.is_all_win, 1); assert.ok(win.score > 0);
+    assert.equal(saved(strong).save.fightTimes, 1); assert.equal(saved(strong).save.floors['1001'], 1); assert.deepEqual(saved(strong).formation, { pos: { '1': 1 } });
+    assert.deepEqual((await native(11157, () => SymbolCtrl.gInst().cs11157())).list, teams);
+    report.checks.push('Native detail and team-save resolve two actual saved teams; a real victory durably consumes one attempt and leaves the main formation intact');
+    for (let i = 0; i < 3; i++) { const r = await native(11153, () => SymbolCtrl.gInst().send11153()); assert.equal(r.res, 1); assert.equal(r.buy_times, 2 - i); }
+    assert.equal(saved(strong).gold, 250); assert.equal(saved(strong).save.fightTimes, 4); assert.equal((await native(11153, () => SymbolCtrl.gInst().send11153())).res, 0);
+    report.checks.push('Three native purchases charge 50/100/200 gold durably and reject the fourth without another debit');
+    const rank = await native(11154, () => ViewMgr.gInst().getViewByName(ViewConst.symbolui).cp2.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
+    assert.ok(rank.my_rank > 0); assert.equal(rank.my_score, saved(strong).save.score); await open();
+    await page.evaluate(() => ViewMgr.gInst().getViewByName(ViewConst.symbolui).cp21.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
+    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi)?.cp4?.numChildren > 0);
+    const claim = await native(20922, () => { const list = ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi).cp4;
+      for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.num === 0) { row.cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Order reward row not rendered'); });
+    assert.equal(claim.res, 1); assert.equal(saved(strong).fruit, 300);
+    await page.waitForFunction(() => SymbolCtrl.gInst().getZlInfo().countAward.some(a => a.exp === 0 && a.is_reward === 1));
+    await page.waitForTimeout(350); await page.screenshot({ path: path.join(output, '03-order-claimed.png') });
+    assert.equal((await native(20922, () => SymbolCtrl.gInst().sd20922(0))).res, 0);
+    const before = saved(strong); await login(strong); assert.deepEqual(saved(strong), before);
+    report.checks.push('Actual rank button shows durable score and native credential row grants its configured 300 fruit once, preserving claims and exact inventory through cold login');
+    await login(weak); const initial = saved(weak), loss = await challenge(1024); assert.equal(loss.is_all_win, 0); assert.equal(loss.score, 0); assert.deepEqual(loss.award, []);
+    const after = saved(weak); assert.equal(after.save.fightTimes, initial.save.fightTimes); assert.equal(after.save.score, 0); assert.deepEqual(after.save.floors, {});
+    await login(weak); assert.deepEqual(saved(weak), after);
+    report.checks.push('Actual native defeat returns two real records without consuming attempts, adding score, advancing progress or granting rewards, including cold login');
+    assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
+  } catch (error) { report.passed = false; report.error = error.stack || String(error); if (page) {
+    report.debug = await page.evaluate(() => ({ model: SymbolCtrl.gInst().getCurlModel().missonIndex, stage: SymbolCtrl.gInst()._curIndex,
+      info: SymbolCtrl.gInst()._fightInfo, visible: Object.entries(ViewConst).filter(([key, name]) => typeof name === 'string' && ViewMgr.gInst().getViewByName(name)?.visible).map(([key]) => key) })).catch(() => null);
+    await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
+  } }
+  finally { await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2)); await browser.close(); }
+  console.log(JSON.stringify({ output, passed: report.passed, checks: report.checks, error: report.error })); if (!report.passed) process.exitCode = 1;
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
