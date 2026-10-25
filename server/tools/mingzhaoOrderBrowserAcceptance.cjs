@@ -63,8 +63,10 @@ async function main() {
     assert.equal(paid.gold, 1280); assert.equal(paid.tokens, 10); assert.equal(paid.gifts, 1); assert.equal(paid.recharge.total_yuan, 128); assert.equal(paid.save.zlEnd, Number(first.end_time));
     report.checks.push('Original credential UI shows a real 35-day active epoch; its actual advance button fulfills local SKU1306 once with 1280 gold, ten tokens and one configured gift');
     assert.equal((await claim(0)).res, 1); assert.equal(state().fruit, 3300); assert.equal(state().fragments, 4);
+    await page.waitForFunction(() => { const row = SymbolCtrl.gInst().getZlInfo()?.countAward?.find(row => row.exp === 0); return row?.is_reward === 1 && row.is_adv_reward === 1; });
+    await page.waitForTimeout(650);
     await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true, [ViewConst.symbolZlUi]: true }));
-    await page.waitForTimeout(450); await page.screenshot({ path: path.join(output, '02-advanced-only-claimed.png') });
+    await page.waitForTimeout(150); await page.screenshot({ path: path.join(output, '02-advanced-only-claimed.png') });
     assert.equal((await native(12302, () => RechargeCtrl.gInst().rechargeMoney(1306))).res, 0);
     assert.equal(state().gold, 1280); assert.equal(state().recharge.total_yuan, 128);
     await login(); await open(); assert.equal(state().save.zlAdv, 1); assert.equal(state().fruit, 3300);
@@ -80,7 +82,9 @@ async function main() {
     assert.equal((await native(16002, title => { const list = ViewMgr.gInst().getViewByName(ViewConst.emailUi).cp9;
       for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.sub === title) { row.cp0.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Expiry mail not rendered'); }, mail.title)).code, 1);
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.emailInfoUi)?.cp18?.visible);
-    await page.waitForTimeout(450); await page.screenshot({ path: path.join(output, '03-expired-pending-mail.png') });
+    await page.waitForTimeout(650);
+    await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true, [ViewConst.emailUi]: true, [ViewConst.emailInfoUi]: true }));
+    await page.waitForTimeout(150); await page.screenshot({ path: path.join(output, '03-expired-pending-mail.png') });
     assert.equal((await native(16004, () => ViewMgr.gInst().getViewByName(ViewConst.emailInfoUi).cp18.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true))).code, 1);
     assert.equal(state().fruit, 4200); await open(); assert.equal((await claim(0)).res, 1); assert.equal(state().fruit, 4500);
     const final = state(); await login(); await open(); assert.equal(state().fruit, 4500); assert.equal(state().gold, 1280); assert.equal(state().mails.length, 1);
