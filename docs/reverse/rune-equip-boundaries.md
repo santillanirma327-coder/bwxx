@@ -1,5 +1,7 @@
 # 兵符目标武将门槛
 
+更新：本页修复已随bdd92c3单独合入main，见[兵符合入记录](rune-lifecycle-integration.md)；原阶段“仅组合”说明保留作历史。
+
 2026-10-25：自有组合工作分支`codex/rune-equip-boundaries-20261025`，业务134bdb8，自有组合e62a307；基于f72cdce。主线只合验收0fba3fb→bbcd908，仍未注册RuneModule，其他5个迁移模块也未整体合入。
 
 原客户端`main.beautified.js`的`heroMainUi.udTabLs`读取主角等级与`hero_rune_data#1.open_lev=175`；`gIsSBf`要求武将配置`max_star>9`，`gBfLock`要求当前星级达到`hero_star_limit=10`。使用主角等级，不能误用武将等级（验收武将仍100级）。

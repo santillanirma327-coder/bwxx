@@ -1,5 +1,7 @@
 # 兵符图鉴属性与战力接线
 
+更新：基础生命周期已随bdd92c3单独合入main，当前入口和完整验收见[兵符合入记录](rune-lifecycle-integration.md)；下文保留各阶段证据。
+
 2026-10-25。来源：`hero_rune_data#4`、原客户端`HeroCtrl.gRuneHbDt/gRuneHbStatus/rv20902/rv20910`及原生图鉴按钮；公共属性实现位于`services/fighting.ts:runeHandbookOf`。
 
 ## 激活与属性

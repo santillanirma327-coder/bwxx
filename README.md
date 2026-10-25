@@ -12,6 +12,8 @@
 - 多人和多套 AI 的分支、文件边界与合并规则：[docs/协作规范.md](docs/协作规范.md)。
 - 清理范围、可恢复备份和交付验证：[docs/仓库整理与交付.md](docs/仓库整理与交付.md)。
 
+main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/升级/抢占/回收、图鉴与碎石钱包。17协议已做原生路径验收；兵符文本技能和部分美术仍待还原，详见[兵符合入记录](docs/reverse/rune-lifecycle-integration.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。

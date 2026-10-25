@@ -1,5 +1,7 @@
 # 符文变更落盘与通用魂石槽
 
+更新：本页修复已随bdd92c3单独合入main，见[兵符合入记录](rune-lifecycle-integration.md)；原阶段“仅组合”说明保留作历史。
+
 后续[合成/抢占材料守恒及费用刷新](rune-material-conservation.md)已另补业务修复、23项回归和原生验收。
 
 2026-10-25。实现保存在自有组合工作分支`codex/rune-wildcard-persistence-audit-20261025`的`712c800`，输入为原协作者`8440975`和已验证主线。主线尚未注册RuneModule，本记录不代表六个迁移模块已全部验收或合入。
