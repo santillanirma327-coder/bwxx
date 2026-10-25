@@ -16,9 +16,9 @@
  * ⚠️ **`18132`/`18133` 用 `code` 不用 `res`** —— 跟 `R16002`（邮件）一个路数，
  *    断言时别找 `res`（会一直是 `undefined`）。
  *
- * 运行（在 `server/` 下，**不要用 `node --test`**）：
+ * 运行（在 `server/` 下，使用测试隔离）：
  * ```
- * node tests/guildWar.test.ts
+ * node --test tests/guildWar.test.ts
  * ```
  */
 import assert from 'node:assert/strict';
@@ -159,7 +159,7 @@ test('★ S18132 领宝箱用 `code`（不是 `res`）；没资格必须给中�
     assert.ok(r, 'S18132 必须有回包');
     /**
      * ⚠️ 这个协议的回包字段是 **`code`**，没有 `res`：
-     *   客户端 `on18132` 判的是 `1 == code` 成功 / 否则弹 `msg`。
+     *   客户端 `on18132` 判的是 `code == 0` 成功 / `code == 1` 失败。
      *   写测试时找 `res` 会一直拿到 `undefined` ✗
      */
     assert.ok('code' in r, '必须回 code 字段');
