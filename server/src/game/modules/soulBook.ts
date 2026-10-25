@@ -1,433 +1,97 @@
-/**
- * ★★★ **将星录 / 神器协阵**（客户端 `SbCtrl`，协议段 **`20800 ~ 20807`**，配置 `hero_soul_book_data`）
- * —— 2026-10-10 新增。
- *
- * ## 一、用户报的现象与根因（这是本次修复的**唯一直接原因**）
- *
- * 用户截图：「**本章阵图值 0/undefined**」×3（司 / 豫 / 兖）。
- * 客户端 `SbCtrl.gMainDt()`（`main.min@1160655`）：
- * ```js
- * var i = this.m_curModel.gInfoCfg();          // hero_soul_book_data#groupInfo（4 组）
- * for (var r in i) {
- *   var o = i[r], a = {}; a.group_id = n; a.cValue = 0;
- *   for (var l = 0; l < t.group_list.length; l++) {   // ← t = R20800
- *     var h = t.group_list[l];
- *     if (h.group_id == n) { a.cValue = h.soul_book_value; a.tValue = o.group_num }
- *   }                                                  // ↑ 分母在这里才赋值！
- * }
- * ```
- * ⇒ 我们**整段 `208xx` 没实现** ⇒ 网关兜底 `group_list: []` ⇒ 那个 `for` **一次都不进**
- *   ⇒ `tValue` **永远是 `undefined`**、`cValue` 停在 `0`
- *   ⇒ 界面就是「**0/undefined**」（分母不是服务端给的，是配置里的 `group_num`，
- *     但它**只在 `group_list` 命中该组时**才被读出来）。
- *
- * ★ 所以修法不是"补个分母"，而是**把 `group_list` 发全**（4 个组都要在）。
- *
- * ## 二、协议（逐字段对着 `recv.json` + 客户端 `rd2080x` 读的）
- *
- * | 协议 | C→S | S→C | 客户端做什么 |
- * |---|---|---|---|
- * | `20800` | 空 | `group_list[{group_id, soul_book_value, attr_list[{key,value}], soul_list[{soul_id,star}], skill_list[{skill_id,step}], collection_list[{soul_id}]}], attr_list[]` | 主面板（`rd20800` 存起来 + 查红点）|
- * | `20801` | 空 | 同上 | **增量**：客户端把每个组的字段**并进** `scmd20800`（`ud20800Dt`）|
- * | `20802` | `{group_id, soul_id}` | `{group_id, soul_id, res, msg}` | 将星**升星** |
- * | `20803` | `{group_id, soul_id}` | 同上 | 将星（降/重置单颗）—— ⏳ 未实现，明确回失败 |
- * | `20804` | `{group_id, skill_id}` | `{res, msg}` | 阵法技能**升级** |
- * | `20805` | `{group_id, skill_id}` | `{res, msg}` | 技能（降级）—— ⏳ 未实现，明确回失败 |
- * | `20806` | `{group_id}` | `{res, msg}` | **阵图重置**（100% 返还，**3 天冷却**）|
- * | `20807` | `{group_id, soul_id, type}` | `{group_id, soul_id, type, res, msg}` | 另一类升星 —— ⏳ 未实现，明确回失败 |
- *
- * ## 三、数值（**全部来自 `hero_soul_book_data`**）
- *
- * | 项 | 出处 / 实测值 |
- * |---|---|
- * | 4 个阵图（章）与**上限**（= 界面分母）| `#groupInfo.group_num`：组1 大乱初起 **1048** / 组2 群雄割据 **1055** / 组3 三分天下 **1147** / 组4 赤壁激战 **1248** |
- * | 每个将星 5 星档（star 0~4），每档 `soul_value` 与属性 | `#starInfo`（470 个 id × 5 档；`soul_value` 取值 1~5）|
- * | 将星升星花费 = 该档 `return`（本作一向"返还=花费"对称）| `#starInfo[].return`（id=1：`3103010 × (star+1)`）|
- * | 阵法技能 8 个 × 4 阶，每阶 `soul_value` + 花费 | `#skillInfo`（技能1：30/120/270/450，`8001003 × step`）|
- * | 羁绊（集齐一组将星激活）| `#cbInfo`（470 条，`step_max`/`group_id`/`loss`）|
- * | 开启等级 **95**、重置冷却 **3 天** | `#constInfo.open_level = 95` / `reset_soul_cd = 3` |
- * | 「阵图值」这个叫法的出处 | `language.json:12100 = "阵图值"`；`12101` = 重置说明（100% 返还 + 3 天冷却）|
- *
- * ## 四、`soul_book_value`（阵图值）怎么算
- *
- * = **该组已激活将星的 `soul_value` 之和 + 已升技能各阶 `soul_value` 之和**（都按当前档位取值）。
- * 这样它在 0 ~ `group_num` 之间单调增长，正好当进度条的分子。
- * （配置里没有反过来给"每个将星贡献多少"的公式，这是本文件的口径，写在这里备查。）
- *
- * ## 五、⏳ 未实现的三条（**明确回失败、不静默**）
- *
- * `20803`（单颗将星降/重置）、`20805`（技能降级）、`20807`（另一类升星）——
- * 客户端对这三条只判 `res == 0` 就弹 `msg` ⇒ 回「暂未开放」即可，
- * **绝不静默**（本项目反复踩过"点了没反应"的坑）。
- */
+/** 将星录（SbCtrl，S20800~20807；20801 为面板增量推送）。 */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
-import { NProto } from '../../protocol/consts.ts';
-import type { Player } from '../player.ts';
-import { countItem, notifyBagChange, removeItem } from '../services/item.ts';
-import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
+import { canAfford, costByDesc, grantByDesc, parseDescriptors, pushGainPopup, type Descriptor } from '../services/rewards.ts';
+import { soulBookView, soulCb, soulConst, soulGroup, soulSkill, soulStar, type SoulBookSave, type SoulBookGroup } from '../services/soulBookState.ts';
+import { markSystemDirty } from '../services/systemSync.ts';
 import { pushRoleData } from './role.ts';
-
-/** 一颗将星的存档：soul_id -> 星级 */
-type SoulStars = Record<string, number>;
-/** 一个技能的存档：skill_id -> 阶数 */
-type SkillSteps = Record<string, number>;
-
-interface SoulBookSave {
-  /** `group_id -> { souls, skills }` */
-  groups: Record<string, { souls: SoulStars; skills: SkillSteps }>;
-  /** `group_id -> 上次重置时间戳`（冷却 `reset_soul_cd` 天）*/
-  resetAt: Record<string, number>;
-  /** 已领过的羁绊（`cbInfo.id`）*/
-  collections: number[];
+function integer(value:unknown):number { const n=Number(value);if(!['number','string'].includes(typeof value)||!Number.isSafeInteger(n)||n<=0)throw Error('将星录参数无效');return n; }
+function descriptors(ctx:GameContext,raw:unknown,type:'gain'|'loss'):Descriptor[] {
+  const parsed=parseDescriptors(raw),entries=raw&&typeof raw==='object'?('type' in raw?[raw]:Object.values(raw)):[];
+  if(!parsed.length||parsed.length!==entries.length)throw Error('将星录材料配置不完整');
+  for(const d of parsed)if(d.type!==type||d.label!=='item'||!ctx.world.deps.data.record('item_data','get_data',integer(d.base_id))||!Number.isSafeInteger(d.num)||d.num!<=0)throw Error('将星录材料配置无效');
+  return parsed;
 }
-
-interface Row {
-  [k: string]: unknown;
+function aggregate(ctx:GameContext,raws:unknown[]):Descriptor[]{
+  const items=new Map<number,number>();for(const raw of raws)for(const d of descriptors(ctx,raw,'gain'))items.set(d.base_id!,(items.get(d.base_id!)??0)+d.num!);
+  return [...items].map(([base_id,num])=>({type:'gain',label:'item',base_id,num,bind:1}));
 }
-
-const DAY = 86400;
-
 export class SoulBookModule implements GameModule {
-  readonly name = 'soulBook';
-
-  register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S20800, (ctx) => this.onPanel(ctx));
-    /**
-     * ⚠️ **不注册 `S20801`**（2026-10-10 被项目自带的 `_checkBogusRegs.cjs` 当场抓到）：
-     * `send.json` 里**没有 `20801`** ⇒ 客户端**从来不发**它，它只是**服务端推送**用的
-     * （客户端 `rd20801` 的作用是"把增量并进 `scmd20800`" ✓）。
-     * 注册一个永远收不到的东西 = 死代码。以后要做增量推送，直接
-     * `ctx.session.send(NProto.R20801, …)` 即可，**不需要 handler**。
-     */
-    reg.on(NProto.S20802, (ctx) => this.onStarUp(ctx));
-    reg.on(NProto.S20804, (ctx) => this.onSkillUp(ctx));
-    reg.on(NProto.S20806, (ctx) => this.onReset(ctx));
-    /** ⏳ 这三条暂未开放 —— **明确回失败**，不静默（客户端只判 `res==0` 弹 `msg`）*/
-    reg.on(NProto.S20803, (ctx) =>
-      ctx.session.send(NProto.R20803, {
-        group_id: Number(ctx.data.group_id ?? 0),
-        soul_id: Number(ctx.data.soul_id ?? 0),
-        res: 0,
-        msg: '将星降星暂未开放',
-      })
-    );
-    reg.on(NProto.S20805, (ctx) =>
-      ctx.session.send(NProto.R20805, { res: 0, msg: '技能降级暂未开放' })
-    );
-    reg.on(NProto.S20807, (ctx) =>
-      ctx.session.send(NProto.R20807, {
-        group_id: Number(ctx.data.group_id ?? 0),
-        soul_id: Number(ctx.data.soul_id ?? 0),
-        type: Number(ctx.data.type ?? 0),
-        res: 0,
-        msg: '该玩法暂未开放',
-      })
-    );
+  readonly name='soulBook';
+  register(reg:ModuleRegistrar):void {
+    reg.on(20800,ctx=>this.panel(ctx));
+    for(const cmd of [20802,20803,20804,20805,20806,20807])reg.on(cmd,ctx=>this.mutate(ctx));
   }
-
-  onEnter(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    if (player.lev < this.openLevel(ctx)) return;
-    /** 进场直接推面板（客户端 `reqDataBeforeEnter` 也会发 `S20800`，两处都行）*/
-    this.pushPanel(ctx);
-  }
-
-  /* ============================ 配置读取 ============================ */
-
-  private sheet(ctx: GameContext, name: string): Row[] {
-    return ctx.world.deps.data.records<Row>('hero_soul_book_data', name);
-  }
-
-  /**
-   * `#constInfo` 的键名就是配置里那一列（`open_level` / `reset_soul_cd` …），值是 `{val}`。
-   * ⚠️ 别用 `records()`（它只给行内容、**丢了键名**）—— 直接取 sheet 对象。
-   */
-  private constVal(ctx: GameContext, key: string, fallback: number): number {
-    const raw = (ctx.world.deps.data.sheet<Record<string, unknown>>('hero_soul_book_data', 'constInfo') ?? {}) as Record<
-      string,
-      { val?: unknown }
-    >;
-    const v = Number(raw[key]?.val);
-    return Number.isFinite(v) ? v : fallback;
-  }
-
-  private openLevel(ctx: GameContext): number {
-    return this.constVal(ctx, 'open_level', 95);
-  }
-
-  private resetCdDays(ctx: GameContext): number {
-    return Math.max(1, this.constVal(ctx, 'reset_soul_cd', 3));
-  }
-
-  /* ============================ 存档 ============================ */
-
-  private save(player: Player): SoulBookSave {
-    const s = player.get<SoulBookSave>('soulBook', () => ({ groups: {}, resetAt: {}, collections: [] }));
-    s.groups ??= {};
-    s.resetAt ??= {};
-    s.collections ??= [];
-    return s;
-  }
-
-  private groupSave(player: Player, groupId: number): { souls: SoulStars; skills: SkillSteps } {
-    const s = this.save(player);
-    const key = String(groupId);
-    s.groups[key] ??= { souls: {}, skills: {} };
-    s.groups[key]!.souls ??= {};
-    s.groups[key]!.skills ??= {};
-    return s.groups[key]!;
-  }
-
-  /* ============================ 阵图值 / 属性 ============================ */
-
-  private starRows(ctx: GameContext): Row[] {
-    return this.sheet(ctx, 'starInfo');
-  }
-
-  private skillRows(ctx: GameContext): Row[] {
-    return this.sheet(ctx, 'skillInfo');
-  }
-
-  /** 某颗将星在当前星级下的 `soul_value`（没练返回 0 —— `star` 从 0 开始，0 星也是 1 点）*/
-  private soulValue(ctx: GameContext, soulId: number, star: number): number {
-    const row = this.starRows(ctx).find((r) => Number(r.id) === soulId && Number(r.star) === star);
-    return Math.max(0, Number(row?.soul_value ?? 0));
-  }
-
-  private skillValue(ctx: GameContext, skillId: number, step: number): number {
-    if (step <= 0) return 0;
-    const row = this.skillRows(ctx).find((r) => Number(r.skill_id) === skillId && Number(r.step) === step);
-    return Math.max(0, Number(row?.soul_value ?? 0));
-  }
-
-  /** 该组当前阵图值（见文件头 §四）*/
-  private groupValue(ctx: GameContext, player: Player, groupId: number): number {
-    const g = this.groupSave(player, groupId);
-    let sum = 0;
-    for (const [sid, star] of Object.entries(g.souls)) sum += this.soulValue(ctx, Number(sid), Number(star));
-    for (const [kid, step] of Object.entries(g.skills)) sum += this.skillValue(ctx, Number(kid), Number(step));
-    return sum;
-  }
-
-  /** 该组的总属性（把已激活将星/技能的 attr 累加）*/
-  private groupAttrs(ctx: GameContext, player: Player, groupId: number): { key: number; value: number }[] {
-    const g = this.groupSave(player, groupId);
-    const acc = new Map<number, number>();
-    const add = (attr: unknown): void => {
-      for (const [k, v] of Object.entries((attr ?? {}) as Record<string, unknown>)) {
-        const key = Number(k);
-        const val = Number(v);
-        if (!Number.isFinite(key) || !Number.isFinite(val)) continue;
-        acc.set(key, (acc.get(key) ?? 0) + val);
-      }
-    };
-    for (const [sid, star] of Object.entries(g.souls)) {
-      const row = this.starRows(ctx).find((r) => Number(r.id) === Number(sid) && Number(r.star) === Number(star));
-      add(row?.attr);
+  onEnter(ctx:GameContext):void {if(ctx.session.player&&ctx.session.player.lev>=soulConst(ctx.world.deps.data,'open_level'))this.panel(ctx);}
+  private panel(ctx:GameContext):void {if(ctx.session.player)ctx.session.send(20800,soulBookView(ctx.world.deps.data,ctx.session.player));}
+  private mutate(ctx:GameContext):void {
+    const p=ctx.session.player;if(!p)return;const original=ctx.session,session=Object.create(original);
+    session.send=(cmd:number,value:Record<string,unknown>)=>{const copy=structuredClone(value);p.afterCommit(()=>original.send(cmd,copy));};ctx={...ctx,session};
+    try{p.commitMutation(()=>{this.dispatch(ctx);if(ctx.cmd!==20807){pushRoleData(ctx.session);p.afterCommit(()=>markSystemDirty(p,'hero'));}});}catch(error){ctx.world.log.error('将星录结算失败 rid='+p.rid+' cmd='+ctx.cmd+': '+String(error));
+      const msg=error instanceof Error&&!/partial SQL|write|database|sqlite/i.test(error.message)?error.message:'将星录保存失败，请重试';
+      original.send(ctx.cmd,{res:0,msg,group_id:Number(ctx.data.group_id)||0,soul_id:Number(ctx.data.soul_id)||0,type:Number(ctx.data.type)||0});
     }
-    for (const [kid, step] of Object.entries(g.skills)) {
-      const row = this.skillRows(ctx).find((r) => Number(r.skill_id) === Number(kid) && Number(r.step) === Number(step));
-      add(row?.attr);
-    }
-    return [...acc.entries()].sort((a, b) => a[0] - b[0]).map(([key, value]) => ({ key, value }));
   }
-
-  /** 该组的羁绊列表（`#cbInfo` 里 `id_list` 命中的那些 —— 客户端只用来显示）*/
-  private groupCollections(player: Player, groupId: number): { soul_id: number }[] {
-    const g = this.groupSave(player, groupId);
-    return Object.keys(g.souls)
-      .map((x) => ({ soul_id: Number(x) }))
-      .filter((x) => x.soul_id > 0);
+  private dispatch(ctx:GameContext):void {
+    const p=ctx.session.player!,data=ctx.world.deps.data,group=integer(ctx.data.group_id),config=soulGroup(data,group);
+    if(p.lev<soulConst(data,'open_level'))throw Error('等级不足，暂未开启将星录');
+    if(!config)throw Error('阵图不存在');
+    const view=soulBookView(data,p);
+    if(ctx.cmd!==20806&&Number(config.open_soul)>view.group_list.filter(g=>g.group_id!==group).reduce((n,g)=>n+g.soul_book_value,0))throw Error('前置阵图值不足，尚未解锁本章');
+    const save=p.get<SoulBookSave>('soulBook',()=>({groups:{},resetAt:{},collections:[]}));save.groups??={};save.resetAt??={};save.collections??=[];
+    const g=save.groups[group]??={souls:{},skills:{}};g.souls??={};g.skills??={};
+    if(ctx.cmd===20802||ctx.cmd===20803)this.star(ctx,group,g);
+    else if(ctx.cmd===20804||ctx.cmd===20805)this.skill(ctx,group,g,view);
+    else if(ctx.cmd===20806)this.reset(ctx,group,g,save);
+    else this.wishlist(ctx,group,save);
+    p.markDirty('soulBook');
+    // The native client refreshes open chapter/skill panels only on R20801.
+    ctx.session.send(20801,soulBookView(data,p));
+    ctx.session.send(ctx.cmd,{res:1,msg:'',group_id:group,soul_id:Number(ctx.data.soul_id)||0,type:Number(ctx.data.type)||0});
   }
-
-  /* ============================ 20800 / 20801 面板 ============================ */
-
-  private buildPayload(ctx: GameContext, player: Player): Record<string, unknown> {
-    const groups = this.sheet(ctx, 'groupInfo');
-    const groupList = groups.map((r) => {
-      const groupId = Number(r.group_id ?? 0);
-      const g = this.groupSave(player, groupId);
-      return {
-        group_id: groupId,
-        /** ★ 分子：阵图值（**必须发**，否则客户端进度条是 `0/undefined`）*/
-        soul_book_value: this.groupValue(ctx, player, groupId),
-        attr_list: this.groupAttrs(ctx, player, groupId),
-        soul_list: Object.entries(g.souls).map(([sid, star]) => ({ soul_id: Number(sid), star: Number(star) })),
-        skill_list: Object.entries(g.skills).map(([kid, step]) => ({ skill_id: Number(kid), step: Number(step) })),
-        collection_list: this.groupCollections(player, groupId),
-      };
-    });
-    /** 总属性 = 各组相加 */
-    const total = new Map<number, number>();
-    for (const g of groupList) {
-      for (const a of g.attr_list as { key: number; value: number }[]) {
-        total.set(a.key, (total.get(a.key) ?? 0) + a.value);
-      }
-    }
-    return {
-      group_list: groupList,
-      attr_list: [...total.entries()].sort((a, b) => a[0] - b[0]).map(([key, value]) => ({ key, value })),
-    };
+  private star(ctx:GameContext,group:number,g:SoulBookGroup):void {
+    const data=ctx.world.deps.data,id=integer(ctx.data.soul_id),cb=soulCb(data,group,id),current=g.souls[id];
+    if(!cb)throw Error('将星不属于该阵图');
+    const activating=ctx.cmd===20802;
+    if(activating&&current!==undefined)throw Error('将星已激活');
+    if(!activating&&(current===undefined||!Number.isSafeInteger(current)||current<0))throw Error('请先激活将星');
+    if(!activating&&ctx.session.player!.lev<soulConst(data,'open_star_level'))throw Error('升星等级不足');
+    const next=activating?0:current+1;
+    if(next>cb.step_max||!soulStar(data,id,next))throw Error('将星已满星');
+    descriptors(ctx,soulStar(data,id,next)!.return,'gain');
+    const cost=descriptors(ctx,cb.loss,'loss');
+    if(!canAfford(ctx.session.player!,cost).ok||!costByDesc(ctx.session.player!,cost))throw Error('将星材料不足');
+    g.souls[id]=next;
   }
-
-  private pushPanel(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    ctx.session.send(NProto.R20800, this.buildPayload(ctx, player));
+  private skill(ctx:GameContext,group:number,g:SoulBookGroup,view:ReturnType<typeof soulBookView>):void {
+    const data=ctx.world.deps.data,id=integer(ctx.data.skill_id),current=g.skills[id]??0;
+    if(ctx.cmd===20804&&current!==0)throw Error('技能已激活');
+    if(ctx.cmd===20805&&(!Number.isSafeInteger(current)||current<1))throw Error('请先激活技能');
+    const row=soulSkill(data,group,id,current+1);if(!row)throw Error('技能不属于该阵图或已满阶');
+    if(!Number.isSafeInteger(row.soul_value)||row.soul_value<1||(view.group_list.find(g=>g.group_id===group)?.soul_book_value??0)<row.soul_value)throw Error('阵图值不足');
+    const need=Number(row.other_need_step);
+    if(!Number.isSafeInteger(need)||need<0)throw Error('技能前置配置无效');
+    if(need>0){const trained=new Set(view.group_list.filter(g=>g.group_id<=3).flatMap(g=>g.skill_list.filter(k=>k.step>=need).map(k=>k.skill_id)));if(![1,2,3,4,5,6].every(id=>trained.has(id)))throw Error('前三章全部六个技能需达到指定阶数');}
+    descriptors(ctx,row.return,'gain');
+    const cost=descriptors(ctx,row.loss,'loss');if(!canAfford(ctx.session.player!,cost).ok||!costByDesc(ctx.session.player!,cost))throw Error('技能材料不足');g.skills[id]=current+1;
   }
-
-  private onPanel(ctx: GameContext): void {
-    this.pushPanel(ctx);
+  private wishlist(ctx:GameContext,group:number,save:SoulBookSave):void {
+    const id=integer(ctx.data.soul_id),type=Number(ctx.data.type);if(!soulCb(ctx.world.deps.data,group,id)||![0,1].includes(type))throw Error('心愿单参数无效');
+    const set=new Set(save.collections);if(type===1)set.add(id);else set.delete(id);save.collections=[...set].sort((a,b)=>a-b);
   }
-
-  /* ============================ 20802 将星升星 ============================ */
-
-  private onStarUp(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const groupId = Number(ctx.data.group_id ?? 0);
-    const soulId = Number(ctx.data.soul_id ?? 0);
-    const reply = (res: number, msg: string): void => {
-      ctx.session.send(NProto.R20802, { group_id: groupId, soul_id: soulId, res, msg });
-    };
-    if (player.lev < this.openLevel(ctx)) return reply(0, `需要 ${this.openLevel(ctx)} 级开启`);
-    const row0 = this.starRows(ctx).find((r) => Number(r.id) === soulId && Number(r.star) === 0);
-    if (!row0) return reply(0, '没有这个将星');
-    const g = this.groupSave(player, groupId);
-    const cur = Number(g.souls[String(soulId)] ?? -1);
-    /** 未激活（-1）⇒ 先"点亮"到 0 星 */
-    const next = cur < 0 ? 0 : cur + 1;
-    const row = this.starRows(ctx).find((r) => Number(r.id) === soulId && Number(r.star) === next);
-    if (!row) return reply(0, '已经满星了');
-    /** 花费 = 该档 `return`（本作一向"返还=花费"对称）*/
-    const cost = this.costOf(row.return);
-    if (cost.itemId > 0 && countItem(player, cost.itemId) < cost.num) {
-      return reply(0, `材料不足（需要 ${cost.num} 个）`);
+  private reset(ctx:GameContext,group:number,g:SoulBookGroup,save:SoulBookSave):void {
+    const data=ctx.world.deps.data,now=Math.floor(ctx.world.now()),last=save.resetAt[group]??0,cd=soulConst(data,'reset_soul_cd')*86400;
+    if(last>0&&now<last+cd)throw Error('阵图重置冷却中');
+    if(!Object.keys(g.souls).length&&!Object.keys(g.skills).length)throw Error('本章没有可重置的养成');
+    const returns:unknown[]=[];
+    for(const [sid,star]of Object.entries(g.souls)){
+      const id=integer(sid),cb=soulCb(data,group,id),row=soulStar(data,id,star);
+      if(sid!==String(id)||!cb||!Number.isSafeInteger(star)||star<0||star>cb.step_max||!row)throw Error('将星存档与配置不匹配，请检查后重试');returns.push(row.return);
     }
-    if (cost.itemId > 0 && cost.num > 0) {
-      if (!removeItem(player, cost.itemId, cost.num)) return reply(0, '材料不足');
-      notifyBagChange(player);
+    for(const [sid,step]of Object.entries(g.skills)){
+      const row=soulSkill(data,group,integer(sid),step);if(sid!==String(Number(sid))||!Number.isSafeInteger(step)||step<1||!row)throw Error('技能存档与配置不匹配，请检查后重试');returns.push(row.return);
     }
-    g.souls[String(soulId)] = next;
-    player.markDirty('soulBook');
-    reply(1, '');
-    /** 升完重推面板（客户端也会自己 `sendMsg()`，这里推一次保证同步）*/
-    this.pushPanel(ctx);
-    pushRoleData(ctx.session);
-    ctx.world.log.info(`将星录: rid=${player.rid} 阵图${groupId} 将星${soulId} ${cur}→${next} 花 ${cost.itemId}×${cost.num}`);
+    const refund=aggregate(ctx,returns),got=grantByDesc(ctx.session.player!,refund);if(got.items.length+got.assets.length!==refund.length)throw Error('返还配置发放不完整');
+    g.souls={};g.skills={};save.resetAt[group]=now;pushGainPopup(ctx.session,got);
   }
-
-  /** 从 `{0:{type,label,base_id,num}}` 里取 `{itemId, num}` */
-  private costOf(desc: unknown): { itemId: number; num: number } {
-    const list = Array.isArray(desc) ? desc : Object.values((desc ?? {}) as Record<string, unknown>);
-    for (const d of list) {
-      const o = d as Record<string, unknown>;
-      const id = Number(o?.base_id ?? 0);
-      const num = Number(o?.num ?? 0);
-      if (id > 0 && num > 0) return { itemId: id, num };
-    }
-    return { itemId: 0, num: 0 };
-  }
-
-  /* ============================ 20804 技能升级 ============================ */
-
-  private onSkillUp(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const groupId = Number(ctx.data.group_id ?? 0);
-    const skillId = Number(ctx.data.skill_id ?? 0);
-    const reply = (res: number, msg: string): void => {
-      ctx.session.send(NProto.R20804, { res, msg });
-    };
-    if (player.lev < this.openLevel(ctx)) return reply(0, `需要 ${this.openLevel(ctx)} 级开启`);
-    const rows = this.skillRows(ctx).filter((r) => Number(r.skill_id) === skillId);
-    if (!rows.length) return reply(0, '没有这个技能');
-    const g = this.groupSave(player, groupId);
-    const next = Number(g.skills[String(skillId)] ?? 0) + 1;
-    const row = rows.find((r) => Number(r.step) === next);
-    if (!row) return reply(0, '技能已满阶');
-    const cost = this.costOf(row.loss);
-    if (cost.itemId > 0 && countItem(player, cost.itemId) < cost.num) {
-      return reply(0, `材料不足（需要 ${cost.num} 个）`);
-    }
-    if (cost.itemId > 0 && cost.num > 0) {
-      if (!removeItem(player, cost.itemId, cost.num)) return reply(0, '材料不足');
-      notifyBagChange(player);
-    }
-    g.skills[String(skillId)] = next;
-    player.markDirty('soulBook');
-    reply(1, '');
-    this.pushPanel(ctx);
-    pushRoleData(ctx.session);
-    ctx.world.log.info(`将星录: rid=${player.rid} 阵图${groupId} 技能${skillId} → ${next} 阶`);
-  }
-
-  /* ============================ 20806 阵图重置 ============================ */
-
-  private onReset(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const groupId = Number(ctx.data.group_id ?? 0);
-    const reply = (res: number, msg: string): void => {
-      ctx.session.send(NProto.R20806, { res, msg });
-    };
-    const cd = this.resetCdDays(ctx) * DAY;
-    const s = this.save(player);
-    const last = Number(s.resetAt[String(groupId)] ?? 0);
-    const now = ctx.world.now();
-    if (last > 0 && now - last < cd) {
-      const left = last + cd - now;
-      const h = Math.floor(left / 3600);
-      return reply(0, `重置冷却中（还需 ${h} 小时）`);
-    }
-    const g = this.groupSave(player, groupId);
-    /** **100% 返还**（`language.json:12101` 原文："100% 返还所有养成资源"）*/
-    const got = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
-    for (const [sid, star] of Object.entries(g.souls)) {
-      for (let st = 0; st <= Number(star); st++) {
-        const row = this.starRows(ctx).find((r) => Number(r.id) === Number(sid) && Number(r.star) === st);
-        const c = this.costOf(row?.return);
-        if (c.itemId > 0 && c.num > 0) {
-          const hit = got.items.find((x) => x.base_id === c.itemId);
-          if (hit) hit.num += c.num;
-          else got.items.push({ base_id: c.itemId, num: c.num });
-        }
-      }
-    }
-    for (const [kid, step] of Object.entries(g.skills)) {
-      for (let st = 1; st <= Number(step); st++) {
-        const row = this.skillRows(ctx).find((r) => Number(r.skill_id) === Number(kid) && Number(r.step) === st);
-        const c = this.costOf(row?.loss);
-        if (c.itemId > 0 && c.num > 0) {
-          const hit = got.items.find((x) => x.base_id === c.itemId);
-          if (hit) hit.num += c.num;
-          else got.items.push({ base_id: c.itemId, num: c.num });
-        }
-      }
-    }
-    g.souls = {};
-    g.skills = {};
-    s.resetAt[String(groupId)] = now;
-    player.markDirty('soulBook');
-    if (got.items.length) {
-      grantByDesc(
-        player,
-        got.items.map((x) => ({ type: 'gain', label: 'item', base_id: x.base_id, num: x.num, bind: 1 }))
-      );
-      notifyBagChange(player);
-      pushGainPopup(ctx.session, got);
-    }
-    reply(1, '');
-    this.pushPanel(ctx);
-    pushRoleData(ctx.session);
-    ctx.world.log.info(`将星录: rid=${player.rid} 阵图${groupId} 重置，返还 ${got.items.length} 种材料`);
-  }
-
-  /** 供外部（战力计算）查询：该玩家将星录带来的总属性 */
-  totalAttrsOf(ctx: GameContext, player: Player): { key: number; value: number }[] {
-    const p = this.buildPayload(ctx, player) as { attr_list: { key: number; value: number }[] };
-    return p.attr_list;
-  }
+  totalAttrsOf(ctx:GameContext,player:NonNullable<GameContext['session']['player']>){return soulBookView(ctx.world.deps.data,player).attr_list;}
 }
-

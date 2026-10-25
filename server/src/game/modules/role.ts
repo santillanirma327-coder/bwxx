@@ -1,3 +1,4 @@
+import { soulBookFlat } from '../services/soulBookState.ts';
 /**
  * 角色系统（协议段 120xx）。
  *
@@ -417,7 +418,8 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
           tacticsAttrOf(player, data, hero.id),
           /** ★ 战马图鉴（全队）—— 与 `hero.ts: heroToProto` 同一口径 */
           horseHandbookOf(data, player).flat,
-          runeHandbookOf(data, player).flat
+          runeHandbookOf(data, player).flat,
+          soulBookFlat(data, player)
         ),
         /** ★ 兵法固定战力（`tactics_data.power` + 图鉴 `power`）+ 战马图鉴 `power` */
         extraFcBonus:
