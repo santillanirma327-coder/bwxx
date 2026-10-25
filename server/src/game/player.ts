@@ -58,6 +58,16 @@ export class Player {
     return this.cache.get(module) as T | undefined;
   }
 
+  /** Read an existing save without creating a default or marking it dirty. */
+  read<T>(module: string): T | undefined {
+    const hit = this.cache.get(module);
+    if (hit !== undefined) return hit as T;
+    const loaded = this.repo.loadModule<T | null>(this.rid, module, null);
+    if (loaded === null || loaded === undefined) return undefined;
+    this.cache.set(module, loaded);
+    return loaded;
+  }
+
   set<T>(module: string, value: T): void {
     this.cache.set(module, value);
     this.dirty.add(module);
