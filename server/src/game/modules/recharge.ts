@@ -129,6 +129,7 @@ import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSyn
 import { deliverChargeProduct, noteChargeDay, validateFundPurchase, validateChargeGiftPurchase, applyMonthCardCharge, WelfarePurchaseError } from './welfare.ts';
 import { recordActivityCharge } from './activity/common.ts';
 import { purchaseMineOrder } from './jadeMine.ts';
+import { purchaseMingzhaoOrder, MingzhaoOrderError } from '../services/mingzhaoOrder.ts';
 /**
  * ★★ VIP 任务进度要现算「总战力」「武将最高等级」—— 与成就系统同一套算法
  *    （`achieve.ts` 也是这么取的，别另写一份免得两边不一致）。
@@ -568,7 +569,7 @@ export class RechargeModule implements GameModule {
           const saved = getRechargeSave(player);
           ctx.session.send(NProto.R12301, { reward_his: saved.reward_his.map(reward_id => ({ reward_id })),
             is_reward_dfc: saved.is_reward_dfc, six_time: saved.six_time, hundred_time: saved.hundred_time });
-        } else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
+        } else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
     registerSystemPush('recharge', (session) => this.pushInfo(qctx(session)));
@@ -756,6 +757,7 @@ export class RechargeModule implements GameModule {
     }
     validateChargeGiftPurchase(ctx, player, Number(product.type ?? 0), rewardId, price, quantity);
     const mineOrderGrant = rewardId === 1303 ? purchaseMineOrder(ctx, quantity) : undefined;
+    const mingzhaoOrderGrant = rewardId === 1306 ? purchaseMingzhaoOrder(ctx, quantity) : undefined;
     if (totalGold > 0) addRes(player, ResType.gold, totalGold);
     /**
      * ★★ **累计充值金额 —— 必须同时加到 `money` 资源上。**
@@ -787,7 +789,7 @@ export class RechargeModule implements GameModule {
      */
     const extra: { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } = { items: [], assets: [] };
     for (let i = 0; i < quantity; i++) {
-      const got = mineOrderGrant ?? deliverChargeProduct(ctx, player, Number(product.type ?? 0), rewardId, price);
+      const got = mineOrderGrant ?? mingzhaoOrderGrant ?? deliverChargeProduct(ctx, player, Number(product.type ?? 0), rewardId, price);
       extra.items.push(...got.items); extra.assets.push(...got.assets);
     }
     const includedCards = Number(product.type) === 8
@@ -813,11 +815,11 @@ export class RechargeModule implements GameModule {
       { items: extra.items, assets: [...extra.assets, ...(totalGold > 0 ? [{ label: 'gold', num: totalGold }] : [])] }
     );
     this.pushInfo(ctx);
-    ctx.world.log.info(
+    player.afterCommit(() => ctx.world.log.info(
       `充值 rid=${player.rid} ${String(product.name ?? '')} ¥${price} → 元宝+${totalGold}` +
         `${extra.items.length || extra.assets.length ? ` 道具${extra.items.length}种/资源${extra.assets.length}种` : ''}` +
         `，累计 ¥${save.total_yuan}，VIP${lv}`
-    );
+    ));
     return true;
   }
 

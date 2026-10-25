@@ -14,6 +14,8 @@
 
 main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/升级/抢占/回收、图鉴与碎石钱包。17协议已做原生路径验收；兵符文本技能仍待补齐，美术暂用可用贴图，详见[兵符合入记录](docs/reverse/rune-lifecycle-integration.md)。炎山焰径也已接入真实双队战斗、星条件和奖励存档，缺失高难度采用明确标注的[可调本地数值](docs/reverse/yanshan-difficulty.md)。
 
+冥沼地道已独立接入双队真实战斗、七类特性、每日次数/永久解锁、原子收益、周榜邮件称号、35日凭证及本次两场战报。原生动画自然播放与回放、失败无收益、冷登录均已验收；数值和缺失技能细节采用标注来源的本地配置，见[冥沼发布与回放记录](docs/reverse/mingzhao-record-playback.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。

@@ -305,3 +305,16 @@ SwingGiftMainUi.prototype.childrenCreated=function(){created.apply(this,argument
   };
 })();
 /* BWXX_MINGZHAO_RANK_READY_END */
+
+/* BWXX_MINGZHAO_CHALLENGE_EVENT_BEGIN */
+(function () {
+  if (typeof SymbolChallUi === 'undefined') return;
+  var init = SymbolChallUi.prototype.initView;
+  SymbolChallUi.prototype.initView = function (event) {
+    var raw = event && event.getDataArray && event.getDataArray()[0];
+    var detail = raw && raw.cond_list ? raw.dt : raw;
+    if (!detail || !Array.isArray(detail.award) || !Array.isArray(detail.enemy_index_list) || detail.enemy_index_list.length < 2) return;
+    return init.apply(this, arguments);
+  };
+})();
+/* BWXX_MINGZHAO_CHALLENGE_EVENT_END */

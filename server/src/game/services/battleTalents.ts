@@ -2,6 +2,19 @@ import type { GameData } from '../../data/configLoader.ts';
 import { weaponTalentDesc } from './weaponTalents.ts';
 
 export interface BattleTalents {
+  /** Encounter-only passives live with talents so real exile suspends them too. */
+  runeDungeon?: {
+    lifeDamageImmune?: boolean;
+    directCutPct?: number;
+    realmDirectCut?: { realms: number[]; pct: number };
+    selfRevive?: { chance: number; decrease: number; hpPct: number };
+    skillHealPct?: number;
+    skillStatus?: { id: number; rounds: number; chance: number };
+    roundBothHpLossPct?: number;
+    roundEnemyAngerLoss?: number;
+    poisonPowerBonusPct?: number;
+    poisonHealBlock?: boolean;
+  };
   tacticsControlRefund?: { pct: number; cap: number };
   tacticsHotAnger?: { chance: number; amount: number };
   tacticsEnemyAngerLoss?: { amount: number; cap: number };
