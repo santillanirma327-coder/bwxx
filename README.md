@@ -20,6 +20,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 将星录已接入原生培养、心愿单、阵图重置、原子返还、武将基础属性/战力及五类阵图战斗技能；详见[培养记录](docs/reverse/soulbook-settlement.md)与[战斗验收](docs/reverse/soulbook-combat.md)。
 
+龙脉已接入真实共享等级、装备/神兵/宝器强化/命格、激活与槽位管理、原子扣费、驻留限制及即时属性同步；原生全流程和竞技场录像验证见[龙脉验收](docs/reverse/dgn-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
