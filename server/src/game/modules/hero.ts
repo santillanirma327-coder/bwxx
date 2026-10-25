@@ -44,6 +44,8 @@ import { sendError, sendLevelShort, sendItemShort, sendCurrencyShort } from './e
 import { ErrorCode } from '../../core/errorCode.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { rememberHeroHandbook } from '../services/heroHandbook.ts';
+import { denyDgnAction, dgnConst, dgnEffectiveHero, dgnMembership, dgnResidentIds } from '../services/dgnState.ts';
+import { dgnPanel } from '../services/dgnSharing.ts';
 
 export interface EquipEntry {
   id: number;
@@ -190,15 +192,15 @@ export class HeroModule implements GameModule {
     registerSystemPush('hero', (session) => this.pushList(session));
     reg.on(NProto.S20000, (ctx) => this.pushList(ctx.session));
     reg.on(NProto.S20001, (ctx) => this.onDetail(ctx));
-    reg.on(NProto.S20004, (ctx) => this.onLevelUp(ctx));
-    reg.on(NProto.S20005, (ctx) => this.onStageUp(ctx));
+    reg.on(NProto.S20004, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onLevelUp(ctx);});
+    reg.on(NProto.S20005, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onStageUp(ctx);});
     /**
      * ★★ 客户端点「进阶」按钮发的是 **`S20008 { id, stage }`**（不是 20005）！
      *   见 `HeroCtrl.send20008` → `sendMsg(NProtoNum.S20008, {id, stage})`。
      *   而 `S20005 { id }` 是**另一个**入口（自动进阶/红点一键），两个都要处理，
      *   否则客户端点了没反应（就是用户看到的"进阶按不了"）。
      */
-    reg.on(NProto.S20008, (ctx) => this.onStageUp(ctx));
+    reg.on(NProto.S20008, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onStageUp(ctx);});
     reg.on(NProto.S20006, (ctx) => this.onStarUp(ctx));
     /**
      * ★★★ **武将觉醒（成神）** `S20015 {id, loss_list}` → `R20015 {res, msg, id, lev}`。
@@ -222,8 +224,8 @@ export class HeroModule implements GameModule {
      */
     reg.on(NProto.S20015, (ctx) => this.onWake(ctx));
     reg.on(NProto.S20007, (ctx) => this.onExpand(ctx));
-    reg.on(NProto.S20010, (ctx) => this.onEquip(ctx));
-    reg.on(NProto.S20011, (ctx) => this.onUnequip(ctx));
+    reg.on(NProto.S20010, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onEquip(ctx);});
+    reg.on(NProto.S20011, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onUnequip(ctx);});
     /**
      * ★★ **武将献祭（分解）** —— 2026-10 补。
      *
@@ -254,7 +256,7 @@ export class HeroModule implements GameModule {
      * - 预览的"重生后" = `lev = 1`、进阶回退（我们的内部口径 `stage = 0`）、**星级不变**；
      * - 客户端只在 `lev != 1` 时给按钮（1 级时提示 `8402`）。
      */
-    reg.on(NProto.S20016, (ctx) => this.onHeroReset(ctx));
+    reg.on(NProto.S20016, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onHeroReset(ctx);});
     reg.on(NProto.S17051, (ctx) => this.onCombineFragment(ctx));
   }
 
@@ -316,7 +318,7 @@ export class HeroModule implements GameModule {
 
   /* ------------------------- 下发 ------------------------- */
 
-  pushList(session: Session): void {
+  pushList(session: Session, syncDragon = true): void {
     const player = session.player;
     if (!player) return;
     const save = getHeroes(player);
@@ -326,14 +328,18 @@ export class HeroModule implements GameModule {
       max_num: save.max_num,
       buy_count: save.buy_count,
     });
+    if (syncDragon && player.lev >= dgnConst(data,'open_lev')) session.send(12601,dgnPanel(data,player));
   }
 
   private pushChanged(ctx: GameContext, hero: HeroEntity): void {
     const player = ctx.session.player!;
+    // Donor level/equipment changes can affect every off-field borrower too.
+    if (player.read('dgn')) { this.pushList(ctx.session); return; }
     ctx.session.send(NProto.R20002, { flag: 1,
       list: [hero, ...getHeroes(player).heroes.filter(h => h.id !== hero.id && isOnFormation(player, h.id))]
         .map(h => this.heroToProto(h, ctx.world.deps.data, player)),
     });
+    if (player.lev >= dgnConst(ctx.world.deps.data,'open_lev')) ctx.session.send(12601,dgnPanel(ctx.world.deps.data,player));
   }
 
   private onDetail(ctx: GameContext): void {
@@ -355,6 +361,11 @@ export class HeroModule implements GameModule {
    *    但**有玩家时必须传** —— `field_list` 要靠它查 `formation.pos`。
    */
   heroToProto(hero: HeroEntity, data: GameData | null, player?: Player): Record<string, unknown> {
+    const dragon = player && data ? dgnMembership(data, player, hero.id) : {slot:0,kind:0};
+    const originalHero = hero;
+    const effectiveHero = player && data ? dgnEffectiveHero(data, player, hero) : hero;
+    const dragonWeaponLevel = 'dragon_weapon_lev' in effectiveHero ? Number(effectiveHero.dragon_weapon_lev)||0 : 0;
+    hero = effectiveHero;
     // 将军府右侧预览由 30302/30303.base_id 单独提供，列表与战斗始终使用已保存身份。
     const shownBaseId = Number(hero.base_id);
     const base = (data?.record<Record<string, unknown>>('hero_data', 'heroBase', shownBaseId) ?? {}) as Record<string, unknown>;
@@ -370,7 +381,7 @@ export class HeroModule implements GameModule {
     /** ★ 用 `haloFor`（含军团技能 per），与其它界面口径一致 */
     const halo = player && data && onField ? this.haloFor(player, hero, data) : null;
     const teamAura = player && data && onField
-      ? teamTalentAuraOf(data, getHeroes(player).heroes.filter(h => isOnFormation(player, h.id))) : undefined;
+      ? teamTalentAuraOf(data, getHeroes(player).heroes.filter(h => isOnFormation(player, h.id)).map(h => dgnEffectiveHero(data, player, h))) : undefined;
     /**
      * ★★ **与 `computeFightCapacity` 同口径**（2026-10-04 修）：
      *   原来这里既没传 `extraFlat`（神器/军团活跃/兵法图鉴）、也没算固定战力，
@@ -435,18 +446,18 @@ export class HeroModule implements GameModule {
       replace_status: player && isHeroReplacing(player, hero.id) ? 1 : hero.replace_status,
       arena_status: hero.arena_status,
       attr_list: attrList,
-      eqm_list: hero.eqm_list,
-      weapon_list: hero.weapon_list,
+      eqm_list: originalHero.eqm_list,
+      weapon_list: originalHero.weapon_list,
       jinnang_list: hero.jinnang_list,
       seal_list: hero.seal_list,
       skin_id: hero.skin_id,
       wake_lev: hero.wake_lev,
       jade_list: hero.jade_list,
       horse_list: hero.horse_list,
-      dragon_vein_status: 0,
-      dragon_weapon_lev: 0,
+      dragon_vein_status: dragon.slot > 0 ? 1 : 0,
+      dragon_weapon_lev: dragonWeaponLevel,
       dragon_eqm_list: hero.dragon_eqm_list,
-      dragon_slot: 0,
+      dragon_slot: dragon.kind,
       soul_id: 0,
       tactics_list: player ? tacticsListOf(player, hero) : hero.tactics_list,
       dragon_seal_list: hero.dragon_seal_list,
@@ -734,8 +745,7 @@ export class HeroModule implements GameModule {
     }
     this.pushChanged(ctx, hero);
     ctx.session.send(NProto.R20005, { res: 1, msg: '', id, stage: hero.stage });
-    const base = data.record<Record<string, unknown>>('hero_data', 'heroBase', hero.base_id) ?? {};
-    ctx.session.send(NProto.R20008, { id, stage: hero.stage, attr_list: this.attrList(hero, base, data, this.haloFor(player, hero, data), mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data))) });
+    ctx.session.send(NProto.R20008, { id, stage: hero.stage, attr_list: this.heroToProto(hero,data,player).attr_list });
     pushRoleData(ctx.session);
   }
 
@@ -822,8 +832,7 @@ export class HeroModule implements GameModule {
     this.pushChanged(ctx, hero);
     ctx.session.send(NProto.R20006, { res: 1, msg: '', id, star: hero.star });
     const data = ctx.world.deps.data;
-    const base = data.record<Record<string, unknown>>('hero_data', 'heroBase', hero.base_id) ?? {};
-    ctx.session.send(NProto.R20009, { id, star: hero.star, attr_list: this.attrList(hero, base, data, this.haloFor(player, hero, data), mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data))) });
+    ctx.session.send(NProto.R20009, { id, star: hero.star, attr_list: this.heroToProto(hero,data,player).attr_list });
     pushRoleData(ctx.session);
   }
 
@@ -883,17 +892,10 @@ export class HeroModule implements GameModule {
       ctx.session.send(NProto.R20003, { ids: consumed.removed.map((x) => ({ id: x })) });
     }
     this.pushChanged(ctx, hero);
-    const baseRow = data.record<Record<string, unknown>>('hero_data', 'heroBase', Number(hero.base_id)) ?? {};
     ctx.session.send(NProto.R20009, {
       id,
       star: hero.star,
-      attr_list: this.attrList(
-        hero,
-        baseRow,
-        data,
-        this.haloFor(player, hero, data),
-        mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data))
-      ),
+      attr_list: this.heroToProto(hero,data,player).attr_list,
     });
     pushRoleData(ctx.session);
     reply(1, '', hero.wake_lev);
@@ -993,6 +995,7 @@ export class HeroModule implements GameModule {
     if (ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) return fail('武将列表无效或重复');
     if (ids.length === 0) return fail('请选择要献祭的武将');
     if (ids.length > RESOLVE_MAX) return fail(`每次最多可献祭 ${RESOLVE_MAX} 个武将`);
+    if (ids.some(id => dgnResidentIds(player).includes(id))) return fail('请先将武将移出龙脉槽位');
 
     const data = ctx.world.deps.data;
     const inFormation = protectedHeroIds(player);
@@ -1289,7 +1292,7 @@ const RESOLVE_MAX = 8;
 function protectedHeroIds(player: Player): Set<number> {
   const formation = player.get<{ pos: Record<string, number>; trial?: Record<string, number>; bySign?: Record<string, Record<string, number>> }>('formation', () => ({ pos: {} }));
   const help = player.get<{ sel: Record<string, number>; dispatched: Record<string, number[]> }>('help', () => ({ sel: {}, dispatched: {} }));
-  return new Set([...Object.values(formation.pos), ...Object.values(formation.trial ?? {}),
+  return new Set([...dgnResidentIds(player), ...Object.values(formation.pos), ...Object.values(formation.trial ?? {}),
     ...Object.values(getDungeonSave(player).endlessRun?.positions ?? {}),
     ...Object.values(formation.bySign ?? {}).flatMap(p => Object.values(p)),
     ...Object.values(help.sel ?? {}), ...Object.values(help.dispatched ?? {}).flat()].map(Number));

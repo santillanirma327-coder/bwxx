@@ -219,57 +219,23 @@ test('S12607 撤下空槽位被拒 + 中文原因；S12609 非冷却槽位清冷
   }
 });
 
-test('S12608 解锁槽位：按顺序解锁（不看 index），配置缺失/资源不足都要给中文原因', () => {
+test('S12608 按客户端槽位顺序解锁，越界与重复请求不能扣费', () => {
   const f = fixture();
   try {
-    /**
-     * ★★★ 2026-10-24 **语义纠正**：`S12608` 的 `index` **不参与合法性判断**。
-     * `dgn.ts:388-403`：
-     * ```ts
-     * const idx = Number(ctx.data.index) || 0;
-     * const nxt = save.unlock + 1;                       // ★ 永远解"下一个"
-     * const maxUnlock = this.baseNum(ctx, 'max_unlock_num', 40);
-     * if (nxt > maxUnlock) { … '槽位已全部解锁' }
-     * const row = this.sheetOf(ctx, 'slotExtend')[String(nxt)];   // 按 nxt 取表
-     * ```
-     * ⇒ 传 `index: 9999` **也能成功**（它只是被回显），我原来断言"越界必须被拒"是错的 ✗
-     *
-     * 真正该断言的是：**无论成功失败，都必须有明确结果或中文原因，且 index 要回显**。
-     */
-    const openOnce = (index: number) => {
+    for (const index of [1, 9999, 3]) {
       f.call(12608, { index });
-      const r = f.last(12608);
-      assert.ok(r, `S12608(index=${index}) 必须有回包`);
-      assert.equal(Number(r.index), index, `index 必须回显（${index}）`);
-      if (Number(r.res) === 1) {
-        return 'ok' as const;
-      }
-      assert.ok(String(r.msg ?? '').length > 0, '被拒必须有中文原因（龙魂/元宝不足、配置缺失、已全解锁）');
-      return 'rejected' as const;
-    };
-
-    const first = openOnce(1);
-    assert.ok(first === 'ok' || first === 'rejected', '第一次解锁必须有明确结果');
-
-    /** 已经解满的情况：连续解到上限后应回「槽位已全部解锁」*/
-    let lastResult: 'ok' | 'rejected' = first;
-    for (let i = 0; i < 50 && lastResult === 'ok'; i++) {
-      lastResult = openOnce(1);
+      assert.equal(f.last(12608).res, 0);
+      assert.equal(f.last(12608).index, index);
     }
-    if (lastResult === 'rejected') {
-      const r = f.last(12608);
-      assert.ok(String(r.msg ?? '').length > 0, '解不动了要有中文原因');
-    }
-
-    /** 面板的 `player_unlock_num` 必须跟存档一致（客户端用它画已解锁槽位）*/
+    assert.equal(f.player.read<any>('dgn'), undefined);
+    f.call(12608, { index: 2 });
+    assert.equal(f.last(12608).res, 1);
+    const save = structuredClone(f.player.read('dgn'));
+    f.call(12608, { index: 2 });
+    assert.equal(f.last(12608).res, 0);
+    assert.deepEqual(f.player.read('dgn'), save);
     f.call(12601);
-    const panel = f.last(12601);
-    assert.equal(
-      Number(panel.player_unlock_num),
-      Number(getDgn(f.player).unlock),
-      '面板 player_unlock_num 应与存档 unlock 一致'
-    );
-  } finally {
-    f.db.close();
-  }
+    assert.equal(f.last(12601).slot_num, 2);
+    assert.equal(f.last(12601).player_unlock_num, 1);
+  } finally { f.db.close(); }
 });

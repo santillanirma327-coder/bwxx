@@ -69,7 +69,7 @@ function dispatches(ctx:GameContext,owner:Player,type:number):HeroEntity[]{
 }
 function heroEntry(ctx:GameContext,owner:Player,hero:HeroEntity,pos=1):any {
   const h=new HeroModule().heroToProto(hero,ctx.world.deps.data,owner);
-  return {...h,role_id:owner.rid,role_name:owner.name,id:hero.id,pos,return_end_time:0,dragon_vein_status:0,card_id:0};
+  return {...h,role_id:owner.rid,role_name:owner.name,id:hero.id,pos,return_end_time:0,card_id:0};
 }
 export function restoreSupport(snapshot:SupportSnapshot):BattleUnit {
   const unit=structuredClone(snapshot.unit);
