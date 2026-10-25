@@ -293,3 +293,15 @@ if(old){old.onHide();old.onDestroy();if(old.parent)old.parent.removeChild(old);d
 this.select_index=999;this.tabClick(2);}
 SwingGiftMainUi.prototype.childrenCreated=function(){created.apply(this,arguments);this.aDEvtLit(SwingGiftConst.EVT26,ready,this);ready.call(this);};
 })();
+
+/* BWXX_MINGZHAO_RANK_READY_BEGIN */
+(function () {
+  if (typeof SymbolRankUI === 'undefined' || typeof SymbolCtrl === 'undefined') return;
+  var created = SymbolRankUI.prototype.childrenCreated;
+  SymbolRankUI.prototype.childrenCreated = function () {
+    var result = created.apply(this, arguments);
+    SymbolCtrl.gInst().cs11154();
+    return result;
+  };
+})();
+/* BWXX_MINGZHAO_RANK_READY_END */
