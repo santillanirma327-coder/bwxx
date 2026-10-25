@@ -1,185 +1,12 @@
 /**
- * ★★★ **炎山焰径**（`YsyjCtrl`，协议 `11330 ~ 11337`）—— 2026-10-06 新增。
- *
- * ## 零、它是怎么被认出来的（**逐条出处**）
- *
- * 用户截图上的四段文案在 `language.json` 里**全都能查到**，这就是第一把钥匙：
- * | 截图文案 | `language.json` | 原文 |
- * |---|---|---|
- * | 「已通关卡 0/10」 | **`15207`** | `已通关卡[0]/10` ✓ 一字不差 |
- * | 「难度: 0」 | **`15205`** | `难度：[0]` |
- * | 「规则说明」 | **`15211`** | `规则说明` |
- * | （规则正文）10 个关卡 / 2 支队伍 / 30 颗星 | **`15212`** | 「副本一共10个关卡…每当完美收集10个关卡的30颗星，下次重置时难度就会提升1级」|
- * | 「副本奖励」三段（通关/全通/星数） | **`15213` / `15214`** | — |
- *
- * 拿 `15207` 反查客户端 `main.beautified.js`，**全球唯一命中**：
- * ```
- * :76418   this.cp13.text = StringUtil.format(this.gLang("15207"), i.curNum), this.cp16.text = i.star + "/30"
- * ```
- * 这一行所在的类就是面板 view，`vCtrl = YsyjCtrl`：
- * ```
- * :76354   vSkName = "ysyj/YsyjMnSk.exml", vCtrl = YsyjCtrl.gInst()
- * ```
- * 而 `YsyjCtrl`（`:36742-36967`）的 `regNetLit`（`:36757-36758`）**一次性给出全部协议号**：
- * ```
- * this.aNetLit(11330, this.rv11330, …11331 …11332 …11333 …11334 …11335 …11336)
- * ```
- *
- * ### 1. 层级
- * | 东西 | 类名 | 出处 |
- * |---|---|---|
- * | 控制器 | **`YsyjCtrl`** | `:36742`，`__reflect` 名 `YsyjCtrl`（`:36968`）|
- * | 主面板 | **`YsyjMn`**（`ysyj/YsyjMnSk.exml`）| `:76351-76481` |
- * | 关卡节点 | `YsyjItRd`（`ysyj/YsyjRdSk.exml`）| `:161334`，`itemClick` → `sd11332`（`:161344`）|
- * | 关卡列表（「第N关」+星星）| `YsyjList` / `YsyjListRd` | `:76331` / `:161378` |
- * | 奖励弹窗 | `YsyjAwdUi` / `YsyjTip` | `:76311` / `:76482` |
- * | 数据模型 | **`YsyjMd`** | `:90098`，`getCfg`→分表 `2`、`getConCfg`→分表 `4`（`:90130/90136`）|
- *
- * ### 2. 配置表 = **`dungeon_flame_path_data.json`**（★ 名字里一个字都没有"炎山"）
- * `YsyjMd.getConCfg`（`:90135-90140`）读的就是它：
- * ```
- * gConfData("dungeon_flame_path_data_json", "4")
- * ```
- * 本服 `server/data/config/config/dungeon_flame_path_data.json` 只有 3 张分表：
- * | 分表 | 行数 | 字段（**逐字抄**） | 本模块怎么用 |
- * |---|---|---|---|
- * | `2` | 30（键 1..30）| `barrier` / `unit_id_1` / `unit_id_2` / `award` | `award` = **该难度的「通关奖励」**（`15214` 第 1 条）；`unit_id_1/2` 见 §六.1 |
- * | `3` | 30（键 1..30）| `first_fc` / `pass_award` / `ten_star_award` / `twenty_star_award` / `thirty_star_award` / `conditions_1` / `conditions_2` / `conditions_3` | **一个难度的"奖励 + 星条件池"** ⇒ `R11330.start_award`(10/20/30) + `pass_award` + `R11332.cond_list` |
- * | `4` | 61 | `id` / `type` / `conditions` / `dec` | 星条件真值表（只读 `dec` 给客户端显示，判定见 §五）|
- *
- * ★★ **分表行键 = 难度**（1..30 ⇒ 最高 30 级难度），**不是**关卡：
- *   1. 面板**只要 10 个关卡**（`15212`「一共10个关卡」、`15207`「/10」、`:76419` 的 `for (s=1; 10>s; s++)` 取 `line1..line9` 九条连线 = 10 个节点）；
- *   2. 两个分表都是 **30 行**，且
- *      - 分表 `3` 每行自带 **`ten/twenty/thirty_star_award` + `pass_award` + `first_fc`** ——
- *        面板上**只有一套**（3 个星数宝箱 + 1 个终点宝箱）⇒ 这些量必须**按难度**、不能按关卡；
- *      - 分表 `3` 的 `conditions_2`（8 个 id）/ `conditions_3`（4 个 id）是**可选的池**，不是单条条件；
- *      - 两表的奖励 / 条件难度都是**30 步单调递增**（`620→655→690`…），**没有**在 11/21 行处的台阶
- *        ⇒ 不是「3 个难度 × 10 关」，而是「30 个难度档」。
- *   3. ⚠️ `barrier` 字段 30 行**恒为 1**，无法据此区分关卡 ⇒ 该字段**语义待确认**，本模块**不读它**（§六.2）。
- *
- * ### 3. 协议号 = **`11330 ~ 11337`**（`send.json` / `recv.json` 逐字段对照）
- * | 协议 | 方向 | 载荷 | 客户端出处 |
- * |---|---|---|---|
- * | `S11330` 空 | C→S | 拉面板 | `sd11330` `:36763`；`reqDataBeforeEnter` `:36752`、`exeMain` `:36762` **各发一次** |
- * | → `R11330` | S→C | `difficulty, all_barriers, pass_barriers, reset_time, all_stars, start_award[{star,is_reward,award[]}], barriers_data[{barriers_id,best_star,hero_base_id}], has_reward, pass_award[], notice_type, is_reset` | `rv11330` `:36765-36797` |
- * | `S11331 {barriers_id}` | C→S | **开打并结算**（客户端在 `S11333` 存完布阵后立刻发，`:36881`）| `sd11331` `:36798-36804` |
- * | → `R11331` | S→C | `res, msg, barriers_id, cond_list[{condition_id,has_star}], award[], is_all_win, index_list[]` | `rv11331` `:36805-36846` |
- * | `S11332 {barriers_id}` | C→S | 关卡详情（`YsyjItRd.itemClick` `:161344`、`YsyjListRd.btnClick` `:161395`）| `sd11332` `:36847-36855` |
- * | → `R11332` | S→C | `res, msg, barriers_id, barriers_name, award[], cond_list[{condition_id,is_star}], enemy_index_list[{index,fc,enemy_list[]}]` | `rv11332` `:36856-36875` |
- * | `S11333 {list:[{type,pos_list[{pos,id}]}]}` | C→S | 存两套布阵 | `cs11333` `:36876-36878`（`ComEmbattleCtrl.saveYsyjEmb` `:6538`）|
- * | → `R11333` | S→C | `res, msg` | `rv11333` `:36879-36881` → **成功立刻发 `S11331`** |
- * | `S11334` 空 | C→S | 拉回布阵 | `sd11334` `:36882-36883`（`ComEmbattleCtrl` 的 48/49 分支 `:6616`）|
- * | → `R11334` | S→C | `list[{type,pos_list[]}]` | `rv11334` → `embattleBackList` `:36884-36887` |
- * | `S11335 {id,index}` | C→S | **逐场推进**（打完第 index 场继续）| `sd11335` `:36887-36889`；`remainStage` `:36928` |
- * | → `R11335` | S→C | `res, msg, id, index` | `rv11335` `:36890-36897` → `opFRUi(index)`（复用**过关斩将**的战报界面 `ViewConst.ggzjFrUi`）|
- * | `S11336 {star}` | C→S | **领星数奖励**（`star` = 10/20/30）或**终点宝箱**（`star` = **9999**）| `boxBtnClick` `:76396`、`btnClick` `:76402` |
- * | → `R11336` | S→C | `res, msg, star` | `rv11336` `:36901-36903` |
- * | `S11337` 空 | C→S | 读掉开局提示 | `sd11337` `:36904`，在 `rv11330` 弹完提示后调（`:36796`）|
- *
- * ⚠️ **`R11337` 在 `recv.json` 里不存在，客户端 `regNetLit` 也没注册 11337** ⇒ 本模块
- *   **照样注册 `S11337`（要落"提示已读"这个状态）但绝不回包**（瞎回包会让网关多发一帧没人接的数据）。
- *
- * ### 4. 面板字段逐个对上客户端（★ 这几个是**硬约束**）
- * - `barriers_data`：客户端按 **`barriers_id` = 1..10** 找连线（`r.id == 10 - s`，`s` 走 1..9，`:76427`），
- *   节点文案 = **`难度-关卡`**（`i.text = t.diff + "-" + t.id`，`:161355`），星星按 `best_star` 点亮
- *   （`t.star > 2 / > 1 / > 0`，`:161355`、`:161392`）⇒ **`best_star` ∈ 0..3**。
- * - `all_barriers`：只用于「终点宝箱」判定 `i.curNum == i.allNum`（`:76402`）⇒ = **10**。
- * - `all_stars`：`cp1.height = i.star/30*400`、`cp16.text = i.star + "/30"`（`:76418`）⇒ 满值 30。
- * - `start_award`：**必须是 3 条**，且 `star` 分别为 **10 / 20 / 30** ——
- *   `boxBtnClick(t)` 里按 **数组下标** `t` 去配 `r.star == 10*(t+1)`（`:76393-76397`），
- *   `updateData` 也按**下标**取 `awardBox{o}`（`:76433-76436`）⇒ 顺序错一位就配错宝箱。
- * - `is_reward` / `has_reward`：**`0` = 未达成 / `1` = 可领 / `2` = 已领**，取值来自同族的活动任务枚举
- *   `AcvConst.ETaskState`（`rv11330` 把它们直接丢给 `updateData` 里比较，`:76437-76447`）：
- *   `doing` 亮可点、`finish` 播特效、`gain` 收掉 ⇒ 与 `boxBtnClick` 里 `1 == r.is_reward → sd11336`
- *   完全自洽（只有 `1` 才会去「领」）。
- * - `notice_type`：`1/2/3/4` **不是顺序号**，客户端 `switch` 映射（`:36783-36795`）为
- *   `1→15201`（首次开启）/ `2→15203`（上轮完美通关，难度**提升**至 N）/
- *   `3→15202`（上轮**未**完美通关，难度**仍**为 N）/ `4→15204`（已完美通关最高难度）。
- *   ⚠️ `notice_type = 2` 对应 `15203`「提升」，`3` 对应 `15202`「仍为」——**两个是反的**，别记错。
- * - `is_reset`：为真时客户端**直接关掉面板并 return**（`:36777`）⇒ 只在"本轮刚结束"的那一次查询发 1。
- * - `reset_time`：int32 秒级时间戳，`timerFunc` 每 30 秒算 `reset_time - now` 填 `15206`「[0]后重置」
- *   （`:76389-76392`）⇒ 见 §六.3（**本模块回 0**，理由在那一节）。
- *
- * ### 5. 星条件（每关 3 条 = 3 颗星，10 关共 30 星）
- * 三个星格：`YsyjMn.changeView(2)` 用 `cp5.getChildByName("star" + e)` 按**下标 0,1,2** 取
- * （`:71822-71827`）⇒ **`cond_list` 必须恰好 3 条**（多发一条 `r` 就是 null ⇒ 会崩）。
- *
- * 分表 `4` 的 7 种条件（**逐字**）：
- * | type | `conditions` | `dec` |
- * |---|---|---|
- * | 1 | `num:6` | 每队至少上阵6名武将 |
- * | 2 | `realm:N,num:M` | 每队至少有M名X国武将 |
- * | 3 | `realm:N,num:M` | 两支队伍中至少有M名X国武将 |
- * | 4 | `round:3` | 每队通关回合数都不超过3回合 |
- * | 5 | `num:2` | 两支队伍总死亡数不超过2个 |
- * | 6 | `num:1` | 每队死亡人数都不超过1个 |
- * | 7 | `hp_per:5000` | 每队总血量都高于50% |
- *
- * ★ **type 1/2/3 服务端能真判**（只看布阵）：客户端自己的预览判定就是这三条 ——
- *   `ComEmbattleCtrl.ysyjListCheck`（`:6843-6882`）里 `1 == o.type` 判两队各 6 人，
- *   `2 == o.type` 走 `ysyjConCheck`（**每队**分别数 realm），`3 == o.type` 走 `ysyjConCheck2`
- *   （**两队合并**数 realm），其余 type `a.state = !1`（客户端**判不了**）。
- * ★ **type 4~7 判不了** —— `round`（回合数）/死亡/血量只有**真战斗录像**才有；本服没接真战斗
- *   （§六.4）⇒ **本模块的星条件池里不使用 `conditions_3`**，只用 `conditions_1` + `conditions_2`。
- *   ⚠️ "用池里哪一条"配置里**没有字段** ⇒ §六.2 如实标待确认。
- *
- * ### 6. 是不是既有模块的延伸？—— **不是，是独立系统**（证据）
- * 1. **协议段独立**：`11330~11337` 一个 handler 都没有（`grep S1133x server/src` = 0 命中），
- *    而 `rgman.ts` 管的是相邻的 `11301~11313`（`过关斩将/跑男`），两者的**载荷字段完全不同**
- *    （rgman 有 `is_hard/free_complete_times/draw_list`，本系统有 `difficulty/all_stars/start_award`）。
- * 2. **Ctrl 独立**：`YsyjCtrl`（`:36742`）是独立控制器，`m_curModel = new YsyjMd`（`:36745`），
- *    `ModelBase` 里没有任何继承/复用它。
- * 3. **配置表独立**：`dungeon_flame_path_data`（本系统）vs `hard_tower_data`/`dungeon_data`（rgman）/
- *    `maze_data`（`maze.ts`）/`year_beast_data`（`actBs.ts`）/`dungeon_rune_data`（`mingzhao.ts`）。
- * 4. **只是"借用界面"**（**不是**共用数据）：
- *    - 战报界面：`ViewConst.ggzjFrUi` + `RgManCtrl.sendEvent(DailyDungeonConst.EVT14, …)`（`:36925`）——
- *      与过关斩将共用**播放器**，数据仍走本系统的 `R11331`；
- *    - 挑战界面：`SymbolCtrl.openChanll(s)`（`:36875`、`:36907`）——与**冥沼地道**共用 `SymbolChallUi`，
- *      但同一处 `SymbolChallUi.btnClick`（`:71870`）里用 `this.info.cond_list` 分流：
- *      **有 `cond_list` ⇒ `opYsyjEmb()`（`openComEmbattleUi([48,49])`，`:34363`）**，
- *      没有 ⇒ `opEmb()`（冥沼的 `[46,47]`）⇒ 两条链路在**同一个界面里明确分开**。
- * 5. **布阵类型独立**：`EmbattleConst.embattleType.ysyj = 48`（`:78059`）、`symbol = 46`（同处），
- *    `ComEmbattleCtrl.exeAfterComEmbattleUi` 里 48/49 → `YsyjCtrl.sd11334()`、46/47 → `SymbolCtrl.cs11157()`
- *    （`:6614-6617`）⇒ 布阵存档也是**两套**。
- *
- * ### 7. 排行榜是**另一条链路**（本模块只提供数据，不注册协议）
- * 面板左下「排行榜」→ `YsyjCtrl.opView(1)` → `DailyDungeonCtrl.openFaRaUi(2)`（`:36950`）→
- * `RankCtrl.send15001(RankConst.RankType.ysyj, 1, 100)`（`:7754-7757`）。
- * `RankConst.RankType.ysyj = 26`（`:83510`）；`FaRankUi`（`:47243`）里：
- * ```
- * :47262  cp7.text = "炎山焰径排行榜"; cp3.text = "难度" + i.self_val1.dataNum + "  " + i.self_val2 + "星"
- * :47269  每行 a.type = RankConst.RankType.ysyj
- * ```
- * 行渲染 `FaRankItem`（`:79211`）同理读 `t.val1.dataNum`/`t.val2`
- * ⇒ **`R15001` 的 `val1` = 难度（int64，客户端取 `.dataNum`）、`val2` = 星数（uint32）**。
- * 所以本模块 export 了 `ysyjRankOf()` 给 `world.rankEntries()` / `rank.ts` 用（**只读、不滚动**）。
- *
- * ## 八、**未确认 / 未实现**（照规矩如实列，绝不编）
- * 1. **敌方阵容**：`dungeon_flame_path_data#2` 的 `unit_id_1/unit_id_2`（`1020001~1020030` /
- *    `1020301~1020330`）**在 `unit_data` 里根本不存在**（`unit` 分表 6480 行里 `[1020000,1030000)`
- *    区间 **0 行**；`hero` 分表同样 0 行；全库只有本表引用它们）⇒ **拿不到敌人 ID / 等级 / 星级**。
- *    本模块：`R11332.enemy_index_list[].enemy_list` 回**空数组**、`fc` 回 **0**；
- *    `R11330.barriers_data[].hero_base_id` 用**兜底真实武将**（`FALLBACK_HERO_BASE`，见常量注释）。
- * 2. **"池里哪一条属于哪个关卡"**：`conditions_2` 是 8 个 id 的池，配置里**没有**关卡→条件的映射字段。
- *    本模块的选法写死在 `condIdsOf()` 里并标注为**待确认**（改规则只改那一个函数）。
- * 3. **重置周期**：`15206` 只说"…后重置"、`15212` 只说"下次重置"，**全库没有周期/时间字段**
- *    （`relics_adv_data#relicsAdv[6].desc` 是「**全天开启**」，那是"入口常开"不是"不重置"）
- *    ⇒ 本模块 **`reset_time` 回 0**（客户端 `e > 0` 才刷新倒计时，`:76392`，回 0 就停在默认文案，**不崩**），
- *    并且**不按时间**滚动，只按 `15212` 里唯一写了条件的那条走：
- *    **集满 30 星、且本轮该领的奖都领完 ⇒ 下一次拉面板时难度 +1**（`rollover()`）。
- *    ⚠️ "必须领完"这一步是**本模块的推导**（否则 30 星档与终点宝箱会随难度切换而永远领不到，
- *    冒烟台实测过）——**待确认**，要改成"定时"只需改 `rollover()` 一处；
- *    手动结束本轮用 `resetRound()`（`notice_type = 3` 只有它会产生）。
- * 4. **真战斗**：`R11331.index_list[]` 的 `hero_stat/ga_stat/s_looks/t_looks` 要真录像；
- *    本模块回**空数组**（与 `mingzhao.ts` 同款处理：客户端对空数组是安全的，
- *    `isStageEmpty()` `:36929` 会直接走结算面板）⇒ 胜负判定见 `judgeWin()`（**占位，已标待确认**）。
- * 5. `first_fc`：分表 `3` 的第 1 行是 0、第 2~30 行是 `999999999970 + n`（**明显是占位序列**）
- *    ⇒ **不读、不用**。真"首通战力"要么接真战斗、要么等一次官方抓包。
- * 6. `R11332` 的 `barriers_name`：客户端 `SymbolChallUi.initView`（`:71836`）读的是 **`e.floor_name`**
- *    （本协议 schema 里**没有**这个字段）⇒ 官方自己的标题也会是 `undefined`。本模块照 schema 发
- *    `barriers_name = ''`（配置里本来也没有关卡名字段）。
- * 7. `R11332` 的 `rName`（最低战力通关者名字）schema 里也没有 ⇒ 客户端会走 `gLang 14105/14106`
- *    的兜底文案，本模块不回（回了也不会被读）。
+ * 炎山焰径（YsyjCtrl，S11330~S11337）。
+ * 依据：原客户端 YsyjCtrl / SymbolChallUi / YsyjMn，以及 dungeon_flame_path_data 分表2/3/4。
+ * 两支独立六人队真实战斗；星条件按布阵、回合、最终死亡和剩余血量判定。
+ * 原有效敌人配置优先，缺失的10~30档只按data/local-gameplay/yanshan.json精确补齐，
+ * 数值和每关条件池轮转是明确标注的本地规则，不冒称恢复8827原服平衡。
+ * 首通、星数/终点宝箱、布阵、开启/提示及难度推进均在事务落盘后通知。
+ * 满30星且全部领奖后推进；原数据没有重置周期，当前不编造原服时间表。
+ * R11337不存在，提示已读只保存不回包。验证与范围见docs/reverse/yanshan-settlement.md。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import type { GameData } from '../../data/configLoader.ts';
@@ -189,6 +16,7 @@ import { getHeroes, type HeroEntity } from './hero.ts';
 import { grantByDesc, parseDescriptors, pushGainPopup, labelItemId, type GrantResult } from '../services/rewards.ts';
 import { labelToAttr } from '../services/attrs.ts';
 import { heroFightCapacity } from '../services/fighting.ts';
+import { localYanshanEnemy } from '../services/yanshanRules.ts';
 /** ★ 关卡节点头像：`dungeon_flame_path_data#2.unit_id_1` 是个**不存在的单位 id**，见 §八.1 */
 import { unitBossId, unitHeroes } from '../services/units.ts';
 import { enemyUnitsFromBriefs, makeBattleRecord, ourUnits, type BattleUnit } from '../services/battle.ts';
@@ -475,6 +303,18 @@ function enemyBriefsOf(
     .sort((a, b) => a.pos - b.pos);
 }
 
+interface YanshanEnemy { unitId: number; name: string; briefs: ReturnType<typeof enemyBriefsOf> }
+function enemyOf(data: GameData, raw: unknown, difficulty: number): YanshanEnemy | undefined {
+  const unitId = enemyUnitIdOf(data, raw);
+  if (unitId) return { unitId, name: String(data.record<any>('unit_data', 'unit', unitId)?.name ?? ''), briefs: enemyBriefsOf(data, unitId) };
+  const fallback = localYanshanEnemy(difficulty, Number(raw));
+  if (!fallback) return undefined;
+  const template = enemyBriefsOf(data, fallback.templateUnit);
+  if (template.length === 0) return undefined;
+  return { unitId: fallback.templateUnit, name: `炎山守军·难度${fallback.difficulty}`,
+    briefs: template.map(h => ({ ...h, lev: fallback.level, star: fallback.star })) };
+}
+
 /** 把 `"1001,1002,…"` 或 `"1"` 拆成数字数组 */
 function idList(raw: unknown): number[] {
   return String(raw ?? '')
@@ -493,36 +333,15 @@ function condArgs(raw: unknown): Record<string, number> {
   return out;
 }
 
-/**
- * ★★ **一个关卡的 3 条星条件 id**（下标 0/1/2 分别对应 `cp5` 里的 `star0/star1/star2`）。
- *
- * 出处：分表 `3` 每行给了三个**池**（`conditions_1` = 1 个 / `conditions_2` = 8 个 / `conditions_3` = 4 个）。
- *
- * ⚠️⚠️ **"第几个关卡取池里哪一条"配置里没有任何字段** ⇒ **待确认**。
- *   本模块的选法（**要改就改这一个函数**）：
- *   ```
- *   slot0 = conditions_1[0]                     // type 1「每队至少上阵6名武将」（池里只有 1 条）
- *   slot1 = conditions_2[(b-1) % 4]             // 前 4 个 id = type2「每队至少有M名X国武将」
- *   slot2 = conditions_2[4 + (b-1) % 4]         // 后 4 个 id = type3「两支队伍中至少有M名X国武将」
- *   ```
- *   ⇒ 每个关卡盯住**一个势力**（`b=1..10` 按魏/蜀/吴/群轮转），并且 3 条都**服务端判得了**（§零.5）。
- *   **不使用 `conditions_3`**：type 4~7（回合数/死亡数/血量）只有真战斗才算得出，
- *   硬判等于编造"达成"（§八.4）。
- */
+/** Three slots from their own configured pools; deterministic local rotation by barrier. */
 function condIdsOf(data: GameData, difficulty: number, barrier: number): number[] {
   const row = rowOf(data, SHEET_DIFF, difficulty) as DiffRow | undefined;
   if (!row) return [];
   const out: number[] = [];
   const c1 = idList(row.conditions_1);
   if (c1.length > 0) out.push(c1[0]!);
-  const c2 = idList(row.conditions_2);
-  if (c2.length >= 8) {
-    const idx = (Math.max(1, num(barrier, 1)) - 1) % 4;
-    out.push(c2[idx]!);
-    out.push(c2[4 + idx]!);
-  } else {
-    for (const id of c2.slice(0, 2)) out.push(id);
-  }
+  const index = Math.max(1, num(barrier, 1)) - 1;
+  for (const pool of [idList(row.conditions_2), idList(row.conditions_3)]) if (pool.length) out.push(pool[index % pool.length]!);
   /** ★ 客户端只建了 3 个星格，多了会 null 崩（`:71824-71826`）*/
   return out.slice(0, COND_SLOTS);
 }
@@ -609,10 +428,10 @@ function teamsOf(data: GameData, player: Player, save: YanshanSave): Record<stri
  * type 2 : n = 每队各自的 realm 计数; n[realm] >= num  （**每队都要够**）          // :6859-6872
  * type 3 : n = 两队合并的 realm 计数; n[realm] >= num                            // :6873-6882
  * ```
- * type 4~7 客户端 `a.state = !1`（判不了）⇒ 本模块**不会**把它们选进 `cond_list`（见 `condIdsOf`）；
- * 万一配置改了导致选进来，这里也**只回 false**（不编"达成"）。
+ * type 4~7 使用服务端真实战报；客户端的布阵预览本来无法判这些条件。
+ * 血量严格高于阈值，两队分别满足；只用整数比较，未知/失败战报不授星。
  */
-function condMet(data: GameData, teams: Record<string, TeamBrief[]>, condId: number): boolean {
+export function yanshanConditionMet(data: GameData, teams: Record<string, TeamBrief[]>, condId: number, battles: Record<string, any>[] = []): boolean {
   const row = condRow(data, condId);
   if (!row) return false;
   const type = num(row.type);
@@ -629,7 +448,27 @@ function condMet(data: GameData, teams: Record<string, TeamBrief[]>, condId: num
   if (type === 3) {
     return [...t48, ...t49].filter((h) => h.realm === realm).length >= need;
   }
-  /** type 4(回合)/5,6(死亡)/7(血量)：只有真战斗能判 ⇒ 一律不算达成（§八.4）*/
+  if (battles.length !== 2 || battles.some(r => r.result !== 1)) return false;
+  if (type === 4) return Number.isSafeInteger(args.round) && args.round > 0 && battles.every(r => Number.isSafeInteger(r.round) && r.round > 0 && r.round <= args.round);
+  const stats = battles.map(r => (Array.isArray(r.hero_stat) ? r.hero_stat : []).filter((h: any) => h.group === 1 && h.id > 0));
+  if (stats.some(list => list.length !== POS_MAX || list.some((h: any) => h.is_live !== 0 && h.is_live !== 1))) return false;
+  const deaths = stats.map(list => list.filter((h: any) => h.is_live === 0).length);
+  if (type === 5) return Number.isSafeInteger(need) && need >= 0 && deaths.reduce((a, b) => a + b, 0) <= need;
+  if (type === 6) return Number.isSafeInteger(need) && need >= 0 && deaths.every(n => n <= need);
+  if (type === 7 && Number.isSafeInteger(args.hp_per) && args.hp_per >= 0 && args.hp_per <= 10000) {
+    return battles.every((r, i) => {
+      const heroes = r.role_list?.find((role: any) => role.group === 1)?.hero_list;
+      if (!Array.isArray(heroes) || heroes.length !== POS_MAX) return false;
+      let max = 0n, left = 0n;
+      for (const hero of heroes) {
+        const hp = r.our_hp_left?.[String(hero.id)];
+        if (!stats[i].some((s: any) => s.id === hero.id) || !Number.isSafeInteger(hero.hp_max) || hero.hp_max <= 0 ||
+          !Number.isSafeInteger(hp) || hp < 0 || hp > hero.hp_max) return false;
+        max += BigInt(hero.hp_max); left += BigInt(hp);
+      }
+      return left * 10000n > max * BigInt(args.hp_per);
+    });
+  }
   return false;
 }
 
@@ -832,7 +671,7 @@ export class YanshanModule implements GameModule {
      *   `hero_base_id`：配置的 `unit_id_1` 在 `unit_data` 里不存在 ⇒ 会拿到 0 ⇒ 兜底（§八.1）。
      */
     const barriers: { barriers_id: number; best_star: number; hero_base_id: number }[] = [];
-    const unitId = enemyUnitIdOf(data, stage?.unit_id_1) ?? 0;
+    const unitId = enemyOf(data, stage?.unit_id_1, diff)?.unitId ?? 0;
     const boss = unitId > 0 ? unitBossId(data, unitId) : 0;
     let allStars = 0;
     let passNum = 0;
@@ -939,8 +778,9 @@ export class YanshanModule implements GameModule {
 
     if (id < 1 || id > BARRIERS) return fail('关卡不存在');
     if (!stage) return fail('关卡配置不存在');
+    if (conds.length !== COND_SLOTS || conds.some(cid => !condRow(data, cid))) return fail('星级条件配置不存在');
     const enemies = [stage.unit_id_1, stage.unit_id_2].map((raw, i) => {
-      const briefs = enemyBriefsOf(data, enemyUnitIdOf(data, raw));
+      const briefs = enemyOf(data, raw, diff)?.briefs ?? [];
       return { index: i + 1, fc: briefs.reduce((sum, h) => sum + heroFightCapacity(data, h,
         data.record('hero_data', 'heroBase', h.base_id)), 0),
         enemy_list: briefs.map(h => ({ ...h, stage: 0, weak_lev: h.wake_lev, realm: realmOf(data, h.base_id) })) };
@@ -1037,7 +877,7 @@ export class YanshanModule implements GameModule {
    * 流程出处：`rv11333`（存布阵成功）→ `sd11331()`（`:36881`）⇒ 服务端必须按**已存的布阵**打。
    * 打完客户端拿 `index_list` 逐场播报（`sd11335`），播完走结算面板。
    *
-   * ⚠️ **胜负是占位的**，见 `judgeWin()`；但**星条件是服务端真判的**（只看布阵，见 `condMet`）。
+   * 胜负和战斗条件来自真实战报，队伍与保存的阵容/站位一致。
    */
   private onChallenge(ctx: GameContext): void {
     const player = ctx.session.player;
@@ -1064,6 +904,7 @@ export class YanshanModule implements GameModule {
     if (num(player.row.lev, 1) < UNLOCK_LEV) return fail(`等级不足 ${UNLOCK_LEV} 级`);
     if (id < 1 || id > BARRIERS) return fail('关卡不存在');
     if (!stage) return fail('关卡配置不存在');
+    if (conds.length !== COND_SLOTS || conds.some(cid => !condRow(data, cid))) return fail('星级条件配置不存在');
     const round = roundOf(save, diff);
     /** 与客户端 `sd11332` 同一条门槛（`:36849-36853`，文案 `15208`）*/
     if (id > 1 && num(round.stars[String(id - 1)]) <= 0) {
@@ -1087,8 +928,7 @@ export class YanshanModule implements GameModule {
       return fail('每队至少上阵6名武将');
     }
 
-    /** 星条件真判（type 1/2/3；见 `condMet` 上方注释）*/
-    const met = conds.map((cid) => condMet(data, teams, cid));
+    // Combat-dependent conditions are evaluated only after both battles complete.
 
     /**
      * ★★★ 2026-10-21 **接真战斗**（原来这里是 `judgeWin() { return true }` 的占位 ✗）
@@ -1100,7 +940,7 @@ export class YanshanModule implements GameModule {
      * ⇒ `is_all_win` / `index_list[].is_win` / `hero_stat` 全部来自真打 ✓
      *   （原来恒为 1、敌方 `t_hero_list` 是空数组 ⇒ 玩家"没打就赢了" ✓）
      */
-    const enemies = [stage.unit_id_1, stage.unit_id_2].map(raw => enemyUnitIdOf(data, raw));
+    const enemies = [stage.unit_id_1, stage.unit_id_2].map(raw => enemyOf(data, raw, diff));
     if (enemies.some(id => id === undefined)) return fail('敌方阵容配置不存在');
     const results = EMB_TYPES.map((type, i) => {
       const team = teams[String(type)] ?? [];
@@ -1109,6 +949,7 @@ export class YanshanModule implements GameModule {
     if (results.some(result => !result)) return fail('战斗阵容配置不完整');
     /** **两支队伍都赢**才算通关（`15212` 第 1 条：2 支队伍都要打）*/
     const win = results.every((r) => !!r && Number(r.record.result) === 1);
+    const met = conds.map(cid => win && yanshanConditionMet(data, teams, cid, results.map(r => r!.record)));
 
     /**
      * ⚠️ **只有打赢才记星 / 记通关 / 发通关奖励** ——
@@ -1177,7 +1018,7 @@ export class YanshanModule implements GameModule {
     ctx: GameContext,
     player: Player,
     team: TeamBrief[],
-    enemyUnitId: number | undefined
+    enemy: YanshanEnemy | undefined
   ): YanshanFight | undefined {
     const data = ctx.world.deps.data;
     const heroIds = team.map((h) => h.heroId).filter((n2) => n2 > 0);
@@ -1189,7 +1030,7 @@ export class YanshanModule implements GameModule {
     const ourCount = ours.length;
     const ourHpTotal = ours.reduce((a, u) => a + u.hp_max, 0);
     const ourAtkAvg = Math.round(ours.reduce((a, u) => a + u.atk, 0) / ourCount);
-    const briefs = enemyBriefsOf(data, enemyUnitId);
+    const briefs = enemy?.briefs ?? [];
     if (briefs.length === 0) return undefined;
     /** 敌方 = 配置里的真实 6 人；配置缺失时 `foeUnits` 留空 ⇒ 战报只有我方（不编敌人 ✓）*/
     const foes: BattleUnit[] =
@@ -1203,9 +1044,7 @@ export class YanshanModule implements GameModule {
       positions,
       foeUnits: foes,
     });
-    const unitName = enemyUnitId
-      ? String(data.record<Record<string, unknown>>('unit_data', 'unit', enemyUnitId)?.name ?? '')
-      : '';
+    const unitName = enemy?.name ?? '';
     return {
       record,
       enemyName: unitName,
