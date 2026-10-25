@@ -1,4 +1,4 @@
-// Isolated integration service required until YanshanModule is separately released.
+// Run against an isolated service with the audited YanshanModule enabled (including main).
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
