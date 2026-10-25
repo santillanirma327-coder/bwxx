@@ -30,7 +30,7 @@ function fixture(t:TestContext){
  const snapshot=(player=p)=>({war:structuredClone(player.read('guildWar')),bag:structuredClone(player.read('bag')),wallet:structuredClone(player.read('wallet')),row:structuredClone(player.row),global:repo.getGlobal('guildWar')});
  const cold=()=>new Player(repo,repo.getRole(p.rid)!);
  const callFor=(actor:Player,cmd:number,args:any={})=>{const prior=session.player;session.player=actor;try{return call(cmd,args)}finally{session.player=prior}};
- return{p,repo,g,ctx,world,session,packets,call,callFor,snapshot,cold,time:(n:number)=>now=n};
+ return{db,p,repo,g,ctx,world,session,packets,call,callFor,snapshot,cold,time:(n:number)=>now=n};
 }
 test('guild war reads never create a personal save or reset the earned round during settlement',t=>{
  const f=fixture(t),before=f.snapshot();f.call(18125);f.call(18134);assert.deepEqual(f.snapshot(),before);assert.equal(f.p.dirtyCount,0);
@@ -61,6 +61,7 @@ test('invalid city parameters never become city one or consume a challenge',t=>{
 test('challenge global SQL failure rolls back the shared ledger, personal count and immediate reward before acknowledgement',t=>{
  const f=fixture(t),before=f.snapshot(),write=f.repo.setGlobal.bind(f.repo);f.repo.setGlobal=(...a)=>{write(...a);throw Error('partial SQL global write')};
  assert.doesNotThrow(()=>assert.notEqual(f.call(18133,{city_id:1}).code,0));assert.deepEqual(f.snapshot(),before);assert.deepEqual(f.snapshot(f.cold()),before);assert.equal(f.packets.some(p=>p.cmd===14002),false);
+ assert.equal(f.db.get<{n:number}>('SELECT COUNT(*) AS n FROM battle_record')!.n,0,'failed ledger writes must not leave an orphan battle');
 });
 test('challenge success is durable in both ledgers before any success acknowledgement',t=>{
  const f=fixture(t),send=f.session.send;let checked=false;
@@ -136,7 +137,7 @@ test('bad immediate rewards cannot commit a record, personal count or city owner
  const f=fixture(t),original=data.record.bind(data);data.record=((name:string,sheet:string,id:any)=>name==='guild_war_new_data'&&sheet==='guild_newwar_basic'&&id==='win_award'?{key:id,value:[{type:'gain',label:'unknown',num:400}]}:original(name,sheet,id)) as any;t.after(()=>{data.record=original});
  const before=f.snapshot();assert.equal(f.call(18133,{city_id:1}).code,1);assert.deepEqual(f.snapshot(),before);assert.deepEqual(f.snapshot(f.cold()),before);assert.equal(f.packets.some(p=>p.cmd===14002),false);
 });
-test('a real participation with zero damage still qualifies for a ranked box; only participation is required',t=>{
+test('a zero-damage participation ledger still qualifies for a ranked box; only participation is required',t=>{
  const f=fixture(t);f.repo.setGlobal('guildWar',JSON.stringify({version:2,round:String(start),phase:'2026-10-26',owner:{},gDamage:{1:{7001:0}},rDamage:{1:{[f.p.rid]:0}},participants:{[f.p.rid]:{guildId:7001,guildName:'审计军团',name:f.p.name,damage:0,count:1,lastRecordId:1}},boxes:{},feed:[],seq:0,maxSeenAt:start+3600}));
  f.time(start+12*3600);assert.equal(f.call(18129).my_rank,1);assert.equal(f.call(18131).all_num,1);assert.equal(f.call(18132,{pos:1}).code,0);
 });
