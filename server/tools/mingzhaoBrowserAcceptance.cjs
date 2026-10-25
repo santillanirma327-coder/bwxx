@@ -41,15 +41,33 @@ async function main() {
   const login = async fixture => {
     if (page) await page.close(); current = fixture; page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
     page.on('pageerror', e => report.errors.push(e.stack || e.message)); page.on('requestfailed', r => report.failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
+    page.on('console', m => { if (['warning', 'error'].includes(m.type())) (report.consoleWarnings ??= []).push(m.text()); });
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
     page.on('websocket', ws => { report.ws = ws.url(); ws.on('framereceived', frame => {
       if (typeof frame.payload === 'string') return; const b = Buffer.from(frame.payload), cmd = b.readUInt16LE(4);
-      if ((cmd >= 11150 && cmd <= 11157) || [10110, 17021, 20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
+      if ((cmd >= 11150 && cmd <= 11157) || [10110, 14002, 17021, 20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
     }); });
     await page.goto(runtime.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(a => LoginCtrl.gInst().startLogin(a), fixture.account); await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
     await page.evaluate(() => LoginCtrl.gInst().connectServer()); await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo() && HangupCtrl.gInst().m_curStageId > 0);
     assert.equal(new URL(report.ws).port, process.env.WS_PORT || '19011'); await open();
+    await page.evaluate(() => {
+      globalThis.__mzPlayback = [];
+      const net = NetMgr.gInst(), dispatch = net.dispatchEvent;
+      net.dispatchEvent = function(event) {
+        try { return dispatch.apply(this, arguments); }
+        catch (error) { __mzPlayback.push({ event: event.type, error: error.stack || String(error) }); throw error; }
+      };
+      NetMgr.gInst().addEventListener('14002', event => __mzPlayback.push({ received: true, type: event.netData?.type,
+        fighting: EntityMgr.gInst().getIsFighting(), fightType: FightCtrl.gInst().m_fightType, endless: FightCtrl.gInst().m_isShowEndless }));
+      const f = FightCtrl.gInst(), original = f.executeShowRoundFight;
+      f.executeShowRoundFight = function(...args) {
+        const before = { type: args[0]?.type, node: !!EntityMgr.gInst().m_roundFightNode, fighting: EntityMgr.gInst().getIsFighting() };
+        const result = original.apply(this, args);
+        __mzPlayback.push({ ...before, result, afterNode: !!EntityMgr.gInst().m_roundFightNode, afterFighting: EntityMgr.gInst().getIsFighting() });
+        return result;
+      };
+    });
   };
   const teams = [46, 47].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) }));
   const challenge = async floor => {
@@ -62,10 +80,34 @@ async function main() {
     assert.equal((await wait(start, 11156)).res, 1); const result = await wait(start, 11151); assert.equal(result.res, 1);
     assert.equal(result.index_list.length, 2);
     for (let i = 0; i < 2; i++) assert.deepEqual(result.index_list[i].hero_stat.filter(h => h.group === 1 && h.id > 0).map(h => h.id), teams[i].pos_list.map(s => s.id));
-    await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 1 && ViewMgr.gInst().getViewByName(ViewConst.ggzjFrUi)?.visible);
-    await page.evaluate(() => SymbolCtrl.gInst().remainStage()); await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 2);
-    await page.evaluate(() => SymbolCtrl.gInst().remainStage()); await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible);
+    await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 1 && FightCtrl.gInst().m_fightType === FightConst.ERoundFightType.symbol && EntityMgr.gInst().getIsFighting());
+    await page.screenshot({ path: path.join(output, current.weak ? '07-native-defeat-battle.png' : '06-native-first-battle.png') });
+    // Let native animation completion request encounter 2 and open the final result itself.
+    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible && !EntityMgr.gInst().getIsFighting(), null, { timeout: 180000 });
+    const played = report.packets.slice(start).filter(p => p.cmd === 14002 && p.data.type === 33);
+    assert.equal(played.length, 2); assert.ok(played.every(p => p.data.round_list.length > 0));
+    assert.deepEqual(played.map(p => p.data.result), result.index_list.map(r => r.is_win));
     await page.waitForTimeout(400); await page.screenshot({ path: path.join(output, current.weak ? '05-loss-result.png' : '02-win-result.png') });
+    if (process.argv.includes('--records') && !current.weak) {
+      const before = saved(current);
+      for (const index of [1, 2]) {
+        const start = report.packets.length;
+        await page.evaluate(index => {
+          const list = ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi).cp10;
+          for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i);
+            if (row.data?.num === index) { row.cp11.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } }
+          throw Error('Native replay row not rendered: ' + index);
+        }, index);
+        assert.equal((await wait(start, 11155)).res, 1);
+        const replay = await wait(start, 14002); assert.equal(replay.type, 33);
+        assert.deepEqual(replay.role_list[0].hero_list.map(h => h.id), teams[index - 1].pos_list.map(s => s.id));
+        await page.waitForFunction(() => EntityMgr.gInst().getIsFighting());
+        await page.screenshot({ path: path.join(output, `08-native-replay-${index}.png`) });
+        await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible && !EntityMgr.gInst().getIsFighting(), null, { timeout: 180000 });
+        assert.deepEqual(saved(current), before);
+      }
+      report.checks.push('Both actual native replay-row buttons play their saved team animations and return to the result without changing attempts, score, drops, experience or navigation');
+    }
     await page.evaluate(() => SymbolCtrl.gInst().closeRrUi()); await open(); return result;
   };
   try {
@@ -131,7 +173,8 @@ async function main() {
     assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
   } catch (error) { report.passed = false; report.error = error.stack || String(error); if (page) {
     report.debug = await page.evaluate(() => ({ model: SymbolCtrl.gInst().getCurlModel().missonIndex, stage: SymbolCtrl.gInst()._curIndex,
-      info: SymbolCtrl.gInst()._fightInfo, visible: Object.entries(ViewConst).filter(([key, name]) => typeof name === 'string' && ViewMgr.gInst().getViewByName(name)?.visible).map(([key]) => key) })).catch(() => null);
+      info: SymbolCtrl.gInst()._fightInfo, playback: globalThis.__mzPlayback, fighting: EntityMgr.gInst().getIsFighting(), fightType: FightCtrl.gInst().m_fightType,
+      node: !!EntityMgr.gInst().m_roundFightNode, visible: Object.entries(ViewConst).filter(([key, name]) => typeof name === 'string' && ViewMgr.gInst().getViewByName(name)?.visible).map(([key]) => key) })).catch(() => null);
     await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
   } }
   finally {

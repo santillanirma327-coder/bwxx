@@ -71,9 +71,9 @@ async function main() {
     await open(); const start = packets.length, teams = [46, 47].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) }));
     await page.evaluate(teams => SymbolCtrl.gInst().cs11156(teams), teams); assert.equal((await wait(start, 11156)).res, 1);
     const win = await wait(start, 11151); assert.equal(win.is_all_win, 1); assert.ok(win.score > 0);
-    await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 1); await page.evaluate(() => SymbolCtrl.gInst().remainStage());
-    await page.waitForFunction(() => SymbolCtrl.gInst()._curIndex === 2); await page.evaluate(() => SymbolCtrl.gInst().remainStage());
-    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible); await page.evaluate(() => SymbolCtrl.gInst().closeRrUi());
+    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible && !EntityMgr.gInst().getIsFighting(), null, { timeout: 180000 });
+    assert.equal(packets.slice(start).filter(p => p.cmd === 14002 && p.data.type === 33).length, 2);
+    await page.evaluate(() => SymbolCtrl.gInst().closeRrUi());
     const frozen = await rank(); assert.equal(frozen.my_score, 60000); assert.equal(state(roles[0]).save.score, 60000 + win.score);
     report.checks.push('A real post-cutoff victory grants normal gameplay rewards but cannot alter frozen rank score or awards');
 
