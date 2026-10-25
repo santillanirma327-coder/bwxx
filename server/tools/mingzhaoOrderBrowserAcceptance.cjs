@@ -73,7 +73,9 @@ async function main() {
     report.checks.push('Previously claimed normal step can collect only its advanced lane; duplicate purchase is rejected without gold or counter changes through cold login');
 
     const end = Number(first.end_time), target = new Date((end + 8 * 3600) * 1000).toISOString().slice(0, 19).replace('T', ' ');
-    clockChanged = true; await gm('设服务器时间 ' + target); const next = await native(20920, () => SymbolCtrl.gInst().send20920());
+    clockChanged = true; await gm('设服务器时间 ' + target);
+    // The original native clock synchronizes on login; reconnect after the deliberate 35-day jump.
+    await login(); const next = await open();
     assert.equal(next.exp, 0); assert.equal(next.is_adv, 0); assert.ok(Number(next.end_time) >= end + 35 * 86400);
     const expired = state(); assert.equal(expired.mails.length, 1); assert.deepEqual(expired.save.zlClaimed, []); assert.deepEqual(expired.save.zlAdvClaimed, []);
     const mail = expired.mails[0], total = JSON.parse(mail.items).items.filter(i => i.base_id === 88).reduce((sum, i) => sum + i.quantity, 0); assert.equal(total, 900);
