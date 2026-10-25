@@ -76,6 +76,3 @@ async function main(){
  console.log(json({output,passed:report.passed,checks:report.checks,error:report.error}));
 }
 main().catch(error=>{console.error(error);process.exitCode=1});
-
-
-
