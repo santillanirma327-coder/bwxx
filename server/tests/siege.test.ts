@@ -24,6 +24,8 @@ import { SiegeModule } from '../src/game/modules/siege.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const data = new GameData(path.join(root, 'data', 'config'));
+// This scenario exercises an active season (days 1..25), independent of the wall clock.
+const TEST_NOW = new Date(2026, 9, 20, 10, 0, 0).getTime() / 1000;
 
 let pass = 0;
 let fail = 0;
@@ -123,7 +125,7 @@ function mkSession(rid: number, name: string, lev: number, gold = 0) {
   const session = {
     player,
     world: {
-      now: () => Math.floor(new Date().setHours(10, 0, 0, 0) / 1000),
+      now: () => TEST_NOW,
       deps: { data, repo, config: { zoneId: 1 } },
       log: { info: () => {}, warn: () => {}, error: () => {} },
       getOnline: (rid2: number) => onlineSessions.get(rid2) as unknown,
@@ -433,7 +435,7 @@ function testSettlement(): void {
   console.log('[结算] 每月 8/16/25 24:00 -> S31928 领取结算奖励');
   const g = JSON.parse(repo.getGlobal('siege')!) as { period: string; settled: unknown[] };
   // 把周期标记为 40 天前 -> 下一次访问触发结算清空
-  const old = new Date(Date.now() - 40 * 86400 * 1000);
+  const old = new Date((TEST_NOW - 40 * 86400) * 1000);
   g.period = `${old.getFullYear()}-${String(old.getMonth() + 1).padStart(2, '0')}-1`;
   repo.setGlobal('siege', JSON.stringify(g));
 

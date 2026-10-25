@@ -16,6 +16,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 冥沼地道已独立接入双队真实战斗、七类特性、每日次数/永久解锁、原子收益、周榜邮件称号、35日凭证及本次两场战报。原生动画自然播放与回放、失败无收益、冷登录均已验收；数值和缺失技能细节采用标注来源的本地配置，见[冥沼发布与回放记录](docs/reverse/mingzhao-record-playback.md)。
 
+寻宝也已接入原生单抽/连抽、双页刷新、累计幸运值领奖及原子存档；缺失奖池使用明确标注的可调本地配置，见[寻宝记录](docs/reverse/treasure-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。

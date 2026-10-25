@@ -1,0 +1,13 @@
+{
+  "source": "原treasure_data第4表的repeat_items/no_repeat_items均缺内容，第3表仅为全局播报白名单，不能按行号充当奖池。暂沿用reference/python-server/systems/idle2.py明确标注的本地八格奖池；不是原服道具概率还原。槽位权重、消费、连抽次数、积分、里程碑奖励仍取原表。",
+  "dailyDrawLimit": 1000,
+  "dailyLimitSource": "本地兼容上限，沿用已接入活动每日1000抽的约束；非原服已知值，两个页签共享。",
+  "luckPerDraw": 10,
+  "luckSource": "原客户端XunBUi帮助文字：每次寻宝都能获得10点幸运值。最高档取原里程碑1000；领取不逐档扣幸运值，全部五档领完再清零，避免先领最高档丢失未领奖励。后半项为本地防丢策略。",
+  "freeRefreshSource": "沿用本地Python参考每天一次免费刷新，次日上海零点恢复；付费30元宝取原refresh_consume，不延长免费周期。每天零点重置转盘来自原客户端帮助。",
+  "replacementSource": "沿用本地Python参考按固定八格权重有放回抽取；is_reward记录抽中过，不排除后续抽取。原repeat/no_repeat奖池细节缺失，不冒称已还原。",
+  "pools": {
+    "1": [{"base_id":100020,"num":1},{"base_id":100070,"num":1},{"base_id":1000080,"num":1},{"base_id":4,"num":20000},{"base_id":1000110,"num":2},{"base_id":13,"num":20000},{"base_id":1000160,"num":2},{"base_id":1000050,"num":20}],
+    "2": [{"base_id":105010,"num":1},{"base_id":205010,"num":1},{"base_id":100020,"num":2},{"base_id":4,"num":50000},{"base_id":1000120,"num":1},{"base_id":13,"num":50000},{"base_id":1000080,"num":2},{"base_id":1000050,"num":50}]
+  }
+}
