@@ -18,7 +18,7 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 寻宝也已接入原生单抽/连抽、双页刷新、累计幸运值领奖及原子存档；缺失奖池使用明确标注的可调本地配置，见[寻宝记录](docs/reverse/treasure-settlement.md)。
 
-将星录已接入原生培养、心愿单、阵图重置、原子返还及武将基础属性/战力；五类技能战斗触发仍待接线，详见[将星录记录](docs/reverse/soulbook-settlement.md)。
+将星录已接入原生培养、心愿单、阵图重置、原子返还、武将基础属性/战力及五类阵图战斗技能；详见[培养记录](docs/reverse/soulbook-settlement.md)与[战斗验收](docs/reverse/soulbook-combat.md)。
 
 ## 首次运行
 
