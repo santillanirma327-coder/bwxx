@@ -10,9 +10,9 @@ async function main() {
   const withRepo = fn => { const db = new Db(runtime.dbFile); try { return fn(new Repo(db)); } finally { db.close(); } };
   const create = weak => withRepo(repo => {
     const account = 'mingzhao_native_' + stamp + (weak ? '_loss' : '_win'), a = repo.findOrCreateAccount({ account, zoneId: 1 });
-    const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '沼败' : '沼胜') + String(stamp).slice(-5), lev: 220, career: 0, sex: 1, realm: 0, gold: 0 }));
-    const bases = [105090, 105100, 105110, 105120, 105060, 105070, 205090, 205100, 205110, 205120, 205060, 205070];
-    p.set('hero', { heroes: bases.map((id, i) => createHero(id, i + 1, weak ? 1 : 220, weak ? 1 : 9)), next_id: 13, max_num: 200, buy_count: 0 });
+    const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '沼败' : '沼胜') + String(stamp).slice(-5), lev: weak ? 220 : 330, career: 0, sex: 1, realm: 0, gold: 0 }));
+    const bases = [105010, 105020, 105030, 105040, 105050, 105060, 105070, 105080, 105130, 105140, 105150, 105160];
+    p.set('hero', { heroes: bases.map((id, i) => ({ ...createHero(id, i + 1, weak ? 1 : 330, weak ? 1 : 15), stage: weak ? 0 : 6, wake_lev: weak ? 0 : 1 })), next_id: 13, max_num: 200, buy_count: 0 });
     p.set('formation', { pos: { '1': 1 } }); addRes(p, RES_ATTR.gold, 600); assert.ok(p.flush(true)); return { account, rid: p.rid, weak };
   });
   const strong = create(false), weak = create(true), report = { isolatedFixture: true, origin: runtime.origin, strong, weak, checks: [], packets: [], errors: [], failedRequests: [] };
@@ -34,7 +34,7 @@ async function main() {
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
     page.on('websocket', ws => { report.ws = ws.url(); ws.on('framereceived', frame => {
       if (typeof frame.payload === 'string') return; const b = Buffer.from(frame.payload), cmd = b.readUInt16LE(4);
-      if ((cmd >= 11150 && cmd <= 11157) || [20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
+      if ((cmd >= 11150 && cmd <= 11157) || [17021, 20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
     }); });
     await page.goto(runtime.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(a => LoginCtrl.gInst().startLogin(a), fixture.account); await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
@@ -59,26 +59,42 @@ async function main() {
   };
   try {
     await login(strong); assert.equal(saved(strong).save.fightTimes, 2);
-    const win = await challenge(1001); assert.equal(win.is_all_win, 1); assert.ok(win.score > 0);
-    assert.equal(saved(strong).save.fightTimes, 1); assert.equal(saved(strong).save.floors['1001'], 1); assert.deepEqual(saved(strong).formation, { pos: { '1': 1 } });
+    const firstFloor = await page.evaluate(() => SymbolCtrl.gInst().getCurlModel().missonIndex);
+    const win = await challenge(firstFloor); assert.equal(win.is_all_win, 1); assert.ok(win.score > 0);
+    let fruits = saved(strong).fruit;
+    assert.equal(saved(strong).save.fightTimes, 1); assert.equal(saved(strong).save.floors[firstFloor], 1); assert.deepEqual(saved(strong).formation, { pos: { '1': 1 } });
     assert.deepEqual((await native(11157, () => SymbolCtrl.gInst().cs11157())).list, teams);
     report.checks.push('Native detail and team-save resolve two actual saved teams; a real victory durably consumes one attempt and leaves the main formation intact');
     for (let i = 0; i < 3; i++) { const r = await native(11153, () => SymbolCtrl.gInst().send11153()); assert.equal(r.res, 1); assert.equal(r.buy_times, 2 - i); }
     assert.equal(saved(strong).gold, 250); assert.equal(saved(strong).save.fightTimes, 4); assert.equal((await native(11153, () => SymbolCtrl.gInst().send11153())).res, 0);
     report.checks.push('Three native purchases charge 50/100/200 gold durably and reject the fourth without another debit');
+    if (process.argv.includes('--playable')) {
+      assert.ok(fruits > 0); assert.equal(win.award.find(a => a.base_id === 88).quantity, fruits); assert.ok(win.round_score > 0);
+      for (const floor of [firstFloor + 1, firstFloor + 2]) { const result = await challenge(floor); assert.equal(result.is_all_win, 1); assert.ok(result.round > 0); assert.ok(result.round_score > 0); }
+      fruits = saved(strong).fruit; assert.equal(saved(strong).save.zlExp, 3);
+      report.checks.push('Three genuine victories grant actual condition-adjusted drops, real round bonuses and three durable credential experience on the current weekday');
+    }
     const rank = await native(11154, () => ViewMgr.gInst().getViewByName(ViewConst.symbolui).cp2.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
     assert.ok(rank.my_rank > 0); assert.equal(rank.my_score, saved(strong).save.score); await open();
     await page.evaluate(() => ViewMgr.gInst().getViewByName(ViewConst.symbolui).cp21.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi)?.cp4?.numChildren > 0);
     const claim = await native(20922, () => { const list = ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi).cp4;
       for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.num === 0) { row.cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Order reward row not rendered'); });
-    assert.equal(claim.res, 1); assert.equal(saved(strong).fruit, 300);
+    assert.equal(claim.res, 1); assert.equal(saved(strong).fruit, fruits + 300);
     await page.waitForFunction(() => SymbolCtrl.gInst().getZlInfo().countAward.some(a => a.exp === 0 && a.is_reward === 1));
     await page.waitForTimeout(350); await page.screenshot({ path: path.join(output, '03-order-claimed.png') });
     assert.equal((await native(20922, () => SymbolCtrl.gInst().sd20922(0))).res, 0);
+    if (process.argv.includes('--playable')) {
+      assert.equal((await native(20922, () => { const list = ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi).cp4;
+        for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.num === 3) { row.cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Three-exp reward row missing'); })).res, 1);
+      assert.equal(saved(strong).fruit, fruits + 600);
+      await page.waitForFunction(() => SymbolCtrl.gInst().getZlInfo().countAward.some(a => a.exp === 3 && a.is_reward === 1));
+      report.checks.push('Victory-earned experience unlocks the actual three-exp credential row and grants its configured reward once');
+    }
     const before = saved(strong); await login(strong); assert.deepEqual(saved(strong), before);
     report.checks.push('Actual rank button shows durable score and native credential row grants its configured 300 fruit once, preserving claims and exact inventory through cold login');
-    await login(weak); const initial = saved(weak), loss = await challenge(1024); assert.equal(loss.is_all_win, 0); assert.equal(loss.score, 0); assert.deepEqual(loss.award, []);
+    await login(weak); const initial = saved(weak), highest = await page.evaluate(() => Math.floor(SymbolCtrl.gInst().getCurlModel().missonIndex / 1000) * 1000 + 24);
+    const loss = await challenge(highest); assert.equal(loss.is_all_win, 0); assert.equal(loss.score, 0); assert.deepEqual(loss.award, []);
     const after = saved(weak); assert.equal(after.save.fightTimes, initial.save.fightTimes); assert.equal(after.save.score, 0); assert.deepEqual(after.save.floors, {});
     await login(weak); assert.deepEqual(saved(weak), after);
     report.checks.push('Actual native defeat returns two real records without consuming attempts, adding score, advancing progress or granting rewards, including cold login');

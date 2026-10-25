@@ -23,7 +23,7 @@ function fixture(t: TestContext, level = 220) {
   p.set('formation', { pos: Object.fromEntries([1, 2, 3, 4, 5, 6].map(id => [id, id])) });
   addRes(p, RES_ATTR.gold, 10000);
   const handlers = new Map<number, any>(), packets: any[] = [];
-  const world: any = { deps: { ...WORLD_DEPS(data), repo }, now: () => Math.floor(Date.now() / 1000), log: { info() {}, error() {} }, invalidateRank() {}, rankEntries: () => [{ player: p }] };
+  const world: any = { deps: { ...WORLD_DEPS(data), repo }, now: () => Date.parse('2026-10-19T12:00:00+08:00') / 1000, log: { info() {}, error() {} }, invalidateRank() {}, rankEntries: () => [{ player: p }] };
   let onSend: ((cmd: number, value: any) => void) | undefined;
   const session: any = { player: p, send: (cmd: number, value: any) => { packets.push({ cmd, data: structuredClone(value) }); onSend?.(cmd, value); } };
   const module = new MingzhaoModule(); module.register({ on: (cmd, h) => handlers.set(cmd, h) });

@@ -1,0 +1,18 @@
+{
+  "source": "Local playable restoration, not recovered 8827 balance. dungeon_rune_data has no enemy map, per-floor drop table, base-score or round-bonus numbers. Keep its 7x24 floor identities, conditions, 5% condition rate, daily quotas, purchase prices and rank/credential rewards.",
+  "enemies": {
+    "source": "Existing six-gold-hero unit templates, with explicit local level progression and real calculated power. Special floor traits still require a separate combat audit.",
+    "templatesByDay": [102006, 102007, 102008, 102009, 102006, 102007, 102008],
+    "firstLevel": 100,
+    "levelPerFloor": 8,
+    "secondTeamLevelBonus": 5,
+    "firstStar": 6,
+    "floorsPerStar": 6,
+    "maxStar": 9
+  },
+  "drops": { "itemId": 88, "baseAmount": 200, "amountPerFloor": 25 },
+  "score": { "pointsPerFloor": 100, "referenceRounds": 20, "pointsPerSavedRound": 5 },
+  "credential": { "expPerVictory": 1, "maxExp": 90 },
+  "repeatClearCooldownSeconds": 3,
+  "rounding": "Floor each condition-adjusted base/round score component and item amount. Add base+round components for total score. Only an actual two-team victory grants drops, points or credential experience."
+}

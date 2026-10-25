@@ -4,7 +4,8 @@
  * 面板初始化/跨日跨周、购买、布阵、挑战与凭证领取采用持久化事务，提交后通知。
  * 日期取world.now并按Asia/Shanghai，时间回拨不补次数；排名只读本周同区有效积分。
  * 条件分别检查两队，"无死亡"读取实际战报；凭证坏奖励拒绝并回滚。
- * 待补玩法：专属NPC、基础掉落、积分/回合/经验公式与周榜结算；现有占位不冒称原服规则。
+ * 专属NPC映射/数值、掉落/积分/回合/经验公式为集中本地兼容规则；不冒称原服平衡。
+ * 待补：关卡特殊战斗特性、凭证周期/进阶与周榜结算。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
@@ -28,7 +29,8 @@ import { unitHeroes } from '../services/units.ts';
  */
 import { makeBattleRecord } from '../services/battle.ts';
 import type { FoeBrief } from '../services/battle.ts';
-import { computeFightCapacity } from './role.ts';
+import { heroFightCapacity } from '../services/fighting.ts';
+import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards } from '../services/mingzhaoRules.ts';
 
 /** 配置表名（`server/data/config/config/dungeon_rune_data.json`） */
 const TABLE = 'dungeon_rune_data';
@@ -151,6 +153,8 @@ export interface MingzhaoSave {
   dayKey: string;
   /** 最近一次得分时间（同分按先达成排名，见 `15025` 第 1 条）*/
   scoreTime: number;
+  /** Last successful floor, distinct from curId which points at the next floor. */
+  lastClearId?: number;
   /** `S11156` 存的两套布阵 */
   teams: TeamRow[];
   /** 战令经验（`R20920.exp`）*/
@@ -451,9 +455,10 @@ export class MingzhaoModule implements GameModule {
    *   所以服务端也不按星期卡 `cur_id`，只保证它是**存在的一层**。
    */
   private curFloorOf(ctx: GameContext, save: MingzhaoSave): number {
-    const rows = infoRows(ctx);
+    const today = weekDayOf(ctx.world.now());
+    const rows = infoRows(ctx).filter(floor => dayOfFloor(floor.id) === today);
     if (rows.length === 0) return 0;
-    if (save.curId > 0 && this.infoOf(ctx, save.curId)) return save.curId;
+    if (save.curId > 0 && dayOfFloor(save.curId) === today && this.infoOf(ctx, save.curId)) return save.curId;
     return rows[0]!.id;
   }
 
@@ -496,99 +501,19 @@ export class MingzhaoModule implements GameModule {
    *   ⇒ **待确认**：官方多半是从 `infoCfg.name`（如「不屈·幽境1层」）对应的**敌方主将**取，
    *     但那需要 `dungeon_rune_data` 之外的对应表，全库无第二处引用 ⇒ 如实留空。
    */
-  /**
-   * ★★★ **造"首关 / 终关"两套守将**（2026-10-06 补）—— 用户实测截图里
-   * 「本关守将」左右两栏**6 格全空白、战力显示 99999999**。
-   *
-   * ## 客户端怎么用（`SymbolChallUi.initView` `:71829-71867`，逐行读出来的）
-   * ```js
-   * s = e.enemy_index_list[0].fc,          // ← 首关战力（直接取下标 0，**空数组会抛异常**）
-   * r = e.enemy_index_list[1].fc;          // ← 终关战力（取下标 1）
-   * cp7.text = "战力：" + s.dataStr        // 「首关」那一栏
-   * for (h of e.enemy_index_list)          // 遍历两条
-   *   if (1 == p.index) → cp9 的 itemN + ComHeroHeadSlot   // 首关 6 格
-   *   else if (2 == p.index) → cp9 的 cpN   + ComHeroHeadSlot // 终关 6 格
-   * ```
-   * ⇒ **必须两条（`index` 1=首关、2=终关）**，每条都要有 `fc` 和 6 个武将
-   *   （`enemy_list[].{pos,base_id,lev,star}`）。
-   *
-   * ## 守将从哪来（**不编**）
-   * `dungeon_rune_data` 里**没有任何守将字段**（`infoCfg` 只有 `{id,cond_list,desc,name}`，
-   * 全库也搜不到「守将/首关/终关」字样）⇒ 没有专属配置可依。
-   * 这里复用**本仓库既有的敌方阵容来源 `unit_data`**（与主线/副本同一套：
-   * `unitHeroes(data, unitId)` 取 `unit_data.hero` 的 6 人），**按层号确定性挑一个 unit** ——
-   * 同一层永远是同一批守将（可复现），不同层不同。
-   *
-   * ## 战力（`fc`）
-   * 客户端只**显示**它（不做校验），所以按"层序 × 系数"给出**递增且稳定**的值；
-   * 玩家自身战力作下限的一半，保证前期不至于夸张。⚠️ **官方口径待确认**（无配置来源）。
-   */
+  /** Dedicated adjustable local templates; preview and actual combat share this roster. */
   private guardsOf(ctx: GameContext, floorId: number): Record<string, unknown>[] {
-    const data = ctx.world.deps.data;
-    /**
-     * ⚠️ **单位 id 要从 `unit_data#unit` 取，不能拿 `#hero` 的行键当 id**（踩过）：
-     * `#hero` 是 `{ "1": {id:10001, pos:2, …}, "2": {id:10002, …} }` ——
-     * **行键是连续序号，`id` 字段才是单位 id**。
-     * 我第一版直接拿行键去调 `unitHeroes()` ⇒ 全部查不到 ⇒ 守将空数组。
-     *
-     * ⚠️⚠️ **只挑"满 6 人"的 unit**（第二次踩）：`unit_data#hero` 的 6480 个 unit 里
-     * **840 个只有 1 个武将**、另有 76 个是 2~5 人（实测分布
-     * `{1:840, 2:3, 3:17, 4:35, 5:21, 6:5564}`）。
-     * 按层号随机挑很容易挑中瘦的 ⇒ 守将只有 2 个 ⇒ 客户端只有 2 格有人。
-     */
-    const unitIds = Object.keys(data.sheet('unit_data', 'unit'))
-      .map((k) => Number(k))
-      .filter((n) => Number.isFinite(n) && n > 0)
-      .filter((n) => unitHeroes(data, n).length >= 6)
-      .sort((a, b) => a - b);
-    if (unitIds.length === 0) return [];
-    /** 层序（同日内的第几层，1~24）—— 用它做确定性挑选 */
-    const order = floorId % 1000;
-    const day = Math.floor(floorId / 1000);
-    const myFc = Math.max(1, computeFightCapacity(ctx.session.player!, data));
-    const out: Record<string, unknown>[] = [];
-    for (let i = 0; i < 2; i++) {
-      /** 终点（终关）比首关强 —— 用 i 当强度倍数 */
-      const seed = day * 24 + order + i * 7;
-      /**
-       * ★ **凑满 6 个守将**：`unit_data#hero` 里不少 unit 只有 2~4 个武将
-       *   （实测 1001 层的首关只有 3 个），而客户端 `:71851-71864` 是按 `pos` 去
-       *   `cp9.getChildByName("item" + pos)` 摆 6 个格子 ⇒ **不足 6 个就有格子空着**。
-       *   这里在"同一 unit 不够"时**继续往后取下一个 unit 的人**（确定性），直到 6 个或取遍。
-       */
-      const picked: ReturnType<typeof unitHeroes> = [];
-      for (let t = 0; t < 8 && picked.length < 6; t++) {
-        const uid = unitIds[(seed + t) % unitIds.length]!;
-        for (const h of unitHeroes(data, uid)) {
-          if (picked.length >= 6) break;
-          picked.push(h);
-        }
-      }
-      /** `pos` 必须落在 1~6（客户端按它找节点）；缺位的按顺序补 */
-      const usedPos = new Set<number>();
-      const enemyList = picked.map((h, k) => {
-        let pos = Number(h.pos ?? 0);
-        if (!(pos >= 1 && pos <= 6) || usedPos.has(pos)) {
-          for (let q = 1; q <= 6; q++)
-            if (!usedPos.has(q)) {
-              pos = q;
-              break;
-            }
-        }
-        usedPos.add(pos);
-        return {
-          pos,
-          base_id: Number(h.hero_base_id ?? 0),
-          lev: Number(h.lev ?? 1),
-          star: Number(h.star ?? 1),
-        };
-      });
-      /** 战力：层序递增 + 终关略高于首关；下限挂我方可战力的 1/2（避免新手层显示 0） */
-      const base = Math.round(myFc * 0.5) + order * 1200;
-      const fc = i === 0 ? base : Math.round(base * 1.15);
-      out.push({ index: i + 1, fc, enemy_list: enemyList });
-    }
-    return out;
+    const data = ctx.world.deps.data, rule = mingzhaoFloorRule(floorId);
+    const template = unitHeroes(data, rule.template);
+    if (template.length !== 6 || template.some(h => !data.record('hero_data', 'heroBase', h.hero_base_id))) return [];
+    return [0, 1].map(index => {
+      const enemy_list = template.map((h, i) => ({ pos: i + 1, base_id: h.hero_base_id,
+        lev: rule.level + index * MINGZHAO_LOCAL.enemies.secondTeamLevelBonus, star: rule.star,
+        stage: 0, weak_lev: 0, realm: Number(data.record<any>('hero_data', 'heroBase', h.hero_base_id)?.realm ?? 0) }));
+      const fc = enemy_list.reduce((sum, hero) => sum + heroFightCapacity(data, { ...hero, wake_lev: 0 },
+        data.record('hero_data', 'heroBase', hero.base_id)), 0);
+      return { index: index + 1, fc, enemy_list };
+    });
   }
 
   private onFloor(ctx: GameContext): void {
@@ -645,7 +570,7 @@ export class MingzhaoModule implements GameModule {
        */
       enemy_index_list: guards,
       /** 奖励预览：本层**基础**奖励（`rkCfg` 是排行奖，不是这个）⇒ 无配置来源，见文件头 §八.1 */
-      award: [],
+      award: mingzhaoAwards(floorId, 0, readBase(ctx).addRate).map(a => ({ base_id: a.base_id, quantity: a.num })),
     });
   }
 
@@ -787,8 +712,9 @@ export class MingzhaoModule implements GameModule {
     if (save.fightTimes <= 0) return fail(LANG.noTimes);
 
     const now = Math.floor(ctx.world.now());
-    /** 连击保护：同层 3 秒（`15037`）；3 秒这个数是**节流惯例**，见下 */
-    if (save.scoreTime > 0 && now - save.scoreTime < 3 && save.curId === floorId) {
+    if (dayOfFloor(floorId) !== weekDayOf(now)) return fail('该副本仅在对应星期开放');
+    /** 连击保护只针对刚打完的同一层，不能用指向下一层的curId。 */
+    if (save.scoreTime > 0 && now - save.scoreTime < MINGZHAO_LOCAL.repeatClearCooldownSeconds && save.lastClearId === floorId) {
       return fail(LANG.tooFast);
     }
 
@@ -808,9 +734,12 @@ export class MingzhaoModule implements GameModule {
 
     /* --- 积分 --- */
     const round = Math.max(...battle.records.map(record => Array.isArray(record.round_list) ? record.round_list.length : 0));
-    const roundScore = 0;
-    const gained = battle.allWin ? this.scoreOf(ctx, floorId, condNum, round) : 0;
-    if (battle.allWin) { save.score += gained; save.scoreTime = now; }
+    const points = battle.allWin ? mingzhaoScore(floorId, condNum, round, addRate) : { total: 0, round: 0 };
+    const roundScore = points.round, gained = points.total;
+    if (battle.allWin) {
+      save.score += gained; save.scoreTime = now; save.lastClearId = floorId;
+      save.zlExp = Math.min(MINGZHAO_LOCAL.credential.maxExp, save.zlExp + MINGZHAO_LOCAL.credential.expPerVictory);
+    }
 
     /**
      * ★ **只有真赢了才记通关 / 推进层数**（原来写死必胜，所以无条件执行）。
@@ -831,10 +760,10 @@ export class MingzhaoModule implements GameModule {
 
     }
     /* --- 发奖 --- */
-    const awards = battle.allWin ? this.rollFloorAward(ctx, addRate, condNum) : [];
+    const awards = battle.allWin ? mingzhaoAwards(floorId, condNum, addRate) : [];
     const granted = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     for (const a of awards) {
-      const g = grantByDesc(player, a);
+      const g = this.grantStrict(ctx, a);
       granted.items.push(...g.items);
       granted.assets.push(...g.assets);
     }
@@ -873,6 +802,7 @@ export class MingzhaoModule implements GameModule {
     /** 主动补推面板：`on11151`（`:34246`）只在 `S11150` 里刷 `fightTimes`，
      *  打完之后客户端**不会**自己重新拉 ⇒ 不推的话"次数不减少"。 */
     this.pushInfo(ctx, save);
+    if (battle.allWin) this.onOrder(ctx);
   }
 
   /* ----------------------------- 11153 ----------------------------- */
@@ -1140,7 +1070,22 @@ export class MingzhaoModule implements GameModule {
     if (save.zlExp < value) return fail(LANG.condErr);
     if (save.zlClaimed.includes(value)) return fail(LANG.busy);
 
-    const raw = hit.row.award, descriptors = parseDescriptors(raw);
+    const granted = this.grantStrict(ctx, hit.row.award);
+    save.zlClaimed.push(value);
+    player.markDirty('mingzhao');
+
+    ctx.session.send(NProto.R20922, { res: 1, msg: '', exp: value });
+    if (granted.items.length > 0 || granted.assets.length > 0) pushGainPopup(ctx.session, granted);
+    ctx.session.send(NProto.R20921, {
+      exp_award: this.orderAwards(ctx, termId).map((a) => ({
+        exp: a.value, is_reward: save.zlClaimed.includes(a.value) ? 1 : 0, is_adv_reward: 0,
+      })),
+    });
+  }
+
+  private grantStrict(ctx: GameContext, raw: unknown) {
+    const data = ctx.world.deps.data, player = ctx.session.player!;
+    const descriptors = parseDescriptors(raw);
     const entries = raw && typeof raw === 'object' ? ('type' in raw ? [raw] : Object.values(raw)) : [];
     if (descriptors.length === 0 || descriptors.length !== entries.length) throw Error('冥沼战令奖励配置不完整');
     for (const d of descriptors) {
@@ -1151,20 +1096,7 @@ export class MingzhaoModule implements GameModule {
     }
     const granted = grantByDesc(player, raw);
     if (granted.items.length + granted.assets.length !== descriptors.length) throw Error('冥沼战令奖励发放不完整');
-    save.zlClaimed.push(value);
-    player.markDirty('mingzhao');
-
-    ctx.session.send(NProto.R20922, { res: 1, msg: '', exp: value });
-    if (granted.items.length > 0 || granted.assets.length > 0) pushGainPopup(ctx.session, granted);
-    /** ★ 主动推 `R20921`（`exp_award`）——同 `S19202` 的教训：
-     *   `rd20921`（`:34437-34443`）只在服务端**主动推**时才会刷"哪些档能领了"。 */
-    ctx.session.send(NProto.R20921, {
-      exp_award: this.orderAwards(ctx, termId).map((a) => ({
-        exp: a.value,
-        is_reward: save.zlClaimed.includes(a.value) ? 1 : 0,
-        is_adv_reward: 0,
-      })),
-    });
+    return granted;
   }
 
   /* =========================== 条件 / 积分 / 奖励 =========================== */
@@ -1235,65 +1167,7 @@ export class MingzhaoModule implements GameModule {
     return false;
   }
 
-  /**
-   * **本层能拿多少积分**。
-   *
-   * ★★ **这是一个"缺口"，不是"实现"** —— 按项目规矩如实标出：
-   *
-   * `language.json:15023` 第 3 条给了**公式的形状**：
-   *   「每次通关副本可以获得积分，**难度越高**通关获得的积分越多，
-   *     通关积分**享受奖励加成**；**通关回合数越少**额外积分越多。」
-   * 即 `score = round(基础分(层) × 加成) + 回合奖励(回合数)`。
-   *
-   * 但**"基础分(层)"和"回合奖励(回合数)"的具体数值，全库找不到出处**：
-   * - `dungeon_rune_data#infoCfg` 的字段只有 `{id, cond_list, desc, name}` —— **没有分数字段**
-   * - `#baseCfg` 没有分数相关字段
-   * - `R11151` 里 `round_score` / `score` 都是**服务端算完发下来**的（客户端只显示）
-   * - 客户端 `showReward`（`:34351`）只读 `t.score`
-   * ⇒ 若硬编一个线性公式，就是**编数值**，违反项目第一条硬要求。
-   *
-   * 因此本函数**只用配置里确实存在的东西**：
-   *   基础分 = `层在该日内的序号 × 1`（**唯一的、可从配置推出的量**：层越深序号越大，
-   *   与"难度越高积分越多"同向），再乘加成。
-   * ⚠️ **待确认**：这个 `× 1` 的系数是**占位**，实机抓一次 `R11151.score` 后
-   *   把 `BASE_PER_ORDER` 换成真题即可；**改这一处就够**。
-   */
-  private scoreOf(ctx: GameContext, floorId: number, _condNum: number, _round: number): number {
-    const all = infoRows(ctx);
-    const day = dayOfFloor(floorId);
-    const order = all.filter((e) => dayOfFloor(e.id) === day).findIndex((e) => e.id === floorId) + 1;
-    if (order <= 0) return 0;
-    const base = readBase(ctx);
-    /** 占位系数（见上：**待确认**）*/
-    const BASE_PER_ORDER = 1;
-    const raw = order * BASE_PER_ORDER;
-    /** 加成：`readBase().addRate` 是万分比（500 = 5%）；条件数在 `onChallenge` 里已乘进 `award` */
-    const rate = 1 + (base.addRate / 10000) * 0;
-    return Math.max(0, Math.round(raw * rate));
-  }
 
-  /**
-   * **本层的通关奖励**。
-   *
-   * ⚠️ 又是一处缺口：`dungeon_rune_data` **没有任何"每层通关奖"的表**
-   *   （`rkCfg` 是**排行榜**奖、`titCfg` 是**称号**、`order_award` 是**战令**奖）。
-   *   客户端 `R11152.award`（奖励预览）和 `R11151.award`（实际发奖）
-   *   **都完全由服务端填**（`initReward` `:72192-72198` 只负责画）。
-   *
-   * ⇒ 本模块**不编奖励内容**。返回空数组 = **这次挑战不发东西**，
-   *   但积分、通关标记、次数扣减、`R11153`/`R11150` 都照常工作
-   *   （玩家面板能正常推进，只是"没掉东西"）。
-   *
-   * **为什么不做成"发点通用货"**：`rkCfg` 里发的是 `base_id:88`（幽冥果，见
-   *   `attrs.ts` 的 `88: 'nether_fruit'`）和 `base_id:2000167`，
-   *   但那是**按排名**发的（`min/max` 是名次），把它当"每层通关奖"会**严重超发**。
-   *
-   * ⇒ **待确认**：需要一次官方 `R11152.award` 抓包（客户端"上一层/下一层"点一下就有）。
-   *   一经确认，只需在 `FLOOR_AWARD` 里按 `infoCfg.id` 填表，其余逻辑不用动。
-   */
-  private rollFloorAward(_ctx: GameContext, _addRate: number, _condNum: number): AwardDesc[] {
-    return [];
-  }
 }
 
 /* ------------------------------------------------------------------ */
