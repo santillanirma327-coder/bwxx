@@ -1,4 +1,4 @@
-// Run against the isolated integration service that includes RuneModule.
+// Run against an isolated service with RuneModule enabled (including main).
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path');
