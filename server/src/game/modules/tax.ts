@@ -38,7 +38,10 @@ export class TaxModule implements GameModule {
   }
   private info(ctx:GameContext):void{
     if(!ctx.session.player)return;
-    const rows=configs(ctx),states=rows.map(row=>({type:row.type,...status(ctx,row)}));
+    // The native client dereferences getCfg(type); never advertise a tier missing at this level.
+    const available=ctx.world.deps.data.records<{type:number;level_lower:number;level_upper:number}>('tax_data','2');
+    const rows=configs(ctx).filter(row=>available.some(r=>r.type===row.type&&ctx.session.player!.lev>=r.level_lower&&ctx.session.player!.lev<=r.level_upper));
+    const states=rows.map(row=>({type:row.type,...status(ctx,row)}));
     ctx.session.send(NProto.R30701,{tax_list:states.map(s=>({type:s.type,left_times:s.left})),
       left_refresh_time:states.length?Math.min(...states.map(s=>s.next)):0});
   }

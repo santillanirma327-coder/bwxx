@@ -22,6 +22,14 @@ function fixture(){
  const base=(type:number)=>Number(data.records<any>('tax_data','2').find(r=>r.type===type&&r.level_lower===200)!.award[0].num);
  return{db,repo,data,p,world,call,last,at,base,packets};
 }
+
+test('tax query excludes missing level bands so the native client never dereferences absent rewards',()=>{
+ const f=fixture();try{
+  f.p.updateRole({lev:220});f.call(30701);assert.deepEqual(f.last(30701).tax_list,[]);assert.equal(f.last(30701).left_refresh_time,0);
+  f.call(30702,{type:1});assert.equal(f.last(30702).res,0);assert.equal(getByLabel(f.p,'coin'),0);
+  f.p.updateRole({lev:200});f.call(30701);assert.equal(f.last(30701).tax_list.length,3);
+ }finally{f.db.close()}
+});
 test('tax native query gives configured independent free/paid quotas and a fixed next refresh without granting currency',()=>{
  const f=fixture();try{
   f.call(30701);assert.deepEqual(f.last(30701).tax_list,[{type:1,left_times:1},{type:2,left_times:1},{type:3,left_times:1}]);
