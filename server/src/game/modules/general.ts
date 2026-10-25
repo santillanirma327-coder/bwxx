@@ -1,3 +1,4 @@
+import { denyDgnAction } from '../services/dgnState.ts';
 /**
  * 将军府（招贤纳士 / 武将置换）—— `303xx` 段。
  *
@@ -110,8 +111,8 @@ export class GeneralModule implements GameModule {
   register(reg: ModuleRegistrar): void {
     reg.on(NProto.S30301, (ctx) => this.onRecruit(ctx));
     reg.on(NProto.S30302, (ctx) => this.onQuery(ctx));
-    reg.on(NProto.S30303, (ctx) => this.onReplace(ctx));
-    reg.on(NProto.S30304, (ctx) => this.onSave(ctx));
+    reg.on(NProto.S30303, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onReplace(ctx);});
+    reg.on(NProto.S30304, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onSave(ctx);});
     reg.on(NProto.S30305, (ctx) => this.onCancel(ctx));
   }
 

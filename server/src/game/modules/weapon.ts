@@ -52,13 +52,14 @@ interface ItemRow {
   type?: number;
 }
 
+import { denyDgnAction } from '../services/dgnState.ts';
 export class WeaponModule implements GameModule {
   readonly name = 'weapon';
 
   register(reg: ModuleRegistrar): void {
     reg.on(NProto.S20020, (ctx) => this.onWear(ctx));
     reg.on(NProto.S20021, (ctx) => this.onTakeOff(ctx));
-    reg.on(NProto.S20022, (ctx) => this.onStrengthen(ctx));
+    reg.on(NProto.S20022, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onStrengthen(ctx);});
     reg.on(NProto.S20023, (ctx) => this.onResolve(ctx));
   }
 

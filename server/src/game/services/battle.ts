@@ -1,5 +1,6 @@
 import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
+import { dgnEffectiveHero, dgnMembership } from './dgnState.ts';
 /**
  * 战斗战报生成（协议 14002，服务端 -> 客户端推送）。
  *
@@ -69,6 +70,7 @@ export const ENEMY_LEV_MAX = 600;
 
 /** 战报里的一个单位 */
 export interface BattleUnit {
+  dragon_vein_status?: number;
   silk?: SilkEffects;
   silkRoundStacks?: number;
   silkState?: SilkState;
@@ -2929,7 +2931,7 @@ export function ourUnits(
   const roster = [...getHeroes(player).heroes, ...extraHeroes];
   const pos = positions ?? getFormationFor(player, formationSign);
   const onField = new Set(Object.values(pos).map(Number));
-  const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)));
+  const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
   const out: BattleUnit[] = [];
   /**
    * ★ 称号属性加成（`designation_data.attr`，例如「十大战力」攻击+200/生命+2000）。
@@ -2975,6 +2977,8 @@ export function ourUnits(
    *   复制一份必然出现"两套口径"（这个项目已经踩过好几次）。
    */
   const buildUnit = (hero: HeroEntity, slot: number): BattleUnit => {
+    const dragonStatus = dgnMembership(data, player, hero.id).slot > 0 ? 1 : 0;
+    hero = dgnEffectiveHero(data, player, hero);
     const base = (data.record<Record<string, unknown>>('hero_data', 'heroBase', hero.base_id) ?? {}) as Record<string, unknown>;
     const lev = Math.max(1, toNum(hero.lev));
     const star = Math.max(1, toNum(hero.star));
@@ -3007,6 +3011,7 @@ export function ourUnits(
     const initialAnger = ANGER_INIT_BEFORE_BREAK + Math.max(0, Math.trunc(attrs.get(83) ?? 0));
     return {
       id: hero.id,
+      dragon_vein_status: dragonStatus,
       base_id: hero.base_id,
       name: String(base.name ?? `武将${hero.base_id}`),
       lev,
@@ -3484,6 +3489,7 @@ export function enemyUnits(
 function heroToProto(u: BattleUnit, initialAnger?: number): Record<string, unknown> {
   return {
     id: u.id, base_id: u.base_id, name: u.name, lev: u.lev, star: u.star, pos: u.pos,
+    dragon_vein_status: u.dragon_vein_status ?? 0,
     /** role_list is the battle-entry snapshot; simulation mutates u.anger. */
     anger: initialAnger ?? u.anger, hp: u.hp, hp_max: u.hp_max, hp_def: u.hp_def, atk: u.atk,
     sworn: u.sworn, realm: u.realm, skin_id: u.skin_id, wake_lev: u.wake_lev, soul_id: u.soul_id,

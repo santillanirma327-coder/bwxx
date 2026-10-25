@@ -56,16 +56,17 @@ interface ItemRow {
   color?: number;
 }
 
+import { denyDgnAction } from '../services/dgnState.ts';
 export class SealModule implements GameModule {
   readonly name = 'seal';
 
   register(reg: ModuleRegistrar): void {
     reg.on(NProto.S20040, (ctx) => this.onWear(ctx));
     reg.on(NProto.S20041, (ctx) => this.onTakeOff(ctx));
-    reg.on(NProto.S20042, (ctx) => this.onStrengthen(ctx));
+    reg.on(NProto.S20042, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onStrengthen(ctx);});
     reg.on(NProto.S20043, (ctx) => this.onRefine(ctx));
     reg.on(NProto.S20044, (ctx) => this.onResolve(ctx));
-    reg.on(NProto.S20065, (ctx) => this.onDestiny(ctx));
+    reg.on(NProto.S20065, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onDestiny(ctx);});
   }
 
   private onDestiny(ctx: GameContext): void {

@@ -1,4 +1,5 @@
 import { soulBookFlat } from '../services/soulBookState.ts';
+import { dgnEffectiveHero } from '../services/dgnState.ts';
 /**
  * 角色系统（协议段 120xx）。
  *
@@ -393,11 +394,12 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
 
   const save = getHeroes(player);
   const halo = currentHalo(player, data, positions);
-  const teamAura = teamTalentAuraOf(data, save.heroes.filter(h => onField.has(h.id)));
+  const teamAura = teamTalentAuraOf(data, save.heroes.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
   /** ★ 军团技能的百分比加成也一起放大（用户面板实证：每位 40 级 = 20%） */
   const gs = guildSkillPer(player, data);
   let total = 0;
-  for (const hero of save.heroes) {
+  for (const rawHero of save.heroes) {
+    const hero = dgnEffectiveHero(data, player, rawHero);
     if (!onField.has(hero.id)) continue;
     const base = data.record<Record<string, unknown>>('hero_data', 'heroBase', hero.base_id);
     /** ★ 上阵武将带 halo 百分比；口径必须与 `heroToProto` 完全一致，否则两个界面会打架 */
