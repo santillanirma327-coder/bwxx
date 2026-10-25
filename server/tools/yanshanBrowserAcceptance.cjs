@@ -8,20 +8,22 @@ async function main() {
   const { GameData } = await import('../src/data/configLoader.ts'), { decode, ByteReader } = await import('../src/net/codec.ts');
   const data = new GameData(path.join(__dirname, '../data/config')), stamp = Date.now(), output = path.join(runtime.outputRoot, 'yanshan-browser-' + stamp);
   await fs.mkdir(output, { recursive: true });
-  const bases = [105090, 205090, 305090, 405090, 105100, 205100, 105110, 205110, 305110, 405110, 105120, 205120];
+  const bases = [105010, 205010, 305010, 405010, 105020, 205020, 105030, 205030, 305030, 405030, 105040, 205040];
   for (const id of bases) assert.ok(data.record('hero_data', 'heroBase', id), 'Missing fixture hero ' + id);
-  const create = weak => {
-    const d = new Db(runtime.dbFile), r = new Repo(d), account = 'yanshan_native_' + stamp + (weak ? '_loss' : '_win');
+  const create = (weak, late = 0) => {
+    const d = new Db(runtime.dbFile), r = new Repo(d), account = 'yanshan_native_' + stamp + (late ? '_tier' + late : weak ? '_loss' : '_win');
     try {
-      const a = r.findOrCreateAccount({ account, zoneId: 1 }), p = new Player(r, r.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '焰败' : '焰胜') + String(stamp).slice(-5), lev: 220, career: 0, sex: 1, realm: 0, gold: 0 }));
-      p.set('hero', { heroes: bases.map((id, i) => createHero(id, i + 1, weak ? 1 : 220, weak ? 1 : 10)), next_id: 13, max_num: 200, buy_count: 0 });
+      const a = r.findOrCreateAccount({ account, zoneId: 1 }), p = new Player(r, r.createRole({ accountId: a.id, zoneId: 1, name: (weak ? '焰败' : '焰胜') + String(stamp).slice(-5), lev: late ? 330 : 220, career: 0, sex: 1, realm: 0, gold: 0 }));
+      const roster = late ? [105010, 105020, 105030, 105040, 105050, 105060, 105070, 105080, 105130, 105140, 105150, 105160] : bases;
+      p.set('hero', { heroes: roster.map((id, i) => ({ ...createHero(id, i + 1, late ? 330 : weak ? 1 : 220, late ? 15 : weak ? 1 : 10), stage: weak ? 0 : late ? 6 : 5, wake_lev: late ? 1 : 0 })), next_id: 13, max_num: 200, buy_count: 0 });
       p.set('formation', { pos: { '1': 1 } });
-      p.set('yanshan', { difficulty: weak ? 8 : 0, rounds: {}, teams: [], perfect: 0, notice: 0, needReset: 0, opened: 0 });
-      assert.equal(p.flush(true), true); return { account, rid: p.rid, weak };
+      p.set('yanshan', { difficulty: late ? late - 1 : weak ? 8 : 0, rounds: {}, teams: [], perfect: 0, notice: 0, needReset: 0, opened: 0 });
+      assert.equal(p.flush(true), true); return { account, rid: p.rid, weak, late };
     } finally { d.close(); }
   };
-  const strong = create(false), weak = create(true), recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json')));
-  const report = { origin: runtime.origin, isolatedFixture: true, strong, weak, checks: [], packets: [], requests: [], errors: [], failedRequests: [] };
+  const strong = create(false), weak = create(true), lateFixtures = process.argv.includes('--late-difficulty') ? [create(false, 10), create(false, 30)] : [];
+  const recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json')));
+  const report = { origin: runtime.origin, isolatedFixture: true, strong, weak, lateFixtures, checks: [], packets: [], requests: [], errors: [], failedRequests: [] };
   const browser = await chromium.launch({ headless: true }); let page, current;
   const saved = fixture => {
     const d = new Db(runtime.dbFile), r = new Repo(d), p = new Player(r, r.getRole(fixture.rid));
@@ -64,7 +66,8 @@ async function main() {
     const detail = await waitPacket(start, 11332); assert.equal(detail.res, 1);
     assert.ok(detail.enemy_index_list.every(g => Number(g.fc) > 0 && g.enemy_list.length === 6));
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolChallUi)?.info?.dt?.barriers_id > 0);
-    if (id === 1 && !current.weak) { await page.waitForTimeout(250); await page.screenshot({ path: path.join(output, '02-opponents.png') }); }
+    if (id === 1 && !current.weak) { await page.waitForTimeout(250); await page.screenshot({ path: path.join(output, current.late ? `07-tier${current.late}-opponents.png` : '02-opponents.png') }); }
+    if (current.late) assert.ok(detail.enemy_index_list.every(g => g.enemy_list.every(h => h.lev === 195 + (current.late - 10) * 10)));
     start = report.packets.length; await page.evaluate(teams => YsyjCtrl.gInst().cs11333(teams), teams);
     assert.equal((await waitPacket(start, 11333)).res, 1); const result = await waitPacket(start, 11331); assert.equal(result.res, 1);
     assert.equal(result.index_list.length, 2);
@@ -74,7 +77,7 @@ async function main() {
     await page.waitForFunction(() => YsyjCtrl.gInst()._curIndex === 2);
     await page.evaluate(() => YsyjCtrl.gInst().remainStage());
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRwUi)?.visible);
-    if (id === 1) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(output, current.weak ? '06-real-defeat.png' : '03-first-clear.png') }); }
+    if (id === 1) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(output, current.late ? `08-tier${current.late}-result.png` : current.weak ? '06-real-defeat.png' : '03-first-clear.png') }); }
     await page.evaluate(() => SymbolCtrl.gInst().closeRrUi()); await open(); return result;
   };
   const claim = async (star, control) => {
@@ -109,6 +112,15 @@ async function main() {
     assert.equal(saved(weak).scraps, 0); assert.deepEqual(saved(weak).save.rounds['8'].stars, {});
     await page.close(); await login(weak); assert.equal(saved(weak).scraps, 0); assert.equal(await page.evaluate(() => YsyjCtrl.gInst()._yjDt.curNum), 0);
     report.checks.push('Actual higher-difficulty defeat produces two loss records and no stars or reward through another cold login');
+    for (const fixture of lateFixtures) {
+      await page.close(); await login(fixture); const result = await challenge(1); assert.equal(result.is_all_win, fixture.late === 10 ? 1 : 0);
+      const before = saved(fixture), expected = fixture.late === 10 ? Number(data.record('dungeon_flame_path_data', '2', 10).award['0'].num) : 0;
+      assert.equal(before.scraps, expected);
+      if (fixture.late === 10) { assert.equal(before.save.rounds['9'].firstGot['1'], 1); assert.deepEqual((await challenge(1)).award, []); }
+      else { assert.deepEqual(result.award, []); assert.deepEqual(before.save.rounds['29'].stars, {}); }
+      await page.close(); await login(fixture); assert.deepEqual(saved(fixture), before);
+      report.checks.push(`Native local tier ${fixture.late} shows configured opponents, resolves a real ${fixture.late === 10 ? 'win with one reward' : 'loss without rewards'} and survives cold login`);
+    }
     assert.ok(report.requests.some(r => r.cmd === 11337)); assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
   } catch (e) { report.passed = false; report.error = e.stack || e.message; if (page) { report.debug = await page.evaluate(() => ({ panel: YsyjCtrl.gInst()._yjDt, stage: YsyjCtrl.gInst()._curIndex, result: YsyjCtrl.gInst()._rtDat })).catch(() => null); await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {}); } }
   finally { try { await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2)); } finally { await browser.close(); } }
