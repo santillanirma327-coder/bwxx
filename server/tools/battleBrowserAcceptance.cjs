@@ -97,6 +97,14 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[{name:'lethal-hp',group:3,skill:6},{name:'lethal-atk',group:4,skill:8},{name:'lethal-revival',group:4,skill:8,revive:true}].map(choice=>({
+      name:'soulbook-'+choice.name,viewport:{width:900,height:1000},verifyShields:true,
+      record:generate([105010],[205010],{damageScale:1,maxRounds:1,
+        soulBook:{groups:{[choice.group]:{souls:{},skills:{[choice.skill]:1}}},resetAt:{},collections:[]},
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);ours[0].anger=4;foes[0].hp=200;
+          foes[0].hp_def=foes[0].shield=20000;foes[0].buffs.set(1001,{src:foes[0],left:99,duration:99,roundEnd:Number.MAX_SAFE_INTEGER,autoId:9001,shieldLeft:20000});
+          if(choice.revive)foes[0].talents.runeDungeon={selfRevive:{chance:100,decrease:20,hpPct:20}};
+        }})})),
     ...['natural-hp','retaliatory','death','skill-barrier','skill-strike'].map(name=>({
       name:'soulbook-'+name,viewport:{width:name==='skill-barrier'?390:900,height:name==='skill-barrier'?844:1000},verifyShields:true,
       record:generate(name==='death'?[105010,205010,305010]:name==='skill-barrier'?[105060,305030]:name==='skill-strike'?[105010,105070]:[105010],

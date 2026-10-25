@@ -387,11 +387,11 @@ function clearDeadState(ctx: GameContext, unit: BattleUnit) {
   if (unit.maze) unit.maze.poison = [];
 }
 
-function indirectEffects(shield: number, key: number, delta: number) {
+function indirectEffects(shield: number, key: number, delta: number, restoreShield = shield) {
   return [
     ...(shield > 0 && delta < 0 ? [{ key: 44, val: -shield }] : []),
     { key, val: delta },
-    ...(shield > 0 && delta < 0 ? [{ key: 44, val: shield }] : []),
+    ...(restoreShield > 0 && delta < 0 ? [{ key: 44, val: restoreShield }] : []),
   ];
 }
 
@@ -847,6 +847,7 @@ interface PendingBuff {
   /** A separate HP attribute action; key 31 is reserved for execution deaths. */
   indirect?: boolean;
   bypassShield?: number;
+  restoreShield?: number;
   /** 所属动作的 order（与 skill_action_list 共用编号空间） */
   order: number;
   autoId: number;
@@ -2328,7 +2329,7 @@ function buildAction(
       if (indirectApplied === after) {
         clearDeadState(ctx, target);
       }
-      pending.push({ order, indirect: true, hpDelta: -indirectApplied, bypassShield,
+      pending.push({ order, indirect: true, hpDelta: -indirectApplied, bypassShield, restoreShield: target.shield,
         autoId: 0, buffId: 0, stack: 1, duration: 0, durationLeft: 0,
         casterId: attacker.id, casterGroup: selfGroup, targetId: target.id, targetGroup: foeGroup });
     }
@@ -4382,7 +4383,8 @@ export function makeBattleRecord(
       actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
         skill_id: 0, self_type: 1, self_id: source.id, self_group: ours.includes(source) ? 1 : 2,
         self_change_effs: [], target_id: target.id, target_group: ours.includes(target) ? 1 : 2,
-        target_change_effs: key === EFF_HP && val < 0 ? indirectEffects(target.shield, key, val) : [{ key, val }] }] });
+        target_change_effs: key === EFF_HP && val < 0 ? indirectEffects(target.shield, key, val,
+          isLiving(target,hp) || !target.unyieldUsed && (target.talents?.unyieldRounds??0)>0 ? target.shield : 0) : [{ key, val }] }] });
     };
     const mazeHeal = (source: BattleUnit, target: BattleUnit, amount: number) => {
       if (!isLiving(target, hp) || target.unyieldActive) return;
@@ -4472,7 +4474,7 @@ export function makeBattleRecord(
             skill_id: 0, self_type: 1, self_id: pb.casterId, self_group: pb.casterGroup,
             self_change_effs: [], target_id: pb.targetId, target_group: pb.targetGroup,
             target_change_effs: [...(pb.shieldDelta ? [{ key: 44, val: pb.shieldDelta }] : []),
-              ...indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0)] }] });
+              ...indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0, pb.restoreShield ?? pb.bypassShield ?? 0)] }] });
           continue;
         }
         lifecycleBuffs.push({ order: buffOrder, buff_play_list: [{
@@ -5753,7 +5755,7 @@ export function makeBattleRecord(
           actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
             skill_id: 0, self_type: 2, self_id: artifact.id, self_group: artifact.group, self_change_effs: [],
             target_id: pb.targetId, target_group: pb.targetGroup,
-            target_change_effs: indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0) }] });
+            target_change_effs: indirectEffects(pb.bypassShield ?? 0, EFF_HP, pb.hpDelta ?? 0, pb.restoreShield ?? pb.bypassShield ?? 0) }] });
         } else roundBuffs.push(pb);
       }
       flushPending(); resolveDeaths();

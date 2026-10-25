@@ -153,3 +153,11 @@ test('first successful again-cast can trigger skill seven/eight after an initial
     if(career==='tank')assert.equal(f.buffs.filter((p:any)=>p.buff_id===1001&&p.action_type===1).length,1);
   }
 });
+test('lethal HP/ATK book indirect damage never restores the cleared barrier to a corpse',()=>{
+  for(const book of [{naturalHpOutput:9},{skillStrike:40}]){
+    const f=fixture((a,b)=>{a[0].anger=4;a[0].soulBook=book;b[0].hp=200;shield(b[0],20000)});
+    assert.equal(f.rec.foe_hp_left[f.foes[0].id],0);assert.equal(f.foes[0].shield,0);
+    const indirect=f.plays.find((p:any)=>p.self_group===1&&p.skill_id===0&&p.target_group===2&&p.target_change_effs.some((e:any)=>e.key===5&&e.val===-200));
+    assert.deepEqual(indirect.target_change_effs.filter((e:any)=>e.key===44),[{key:44,val:-19000}]);
+  }
+});
