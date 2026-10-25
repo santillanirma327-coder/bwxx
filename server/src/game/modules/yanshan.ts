@@ -186,7 +186,9 @@ import type { GameData } from '../../data/configLoader.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import { getHeroes, type HeroEntity } from './hero.ts';
-import { grantByDesc, pushGainPopup, labelItemId, type GrantResult } from '../services/rewards.ts';
+import { grantByDesc, parseDescriptors, pushGainPopup, labelItemId, type GrantResult } from '../services/rewards.ts';
+import { labelToAttr } from '../services/attrs.ts';
+import { heroFightCapacity } from '../services/fighting.ts';
 /** ★ 关卡节点头像：`dungeon_flame_path_data#2.unit_id_1` 是个**不存在的单位 id**，见 §八.1 */
 import { unitBossId, unitHeroes } from '../services/units.ts';
 import { enemyUnitsFromBriefs, makeBattleRecord, ourUnits, type BattleUnit } from '../services/battle.ts';
@@ -466,7 +468,7 @@ function enemyBriefsOf(
       base_id: Math.trunc(num(h.hero_base_id)),
       lev: Math.max(1, Math.trunc(num(h.lev, 1))),
       star: Math.max(1, Math.trunc(num(h.star, 1))),
-      wake_lev: 0,
+      wake_lev: Math.max(0, Math.trunc(num(h.wake_lev))),
       pos: Math.trunc(num(h.pos)) || i + 1,
     }))
     .filter((b) => b.base_id > 0)
@@ -567,16 +569,20 @@ function teamsOf(data: GameData, player: Player, save: YanshanSave): Record<stri
   const owned = new Map<number, HeroEntity>();
   for (const h of getHeroes(player).heroes) owned.set(num(h.id), h);
   const out: Record<string, TeamBrief[]> = {};
+  const usedHeroes = new Set<number>();
   for (const type of EMB_TYPES) {
     const team = save.teams.find((t) => num(t.type) === type);
     const list: TeamBrief[] = [];
     const seen = new Set<number>();
+    const positions = new Set<number>();
     for (const p of team?.pos_list ?? []) {
       const pos = num(p.pos);
       const heroId = num(p.id);
       const hero = owned.get(heroId);
-      if (!hero || pos < 1 || pos > POS_MAX || seen.has(heroId)) continue;
+      if (!hero || !Number.isSafeInteger(heroId) || !Number.isSafeInteger(pos) || pos < 1 || pos > POS_MAX || seen.has(heroId) || usedHeroes.has(heroId) || positions.has(pos)) continue;
       seen.add(heroId);
+      usedHeroes.add(heroId);
+      positions.add(pos);
       list.push({
         pos,
         heroId,
@@ -656,9 +662,18 @@ function rewardList(got: GrantResult): { base_id: number; quantity: number }[] {
 /** 发一串配置奖励描述符（含「恭喜获得」弹窗）*/
 function grant(ctx: GameContext, raw: unknown, out: { base_id: number; quantity: number }[]): void {
   const player = ctx.session.player;
-  if (!player || !raw) return;
+  if (!player) return;
+  const entries = raw && typeof raw === 'object' ? ('type' in raw ? [raw] : Object.values(raw)) : [];
+  const descriptors = parseDescriptors(raw);
+  if (descriptors.length === 0 || descriptors.length !== entries.length) throw Error('炎山奖励配置不完整');
+  for (const d of descriptors) {
+    const amount = Number(d.num), id = Number(d.base_id), attr = labelToAttr(d.label);
+    if (d.type !== 'gain' || !Number.isSafeInteger(amount) || amount <= 0 ||
+      (d.label === 'item' ? !Number.isSafeInteger(id) || id <= 0 || !ctx.world.deps.data.record('item_data', 'get_data', id)
+        : attr === undefined || attr >= 0)) throw Error('炎山奖励配置无效');
+  }
   const got = grantByDesc(player, raw);
-  if (got.items.length === 0 && got.assets.length === 0) return;
+  if (got.items.length + got.assets.length !== descriptors.length) throw Error('炎山奖励发放不完整');
   out.push(...rewardList(got));
   pushGainPopup(ctx.session, got);
 }
@@ -671,18 +686,37 @@ export class YanshanModule implements GameModule {
   readonly name = 'yanshan';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S11330, (ctx) => this.onPanel(ctx));
-    reg.on(NProto.S11331, (ctx) => this.onChallenge(ctx));
+    const mutation = (cmd: number, action: (ctx: GameContext) => void) => reg.on(cmd, ctx => this.mutate(ctx, action));
+    mutation(NProto.S11330, (ctx) => this.onPanel(ctx));
+    mutation(NProto.S11331, (ctx) => this.onChallenge(ctx));
     reg.on(NProto.S11332, (ctx) => this.onBarrier(ctx));
-    reg.on(NProto.S11333, (ctx) => this.onSaveTeam(ctx));
+    mutation(NProto.S11333, (ctx) => this.onSaveTeam(ctx));
     reg.on(NProto.S11334, (ctx) => this.onGetTeam(ctx));
     reg.on(NProto.S11335, (ctx) => this.onStep(ctx));
-    reg.on(NProto.S11336, (ctx) => this.onClaim(ctx));
+    mutation(NProto.S11336, (ctx) => this.onClaim(ctx));
     /**
      * ★ `S11337`：客户端在弹完开局提示后发（`sd11337` `:36904`）。
      *   `recv.json` 里**没有** `R11337`，客户端 `regNetLit` 也没注册 ⇒ **只落状态、绝不回包**。
      */
-    reg.on(NProto.S11337, (ctx) => this.onNoticeRead(ctx));
+    mutation(NProto.S11337, (ctx) => this.onNoticeRead(ctx));
+  }
+
+  private mutate(ctx: GameContext, action: (ctx: GameContext) => void): void {
+    const player = ctx.session.player;
+    if (!player) return;
+    const session = Object.create(ctx.session);
+    session.send = (cmd: number, payload: Record<string, unknown>) => {
+      const saved = structuredClone(payload);
+      player.afterCommit(() => ctx.session.send(cmd, saved));
+    };
+    try { player.commitMutation(() => action({ ...ctx, session, reply: session.send })); }
+    catch (error) {
+      ctx.world.log.error(`炎山保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
+      // Panel and notice have no failure-response schema; never invent an R11337.
+      if ([NProto.S11331, NProto.S11333, NProto.S11336].includes(ctx.cmd)) {
+        ctx.session.send(ctx.cmd, { ...ctx.data, res: 0, msg: '操作保存失败，请重试', cond_list: [], award: [], is_all_win: 0, index_list: [] });
+      }
+    }
   }
 
   /* ----------------------------- 轮次滚动 ----------------------------- */
@@ -798,7 +832,7 @@ export class YanshanModule implements GameModule {
      *   `hero_base_id`：配置的 `unit_id_1` 在 `unit_data` 里不存在 ⇒ 会拿到 0 ⇒ 兜底（§八.1）。
      */
     const barriers: { barriers_id: number; best_star: number; hero_base_id: number }[] = [];
-    const unitId = num(stage?.unit_id_1);
+    const unitId = enemyUnitIdOf(data, stage?.unit_id_1) ?? 0;
     const boss = unitId > 0 ? unitBossId(data, unitId) : 0;
     let allStars = 0;
     let passNum = 0;
@@ -905,6 +939,13 @@ export class YanshanModule implements GameModule {
 
     if (id < 1 || id > BARRIERS) return fail('关卡不存在');
     if (!stage) return fail('关卡配置不存在');
+    const enemies = [stage.unit_id_1, stage.unit_id_2].map((raw, i) => {
+      const briefs = enemyBriefsOf(data, enemyUnitIdOf(data, raw));
+      return { index: i + 1, fc: briefs.reduce((sum, h) => sum + heroFightCapacity(data, h,
+        data.record('hero_data', 'heroBase', h.base_id)), 0),
+        enemy_list: briefs.map(h => ({ ...h, stage: 0, weak_lev: h.wake_lev, realm: realmOf(data, h.base_id) })) };
+    });
+    if (enemies.some(group => group.enemy_list.length === 0)) return fail('敌方阵容配置不存在');
     /** 客户端自己也挡（`sd11332` `:36849-36853`，文案 `15208`），服务端再挡一道 */
     if (id > 1) {
       const round = roundOf(save, diff);
@@ -925,10 +966,7 @@ export class YanshanModule implements GameModule {
         condition_id,
         is_star: num((round.cond[String(id)] ?? [])[i]) > 0 ? 1 : 0,
       })),
-      enemy_index_list: [
-        { index: 1, fc: 0, enemy_list: [] },
-        { index: 2, fc: 0, enemy_list: [] },
-      ],
+      enemy_index_list: enemies,
     });
   }
 
@@ -940,17 +978,28 @@ export class YanshanModule implements GameModule {
     if (!player) return;
     const raw = ctx.data.list;
     const teams: YanshanTeam[] = [];
+    const owned = new Set(getHeroes(player).heroes.map(h => h.id));
+    const used = new Set<number>(), types = new Set<number>();
+    const fail = (msg: string) => ctx.session.send(NProto.R11333, { res: 0, msg });
     if (Array.isArray(raw)) {
       for (const t of raw) {
         const r = t as { type?: unknown; pos_list?: unknown };
+        const type = num(r.type);
+        if (!(EMB_TYPES as readonly number[]).includes(type)) continue;
+        if (types.has(type)) return fail('队伍类型重复');
+        types.add(type);
         const posList: { pos: number; id: number }[] = [];
+        const positions = new Set<number>();
         if (Array.isArray(r.pos_list)) {
           for (const p of r.pos_list) {
             const q = p as { pos?: unknown; id?: unknown };
-            posList.push({ pos: num(q.pos), id: num(q.id) });
+            const pos = num(q.pos), id = num(q.id);
+            if (!Number.isSafeInteger(pos) || pos < 1 || pos > POS_MAX || positions.has(pos)) return fail('布阵位置无效或重复');
+            if (!Number.isSafeInteger(id) || !owned.has(id) || used.has(id)) return fail('武将不存在或重复上阵');
+            positions.add(pos); used.add(id); posList.push({ pos, id });
           }
         }
-        teams.push({ type: num(r.type), pos_list: posList });
+        teams.push({ type, pos_list: posList });
       }
     }
     if (teams.length === 0) {
@@ -1051,11 +1100,13 @@ export class YanshanModule implements GameModule {
      * ⇒ `is_all_win` / `index_list[].is_win` / `hero_stat` 全部来自真打 ✓
      *   （原来恒为 1、敌方 `t_hero_list` 是空数组 ⇒ 玩家"没打就赢了" ✓）
      */
+    const enemies = [stage.unit_id_1, stage.unit_id_2].map(raw => enemyUnitIdOf(data, raw));
+    if (enemies.some(id => id === undefined)) return fail('敌方阵容配置不存在');
     const results = EMB_TYPES.map((type, i) => {
       const team = teams[String(type)] ?? [];
-      const enemyUnitId = enemyUnitIdOf(data, i === 0 ? stage.unit_id_1 : stage.unit_id_2);
-      return this.fightTeam(ctx, player, team, enemyUnitId);
+      return this.fightTeam(ctx, player, team, enemies[i]);
     });
+    if (results.some(result => !result)) return fail('战斗阵容配置不完整');
     /** **两支队伍都赢**才算通关（`15212` 第 1 条：2 支队伍都要打）*/
     const win = results.every((r) => !!r && Number(r.record.result) === 1);
 
@@ -1099,11 +1150,11 @@ export class YanshanModule implements GameModule {
       index_list: results.map((r, i) => this.recordOf(i + 1, results[i])).filter(Boolean),
     });
 
-    ctx.world.log.info(
+    player.afterCommit(() => ctx.world.log.info(
       `炎山焰径 rid=${player.rid} 难度${diff} 第${id}关 ${win ? '通关' : '失败'} ` +
         `星${round.stars[String(id)]} 总星${allStars} ` +
         `两场结果=${results.map((r) => (r ? Number(r.record.result) : -1)).join('/')}`
-    );
+    ));
 
     /** ★ 面板重推：客户端打完不会自己重拉 `S11330`（`closeRrUi` 只关界面）*/
     this.pushPanel(ctx, save);
@@ -1132,12 +1183,14 @@ export class YanshanModule implements GameModule {
     const heroIds = team.map((h) => h.heroId).filter((n2) => n2 > 0);
     if (heroIds.length === 0) return undefined;
     /** 我方 = **玩家存的这 6 个武将**（不是阵型！见 `makeBattleRecord` 的 `ourUnits` 参数说明）*/
-    const ours: BattleUnit[] = ourUnits(ctx, player, undefined, heroIds);
-    if (ours.length === 0) return undefined;
+    const positions = Object.fromEntries(team.map(h => [String(h.pos), h.heroId]));
+    const ours: BattleUnit[] = ourUnits(ctx, player, undefined, 1, positions);
+    if (ours.length !== POS_MAX) return undefined;
     const ourCount = ours.length;
     const ourHpTotal = ours.reduce((a, u) => a + u.hp_max, 0);
     const ourAtkAvg = Math.round(ours.reduce((a, u) => a + u.atk, 0) / ourCount);
     const briefs = enemyBriefsOf(data, enemyUnitId);
+    if (briefs.length === 0) return undefined;
     /** 敌方 = 配置里的真实 6 人；配置缺失时 `foeUnits` 留空 ⇒ 战报只有我方（不编敌人 ✓）*/
     const foes: BattleUnit[] =
       briefs.length > 0 ? enemyUnitsFromBriefs(ctx, briefs, ourCount, ourHpTotal, ourAtkAvg) : [];
@@ -1147,6 +1200,7 @@ export class YanshanModule implements GameModule {
       stageId: 0,
       sceneId: 101,
       ourUnits: ours,
+      positions,
       foeUnits: foes,
     });
     const unitName = enemyUnitId
