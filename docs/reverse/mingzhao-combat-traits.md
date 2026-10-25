@@ -14,6 +14,6 @@
 - 新战斗专项12项加队伍字段1项；战斗/道具/锦囊相关273/0，全组合1521/0、0跳过、49.47秒（新增最后一项毒到期检查前）；最终冥沼战斗/可玩22/0。对应mingzhao-combat-related.log、mingzhao-combat-full.log、mingzhao-combat-final-targeted.log。后续全量需按实际新数量记录，不把1522当已运行。
 - 按引擎要求跑node tools/battleBalance.ts 1 10 4，新手1级曹休1..10每格四次均100%；六人1级1..9均100%、10为0%，未改平衡系数。mingzhao-combat-balance.log。
 - 独立19040/19041，runtime-verification/mingzhao-combat新01/02库；实际工具--playable --combat。02库原生七项全部通过：原有三次真胜/购买/凭证和冷登录，再GM跳到未来周逐天打七种首层，两场都真胜，周一守将分别实际治疗126830/190870，队伍stage6/wake1/realm1正确；最高层预置解锁弱队真败无扣次无收益，冷读一致。使用真实支持的330级15星队伍，不冒称这些进度从新号培养取得；周二/周六强队秒杀不能证明其技能已出手，具体控制/毒伤由专项逐帧验证。
-- 最终mingzhao-combat-native-final.log，mingzhao-browser-1792933939583/report.json：passed=true、errors/failedRequests空、clockRestored=true。周一、周五胜利及弱队失败图实看。首轮工具治疗汇总Number混BigInt失败，已改BigInt再用新库重跑；未改生产迁就工具。19496/7616临时服务在后续核查时已不存活，测试时钟已恢复，证据留本机。正式9000/9001和原账号池未动。
+- 最终mingzhao-combat-native-final.log，mingzhao-browser-1792933939583/report.json：passed=true、errors/failedRequests空、clockRestored=true。周一、周五胜利及弱队失败图实看。首轮工具治疗汇总Number混BigInt失败，已改BigInt再用新库重跑；未改生产迁就工具。19496/7616临时服务均在恢复时钟、明确核对进程及数据库后停止；此前混合PowerShell表格输出漏显7616，不能据此判断进程死亡。证据留本机。正式9000/9001和原账号池未动。
 
 对方远端仍ff23084，无新重叠推送。接着审查S11155当前错误修改curId及未关联本次录像的问题；原生本批只验逐场结果界面，尚未验实际动画回放。完成后再独立发布整个冥沼后端。

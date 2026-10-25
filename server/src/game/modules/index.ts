@@ -99,19 +99,7 @@ import { ActivityModule } from './activity/index.ts';
 // Audited migrations are released independently.
 import { RuneModule } from './rune.ts';
 import { YanshanModule } from './yanshan.ts';
-/**
- * ★ 命诏（`11150~11157` 使节场景 + `20920/20922` 命诏战令）—— 2026-10-24 从 DSH 分支移植。
- *
- * 10 个协议，本仓库原先**一个都没实现**：
- * ```
- * S11150 面板信息      S11151 挑战      S11152 楼层详情    S11153 买次数
- * S11154 排行榜        S11155 下一层    S11156 保存阵容    S11157 拉取阵容
- * S20920 战令面板      S20922 战令领奖
- * ```
- * 依赖的 `computeFightCapacity`（`role.ts`）/`makeBattleRecord`/`unitHeroes`/`grantByDesc`
- * 在这个仓库里**同名同签名** ⇒ 零改动可用 ✓
- * 回归用例见 `server/tests/mingzhao.test.ts`。
- */
+/** 冥沼地道：双队真战斗、原子收益、周榜、凭证及本次战报回放，共10个请求协议。 */
 import { MingzhaoModule } from './mingzhao.ts';
 
 /**
@@ -185,7 +173,7 @@ export function createModules(): GameModule[] {
   new ActivityModule(),
   new RuneModule(),
   new YanshanModule(),
-  /** ★ 命诏（`11150~11157` + `20920/20922`）—— 2026-10-24 从 DSH 分支移植 */
+  /** 冥沼地道（S11150~11157、S20920/20922；R20921仅推送）。 */
   new MingzhaoModule(),
   ];
 }
