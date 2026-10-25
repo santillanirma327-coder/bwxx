@@ -49,7 +49,12 @@ async function main() {
   };
   const rank = async () => {
     await open(); const value = await native(11154, () => ViewMgr.gInst().getViewByName(ViewConst.symbolui).cp2.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
-    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolRankUI)?.visible); return value;
+    await page.waitForFunction(({ score, ownRank, count }) => {
+      const view = ViewMgr.gInst().getViewByName(ViewConst.symbolRankUI);
+      return view?.visible && view._info?.my_rank === ownRank && view._info.my_score === score &&
+        view.listC?.length === count && view.cp6.numChildren >= count &&
+        view.cp17.text === RoleCtrl.gInst().getRoleInfo().name && Number(view.cp18.text) === score;
+    }, { score: value.my_score, ownRank: value.my_rank, count: value.rank_list.length }); return value;
   };
   try {
     await login(); clockChanged = true; await gm('设服务器时间 2026-10-25 23:49:50');
