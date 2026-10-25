@@ -97,6 +97,23 @@ async function main() {
     }
   };
   const fixtures = [
+    ...[
+      ['crowd',9005001,1],['critical',9005002,1],['resist',9005003,1],['healing',9005004,1],['hit',9005005,1],['anger',9005006,1],
+      ['round-damage',9006001,3],['round-cut',9006003,3],['opening-anger',9006004,3],['life-defense',9006005,1],['round-heal',9006005,3],['barrier',9006006,1]
+    ].map(([name,rune,rounds])=>({name:'rune-passive-'+name,viewport:{width:900,height:1000},verifyShields:true,
+      record:generate(name==='crowd'?[105010,105060,105070,205010,305010]:[105010],[205010],{runes:[rune],damageScale:1,maxRounds:rounds,
+        prepare(ours,foes){prepareOrdinaryUnits(ours,foes);const a=ours[0],b=foes[0];
+          if(name==='critical'){a.critRateBonus=3000;b.hp=600000;}
+          if(name==='resist'){a.hp=600000;b.id=90001;b.normal_info.buffId=101;b.normal_info.buffChance=100;b.normal_info.buffRounds=2;}
+          if(name==='healing'){a.hp=400000;a.normal_info.isHeal=true;a.normal_info.healRate=10000;a.normal_info.healTarget='self';}
+          if(name==='hit')b.combatAttrs.set(79,2000);
+          if(name.startsWith('round-')||name==='opening-anger')a.anger_skill=b.anger_skill=0;
+          if(name==='opening-anger'){a.anger=10;b.normal_info.targetAngerDown=3;}
+          if(name==='life-defense'){a.hp=499999;b.talents.alwaysCrit=true;}
+          if(name==='round-heal'){a.hp=500000;a.atk=b.atk=0;}
+          if(name==='barrier'){a.hp_def=a.shield=10000;a.buffs.set(1001,{src:a,left:99,duration:99,roundEnd:Number.MAX_SAFE_INTEGER,autoId:9001,shieldLeft:10000});b.talents.alwaysCrit=true;}
+        }})})),
+
     ...[{name:'lethal-hp',group:3,skill:6},{name:'lethal-atk',group:4,skill:8},{name:'lethal-revival',group:4,skill:8,revive:true}].map(choice=>({
       name:'soulbook-'+choice.name,viewport:{width:900,height:1000},verifyShields:true,
       record:generate([105010],[205010],{damageScale:1,maxRounds:1,
@@ -1043,6 +1060,25 @@ async function main() {
   try {
     for (const fixture of fixtures) {
       if (process.env.BATTLE_CASES && !process.env.BATTLE_CASES.split(',').includes(fixture.name)) continue;
+
+      if(fixture.name.startsWith('rune-passive-')){
+        const name=fixture.name.slice('rune-passive-'.length),r=fixture.record;
+        const damage=(round,group=1)=>r.round_list[round-1].skill_action_list.flatMap(a=>a.skill_play_list)
+          .filter(p=>p.self_group===group&&p.self_id===(group===1?1:90000)&&p.target_group!==group&&p.skill_id>0)
+          .flatMap(p=>p.target_change_effs).filter(e=>[2,3].includes(e.key)&&e.val<0).reduce((n,e)=>n-e.val,0);
+        if(name==='crowd')assert.equal(damage(1),1150);
+        if(name==='critical')assert.equal(damage(1),1600);
+        if(name==='resist')assert.ok(!r.round_list[0].buff_action_list.some(a=>a.buff_play_list.some(p=>p.target_group===1&&p.buff_id===101&&p.action_type===1)));
+        if(name==='healing')assert.equal(r.hero_stat.find(s=>s.group===1&&s.id===1).total_heal,1150);
+        if(name==='hit')assert.equal(damage(1),1000);
+        if(name==='anger')assert.equal(recordExpectations.get(r).find(u=>u.group===1).anger,5);
+        if(name==='round-damage')assert.deepEqual([1,2,3].map(n=>damage(n)),[1000,1150,1150]);
+        if(name==='round-cut')assert.deepEqual([1,2,3].map(n=>damage(n,2)),[1000,850,850]);
+        if(name==='opening-anger')assert.equal(recordExpectations.get(r).find(u=>u.group===1).anger,13);
+        if(name==='life-defense')assert.equal(damage(1,2),1050);
+        if(name==='round-heal')assert.equal(r.hero_stat.find(s=>s.group===1&&s.id===1).total_heal,80000);
+        if(name==='barrier')assert.equal(damage(1,2),1300);
+      }
       if(fixture.name.startsWith('soulbook-')){
         const plays=fixture.record.round_list.flatMap(r=>r.skill_action_list.flatMap(a=>a.skill_play_list));
         const buffs=fixture.record.round_list.flatMap(r=>r.buff_action_list.flatMap(a=>a.buff_play_list));
