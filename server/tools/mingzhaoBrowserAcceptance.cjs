@@ -3,6 +3,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs/promises'), 
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
   const runtime = settings(); assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/'));
+  const combat = process.argv.includes('--combat');
+  if (combat) assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/mingzhao-combat/'), 'Clock tests require their dedicated database');
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
   const { createHero } = await import('../src/game/modules/hero.ts'), { addRes, getByLabel } = await import('../src/game/services/wallet.ts');
   const { getMingzhaoSave } = await import('../src/game/modules/mingzhao.ts');
@@ -22,7 +24,7 @@ async function main() {
   const strong = create(false), weak = create(true), report = { isolatedFixture: true, origin: runtime.origin, strong, weak, checks: [], packets: [], errors: [], failedRequests: [] };
   const saved = f => withRepo(repo => { const p = new Player(repo, repo.getRole(f.rid)); return { save: p.read('mingzhao'), gold: getByLabel(p, 'gold'), fruit: getByLabel(p, 'nether_fruit'), formation: p.read('formation') }; });
   const recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json')));
-  const browser = await chromium.launch({ headless: true }); let page, current;
+  const browser = await chromium.launch({ headless: true }); let page, current, clockChanged = false;
   const wait = async (start, cmd, predicate = () => true) => {
     for (let i = 0; i < 400; i++) { const p = report.packets.slice(start).find(p => p.account === current.account && p.cmd === cmd && predicate(p.data)); if (p) return p.data; await page.waitForTimeout(50); }
     throw Error('Missing response ' + cmd);
@@ -42,7 +44,7 @@ async function main() {
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
     page.on('websocket', ws => { report.ws = ws.url(); ws.on('framereceived', frame => {
       if (typeof frame.payload === 'string') return; const b = Buffer.from(frame.payload), cmd = b.readUInt16LE(4);
-      if ((cmd >= 11150 && cmd <= 11157) || [17021, 20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
+      if ((cmd >= 11150 && cmd <= 11157) || [10110, 17021, 20920, 20921, 20922].includes(cmd)) report.packets.push({ account: fixture.account, cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
     }); });
     await page.goto(runtime.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(a => LoginCtrl.gInst().startLogin(a), fixture.account); await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
@@ -104,6 +106,23 @@ async function main() {
     }
     const before = saved(strong); await login(strong); assert.deepEqual(saved(strong), before);
     report.checks.push('Actual rank button shows durable score and native credential row grants its configured 300 fruit once, preserving claims and exact inventory through cold login');
+    if (combat) {
+      report.dailyCombat = [];
+      for (let day = 1; day <= 7; day++) {
+        const date = new Date(Date.UTC(2026, 9, 26 + day - 1, 4)).toISOString().slice(0, 19).replace('T', ' ');
+        const localTime = date.slice(0, 11) + '12:00:00';
+        clockChanged = true;
+        await native(10110, cmd => NetMgr.gInst().sendMsg(10110, { cmd }), '设服务器时间 ' + localTime);
+        await login(strong); const r = await challenge(day * 1000 + 1);
+        assert.equal(r.is_all_win, 1); assert.equal(r.index_list.length, 2);
+        for (const team of r.index_list) assert.ok(team.s_hero_list.every(h => h.stage === 6 && h.weak_lev === 1 && h.realm === 1));
+        if (day === 1) assert.ok(r.index_list.every(team => team.hero_stat.some(h => h.group === 2 && h.total_heal > 0)), 'Day 1 guards must really resurrect');
+        report.dailyCombat.push({ day, round: r.round, score: r.score, conditions: r.cond_num,
+          foeHealing: r.index_list.map(team => team.hero_stat.filter(h => h.group === 2).reduce((sum, h) => sum + BigInt(h.total_heal), 0n)) });
+        await fs.copyFile(path.join(output, '02-win-result.png'), path.join(output, `combat-${day}-result.png`));
+      }
+      report.checks.push('All seven native first-floor categories resolve two genuine victories and retain stage6, awakening1 and faction1; Monday guards really revive before losing');
+    }
     await login(weak); const initial = saved(weak), highest = await page.evaluate(() => Math.floor(SymbolCtrl.gInst().getCurlModel().missonIndex / 1000) * 1000 + 24);
     const loss = await challenge(highest); assert.equal(loss.is_all_win, 0); assert.equal(loss.score, 0); assert.deepEqual(loss.award, []);
     const after = saved(weak); assert.equal(after.save.fightTimes, initial.save.fightTimes); assert.equal(after.save.score, 0); assert.deepEqual(after.save.floors, initial.save.floors);
@@ -115,7 +134,11 @@ async function main() {
       info: SymbolCtrl.gInst()._fightInfo, visible: Object.entries(ViewConst).filter(([key, name]) => typeof name === 'string' && ViewMgr.gInst().getViewByName(name)?.visible).map(([key]) => key) })).catch(() => null);
     await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
   } }
-  finally { await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2)); await browser.close(); }
+  finally {
+    if (clockChanged) try { await native(10110, () => NetMgr.gInst().sendMsg(10110, { cmd: '恢复服务器时间' })); report.clockRestored = true; }
+    catch (error) { report.clockRestoreError = String(error); report.passed = false; }
+    await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2)); await browser.close();
+  }
   console.log(JSON.stringify({ output, passed: report.passed, checks: report.checks, error: report.error })); if (!report.passed) process.exitCode = 1;
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
