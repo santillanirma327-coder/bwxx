@@ -383,6 +383,8 @@ export class RuneModule implements GameModule {
     removeItem(player, chipId, need);
     save.runes.push(runeId);
     player.markDirty('rune');
+    // rv17060 and the following rv20901 rebuild chip rows immediately.
+    new BagModule().pushChange(ctx, StorageType.backpack);
     ctx.session.send(NProto.R17060, { res: 1, msg: '', rune_id: runeId });
     this.audit(ctx,
       `兵符合成 rid=${player.rid} rune=${runeId}（${String(row.name ?? '')}）消耗碎片${chipId}×${need}（剩 ${have - need}）`
@@ -727,9 +729,8 @@ export class RuneModule implements GameModule {
    * `S20912 {hero_id,pos}` → `R20912 {soul_list:[{base_id,hero_id,hero_name,pos}]}`。
    *
    * 客户端 `rv20912`（`:24547`）把每条塞进通用选择列表，用 `isHySy` 判断「可镶嵌」。
-   * 这里给出**所有阵营匹配的候选**：
-   * - 背包里的魂石（`hero_id = 0`、`pos = 0`）
-   * - 其它武将身上的魂石（`hero_id`/`hero_name`/`pos` 是他的位置）⇒ 客户端显示「抢来穿」（`S20913`）
+   * 这里只返回其它武将已镶嵌的匹配魂石；rv20912把每项都当作「抢来穿」。
+   * 背包项由客户端未穿戴页直接读取，不能混入本响应成为hero_id=0的抢占请求。
    * 客户端自己会过滤 `is_sy` 与排序，服务端不做筛选，只保证字段齐。
    */
   private onSoulChoices(ctx: GameContext): void {
@@ -744,7 +745,12 @@ export class RuneModule implements GameModule {
       return;
     }
     const runeId = Number(hero.rune_id ?? 0) || 0;
-    const req = this.slotRealms(data, runeId)[pos - 1] ?? 0;
+    const realms = this.slotRealms(data, runeId);
+    if (!Number.isInteger(pos) || pos < 1 || pos > realms.length) {
+      ctx.session.send(NProto.R20912, { soul_list: [] });
+      return;
+    }
+    const req = realms[pos - 1] ?? 0;
     const fit = (soulId: number): boolean => {
       const row = this.soulRow(data, soulId);
       if (!row) return false;
@@ -752,19 +758,13 @@ export class RuneModule implements GameModule {
       return req === 0 || realm === req;
     };
     const soul_list: { base_id: number; hero_id: number; hero_name: string; pos: number }[] = [];
-    /** ① 背包里的 */
-    const bag = getBag(player).items ?? [];
-    const seen = new Set<number>();
-    for (const it of bag) {
-      const bid = Number(it?.base_id ?? 0) || 0;
-      if (bid <= 0 || seen.has(bid) || !fit(bid)) continue;
-      seen.add(bid);
-      soul_list.push({ base_id: bid, hero_id: 0, hero_name: '', pos: 0 });
-    }
-    /** ② 别人身上的（可抢） */
+    /** 别人身上的合法槽位（可抢），不把无兵符的孤立旧存档当已穿戴。 */
     for (const h of getHeroes(player).heroes) {
       if (h.id === hero.id) continue;
-      for (const s of this.soulListOf(h)) {
+      const slots = this.slotRealms(data, Number(h.rune_id ?? 0));
+      for (const s of Array.isArray(h.soul_list) ? h.soul_list : []) {
+        const sourcePos = Number(s.pos ?? 0);
+        if (!Number.isInteger(sourcePos) || sourcePos < 1 || sourcePos > slots.length) continue;
         const bid = Number(s.soul_base_id ?? 0) || 0;
         if (bid <= 0 || !fit(bid)) continue;
         soul_list.push({
@@ -893,7 +893,7 @@ export class RuneModule implements GameModule {
         hero_id: w ? w.id : 0,
         hero_name: w ? this.heroName(data, w) : '',
         soul_list: w
-          ? this.soulListOf(w).map((s) => ({ pos: Number(s.pos ?? 0) || 0, soul_base_id: Number(s.soul_base_id ?? 0) || 0 }))
+          ? (Array.isArray(w.soul_list) ? w.soul_list : []).map((s) => ({ pos: Number(s.pos ?? 0) || 0, soul_base_id: Number(s.soul_base_id ?? 0) || 0 }))
           : [],
       };
     });
@@ -927,10 +927,8 @@ export class RuneModule implements GameModule {
    * ## 实现（按"一级当量"扣料）
    * - `needValue = lvOneNum(目标)`
    * - 可用材料 = **同 `group` 且等级低于目标**的魂石：该槽位现有的那一颗 + 背包里的
-   * - 按**当量从小到大**扣（先花低级的，对玩家最友好）
-   * - ⚠️ 客户端「快速合成」的展示顺序是**从高级往下**（`gClLs` 先 push `comb_soul_id`），
-   *   与这里的"先花低级"不同 —— 但**消耗的总当量完全一致**，所以不会多扣。
-   *   拿不到原版精确选料顺序，这里选了不会让玩家亏的那一侧（先花低级的）。
+   * - 与客户端 gClLs 一致，按当量从大到小选料，最多扣剩余当量，恰好满足才提交。
+   * - 以种类计数避免大堆叠逐颗展开；旧槽未参与材料则退回背包，避免覆盖丢物。
    *
    * ## 结果
    * 合成出的目标魂石**直接镶进 `pos` 槽**（面板就是从某个槽打开的）；槽位非法时退回背包。
