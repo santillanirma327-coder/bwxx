@@ -1,4 +1,4 @@
-// Requires the isolated integration service with the original collaborator RuneModule.
+// Requires an isolated service with the audited RuneModule enabled (including main).
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium,settings}=require('./browserRuntime.cjs');
 async function main(){

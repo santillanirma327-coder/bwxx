@@ -1,4 +1,4 @@
-// Run against the isolated integration service; main does not yet register RuneModule.
+// Run against an isolated service with the audited RuneModule enabled (including main).
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {

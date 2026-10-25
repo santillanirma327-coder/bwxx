@@ -94,8 +94,10 @@ async function main() {
     await page.screenshot({ path: path.join(output, '01-compose-ready.png') }); let start = report.packets.length;
     await page.evaluate(() => ViewMgr.gInst().getViewByName(ViewConst.hRuneCom).cp2.getVirtualElementAt(0).cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
     assert.equal((await waitPacket(start, 17060)).res, 1); report.composed = await settle(); assert.equal(report.composed.bag[0], 1);
-    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.hRuneSuc)?.visible);
-    await page.waitForTimeout(300); await page.screenshot({ path: path.join(output, '02-composed.png') });
+    await page.waitForFunction(() => { const v = ViewMgr.gInst().getViewByName(ViewConst.hRuneSuc);
+      return v?.visible && v.isLtEnd && v.cp4?.text === '庶兽符' && !!v.cp2?.texture; });
+    report.successView = await page.evaluate(() => { const v = ViewMgr.gInst().getViewByName(ViewConst.hRuneSuc); return { name: v.cp4.text, loaded: !!v.cp2.texture, animationFinished: v.isLtEnd }; });
+    await page.waitForTimeout(150); await page.screenshot({ path: path.join(output, '02-composed.png') });
     await page.evaluate(() => HeroCtrl.gInst().closeView(ViewConst.hRuneSuc));
     report.compositionRow = await page.evaluate(() => ViewMgr.gInst().getViewByName(ViewConst.hRuneCom)._comCltn.source.find(r => r.id === 9003001));
     assert.equal(report.compositionRow.chips, 1, 'Native composition list must display remaining chips');
