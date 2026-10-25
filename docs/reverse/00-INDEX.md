@@ -55,3 +55,4 @@
 | [活动系统协议清单.md](活动系统协议清单.md) | 活动系统协议清单（Python → TypeScript） |
 
 `_raw/`保留离线分析提取物，`config-*.json/csv`保留配置字段映射，均为机制分析辅助，不含账号数据库。
+| [guild-war-settlement.md](guild-war-settlement.md) | 军团战实际NPC/战报伤害/占城排名/共享宝箱与冷登录验收 |

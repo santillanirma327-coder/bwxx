@@ -22,6 +22,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 龙脉已接入真实共享等级、装备/神兵/宝器强化/命格、激活与槽位管理、原子扣费、驻留限制及即时属性同步；原生全流程和竞技场录像验证见[龙脉验收](docs/reverse/dgn-settlement.md)。
 
+军团战已独立接入原始城池NPC、专用布阵、真实战报伤害、占城排名及结算共享宝箱，挑战收益和领取同事务保存；全量1682项通过，原生战斗与奖励窗口冷登录验证见[军团战验收](docs/reverse/guild-war-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
