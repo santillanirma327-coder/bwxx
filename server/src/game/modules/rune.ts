@@ -86,7 +86,8 @@
  * | 碎石（分解产物） | `89` | 17（**资源伪道具 ⇒ 进钱包**，见 `services/attrs.ts`） |
  *
  * ## 五、本模块范围
- * - ✅ 上面 16 个协议全部实现
+ * - ✅ 上面 17 个协议全部注册
+ * - ✅ 13个变更入口统一事务落盘，提交后才发送成功/刷新/完成日志；失败回滚材料、装备和钱包
  * - ✅ 魂石 `attr` 接进 `heroAttrs`；兵符 `fight` + 魂石 `power` 进固定战力
  * - ✅ **兵符图鉴**改成**玩家级 + 需激活**（`fighting.ts: runeHandbookOf`）
  * - ⏳ 兵符技能（`#3`，18 条纯文本）没有结构化数值 ⇒ 战斗里暂不生效
@@ -102,6 +103,8 @@ import { getRuneSave, type RuneSave } from '../services/runeState.ts';
 import { findHero, getHeroes, type HeroEntity } from './hero.ts';
 import { BagModule, StorageType } from './bag.ts';
 import { pushRoleData } from './role.ts';
+import { grantByDesc, parseDescriptors } from '../services/rewards.ts';
+import { labelToAttr } from '../services/attrs.ts';
 
 /** 魂石页签（realm）—— 客户端 `HHyHbUi` 的 `ComTabBarUi(["橙色魂石","红色魂石"])` + `gHyHbDt` 的 `r=[1,2,3,4]` */
 const SOUL_REALMS = [1, 2, 3, 4];
@@ -157,28 +160,52 @@ export class RuneModule implements GameModule {
   readonly name = 'rune';
 
   register(reg: ModuleRegistrar): void {
+    const mutation = (cmd: number, action: (ctx: GameContext) => void) =>
+      reg.on(cmd, ctx => this.mutate(ctx, action));
     /* ---------------- 查询（客户端 HeroCtrl 初始化就发 20901/20902）---------------- */
     reg.on(NProto.S20901, (ctx) => this.onOwnedRunes(ctx));
     reg.on(NProto.S20902, (ctx) => this.onOwnedBooks(ctx));
     /* ---------------- 穿戴 / 卸下 ---------------- */
-    reg.on(NProto.S20903, (ctx) => this.onWearRune(ctx));
-    reg.on(NProto.S20904, (ctx) => this.onMoveRune(ctx));
-    reg.on(NProto.S20906, (ctx) => this.onTakeOffRune(ctx));
-    reg.on(NProto.S20908, (ctx) => this.onQuickTakeOff(ctx));
-    reg.on(NProto.S20909, (ctx) => this.onQuickWear(ctx));
+    mutation(NProto.S20903, (ctx) => this.onWearRune(ctx));
+    mutation(NProto.S20904, (ctx) => this.onMoveRune(ctx));
+    mutation(NProto.S20906, (ctx) => this.onTakeOffRune(ctx));
+    mutation(NProto.S20908, (ctx) => this.onQuickTakeOff(ctx));
+    mutation(NProto.S20909, (ctx) => this.onQuickWear(ctx));
     /* ---------------- 魂石 ---------------- */
-    reg.on(NProto.S20905, (ctx) => this.onInlaySoul(ctx));
-    reg.on(NProto.S20907, (ctx) => this.onTakeOffSoul(ctx));
+    mutation(NProto.S20905, (ctx) => this.onInlaySoul(ctx));
+    mutation(NProto.S20907, (ctx) => this.onTakeOffSoul(ctx));
     reg.on(NProto.S20912, (ctx) => this.onSoulChoices(ctx));
-    reg.on(NProto.S20913, (ctx) => this.onSnatchSoul(ctx));
+    mutation(NProto.S20913, (ctx) => this.onSnatchSoul(ctx));
     /* ---------------- 图鉴 ---------------- */
-    reg.on(NProto.S20910, (ctx) => this.onActivateBook(ctx));
+    mutation(NProto.S20910, (ctx) => this.onActivateBook(ctx));
     reg.on(NProto.S20911, (ctx) => this.onRuneList(ctx));
     /* ---------------- 合成 / 分解 ---------------- */
-    reg.on(NProto.S17060, (ctx) => this.onComposeRune(ctx));
-    reg.on(NProto.S17061, (ctx) => this.onComposeSoul(ctx));
-    reg.on(NProto.S17062, (ctx) => this.onDissolve(ctx, NProto.R17062, false));
-    reg.on(NProto.S17063, (ctx) => this.onDissolve(ctx, NProto.R17063, true));
+    mutation(NProto.S17060, (ctx) => this.onComposeRune(ctx));
+    mutation(NProto.S17061, (ctx) => this.onComposeSoul(ctx));
+    mutation(NProto.S17062, (ctx) => this.onDissolve(ctx, NProto.R17062, false));
+    mutation(NProto.S17063, (ctx) => this.onDissolve(ctx, NProto.R17063, true));
+  }
+
+  /** All thirteen writes commit before replies, list refreshes or audit messages.
+   * The existing Player transaction restores caches and SQLite after partial writes. */
+  private mutate(ctx: GameContext, action: (ctx: GameContext) => void): void {
+    const player = ctx.session.player;
+    if (!player) return;
+    const session = Object.create(ctx.session);
+    session.send = (cmd: number, payload: Record<string, unknown>) => {
+      const saved = structuredClone(payload);
+      player.afterCommit(() => ctx.session.send(cmd, saved));
+    };
+    try {
+      player.commitMutation(() => action({ ...ctx, session, reply: session.send }));
+    } catch (error) {
+      ctx.world.log.error(`符文操作保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
+      ctx.session.send(ctx.cmd, { ...ctx.data, res: 0, msg: '操作保存失败，请重试' });
+    }
+  }
+
+  private audit(ctx: GameContext, message: string): void {
+    ctx.session.player?.afterCommit(() => ctx.world.log.info(message));
   }
 
   /* ==================================================================== */
@@ -274,18 +301,17 @@ export class RuneModule implements GameModule {
   private afterChange(ctx: GameContext, touchBag = true): void {
     const player = ctx.session.player;
     if (!player) return;
-    markSystemDirty(player, 'hero');
-    /**
-     * ⚠️ 2026-10-09 自查：原来是 `markSystemDirty(player, 'bag')` —— **没有 'bag' 这个系统**
-     *   （背包变更走 `notifyBagChange()` → `R17001`，见 `item.ts:150`）⇒ 那行是空操作。
-     *   改成真的推背包。
-     */
-    if (touchBag) notifyBagChange(player);
-    try {
-      pushRoleData(ctx.session);
-    } catch {
-      /* 推不动不影响数据 */
-    }
+    player.afterCommit(() => {
+      markSystemDirty(player, 'hero');
+      // Bag changes use the dedicated inventory notifier, not a nonexistent
+      // system-sync "bag" pusher. Defer both refresh paths until durability.
+      if (touchBag) notifyBagChange(player);
+      try {
+        pushRoleData(ctx.session);
+      } catch {
+        /* 推不动不影响数据 */
+      }
+    });
   }
 
   /* ==================================================================== */
@@ -358,7 +384,7 @@ export class RuneModule implements GameModule {
     save.runes.push(runeId);
     player.markDirty('rune');
     ctx.session.send(NProto.R17060, { res: 1, msg: '', rune_id: runeId });
-    ctx.world.log.info(
+    this.audit(ctx,
       `兵符合成 rid=${player.rid} rune=${runeId}（${String(row.name ?? '')}）消耗碎片${chipId}×${need}（剩 ${have - need}）`
     );
     /** 客户端 `rv17060` 会自己 `_nRuneAct[rune_id]=0`，但仍重推一次 20901 保证图鉴红点同步 */
@@ -421,7 +447,7 @@ export class RuneModule implements GameModule {
     hero.rune_id = runeId;
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(
+    this.audit(ctx,
       `兵符穿戴 rid=${player.rid} hero=${heroId} rune=${runeId}${old > 0 ? `（换下 ${old}，退回魂石 ${back} 颗）` : ''}`
     );
     this.onOwnedRunes(ctx);
@@ -457,7 +483,7 @@ export class RuneModule implements GameModule {
     src.soul_list = [];
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`兵符换将 rid=${player.rid} rune=${runeId} ${srcId} → ${tarId}（含魂石 ${(tar.soul_list as unknown[]).length} 颗）`);
+    this.audit(ctx, `兵符换将 rid=${player.rid} rune=${runeId} ${srcId} → ${tarId}（含魂石 ${(tar.soul_list as unknown[]).length} 颗）`);
     this.onOwnedRunes(ctx);
     this.afterChange(ctx);
   }
@@ -476,7 +502,7 @@ export class RuneModule implements GameModule {
     hero.rune_id = 0;
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`兵符卸下 rid=${player.rid} hero=${heroId} 退回魂石${back}颗`);
+    this.audit(ctx, `兵符卸下 rid=${player.rid} hero=${heroId} 退回魂石${back}颗`);
     this.onOwnedRunes(ctx);
     this.afterChange(ctx);
   }
@@ -495,7 +521,7 @@ export class RuneModule implements GameModule {
     hero.rune_id = 0;
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`一键卸下 rid=${player.rid} hero=${heroId} 兵符=${hadRune ? '有' : '无'} 退回魂石${back}颗`);
+    this.audit(ctx, `一键卸下 rid=${player.rid} hero=${heroId} 兵符=${hadRune ? '有' : '无'} 退回魂石${back}颗`);
     this.onOwnedRunes(ctx);
     this.afterChange(ctx);
   }
@@ -572,7 +598,7 @@ export class RuneModule implements GameModule {
       for (const [bid, cnt] of bagSouls) {
         if (cnt <= 0) continue;
         const row = this.soulRow(data, bid)!;
-        if (Number(row.realm ?? 0) !== req) continue;
+        if (req !== 0 && Number(row.realm ?? 0) !== req) continue;
         if (usedGroups.has(Number(row.group ?? 0) || 0)) continue;
         const power = Number(row.power ?? 0) || 0;
         if (power > bestPower) {
@@ -591,7 +617,7 @@ export class RuneModule implements GameModule {
     if (!changed) return reply(0, '没有可穿戴的装备');
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`一键穿戴 rid=${player.rid} hero=${heroId} rune=${runeId} 魂石${list.length}颗`);
+    this.audit(ctx, `一键穿戴 rid=${player.rid} hero=${heroId} rune=${runeId} 魂石${list.length}颗`);
     this.onOwnedRunes(ctx);
     this.afterChange(ctx);
   }
@@ -656,7 +682,7 @@ export class RuneModule implements GameModule {
     hero.soul_list = keep;
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`魂石镶嵌 rid=${player.rid} hero=${heroId} rune=${runeId} pos=${pos} soul=${soulId}`);
+    this.audit(ctx, `魂石镶嵌 rid=${player.rid} hero=${heroId} rune=${runeId} pos=${pos} soul=${soulId}`);
     this.afterChange(ctx);
   }
 
@@ -678,7 +704,7 @@ export class RuneModule implements GameModule {
     hero.soul_list = list.filter((s) => Number(s.pos ?? 0) !== pos);
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`魂石卸下 rid=${player.rid} hero=${heroId} pos=${pos} soul=${bid}`);
+    this.audit(ctx, `魂石卸下 rid=${player.rid} hero=${heroId} pos=${pos} soul=${bid}`);
     this.afterChange(ctx);
   }
 
@@ -785,7 +811,7 @@ export class RuneModule implements GameModule {
     tar.soul_list = keep;
     player.markDirty('hero');
     reply(1, '');
-    ctx.world.log.info(`魂石抢占 rid=${player.rid} hero${srcId}.${srcPos} → hero${tarId}.${tarPos} soul=${soulId}`);
+    this.audit(ctx, `魂石抢占 rid=${player.rid} hero${srcId}.${srcPos} → hero${tarId}.${tarPos} soul=${soulId}`);
     this.afterChange(ctx);
   }
 
@@ -824,7 +850,7 @@ export class RuneModule implements GameModule {
     save.books.push(bookId);
     player.markDirty('rune');
     reply(1, '');
-    ctx.world.log.info(`兵符图鉴激活 rid=${player.rid} book=${bookId}（${String(book.handbook_name ?? '')}）`);
+    this.audit(ctx, `兵符图鉴激活 rid=${player.rid} book=${bookId}（${String(book.handbook_name ?? '')}）`);
     this.onOwnedBooks(ctx);
     this.afterChange(ctx, false);
   }
@@ -980,7 +1006,7 @@ export class RuneModule implements GameModule {
       player.markDirty('bag');
     }
     reply(1, '');
-    ctx.world.log.info(
+    this.audit(ctx,
       `魂石合成 rid=${player.rid} hero=${heroId} pos=${pos} → ${soulId}(${String(target.name ?? '')})` +
         ` 消耗[${take.map((u) => u.soulId).join(',')}] 当量${acc}/${needValue} type=${type}`
     );
@@ -1016,8 +1042,9 @@ export class RuneModule implements GameModule {
     if (!player) return;
     const data = ctx.world.deps.data;
     const instanceId = Number(ctx.data.item_id ?? 0) || 0;
-    const number = Math.max(1, Number(ctx.data.number ?? 0) || 1);
+    const number = Number(ctx.data.number ?? 0);
     const fail = (msg: string): void => ctx.session.send(replyCmd, { res: 0, msg, item_id: instanceId, number });
+    if (!Number.isSafeInteger(number) || number <= 0) return fail('分解数量必须为正整数');
 
     /** ① 先按**背包实例 id** 找道具（客户端传的是 `e.id`，不是 base_id） */
     const inst = findItemById(player, instanceId);
@@ -1046,23 +1073,24 @@ export class RuneModule implements GameModule {
       }
     }
     if (!returns || typeof returns !== 'object') return fail('这件道具不能分解');
+    const parsed = parseDescriptors(returns);
+    if (parsed.length !== Object.keys(returns).length) return fail('分解返还配置异常');
+    const rewards = parsed.map(d => ({ ...d, num: Number(d.num) * number }));
+    if (!rewards.length || rewards.some(d => d.type !== 'gain' || !Number.isSafeInteger(d.num) || d.num <= 0 ||
+      (d.label === 'item' ? !Number.isSafeInteger(d.base_id) || Number(d.base_id) <= 0 ||
+        !data.record('item_data', 'get_data', Number(d.base_id)) : labelToAttr(d.label) === undefined))) {
+      return fail('分解返还配置异常');
+    }
 
     /** ③ 扣道具 + 发返还（都按 `number` 倍） */
     if (!removeItemById(player, instanceId, number)) return fail('数量不足');
-    const got: { base_id: number; num: number }[] = [];
-    for (const d of Object.values(returns)) {
-      const id = Number(d?.base_id ?? 0) || 0;
-      const num = (Number(d?.num ?? 0) || 0) * number;
-      if (id <= 0 || num <= 0) continue;
-      addItem(player, id, num, 1);
-      got.push({ base_id: id, num });
-    }
+    const granted = grantByDesc(player, rewards);
+    if (granted.items.length + granted.assets.length !== rewards.length) throw Error('分解返还未完整发放');
+    const got = [...granted.items.map(d => `${d.base_id}×${d.num}`), ...granted.assets.map(d => `${d.label}×${d.num}`)];
     player.markDirty('bag');
     ctx.session.send(replyCmd, { res: 1, msg: '', item_id: instanceId, number });
-    ctx.world.log.info(
-      `符文/魂石分解 rid=${player.rid} ${isSoul ? '魂石' : '兵符碎片'} base=${baseId}×${number} → ${got
-        .map((g) => `${g.base_id}×${g.num}`)
-        .join(',')}`
+    this.audit(ctx,
+      `符文/魂石分解 rid=${player.rid} ${isSoul ? '魂石' : '兵符碎片'} base=${baseId}×${number} → ${got.join(',')}`
     );
     this.afterChange(ctx);
     /** 客户端 `rv17062/17063` 会自己重拉分解列表；这里顺手刷一次背包弹窗 */
