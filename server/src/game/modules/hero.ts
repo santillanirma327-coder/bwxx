@@ -1,3 +1,4 @@
+import { soulBookFlat } from '../services/soulBookState.ts';
 /**
  * 武将系统（协议段 200xx）。
  *
@@ -383,7 +384,8 @@ export class HeroModule implements GameModule {
             tacticsAttrOf(player, data, hero.id),
             /** ★ 战马图鉴（全队）：已领取的 `hero_horse_handbook.attr` */
             player ? horseHandbookOf(data, player).flat : {},
-            runeHandbookOf(data, player).flat
+            runeHandbookOf(data, player).flat,
+            soulBookFlat(data, player)
           )
         : undefined;
     const extraFcBonus =

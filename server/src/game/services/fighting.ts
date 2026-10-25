@@ -347,9 +347,9 @@ export function heroAttrs(data: GameData, hero: HeroAttrInput, base: HeroBaseLik
   const halo = hero.halo ?? null;
   /** ★ 套装加成（`hero_eqm_data#suitAttr`，万分比）按**这个武将身上**的件数算，与 halo 一起放大 */
   const suit = suitPerOf(data, hero.eqm_list);
-  const perDmg =
+  const perDmg = Number(hero.extraFlat?.[53] ?? 0) +
     (hero.teamAura?.dmgPer ?? 0) + (careerAura?.dmgPer ?? 0) + (realmAura?.dmgPer ?? 0) + (halo?.dmgPer ?? 0) + suit.dmgPer + seal.dmgPer + jade.dmgPer + jinnang.dmgPer + skin.dmgPer + talent.dmgPer + rune.dmgPer;
-  const perHp =
+  const perHp = Number(hero.extraFlat?.[51] ?? 0) +
     (hero.teamAura?.hpPer ?? 0) + (careerAura?.hpPer ?? 0) + (realmAura?.hpPer ?? 0) + (halo?.hpPer ?? 0) + suit.hpPer + seal.hpPer + jade.hpPer + jinnang.hpPer + skin.hpPer + talent.hpPer + rune.hpPer;
   // Native attribute details add general defense (54) to both separate rates.
   const perPhyDef = (out.get(27) ?? 0) + (out.get(54) ?? 0);

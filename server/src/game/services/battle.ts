@@ -1,3 +1,4 @@
+import { soulBookFlat } from './soulBookState.ts';
 /**
  * 战斗战报生成（协议 14002，服务端 -> 客户端推送）。
  *
@@ -2924,7 +2925,7 @@ export function ourUnits(
     dmgPer: (formationHalo?.dmgPer ?? 0) + guildPer.dmgPer,
     dmgReducePer: formationHalo?.dmgReducePer ?? 0,
   };
-  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat);
+  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat, soulBookFlat(data, player));
   /** halo 的「伤害减免+5%/10%」不进战力，只在战斗结算里生效 */
   const haloDmgCut = Math.min(0.9, Math.max(0, (halo?.dmgReducePer ?? 0) / 1e4));
   /** 已占用的站位（保证同侧不重复，见下面 pos 的注释） */
