@@ -29,8 +29,12 @@ async function main() {
   };
   const native = async (cmd, fn, args) => { const start = report.packets.length; await page.evaluate(fn, args); return wait(start, cmd); };
   const open = async () => {
+    const start = report.packets.length;
     await page.evaluate(() => { ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }); SymbolCtrl.gInst().openSymbolUI(); });
+    await wait(start, 11150); await wait(start, 11152);
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolui)?.visible && SymbolCtrl.gInst().getCurlModel().missonDetail?.floor_id > 0);
+    // Finish the original return-to-mode detail refresh before selecting another floor.
+    await page.waitForTimeout(200);
   };
   const login = async fixture => {
     if (page) await page.close(); current = fixture; page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
@@ -48,6 +52,7 @@ async function main() {
   const teams = [46, 47].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) }));
   const challenge = async floor => {
     const detail = await native(11152, floor => SymbolCtrl.gInst().send11152(floor), floor); assert.equal(detail.res, 1);
+    await page.waitForFunction(floor => SymbolCtrl.gInst().getCurlModel().missonIndex === floor, floor);
     assert.equal(detail.enemy_index_list.length, 2); assert.ok(detail.enemy_index_list.every(e => e.enemy_list.length === 6));
     await page.evaluate(() => SymbolCtrl.gInst().openChanll()); await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.symbolChallUi)?.info?.floor_id > 0);
     await page.waitForTimeout(250); await page.screenshot({ path: path.join(output, current.weak ? '04-loss-opponents.png' : '01-opponents.png') });

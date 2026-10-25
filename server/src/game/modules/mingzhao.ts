@@ -415,7 +415,7 @@ export class MingzhaoModule implements GameModule {
   /* =========================== 滚动重置 =========================== */
 
   /**
-   * 周重置（`score/floors/curId/teams`）+ 日重置（`fightTimes/buyTimes`）。
+   * 周重置积分/当前导航，保留各类永久难度解锁和布阵；日重置挑战/购买次数。
    * 出处：`15025`「每周统计…每周日 23:50 结算…每周日 23:50 以后所获得的积分不再参与排行」
    *      + `15021` 第 4 条「每天会重置次数，请及时把当天的次数用完」。
    */
@@ -450,9 +450,7 @@ export class MingzhaoModule implements GameModule {
   }
 
   /**
-   * `cur_id` 的取法：优先用存档 `curId`；否则用该玩家的**进度**。
-   * ⚠️ 客户端**不会**用 `week_day` 过滤 `infoCfg`（上一/下一层全靠 `pre_id/next_id`），
-   *   所以服务端也不按星期卡 `cur_id`，只保证它是**存在的一层**。
+   * 只提供今天开放的类别，优先保留该类别的有效导航，否则取已解锁的下一难度。
    */
   private curFloorOf(ctx: GameContext, save: MingzhaoSave): number {
     const today = weekDayOf(ctx.world.now());
@@ -570,7 +568,7 @@ export class MingzhaoModule implements GameModule {
        *   ⇒ **空数组会让它读到 undefined**（用户截图里的空白 + 假战力就是这么来的）。
        */
       enemy_index_list: guards,
-      /** 奖励预览：本层**基础**奖励（`rkCfg` 是排行奖，不是这个）⇒ 无配置来源，见文件头 §八.1 */
+      /** Base preview from the explicit local drop rule; victory conditions may increase it. */
       award: mingzhaoAwards(floorId, 0, readBase(ctx).addRate).map(a => ({ base_id: a.base_id, quantity: a.num })),
     });
   }
