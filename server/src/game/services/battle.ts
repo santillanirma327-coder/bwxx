@@ -1,4 +1,4 @@
-import { runeCombatOf, type RuneCombatEffects } from './runeCombat.ts';
+import { runeCombatOf, type RuneCombatEffects, type RuneCombatState } from './runeCombat.ts';
 import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
 import { dgnEffectiveHero, dgnMembership } from './dgnState.ts';
@@ -125,6 +125,9 @@ export interface BattleUnit {
   talents?: BattleTalents;
   soulBook?: SoulBookEffects;
   runeCombat?: RuneCombatEffects;
+  runeState?: RuneCombatState;
+  runeRollSerial?: number;
+  runeBlockedAtDeath?: boolean;
   /** Current HP for conditional equipment passives; the simulation owns this read-only closure. */
   currentBattleHp?: () => number;
   soulBarrierRound?: number;
@@ -383,6 +386,7 @@ function clearDeadState(ctx: GameContext, unit: BattleUnit) {
   if (unit.unyieldActive || !unit.unyieldUsed && (unit.talents?.unyieldRounds ?? 0) > 0) return;
   if ([...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 35)) unit.revivalBanned = true;
   unit.tornAtDeath ||= [...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 42);
+  unit.runeBlockedAtDeath ||= unit.buffs.has(1331) || unit.buffs.has(10701);
   unit.weakAtDeath ||= [...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 43);
   unit.suppressedAtDeath ||= [...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 31);
   unit.sleepingAtDeath ||= [...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 38);
@@ -899,6 +903,14 @@ function buffInfoOf(ctx: GameContext, buffId: number): BuffInfo | null {
 }
 
 function activeRune(unit: BattleUnit): RuneCombatEffects { return unit.buffs.has(1331) ? {} : unit.runeCombat ?? {}; }
+/** Equipment rolls do not consume silk/book trigger entropy. */
+function runeProc(source:BattleUnit,target:BattleUnit,salt:number,chance:number):boolean {
+ if(chance<=0)return false;if(chance>=100)return true;
+ const serial=source.runeRollSerial=(source.runeRollSerial??0)+1;
+ let seed=Math.imul(source.id,83492791)^Math.imul(target.id,104729)^Math.imul(source.silkRound??0,73856093)^Math.imul(salt+serial,19349663);
+ seed^=seed>>>16;seed=Math.imul(seed,0x85ebca6b);seed^=seed>>>13;
+ return (seed>>>0)/0x100000000*100<chance;
+}
 function currentHp(unit: BattleUnit): number { return unit.currentBattleHp?.() ?? unit.hp; }
 
 function healingAmount(source: BattleUnit, target: BattleUnit, base: number, skill = false, receive = false, skillExtraPct = 0): number {
@@ -1532,13 +1544,19 @@ function buildAction(
    * ⚠️ 声明必须在**治疗分支之前** —— 治疗分支比 `const plays` 更早 push，放后面会 TDZ 报错。
    */
   let emittedSelf = false;
+  const rune = activeRune(attacker).naturalControlBypass;
+  if(!forced&&!extraNormal&&rune&&!activeTypes.has(23)&&[1,5,6,26,38].some(t=>activeTypes.has(t))&&runeProc(attacker,attacker,2008,rune.chance))
+    for(const type of [1,5,6,26,38])activeTypes.delete(type);
+  const runeFree = !forced&&!extraNormal&&rune&&attacker.anger_skill>0&&![1,5,6,23,26,38].some(t=>activeTypes.has(t))&&
+    attacker.anger<Math.max(ANGER_SKILL_COST,attacker.silk?.skillAngerRequirement??0)&&
+    (attacker.runeState?.freeUses??0)<rune.freeCap&&runeProc(attacker,attacker,2808,rune.freeChance);
   const intrinsic = forced?.passive || forced?.noTraits ? battleTalentsOf(ctx.world.deps.data, { base_id: 0 })
     : (attacker.talents ??= battleTalentsOf(ctx.world.deps.data, attacker));
   const requiredAnger = Math.max(ANGER_SKILL_COST, attacker.silk?.skillAngerRequirement ?? 0);
   const lifeAnger = !forced && !extraNormal && intrinsic.lifeForAnger && attacker.anger_skill > 0 &&
     ![1, 6, 23, 26, 38].some(t => activeTypes.has(t)) ? Math.max(0, requiredAnger - attacker.anger) : 0;
   const canUseAnger = forced ? forced.kind === 'skill' : !extraNormal && !activeTypes.has(6) && !activeTypes.has(26) &&
-    (attacker.anger + lifeAnger >= requiredAnger || requiredAnger === ANGER_SKILL_COST && !!intrinsic.tacticsLowAngerSkillPenalty) && attacker.anger_skill > 0;
+    (runeFree || attacker.anger + lifeAnger >= requiredAnger || requiredAnger === ANGER_SKILL_COST && !!intrinsic.tacticsLowAngerSkillPenalty) && attacker.anger_skill > 0;
   const hasControl = activeTypes.has(23) || !forced && ([...activeTypes].some((t) => CONTROL_TYPES.has(t)) || (activeTypes.has(5) && !canUseAnger));
   if (hasControl) {
     /**
@@ -1669,7 +1687,8 @@ function buildAction(
   if (useAnger) {
     if (info.angerDamageRate > 0) info.rate = info.angerDamageRate * attacker.anger;
     const free = ((Math.imul(round, 73856093) ^ Math.imul(order, 19349663) ^ Math.imul(attacker.id, 83492791)) >>> 0) % 100 < talents.freeSkillChance;
-    const spent = !forced && requiredAnger > ANGER_SKILL_COST ? attacker.anger : forced || free ? 0 : info.consumeAllAnger ? attacker.anger : Math.min(attacker.anger, ANGER_SKILL_COST);
+    const spent = !forced && requiredAnger > ANGER_SKILL_COST ? attacker.anger : forced || free || runeFree ? 0 : info.consumeAllAnger ? attacker.anger : Math.min(attacker.anger, ANGER_SKILL_COST);
+    if(runeFree){const state=attacker.runeState??={};state.freeUses=(state.freeUses??0)+1;}
     selfEffs.push({ key: EFF_ANGER_BASE, val: -spent });
     attacker.anger -= spent;
     if (!forced?.passive && spent > 0) attacker.onAngerLoss?.(spent);
@@ -2171,7 +2190,9 @@ function buildAction(
       (genderOf(target)===1 ? silk?.maleSkillDamagePct ?? 0 : 0) +
       (picked.length===4 ? silk?.exactFourDamagePct ?? 0 : 0) +
       (picked.length>=4 ? silk?.atLeastFourDamagePct ?? 0 : 0) : 0;
-    const runeDamage = (attackRune.teamSizeDamage && allies.filter(u=>isLiving(u,hp)).length > attackRune.teamSizeDamage.above ? attackRune.teamSizeDamage.pct : 0) +
+    const runeDamage = (attackRune.allyDeathDamage??0)*(attacker.runeState?.deathStacks??0) +
+      (attackRune.lowInvincibility && round <= (attacker.runeState?.guardDamageEnd??0) ? attackRune.lowInvincibility.damage : 0) +
+      (attackRune.teamSizeDamage && allies.filter(u=>isLiving(u,hp)).length > attackRune.teamSizeDamage.above ? attackRune.teamSizeDamage.pct : 0) +
       (attackRune.roundDamage && round >= attackRune.roundDamage.from ? attackRune.roundDamage.pct : 0);
     const silkDamage = runeDamage + silkLivingTeamDamage + conditionalSkillDamage + (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
       ((hp.get(attacker.id) ?? 0) < attacker.hp_max * .5 ? silk?.lowLifeDamagePct ?? 0 : 0) +
@@ -2415,6 +2436,23 @@ function buildAction(
       pending.push({ order, autoId, buffId: bid, stack: 1, duration: 1, durationLeft: 1,
         casterId: attacker.id, casterGroup: selfGroup, targetId: target.id, targetGroup: foeGroup });
     }
+    let runeKilled=false;
+    const runeStrike = damageTraits && foeGroup!==selfGroup ? activeRune(attacker).onDamage : undefined;
+    if(runeStrike&&applied+shieldAbsorbed>0&&isLiving(target,hp)&&target.atk<damageAttacker.atk*runeStrike.attackRatio&&
+      !attacker.buffs.has(10701)&&!target.invincible&&!target.buffs.has(1331)){
+      const remaining=hp.get(target.id)??0,barrier=target.shield;
+      const loss=damageLoss(target,remaining,damageAttacker.atk*runeStrike.pct/100*challengeDamageFactor(attacker)*Math.max(0,1-(target.silk?.indirectCutPct??0)/100));
+      hp.set(target.id,Math.max(0,remaining-loss));recordDamage(attacker,target,loss,Math.min(remaining,loss));
+      if(!isLiving(target,hp)){clearDeadState(ctx,target);runeKilled=true;}
+      if(loss)pending.push({order,indirect:true,hpDelta:-loss,bypassShield:barrier,restoreShield:target.shield,autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,casterId:attacker.id,casterGroup:selfGroup,targetId:target.id,targetGroup:foeGroup});
+      const state=attacker.runeState??={};
+      if(isLiving(target,hp)&&!target.unyieldActive&&(hp.get(target.id)??0)*100<target.hp_max*runeStrike.executeBelow&&
+        (state.executeUses??0)<runeStrike.executeCap&&runeProc(attacker,target,2003,runeStrike.executeChance)){
+        const before=hp.get(target.id)??0,shield=target.shield;hp.set(target.id,0);recordDamage(attacker,target,before,before);
+        state.executeUses=(state.executeUses??0)+1;target.executionSource=attacker;clearDeadState(ctx,target);runeKilled=true;
+        pending.push({order,indirect:true,hpDelta:-before,bypassShield:shield,restoreShield:0,autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,casterId:attacker.id,casterGroup:selfGroup,targetId:target.id,targetGroup:foeGroup});
+      }
+    }
     let executed = false;
     if (
       targetBurning &&
@@ -2441,9 +2479,9 @@ function buildAction(
       (executed && attacker.silk?.executionBansRevival || after <= 0 && targetBurning && attacker.silk?.burningKillBanChance &&
         silkProc(attacker,target,9060100,attacker.silk.burningKillBanChance))) target.revivalBanned = true;
     const lootAnger = useAnger && !forced?.noTraits && !forced?.passive && attacker.silk?.lootSkillAnger &&
-      foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed) ? Math.max(0,target.anger) : 0;
+      foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed || runeKilled) ? Math.max(0,target.anger) : 0;
     silkLootedAnger += lootAnger;
-    if (foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed)) {
+    if (foeGroup !== selfGroup && !protectedDeath && (after <= 0 || executed || runeKilled)) {
       attacker.lastActionKills++;
       attacker.turnConfuseKills = (attacker.turnConfuseKills ?? 0) + 1;
     }
@@ -4005,7 +4043,7 @@ export function makeBattleRecord(
    */
   const hp = new Map<number, number>();
   for (const artifact of artifacts) hp.set(artifact.actor.id, 1);
-  for (const u of ours) hp.set(u.id, u.hp);
+  for (const u of ours) {hp.set(u.id, u.hp);u.currentBattleHp=()=>hp.get(u.id)??u.hp;}
   /**
    * ★★★ **扣血继承**（试练塔）：用调用方给的"上一关打完剩下的血"覆盖开场血量。
    *
@@ -4085,7 +4123,7 @@ export function makeBattleRecord(
       stats: [] as Record<string, unknown>[], gaStats: [] as Record<string, unknown>[], hpLeft: {} as Record<string, number>,
     };
     const startArtifactStats = artifacts.map(a => ({ dmg: a.actor.dealt, heal: a.actor.healed, add: a.actor.angerAdded, dec: a.actor.angerSpent, kills: a.kills }));
-    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; if (gi === 0) {u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
+    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; if (gi === 0) {u.runeState={};u.runeRollSerial=0;u.runeBlockedAtDeath=false;u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
     const startStats = new Map([...ours, ...foes].map(u => [u, { dealt: u.dealt, healed: u.healed, added: u.angerAdded, spent: u.angerSpent, palsy: u.palsyCount, stun: u.stunCount, silence: u.silenceCount }]));
     /**
      * ★ **每一关各自最多 `MAX_ROUND` 轮**（用这一关自己的计数，不能用全局 `round` 当界 ——
@@ -4794,11 +4832,37 @@ export function makeBattleRecord(
     let drainDeathFollowups = () => {};
     let fatigueAfter: (attacker: BattleUnit, action: Record<string, unknown>) => void = () => {};
     let resolvingDeaths = false;
+    const runeThresholds = () => {
+      for(const unit of alive([...ours,...foes])){
+        if(!isLiving(unit,hp)||unit.buffs.has(1331)||unit.unyieldActive)continue;
+        const effects=activeRune(unit),state=unit.runeState??={},nowHp=()=>hp.get(unit.id)??0;
+        const guard=effects.lowInvincibility;
+        if(guard&&nowHp()*100<unit.hp_max*guard.below&&(state.guardAt===undefined||round-state.guardAt>=guard.cooldown)){
+          state.guardAt=round;state.guardDamageEnd=round+guard.damageRounds-1;
+          if(canAcquireInvincibility(unit,7)){mazeBuff(unit,701,guard.rounds,0,unit,true);unit.invincible=true;}
+        }
+        const recovery=effects.lowHeal;
+        if(recovery&&nowHp()*100<unit.hp_max*recovery.below&&(state.healAt===undefined||round-state.healAt>=recovery.cooldown)){
+          state.healAt=round;mazeHeal(unit,unit,unit.hp_max*recovery.self/100);
+          const target=alive(ours.includes(unit)?ours:foes).filter(u=>!u.buffs.has(1331)).sort((a,b)=>(hp.get(a.id)??0)/a.hp_max-(hp.get(b.id)??0)/b.hp_max||a.pos-b.pos||a.id-b.id)[0];
+          if(target)mazeHeal(unit,target,target.hp_max*recovery.ally/100);
+        }
+        const revenge=effects.revenge;
+        if(revenge&&nowHp()*100<unit.hp_max*revenge.below&&(state.revengeAt===undefined||round-state.revengeAt>=revenge.cooldown)){
+          state.revengeAt=round;
+          const pool=alive(ours.includes(unit)?foes:ours).filter(u=>!u.buffs.has(1331));
+          // One independently seeded permutation per trigger; no duplicate targets.
+          const ranked=pool.map(u=>({u,key:(()=>{let h=Math.imul(u.id,104729)^Math.imul(unit.id,83492791)^Math.imul(round,73856093);h^=h>>>16;h=Math.imul(h,0x85ebca6b);return h>>>0})()})).sort((a,b)=>a.key-b.key||a.u.pos-b.u.pos);
+          if(!unit.buffs.has(10701))for(const {u}of ranked.slice(0,revenge.count))mazeDamage(unit,u,lifeDamage(u,u.hp_max*revenge.pct/100)*challengeDamageFactor(unit)*Math.max(0,1-(u.silk?.indirectCutPct??0)/100));
+        }
+      }
+    };
     const resolveDeaths = () => {
       syncMazeGuards();
       if (resolvingDeaths) return;
       resolvingDeaths = true;
       try {
+        runeThresholds();
         for (const unit of [...ours, ...foes]) {
           const before = unit.tacticsBeforeDamage; unit.tacticsBeforeDamage = undefined;
           const current = hp.get(unit.id) ?? 0; const t = unit.talents!;
@@ -4863,6 +4927,11 @@ export function makeBattleRecord(
             continue;
           }
           onArtifactDeath(dead);
+          if(fatal)for(const observer of alive(side))if(activeRune(observer).allyDeathDamage){const state=observer.runeState??={};state.deathStacks=(state.deathStacks??0)+1;}
+          if(fatal&&!dead.runeBlockedAtDeath&&dead.runeCombat?.revenge){
+            const target=alive(enemy).filter(u=>!u.buffs.has(1331)).sort((a,b)=>b.atk-a.atk||a.pos-b.pos||a.id-b.id)[0];
+            if(target)mazeDamage(dead,target,lifeDamage(target,target.hp_max*dead.runeCombat.revenge.death/100)*challengeDamageFactor(dead)*Math.max(0,1-(target.silk?.indirectCutPct??0)/100));
+          }
           if(fatal)for(const observer of alive(side))if(observer.silk?.allyDeathIndirectPct&&!observer.buffs.has(1331))
             observer.silkAllyDeathStacks=Math.min(observer.silk.allyDeathIndirectCap,(observer.silkAllyDeathStacks ?? 0)+1);
           const silk = dead.silk;
@@ -5004,7 +5073,7 @@ export function makeBattleRecord(
           if (reviver) {
             const pct = selfRevive ? encounterRevive!.hpPct : dead.realm === reviver.realm ? reviver.talents!.reviveRealmPct : reviver.talents!.revivePct;
             const restored = Math.max(1, Math.round(dead.hp_max * pct / 100));
-            hp.set(dead.id, restored); dead.deathHandled = false; dead.tornAtDeath = false; dead.weakAtDeath = false; dead.suppressedAtDeath = false; dead.sleepingAtDeath = false;
+            hp.set(dead.id, restored); dead.deathHandled = false; dead.tornAtDeath = false; dead.weakAtDeath = false; dead.suppressedAtDeath = false; dead.sleepingAtDeath = false; dead.runeBlockedAtDeath = false;
             dead.executionSource = undefined; reviver.healed += restored;
             if (dead.silk?.reviveAttackPct) grantSilkBonus(dead.silkState ??= {}, 'reviveAttack', dead.silk.reviveAttackPct, round, 2);
             if (dead.silk?.reviveEvasionPct) grantSilkBonus(dead.silkState ??= {}, 'reviveEvasion', dead.silk.reviveEvasionPct, round, 2);
