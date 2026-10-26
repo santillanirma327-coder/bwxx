@@ -112,3 +112,5 @@ git push -u origin HEAD
 特殊锦囊已接入原20/40/70/100%概率、叠堆选择、失败提示及持久化结果；失败材料结算使用明确标注的[本地策略与验收记录](docs/reverse/special-silk-crafting-settlement.md)。
 
 武将碎片分解已覆盖111种原始道具与三档返还，精确扣所选库存、原子到账和原生预览/冷登录已验收，见[碎片分解记录](docs/reverse/hero-fragment-resolve-settlement.md)。
+
+武将升星页已接入权威下一星属性预览，与实际升星保持同一完整属性口径，预览不改变角色/材料/存档，见[升星预览记录](docs/reverse/hero-star-preview.md)。
