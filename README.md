@@ -40,6 +40,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 15条战马碎片配方已恢复真实批量合成，独立坐骑编号可接图鉴与穿戴/培养；事务、容量和原生冷登录见[碎片合马验收](docs/reverse/horse-fragment-settlement.md)。
 
+战马图鉴激活已修复提交后才成功、即时已激活显示、真实收集头像及回收后的永久属性；原12组合/双将冷登录见[图鉴验收](docs/reverse/horse-handbook-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
