@@ -118,7 +118,7 @@ onBagChange((player) => {
   setTimeout(flushBagSync, 0);
 });
 
-const BAG_VOLUME = 200;
+export const BAG_VOLUME = 200;
 
 interface ItemRow {
   name?: string;
