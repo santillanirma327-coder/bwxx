@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {test,type TestContext} from 'node:test';
+import {Db} from '../src/db/db.ts';
+import {Repo} from '../src/db/repo.ts';
+import {Player} from '../src/game/player.ts';
+import {GameData} from '../src/data/configLoader.ts';
+import {createModules} from '../src/game/modules/index.ts';
+import {createHero} from '../src/game/modules/hero.ts';
+import {WORLD_DEPS} from '../tools/testEnv.ts';
+import {addItem,addEquipItem,countItem} from '../src/game/services/item.ts';
+import {addRes,getByLabel} from '../src/game/services/wallet.ts';
+import {RES_ATTR} from '../src/game/services/attrs.ts';
+const data=new GameData('data/config');
+function fixture(t:TestContext){const db=new Db(':memory:'),repo=new Repo(db);t.after(()=>db.close());const a=repo.findOrCreateAccount({account:'ordinary-crafting',zoneId:1});
+ const player=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'合成',lev:150,career:0,sex:1,realm:1,gold:0}));addRes(player,RES_ATTR.coin,1000000);addItem(player,5001010,9);player.set('hero',{heroes:[createHero(105010,1,1,1)],next_id:2,max_num:100,buy_count:0});player.flush(true);
+ const packets:any[]=[],handlers=new Map<number,any>();for(const m of createModules())m.register({on:(cmd,h)=>handlers.set(cmd,h)});
+ const world:any={deps:{...WORLD_DEPS(data),repo},now:()=>Date.now()/1000,log:{info(){},error(){}},invalidateRank(){}};const session:any={player,world,send:(cmd:number,value:any)=>packets.push({cmd,data:structuredClone(value)})};
+ const call=(cmd:number,args:any={})=>{packets.length=0;handlers.get(cmd)?.({cmd,data:args,world,session});return packets.findLast(p=>p.cmd===cmd)?.data};const snapshot=(p=player)=>({bag:structuredClone(p.read('bag')),wallet:structuredClone(p.read('wallet')),hero:structuredClone(p.read('hero'))});
+ return{db,repo,player,packets,session,call,snapshot,cold:()=>new Player(repo,repo.getRole(player.rid)!)};
+}
+test('the original single recipe consumes three exact materials and 1056 coin and grants one configured item',t=>{const f=fixture(t);assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,1);assert.equal(countItem(f.player,5001010),6);assert.equal(countItem(f.player,5002010),1);assert.equal(getByLabel(f.player,'coin'),998944);assert.deepEqual(f.snapshot(f.cold()),f.snapshot())});
+test('manual batch count applies every configured material and fee exactly once per result',t=>{const f=fixture(t);assert.equal(f.call(17050,{id:1,num:3,bind:1})?.res,1);assert.equal(countItem(f.player,5001010),0);assert.equal(countItem(f.player,5002010),3);assert.equal(getByLabel(f.player,'coin'),996832);const before=f.snapshot();assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,0);assert.deepEqual(f.snapshot(),before)});
+test('manual rewards use the real cached combination notice before the acknowledgement starts animation',t=>{const f=fixture(t);assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,1);assert.equal(f.packets.find(p=>p.cmd===17021)?.data.notice_type,7);const cmds=f.packets.map(p=>p.cmd);assert.ok(cmds.indexOf(17000)<cmds.indexOf(17021));assert.ok(cmds.indexOf(17021)<cmds.indexOf(17050))});
+test('auto preview is read-only and quotes the cascading final item and combined coin fee',t=>{const f=fixture(t),before=f.snapshot();assert.deepEqual(f.call(17052,{type:1}),{type:1,coin:5491,list:[{base_id:5003010,num:1}]});assert.deepEqual(f.snapshot(),before);assert.equal(f.player.dirtyCount,0)});
+test('auto execution matches the readonly quote and does not grant consumed intermediate items',t=>{const f=fixture(t);assert.equal(f.call(17053,{type:1})?.res,1);assert.equal(getByLabel(f.player,'coin'),994509);assert.equal(countItem(f.player,5001010),0);assert.equal(countItem(f.player,5002010),0);assert.equal(countItem(f.player,5003010),1);assert.equal(f.packets.find(p=>p.cmd===17021)?.data.notice_type,1);assert.deepEqual(f.snapshot(f.cold()),f.snapshot())});
+test('auto planning stops at the real coin budget and preserves unspent ingredients',t=>{const f=fixture(t);f.player.get<any>('wallet',()=>({res:{}})).res[RES_ATTR.coin]=1056;f.player.markDirty('wallet');f.player.flush(true);assert.deepEqual(f.call(17052,{type:1}),{type:1,coin:1056,list:[{base_id:5002010,num:1}]});assert.equal(f.call(17053,{type:1})?.res,1);assert.equal(countItem(f.player,5001010),6);assert.equal(countItem(f.player,5002010),1);assert.equal(getByLabel(f.player,'coin'),0)});
+test('a category with no eligible ingredients remains empty without silently using another slot',t=>{const f=fixture(t),before=f.snapshot();assert.deepEqual(f.call(17052,{type:2}),{type:2,coin:0,list:[]});assert.equal(f.call(17053,{type:2})?.res,0);assert.deepEqual(f.snapshot(),before)});
+test('manual inputs cannot turn missing recipes fractional counts or unsupported binding into free goods',t=>{const f=fixture(t),before=f.snapshot();for(const args of [{id:0,num:1,bind:1},{id:9999,num:1,bind:1},{id:1,num:0,bind:1},{id:1,num:1.5,bind:1},{id:1,num:32768,bind:1},{id:1,num:1,bind:0},{id:'1',num:1,bind:1}]){assert.equal(f.call(17050,args)?.res,0);assert.deepEqual(f.snapshot(),before)}});
+test('invalid auto categories never mutate and failure fields remain encodable as int8',t=>{const f=fixture(t),before=f.snapshot();for(const type of [0,5,8,128,NaN,'1']){const panel=f.call(17052,{type});assert.deepEqual(panel?.list,[]);assert.ok(panel.type>=-128&&panel.type<=127);assert.equal(f.call(17053,{type})?.res,0);assert.deepEqual(f.snapshot(),before)}});
+test('strengthened refined destiny and worn item instances cannot be consumed by a plain recipe',t=>{const f=fixture(t),bag=f.player.get<any>('bag',()=>({}));bag.items[0].num=2;const level=addEquipItem(f.player,5001010,[],10),refined=addEquipItem(f.player,5001010,[{type:4,value:1}]),destiny=addEquipItem(f.player,5001010,[{type:11,value:1}]),strength=addEquipItem(f.player,5001010,[{type:3,value:1}]),worn=addEquipItem(f.player,5001010);f.player.get<any>('hero',()=>({})).heroes[0].eqm_list=[{id:worn.id,pos:1,base_id:worn.base_id}];f.player.markDirty('bag');f.player.markDirty('hero');f.player.flush(true);const before=f.snapshot();assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,0);assert.deepEqual(f.call(17052,{type:1})?.list,[]);assert.deepEqual(f.snapshot(),before);assert.ok([level,refined,destiny,strength,worn].every(i=>f.player.read<any>('bag').items.some((b:any)=>b.id===i.id)))});
+test('partial module SQL persistence restores original IDs quantities coin and notifies no false success',t=>{const f=fixture(t),before=f.snapshot(),save=f.repo.saveModule.bind(f.repo);f.repo.saveModule=((rid:number,key:string,value:any)=>{save(rid,key,value);if(key==='bag')throw Error('partial SQL failure')}) as any;assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,0);assert.deepEqual(f.snapshot(),before);assert.deepEqual(f.snapshot(f.cold()),before);assert.ok(!f.packets.some(p=>p.cmd===17021||p.cmd===17050&&p.data.res===1));f.repo.saveModule=save;assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,1)});
+test('success packets are sent only after the exact final bag is durable',t=>{const f=fixture(t),send=f.session.send;f.session.send=(cmd:number,value:any)=>{if(cmd===17050&&value.res===1)assert.deepEqual(f.snapshot(f.cold()),f.snapshot());send(cmd,value)};assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,1)});
+
+test('every original equipment and seal recipe settles its complete materials and price at level 150',t=>{
+ const f=fixture(t);for(const [id,row]of Object.entries(data.sheet<any>('comb_data','1'))){let fee=0;for(const d of Object.values<any>(row.currency_loss||{}))fee+=d.num;
+  f.player.set('bag',{next_id:1000,items:[]});f.player.set('wallet',{res:{[RES_ATTR.coin]:fee+11}});for(const d of Object.values<any>(row.loss))addItem(f.player,d.base_id,d.num);f.player.flush(true);
+  assert.equal(f.call(17050,{id:Number(id),num:1,bind:1})?.res,1,'recipe '+id);assert.equal(getByLabel(f.player,'coin'),11,'fee '+id);for(const d of Object.values<any>(row.loss))assert.equal(countItem(f.player,d.base_id),0,'loss '+id);for(const d of Object.values<any>(row.gain))assert.equal(countItem(f.player,d.base_id),d.num,'gain '+id);assert.deepEqual(f.snapshot(f.cold()),f.snapshot());
+ }
+});
+test('gold recipes enforce level 150 and all special scroll materials before granting a result',t=>{
+ const f=fixture(t),[key,row]=Object.entries(data.sheet<any>('comb_data','1')).find(([,r])=>r.type1===5&&r.type2===1)!;f.player.row.lev=149;f.player.set('bag',{next_id:1000,items:[]});for(const d of Object.values<any>(row.loss))addItem(f.player,d.base_id,d.num);addRes(f.player,RES_ATTR.coin,100000000);f.player.flush(true);let before=f.snapshot();assert.equal(f.call(17050,{id:Number(key),num:1,bind:1})?.err_code,229);assert.deepEqual(f.snapshot(),before);
+ f.player.row.lev=150;f.player.get<any>('bag',()=>({})).items.find((i:any)=>i.base_id===1000520).num--;f.player.markDirty('bag');f.player.flush(true);before=f.snapshot();assert.equal(f.call(17050,{id:Number(key),num:1,bind:1})?.res,0);assert.deepEqual(f.snapshot(),before);
+});
+test('seal recipes enforce the original level 75 independently from ordinary equipment',t=>{
+ const f=fixture(t),[key,row]=Object.entries(data.sheet<any>('comb_data','1')).find(([,r])=>r.type2===2)!;f.player.row.lev=74;for(const d of Object.values<any>(row.loss))addItem(f.player,d.base_id,d.num);f.player.flush(true);const before=f.snapshot();assert.equal(f.call(17050,{id:Number(key),num:1,bind:1})?.err_code,229);assert.deepEqual(f.snapshot(),before);f.player.row.lev=75;assert.equal(f.call(17050,{id:Number(key),num:1,bind:1})?.res,1);
+});
+test('protected instance metadata and IDs survive beside a successful plain-material recipe',t=>{
+ const f=fixture(t),protectedItem=addEquipItem(f.player,5001010,[{type:3,value:10}],10),before=structuredClone(protectedItem);f.player.flush(true);assert.equal(f.call(17050,{id:1,num:3,bind:1})?.res,1);assert.deepEqual(f.player.read<any>('bag').items.find((i:any)=>i.id===protectedItem.id),before);
+});
+test('duplicate bag instance IDs cannot be counted twice in preview or execution',t=>{
+ const f=fixture(t),bag=f.player.get<any>('bag',()=>({}));bag.items.push(structuredClone(bag.items[0]));f.player.markDirty('bag');f.player.flush(true);const before=f.snapshot();assert.deepEqual(f.call(17052,{type:1})?.list,[]);assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,0);assert.deepEqual(f.snapshot(),before);
+});
+test('missing currency configuration cannot silently turn a real recipe into a free craft',t=>{
+ const f=fixture(t),read=data.record.bind(data);data.record=((table:string,sheet:string,id:any)=>{const row=read<any>(table,sheet,id);return table==='comb_data'&&sheet==='1'&&Number(id)===1?{...row,currency_loss:undefined}:row}) as any;t.after(()=>{data.record=read});const before=f.snapshot();assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,0);assert.deepEqual(f.snapshot(),before);
+});
+test('huge auto inventories remain within the native uint32 coin quote and int32 result counts',t=>{
+ const f=fixture(t);f.player.get<any>('bag',()=>({})).items[0].num=0x7fffffff;f.player.get<any>('wallet',()=>({})).res[RES_ATTR.coin]=Number.MAX_SAFE_INTEGER;f.player.markDirty('bag');f.player.markDirty('wallet');f.player.flush(true);const before=f.snapshot(),panel=f.call(17052,{type:1});assert.ok(panel.coin>0&&panel.coin<=0xffffffff);assert.ok(panel.list.every((r:any)=>r.num>0&&r.num<=0x7fffffff));assert.deepEqual(f.snapshot(),before);
+});
+
+test('a plain output never merges into an existing levelled output instance',t=>{const f=fixture(t),protectedItem=addEquipItem(f.player,5002010,[],10),keep=structuredClone(protectedItem);f.player.flush(true);assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,1);const bag=f.player.read<any>('bag');assert.deepEqual(bag.items.find((i:any)=>i.id===keep.id),keep);assert.ok(bag.items.some((i:any)=>i.id!==keep.id&&i.base_id===5002010&&i.lev===0&&i.num===1));assert.deepEqual(f.snapshot(f.cold()),f.snapshot())});
+test('a corrupt next instance ID cannot overwrite or duplicate an existing instance',t=>{const f=fixture(t),bag=f.player.get<any>('bag',()=>({}));bag.next_id=bag.items[0].id;f.player.markDirty('bag');f.player.flush(true);const keep=f.snapshot();assert.equal(f.call(17050,{id:1,num:1,bind:1})?.res,0);assert.deepEqual(f.snapshot(),keep)});
