@@ -59,7 +59,6 @@ test('low target healing uses current ledger HP and excludes exactly 50 percent'
  assert.equal(go(49000).ours[0].healed,1150);assert.equal(go(50000).ours[0].healed,1000);
 });
 test('healthy hit chance cancels 20 percent evasion only strictly above 50 percent',()=>{
- const go=(hp:number)=>fixture((a,b)=>{a[0].hp=hp;b[0].combatAttrs.set(79,10000)},{rune:9005005});
  // Determine the stable hit roll from the same actual actors; a later serial must not change it.
  let rescued=0;for(let id=1;id<=100;id++){
   const run=(hp:number)=>fixture((a,b)=>{a[0].id=id;a[0].hp=hp;b[0].combatAttrs.set(79,10000)},{rune:9005005});
@@ -107,7 +106,7 @@ test('absorption shield grants 20 percent anti-crit and critical damage resistan
  const yes=go(true);assert.equal(dmg(yes,1,yes.foes[0].id,2),1300);
  const no=go(false);assert.equal(dmg(no,1,no.foes[0].id,2),1500);
 });
-test('exile suspends equipped text passives without changing saved rune or silk random state',()=>{
+test('exile suspends equipped text passives',()=>{
  const f=fixture(a=>{a[0].buffs.set(1331,{src:a[0],left:99,duration:99});},{rune:9005006});assert.equal(f.ours[0].angerAdded,0);
 });
 
