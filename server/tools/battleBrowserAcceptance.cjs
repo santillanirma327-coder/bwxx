@@ -97,15 +97,15 @@ async function main() {
     }
   };
   const fixtures = [
-    ...['guard','recovery','strike','revive','stacks','natural','revenge','death','death-revive'].map(name=>({name:'rune-trigger-'+name,viewport:{width:900,height:1000},verifyShields:true,
+    ...['guard','recovery','strike','revive','stacks','natural','natural-life','revenge','death','death-revive'].map(name=>({name:'rune-trigger-'+name,viewport:{width:900,height:1000},verifyShields:true,
       record:generate(name==='recovery'?[105010,105060]:name==='stacks'?[105010,105060,105070]:name==='death'||name==='death-revive'?[105010,105060]:[105010],
-        name==='revenge'?[205010,305010,405010]:[205010],{runes:[name==='guard'?9006001:name==='recovery'?9006003:name==='natural'?9006004:['revenge','death','death-revive'].includes(name)?9006006:9006002],damageScale:1,maxRounds:name==='guard'?3:1,
+        name==='revenge'?[205010,305010,405010]:[205010],{runes:[name==='guard'?9006001:name==='recovery'?9006003:name.startsWith('natural')?9006004:['revenge','death','death-revive'].includes(name)?9006006:9006002],damageScale:1,maxRounds:name==='guard'?3:1,
           prepare(ours,foes){prepareOrdinaryUnits(ours,foes);const a=ours[0],b=foes[0];
             if(name==='guard'){a.hp=499999;a.anger_skill=b.anger_skill=0;}
             if(name==='recovery'){a.hp=200000;ours[1].hp=300000;}
             if(name==='strike'||name==='revive'){a.id=4;b.hp=200000;b.hp_def=b.shield=20000;b.buffs.set(1001,{src:b,left:99,duration:99,roundEnd:Number.MAX_SAFE_INTEGER,autoId:9001,shieldLeft:20000});if(name==='revive')b.talents.runeDungeon={selfRevive:{chance:100,decrease:20,hpPct:20}};}
             if(name==='stacks'){ours[1].hp=ours[2].hp=1;b.speed=500;b.atk=2000;b.normal_info.scope=6;}
-            if(name==='natural'){a.id=3;a.buffs.set(101,{src:b,left:3,duration:3,autoId:9001});}
+            if(name.startsWith('natural')){if(name==='natural-life')a.talents.lifeForAnger=true;a.id=3;a.buffs.set(101,{src:b,left:3,duration:3,autoId:9001});}
             if(name==='revenge'){a.hp=499999;a.atk=0;for(const u of foes)u.atk=0;}
             if(name==='death'||name==='death-revive'){b.speed=500;b.atk=2000000;b.hp=1000;b.hp_def=b.shield=10000;b.buffs.set(1001,{src:b,left:99,duration:99,roundEnd:Number.MAX_SAFE_INTEGER,autoId:9001,shieldLeft:10000});if(name==='death-revive')b.talents.runeDungeon={selfRevive:{chance:100,decrease:20,hpPct:20}};}
           }})})),
@@ -1082,7 +1082,7 @@ async function main() {
         if(name==='strike'){assert.equal(r.foe_hp_left[90000],0);assert.equal(recordExpectations.get(r).find(s=>s.group===2).shield,0);}
         if(name==='revive'){assert.equal(r.foe_hp_left[90000],200000);assert.ok(plays.some(p=>p.target_group===2&&p.target_change_effs.some(e=>e.key===13&&e.val===200000)));}
         if(name==='stacks'){assert.equal(r.hero_stat.filter(s=>s.group===1&&s.id>0&&s.is_die).length,2);assert.equal(stats.total_dmg,1200);}
-        if(name==='natural'){assert.ok(plays.some(p=>p.self_group===1&&p.self_id===3&&p.skill_id===1050102));assert.equal(recordExpectations.get(r).find(s=>s.group===1).anger,0);}
+        if(name.startsWith('natural')){if(name==='natural-life')assert.equal(r.our_hp_left[3],999000);assert.ok(plays.some(p=>p.self_group===1&&p.self_id===3&&p.skill_id===1050102));assert.equal(recordExpectations.get(r).find(s=>s.group===1).anger,0);}
         if(name==='revenge')assert.equal(stats.total_dmg,400001);
         if(name==='death'||name==='death-revive'){assert.equal(r.our_hp_left[1],0);assert.equal(recordExpectations.get(r).find(s=>s.group===1&&s.id===1).shield,0);if(name==='death')assert.equal(r.foe_hp_left[90000],0);}
       }
