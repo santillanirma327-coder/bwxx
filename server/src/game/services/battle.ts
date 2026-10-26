@@ -1,3 +1,4 @@
+import { runeCombatOf, type RuneCombatEffects } from './runeCombat.ts';
 import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
 import { dgnEffectiveHero, dgnMembership } from './dgnState.ts';
@@ -123,6 +124,9 @@ export interface BattleUnit {
   anger_skill: number;
   talents?: BattleTalents;
   soulBook?: SoulBookEffects;
+  runeCombat?: RuneCombatEffects;
+  /** Current HP for conditional equipment passives; the simulation owns this read-only closure. */
+  currentBattleHp?: () => number;
   soulBarrierRound?: number;
   soulStrikeRound?: number;
   soulBookRollSerial?: number;
@@ -894,11 +898,16 @@ function buffInfoOf(ctx: GameContext, buffId: number): BuffInfo | null {
   };
 }
 
+function activeRune(unit: BattleUnit): RuneCombatEffects { return unit.buffs.has(1331) ? {} : unit.runeCombat ?? {}; }
+function currentHp(unit: BattleUnit): number { return unit.currentBattleHp?.() ?? unit.hp; }
+
 function healingAmount(source: BattleUnit, target: BattleUnit, base: number, skill = false, receive = false, skillExtraPct = 0): number {
   if (source.buffs.has(1331) || target.buffs.has(1331) || [...target.buffs.values()].some(rec => rec.silkHealBlock)) return 0;
+  const rune = activeRune(source).lowTargetHeal;
+  const runeHeal = rune && source.battleGroup === target.battleGroup && currentHp(target) * 100 < target.hp_max * rune.below ? rune.pct : 0;
   const realm = source.talents?.healRealm;
   const received = receive ? source.talents?.receiveHealRealm : undefined;
-  return Math.max(0, Math.round(base *
+  return Math.max(0, Math.round(base * (1 + runeHeal / 100) *
     Math.max(0, 1 - (source.challenge?.healCutPct ?? 0) / 100) *
     (1 - Math.min(1, Math.max(target.buffs.has(10601) ? .5 : 0,
       target.buffs.has(10602) ? (target.buffs.get(10602)!.value ?? 27) * (target.buffs.get(10602)!.stack ?? 1) / 100 : 0))) *
@@ -913,7 +922,7 @@ function burningSource(ctx: GameContext, source?: BattleUnit): boolean {
 }
 
 function angerReductionImmune(ctx: GameContext, target: BattleUnit, source?: BattleUnit): boolean {
-  return !!target.talents?.angerImmune || !!target.talents?.burningSourceAngerImmune && burningSource(ctx, source);
+  return ((target.silkRound ?? 0) > 0 && (target.silkRound ?? 0) <= (activeRune(target).openingAngerImmuneRounds ?? 0)) || !!target.talents?.angerImmune || !!target.talents?.burningSourceAngerImmune && burningSource(ctx, source);
 }
 
 function blocksInvincibility(unit: BattleUnit): boolean { return [...unit.buffs.values()].some(rec => rec.silkInvincibleBlock); }
@@ -959,7 +968,9 @@ function soulBookProc(source: BattleUnit, target: BattleUnit, salt: number, chan
 
 function statusChanceOf(ctx: GameContext, target: BattleUnit, bid: number, source: BattleUnit | undefined, chance: number): number {
   const type = buffInfoOf(ctx, bid)?.effType ?? 0;
-  return Math.max(0, Math.min(100, chance + ([1, 5, 6, 26].includes(type) ? source?.silk?.controlChancePct ?? 0 : 0) -
+  const rune = activeRune(target).lowSelfControlResist;
+  const runeResist = rune && currentHp(target) * 100 < target.hp_max * rune.below && [1,5,6,26,38].includes(type) ? rune.pct : 0;
+  return Math.max(0, Math.min(100, chance - runeResist + ([1, 5, 6, 26].includes(type) ? source?.silk?.controlChancePct ?? 0 : 0) -
     ([1, 5, 6, 26, 2, 8, 31, 24, 33].includes(type) ? target.silk?.resistStatusPct ?? 0 : 0) -
     ([1, 5, 6].includes(type) ? target.silk?.controlResistPct ?? 0 : 0)));
 }
@@ -1231,9 +1242,9 @@ export function calcDamage(
  * attr 77 = 客户端 `Player_crit_pro_per`「暴击几率」（万分比），78 = `Player_again_crit_per`「抗暴几率」。
  * 两者都没配置（基础表只有 11/13/29/30）时退化为原来的固定 15%。
  */
-export function critChanceOf(attacker: BattleUnit, target: BattleUnit, cfg: BattleConfig = DEFAULT_BATTLE_CONFIG): number {
+export function critChanceOf(attacker: BattleUnit, target: BattleUnit, cfg: BattleConfig = DEFAULT_BATTLE_CONFIG, conditionalPct = 0): number {
   const bonus = (toNum(attacker.critRateBonus) - toNum(target.antiCritBonus)) / 100;
-  return Math.min(100, Math.max(0, cfg.critRateBase + bonus));
+  return Math.min(100, Math.max(0, cfg.critRateBase + bonus + conditionalPct));
 }
 
 export interface BattleTeamBonus {
@@ -2059,8 +2070,16 @@ function buildAction(
     const ignoresInvincibility = talents.ignoreInvincible || useAnger && damageTraits && attacker.silk?.skillIgnoreInvincibleShield &&
       ![...target.buffs.keys()].some(bid=>buffInfoOf(ctx,bid)?.effType===15);
     const targetBurning = !!talents.tacticsTreatBurning || [...target.buffs.keys()].some((bid) => buffInfoOf(ctx, bid)?.effType === 8);
+    const attackRune = forced?.passive || forced?.noTraits ? {} : activeRune(attacker);
+    const defenseRune = activeRune(target);
+    const highTarget = attackRune.highTargetCritical && (hp.get(target.id) ?? 0) * 100 > target.hp_max * attackRune.highTargetCritical.above ? attackRune.highTargetCritical : undefined;
+    const healthyHit = attackRune.healthyHit && (hp.get(attacker.id) ?? 0) * 100 > attacker.hp_max * attackRune.healthyHit.above ? attackRune.healthyHit.pct : 0;
+    const barrierDefense = target.shield > 0 ? defenseRune.barrierCriticalDefense : undefined;
+    const lifeDefense = defenseRune.lifeDefense;
+    const lowDefense = !!lifeDefense && (hp.get(target.id) ?? 0) * 100 < target.hp_max * lifeDefense.threshold;
+    const runeCriticalCut = (barrierDefense?.damage ?? 0) + (lifeDefense && !lowDefense ? lifeDefense.critical : 0);
     const artifactHit = [...attacker.buffs.keys()].some(bid => [1303, 1304, 1306, 1307, 1308, 1309].includes(bid)) ? 1200 : 0;
-    const hitChance = Math.max(0, Math.min(10000, 10000 + (attacker.combatAttrs?.get(82) ?? 0) + artifactHit -
+    const hitChance = Math.max(0, Math.min(10000, 10000 + (attacker.combatAttrs?.get(82) ?? 0) + artifactHit + healthyHit * 100 -
       (target.combatAttrs?.get(79) ?? 0) - silkBonus(target.silkState, 'reviveEvasion', round) * 100));
     let hitSeed = Math.imul(round, 0x9e3779b1) ^ Math.imul(order, 0x85ebca6b) ^
       Math.imul(attacker.id, 0xc2b2ae35) ^ Math.imul(target.id, 0x27d4eb2d);
@@ -2097,7 +2116,7 @@ function buildAction(
     const stealthCritDamage = hidden ? Math.max(0, ...allies.filter(u => isLiving(u, hp)).map(u => u.talents?.stealthCritDamagePct ?? 0)) : 0;
     const critChance = Math.min(
       100,
-      critChanceOf(attacker, target, battleCfg) + stealthCrit + missingHpSteps * talents.lostHpCritPct +
+      critChanceOf(attacker, target, battleCfg, (highTarget?.chance ?? 0) - (barrierDefense?.chance ?? 0)) + stealthCrit + missingHpSteps * talents.lostHpCritPct +
       (attacker.tacticsRoundCrit?.round === round ? attacker.tacticsRoundCrit.pct : 0) +
       ([...attacker.buffs.keys()].some(bid => [1304, 1307, 1308, 1309].includes(bid)) ? 12 : 0) +
       (targetBurning ? info.burnCritUpPct + talents.burnCritPct + (useAnger ? talents.burnSkillCritPct : 0) : 0)
@@ -2136,7 +2155,7 @@ function buildAction(
     const intimidation = [...attacker.buffs].filter(([bid]) => buffInfoOf(ctx, bid)?.effType === 39).map(([, buff]) => buff);
     const intimidationDamageCut = Math.max(0, ...intimidation.map(buff => buff.damageCut ?? 0));
     const intimidationCritCut = Math.max(0, ...intimidation.map(buff => buff.critDamageCut ?? 0));
-    const extraCritDamage = missingHpSteps * talents.lostHpCritDamagePct + stealthCritDamage + nuwaCrit + fatigueBurnCritical - intimidationCritCut +
+    const extraCritDamage = (highTarget?.damage ?? 0) - runeCriticalCut + missingHpSteps * talents.lostHpCritDamagePct + stealthCritDamage + nuwaCrit + fatigueBurnCritical - intimidationCritCut +
       (round === 1 ? talents.firstRoundCritDamagePct : 0) +
       (useAnger && genderOf(target) === 1 ? talents.maleSkillCritDamagePct : 0);
     const surplusDamage = !forced?.noTraits && !forced?.passive ? Math.max(0, teamSurplus) * (attacker.silk?.surplusDamageStepPct ?? 0) : 0;
@@ -2152,11 +2171,14 @@ function buildAction(
       (genderOf(target)===1 ? silk?.maleSkillDamagePct ?? 0 : 0) +
       (picked.length===4 ? silk?.exactFourDamagePct ?? 0 : 0) +
       (picked.length>=4 ? silk?.atLeastFourDamagePct ?? 0 : 0) : 0;
-    const silkDamage = silkLivingTeamDamage + conditionalSkillDamage + (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
+    const runeDamage = (attackRune.teamSizeDamage && allies.filter(u=>isLiving(u,hp)).length > attackRune.teamSizeDamage.above ? attackRune.teamSizeDamage.pct : 0) +
+      (attackRune.roundDamage && round >= attackRune.roundDamage.from ? attackRune.roundDamage.pct : 0);
+    const silkDamage = runeDamage + silkLivingTeamDamage + conditionalSkillDamage + (round <= 2 ? silk?.openingDamagePct ?? 0 : 0) +
       ((hp.get(attacker.id) ?? 0) < attacker.hp_max * .5 ? silk?.lowLifeDamagePct ?? 0 : 0) +
       silkAbnormalCount * (silk?.abnormalDamagePct ?? 0) + Math.min(attacker.silkRoundStacks ?? 0, 5) * (silk?.roundDamageStepPct ?? 0) +
       silkBonus(attacker.silkState, 'deathDamage', round) + (useAnger && !forced ? (silk?.overchargeDamagePct ?? 0) * Math.max(0, skillStartingAnger - ANGER_SKILL_COST) : 0);
-    const silkCut = (round <= 2 ? targetSilk?.openingCutPct ?? 0 : 0) +
+    const runeCut = (defenseRune.roundCut && round >= defenseRune.roundCut.from ? defenseRune.roundCut.pct : 0) + (lowDefense ? lifeDefense!.cut : 0);
+    const silkCut = runeCut + (round <= 2 ? targetSilk?.openingCutPct ?? 0 : 0) +
       ((hp.get(target.id) ?? 0) < target.hp_max * .5 ? targetSilk?.lowLifeCutPct ?? 0 : 0) +
       Math.min(target.silkRoundStacks ?? 0, 5) * (targetSilk?.roundCutStepPct ?? 0) +
       silkBonus(target.silkState, 'dodgeCut', round) - silkBonus(target.silkState, 'reductionDown', round);
@@ -3072,6 +3094,7 @@ export function ourUnits(
       anger_skill: angerSkill,
       talents: battleTalentsOf(data, { ...hero, tactics_list: tacticsListOf(player, hero) }),
       soulBook: soulBookEffectsOf(data, player),
+      runeCombat: runeCombatOf(data, hero),
       silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id, hero.lev),
       combatAttrs: attrs,
       normal_info: skillInfoOf(ctx, normalSkill),
@@ -4039,6 +4062,7 @@ export function makeBattleRecord(
   const roundList: Record<string, unknown>[] = [];
   /** 增益实例 id 自增（战报 `auto_id`，客户端用它区分同一个 buff 的不同实例） */
   const autoIdSeq = { v: 0 };
+  for (const unit of [...ours,...foes]) unit.currentBattleHp = () => hp.get(unit.id) ?? unit.hp;
   const invincibleRenewals = new Map<BattleUnit, number>();
   let round = 0;
 
@@ -4050,7 +4074,7 @@ export function makeBattleRecord(
        */
       foes = foesOf(groups[gi]);
       foeName = groups[gi].foeName || opts.foeName || '敌军';
-      for (const u of foes) hp.set(u.id, u.hp);
+      for (const u of foes) {hp.set(u.id, u.hp);u.currentBattleHp = () => hp.get(u.id) ?? u.hp;}
     }
     stagesFought = gi + 1;
     const stageStart = roundList.length;
@@ -4602,9 +4626,10 @@ export function makeBattleRecord(
           attacker.anger -= loss; attacker.angerSpent += loss; effect(attacker, attackerGroup, EFF_ANGER, -loss);
           if (loss > 0) attacker.onAngerLoss?.(loss);
         }
-        if (normal && damage > 0 && talent.normalReceiveAnger && isLiving(source, hp)) {
-          increaseAnger(source, talent.normalReceiveAnger);
-          effect(source, sourceGroup, EFF_ANGER, talent.normalReceiveAnger);
+        const runeReceiveAnger = activeRune(source).normalAnger?.receive ?? 0;
+        if (normal && damage > 0 && (talent.normalReceiveAnger || runeReceiveAnger) && isLiving(source, hp)) {
+          increaseAnger(source, talent.normalReceiveAnger + runeReceiveAnger);
+          effect(source, sourceGroup, EFF_ANGER, talent.normalReceiveAnger + runeReceiveAnger);
         }
         if (damage > 0 && sourceGroup !== attackerGroup && event.attackerBurning && talent.burningReceiveAnger && isLiving(source, hp))
           grantAnger(source, source, talent.burningReceiveAnger);
@@ -5178,7 +5203,7 @@ export function makeBattleRecord(
           self_type: 1, self_id: attacker.id, self_group: group, self_change_effs: [],
           target_id: unit.id, target_group: group, target_change_effs: [{ key: EFF_ANGER, val: amount }] });
       };
-      addAnger(attacker, ((natural ? t.actionAnger : 0) + (skill ? t.skillAnger : t.normalAnger)) +
+      addAnger(attacker, ((natural ? t.actionAnger : 0) + (skill ? t.skillAnger : t.normalAnger + (activeRune(attacker).normalAnger?.after ?? 0))) +
         kills * (t.killAnger + (attacker.silk?.directKillAnger ?? 0)) + Number(action.silkLootedAnger ?? 0) +
         (skill&&selection ? attacker.silk?.skillAfterAnger ?? 0 : 0));
       if (skill && plays.some(p => p.target_group === group && p.target_id === attacker.id)) addAnger(attacker, t.skillSelfHealAnger);
@@ -6060,6 +6085,8 @@ export function makeBattleRecord(
     for (const unit of alive([...ours, ...foes])) {
       if (unit.buffs.has(1331)) continue;
       const t = unit.talents!; const side = ours.includes(unit) ? ours : foes;
+      const runeHeal = activeRune(unit).roundHeal;
+      if (runeHeal && round >= runeHeal.from) mazeHeal(unit, unit, unit.hp_max * runeHeal.pct / 100);
       if (unit.silk?.roundHealPct) mazeHeal(unit, unit, unit.hp_max * unit.silk.roundHealPct / 100);
       if (unit.silk?.roundDamageStepPct || unit.silk?.roundCutStepPct) unit.silkRoundStacks = Math.min(5, (unit.silkRoundStacks ?? 0) + 1);
       if (t.tacticsIdleAnger && !tacticsActions.get(unit)) {

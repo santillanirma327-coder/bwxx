@@ -53,6 +53,7 @@
 | [战斗动画问题诊断.md](战斗动画问题诊断.md) | FIX-1 战斗动画问题诊断与交付报告 |
 | [攻城略地协议清单.md](攻城略地协议清单.md) | 攻城略地协议清单（Python 46 个 → TypeScript 34 个处理器） |
 | [活动系统协议清单.md](活动系统协议清单.md) | 活动系统协议清单（Python → TypeScript） |
+| [rune-combat-passives.md](rune-combat-passives.md) | 兵符首批12条文本被动/真实战斗/原生录像与剩余6条 |
+| [guild-war-settlement.md](guild-war-settlement.md) | 军团战实际NPC/战报伤害/占城排名/共享宝箱与冷登录验收 |
 
 `_raw/`保留离线分析提取物，`config-*.json/csv`保留配置字段映射，均为机制分析辅助，不含账号数据库。
-| [guild-war-settlement.md](guild-war-settlement.md) | 军团战实际NPC/战报伤害/占城排名/共享宝箱与冷登录验收 |
