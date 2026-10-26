@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';import {test} from 'node:test';import {readFileSync} from 'node:fs';import vm from 'node:vm';import {GameData} from '../src/data/configLoader.ts';
+const data=new GameData('data/config');
+for(const file of ['../client/js/main.min_e2686cb9.js','data/acceptance-client/js/main.min_e2686cb9.js'])test(file+': the actual batch controls bound gift work and preserve ordinary resource batches',()=>{
+ const source=readFileSync(file,'utf8'),a=source.indexOf('var BagBUseUi='),b=source.indexOf('__reflect(BagBUseUi.prototype',a),part=source.slice(a,b),match=part.match(/e\.prototype\.setData=(function[\s\S]*?)(?=,e\.prototype\.clickOkBtn=)/);assert.ok(match);const configure=vm.runInNewContext('('+match[1]+')',{PropsCtrl:{gInst:()=>({getItemDataConfigByBaseId:(id:number)=>data.record('item_data','get_data',id)})},PropsConst:{STYLE_COLOR_LIST1:[]}});
+ for(const [bid,quantity,expected]of [[2000008,1500,1000],[2000100,1500,1000],[1100030026,1500,1500],[2000008,7,7],[2000005,1500,1500]]){const view:any={nameLabel:{},numberBar:{setMaxNum(n:number){this.max=n},setCurNum(n:number){this.value=n}},itemSlot:{updateData(){}}};configure.call(view,{getDataArray:()=>[{id:1000,base_id:bid,quantity}]});assert.equal(view.numberBar.max,expected);assert.equal(view.numberBar.value,expected);assert.equal(view.itemData.quantity,quantity);}
+});
