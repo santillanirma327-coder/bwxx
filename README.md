@@ -30,6 +30,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 普通装备、金装与宝器120条原配方已接入手动/批量合成，普通装备支持只读一键预览与原子执行；保护穿戴及强化实例，详见[合成验收](docs/reverse/ordinary-crafting-settlement.md)。
 
+背包74种自选礼包、667个原始选项已接入真实兑换、批量奖励、资源钱包与原子存档，见[自选礼包验收](docs/reverse/gift-selection-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
