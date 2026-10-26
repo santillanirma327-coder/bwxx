@@ -10,12 +10,13 @@
 
 | 协议 | 客户端入口 | 状态 |
 |---|---|---|
+| `S17056 {pieces_bid,num}` | BackpackCtrl.sd17056 | ✅ 原15碎片配方，独立实例/原子落盘，见[最新验收](horse-fragment-settlement.md) |
 | `S20055 {hero_id,pos,item_id}` | `sd20055` @21620 | ✅ 穿戴 |
 | `S20056 {hero_id,pos}` | `sd20056` @21626 | ✅ 脱下 |
 | `S20057 {src_hero_id,src_pos,tar_hero_id,tar_pos}` | `sd20057` @21632 | ✅ 两武将互换 |
 | `S20058 {hero_id,pos}` | `sd20058` @21638 | ✅ 同位置列表（别的武将骑的，带 `exattr`） |
 | `S20059 {hero_id,pos}` | @21654 | ✅ 升级 +1（消耗战马青草 `75`） |
-| `S20065 {hero_id,pos,up_num}` | @22430 | ✅ 批量升级（同口径循环；⚠️ **`R20065` 没有 `lev` 字段**） |
+| `S20065 {hero_id,pos,up_num}` | @22430 | 非战马，实际属宝器天命（seal）；战马升级为20059 |
 | `S20060 {hero_id,pos}` | @21678 | ✅ 升星（消耗该马自己的**碎片** `7001X0Y`） |
 | `S20061 {list[{id,num}]}` | @21707 | ✅ 分解（马 → `decompose_return`；碎片 → `hero_horse_piece.award`） |
 | `S20062 {list[{id,num}]}` | @21713 | ✅ 重生（花 `reborn_gold` 元宝清零 + 返还 `reborn_return` 碎片） |
