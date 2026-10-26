@@ -36,6 +36,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 103种随机礼包与三个节日嵌套包已接入原奖励、批量抽取、持久游标与原子落盘；概率缺失采用明确的[本地等概率策略与验收](docs/reverse/random-gift-settlement.md)。
 
+背包出售已恢复229种原售价、四币收益和整批原子结算；166种空售价及穿戴/培养物品保护、原生报价和冷登录见[出售验收](docs/reverse/bag-selling-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
