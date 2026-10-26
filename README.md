@@ -34,6 +34,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 13种铜钱/元宝包与10种固定礼包已修复真实使用、批量、全部奖励和原子落盘，元宝包误进自选窗的问题同步修复；见[道具使用验收](docs/reverse/bag-consumables-settlement.md)。
 
+103种随机礼包与三个节日嵌套包已接入原奖励、批量抽取、持久游标与原子落盘；概率缺失采用明确的[本地等概率策略与验收](docs/reverse/random-gift-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
