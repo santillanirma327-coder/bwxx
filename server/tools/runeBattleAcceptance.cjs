@@ -15,7 +15,7 @@ async function main(){
   p.set('hero',{heroes:bases.map((base,id)=>createHero(base,id+1,i?200:330,i?7:15)),next_id:bases.length+1,max_num:100,buy_count:0});
   p.set('formation',{pos:Object.fromEntries(bases.map((_,i)=>[i+1,i+1]))});
   const heroes=p.get('hero',()=>({heroes:[]})).heroes;
-  for(const [id,h]of heroes.entries())h.rune_id=[9005006,9006005,9006006,9006001][id];p.markDirty('hero');
+  for(const [id,h]of heroes.entries())h.rune_id=(process.argv.includes('--triggers')?[9006002,9006003,9006004,9006006]:[9005006,9006005,9006006,9006001])[id];p.markDirty('hero');
   p.set('rune',{runes:heroes.map(h=>h.rune_id),books:[]});assert.ok(p.flush(true));return{account,rid:p.rid};
  }));
  withRepo(repo=>{for(const [i,r]of roles.entries())repo.saveModule(r.rid,'arena',{point:1000,free_count:3,buy_count:0,total_count:0,claimed_targets:[],seed:1,logs:[],opponent_ids:[roles[1-i].rid]})});
@@ -53,7 +53,7 @@ async function main(){
   assert.ok(before.enemy_list.some(e=>Number(e.id)===roles[1].rid&&e.is_robot===0));await page.screenshot({path:path.join(output,'01-arena.png')});
   start=report.packets.length;await page.evaluate(rid=>{const e=ArenaCtrl.gInst().m_enemyList.find(e=>Number(e.id.dataNum??e.id)===rid);if(!e)throw Error('Native opponent absent');ArenaCtrl.gInst().reqChnlgeEmy(e.order,e.id)},roles[1].rid);
   assert.equal((await wait(start,14202)).res,1);const wire=await wait(start,14002);assert.equal(wire.type,7);
-  const saved=state();assert.deepEqual(saved.heroes.heroes.map(h=>h.rune_id).slice(0,3),[9005006,9006005,9006006]);const id=Number(saved.arena.logs[0].record_id),record=withRepo(repo=>repo.getBattleRecord(1,id));assert.ok(record);await fs.writeFile(path.join(output,'record.json'),json(record));
+  const saved=state();assert.deepEqual(saved.heroes.heroes.map(h=>h.rune_id).slice(0,3),process.argv.includes('--triggers')?[9006002,9006003,9006004]:[9005006,9006005,9006006]);const id=Number(saved.arena.logs[0].record_id),record=withRepo(repo=>repo.getBattleRecord(1,id));assert.ok(record);await fs.writeFile(path.join(output,'record.json'),json(record));
   console.log(json({started:true,rounds:record.round_list.length,actions:record.round_list.reduce((n,r)=>n+r.skill_action_list.length,0)}));
   await page.waitForFunction(()=>EntityMgr.gInst().getIsFighting()&&EntityMgr.gInst().m_roundFrameData&&EntityMgr.gInst().m_roundFightNode?.m_bonesActorGroup?.filter(Boolean).some(a=>a.getBodyIsLoaded()));await page.screenshot({path:path.join(output,'02-playing.png')});report.finished=await settled(1,record);
   assert.equal(saved.arena.total_count,1);assert.equal(saved.arena.free_count,2);assert.deepEqual(saved.rune,state().rune);report.checks.push('Original arena entry challenges a real saved defender; both saved equipped-rune snapshots participate and native end HP/deaths match durable battle record');
