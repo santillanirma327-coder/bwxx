@@ -212,18 +212,19 @@ export class BagModule implements GameModule {
     ctx = { ...ctx, session };
     try {
       player.commitMutation(() => {
-        const rewards = consumablePlan(ctx, id, quantity);
+        const plan = consumablePlan(ctx, id, quantity), rewards = plan.rewards;
         if (!removeItemById(player, id, quantity)) throw Error('道具数量已改变');
         for (const reward of rewards) {
           if (reward.label) { if (!addByLabel(player, reward.label, reward.num)) throw Error('资源奖励未支持'); }
           else { const item = addEquipItem(player, reward.base_id, [], 0, reward.bind); item.num = reward.num; }
         }
+        if (plan.random) player.set('randomGifts', plan.random);
         pushRoleData(ctx.session); this.pushChange(ctx, StorageType.backpack);
         pushGainPopup(ctx.session, { items: rewards.map(r => ({ base_id: r.base_id, num: r.num })) });
       });
     } catch (error) {
       ctx.world.log.error('普通道具使用失败 rid=' + player.rid + ': ' + String(error));
-      sendBagError({ ...ctx, session: original }, error instanceof ConsumableError ? ErrorCode.BAD_PARAM : 2150031);
+      sendBagError({ ...ctx, session: original }, error instanceof ConsumableError ? error.code : 2150031);
     }
   }
 

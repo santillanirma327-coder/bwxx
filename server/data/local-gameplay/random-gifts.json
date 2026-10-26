@@ -1,0 +1,7 @@
+{
+  "source": "Original item_gift_data.@1 entries and Python reference random.choice; original server weights are absent.",
+  "probabilityPolicy": "uniform-original-rows-with-replacement",
+  "maxRandomDrawsPerUse": 1000,
+  "maxNestedDepth": 8,
+  "virtualPoolIds": [20000761, 20000771, 20000971]
+}
