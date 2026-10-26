@@ -1553,7 +1553,7 @@ function buildAction(
   const intrinsic = forced?.passive || forced?.noTraits ? battleTalentsOf(ctx.world.deps.data, { base_id: 0 })
     : (attacker.talents ??= battleTalentsOf(ctx.world.deps.data, attacker));
   const requiredAnger = Math.max(ANGER_SKILL_COST, attacker.silk?.skillAngerRequirement ?? 0);
-  const lifeAnger = !forced && !extraNormal && intrinsic.lifeForAnger && attacker.anger_skill > 0 &&
+  const lifeAnger = !runeFree && !forced && !extraNormal && intrinsic.lifeForAnger && attacker.anger_skill > 0 &&
     ![1, 6, 23, 26, 38].some(t => activeTypes.has(t)) ? Math.max(0, requiredAnger - attacker.anger) : 0;
   const canUseAnger = forced ? forced.kind === 'skill' : !extraNormal && !activeTypes.has(6) && !activeTypes.has(26) &&
     (runeFree || attacker.anger + lifeAnger >= requiredAnger || requiredAnger === ANGER_SKILL_COST && !!intrinsic.tacticsLowAngerSkillPenalty) && attacker.anger_skill > 0;

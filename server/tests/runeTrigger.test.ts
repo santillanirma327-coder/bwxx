@@ -135,3 +135,8 @@ test('starting a fresh battle with the same snapshot resets per-battle free-skil
  const f=fixture(a=>{a[0].runeCombat.naturalControlBypass.freeChance=100},{rune:9006004,rounds:3});assert.equal(f.ours[0].runeState.freeUses,3);
  f.ours[0].anger=f.foes[0].anger=0;makeBattleRecord(f.ctx,f.player,{type:1,stageId:0,sceneId:101,ourUnits:f.ours,foeUnits:f.foes,maxRounds:1,includeArtifacts:false});assert.equal(f.ours[0].runeState.freeUses,1);
 });
+
+test('a successful free skill does not also buy missing anger with the caster life talent',()=>{
+ const f=fixture(a=>{a[0].talents.lifeForAnger=true;a[0].runeCombat.naturalControlBypass.freeChance=100},{rune:9006004});
+ assert.equal(f.ours[0].anger,0);assert.equal(f.rec.our_hp_left[1],99000);assert.equal(f.ours[0].runeState.freeUses,1);
+});
