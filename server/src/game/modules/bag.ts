@@ -21,7 +21,10 @@
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
-import { getBag } from '../services/item.ts';
+import { getBag, addEquipItem } from '../services/item.ts';
+import { isOrdinaryConsumable, consumablePlan, ConsumableError } from '../services/ordinaryConsumables.ts';
+import { addByLabel } from '../services/wallet.ts';
+import { pushGainPopup } from '../services/rewards.ts';
 import { findItemById, removeItemById, onBagChange } from '../services/item.ts';
 import type { ItemStack } from './initialSave.ts';
 import type { GameData } from '../../data/configLoader.ts';
@@ -171,6 +174,7 @@ export class BagModule implements GameModule {
     const cfg = ctx.world.deps.data.record<ItemRow>('item_data', 'get_data', item.base_id) ?? {};
     if (quantity > item.num) { sendBagError(ctx, ErrorCode.ITEM_SHORT); return; }
     const use = quantity;
+    if (isOrdinaryConsumable(cfg)) { this.useOrdinaryConsumable(ctx, instanceId, use); return; }
     if (cfg.effect && typeof cfg.effect === 'object' && 'charge' in cfg.effect) {
       const session = Object.create(ctx.session);
       session.send = (cmd: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(cmd, payload));
@@ -197,6 +201,30 @@ export class BagModule implements GameModule {
     ctx.world.log.info(`使用道具 rid=${player.rid} ${cfg.name ?? item.base_id} x${use} -> ${result.note}`);
     this.pushChange(ctx, StorageType.backpack);
     if (result.changedRole) pushRoleData(ctx.session);
+  }
+
+  /** Resource packs and fixed gifts have no R17008; only committed inventory and rewards are pushed. */
+  private useOrdinaryConsumable(ctx: GameContext, id: number, quantity: number): void {
+    const player = ctx.session.player!, original = ctx.session, session = Object.create(original);
+    session.send = (cmd: number, payload: Record<string, unknown>) => {
+      const copy = structuredClone(payload); player.afterCommit(() => original.send(cmd, copy));
+    };
+    ctx = { ...ctx, session };
+    try {
+      player.commitMutation(() => {
+        const rewards = consumablePlan(ctx, id, quantity);
+        if (!removeItemById(player, id, quantity)) throw Error('道具数量已改变');
+        for (const reward of rewards) {
+          if (reward.label) { if (!addByLabel(player, reward.label, reward.num)) throw Error('资源奖励未支持'); }
+          else { const item = addEquipItem(player, reward.base_id, [], 0, reward.bind); item.num = reward.num; }
+        }
+        pushRoleData(ctx.session); this.pushChange(ctx, StorageType.backpack);
+        pushGainPopup(ctx.session, { items: rewards.map(r => ({ base_id: r.base_id, num: r.num })) });
+      });
+    } catch (error) {
+      ctx.world.log.error('普通道具使用失败 rid=' + player.rid + ': ' + String(error));
+      sendBagError({ ...ctx, session: original }, error instanceof ConsumableError ? ErrorCode.BAD_PARAM : 2150031);
+    }
   }
 
   /** 按道具配置执行使用效果，返回是否成功消耗 */
