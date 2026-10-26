@@ -13,8 +13,8 @@
  * ② **服务端注册了什么** = createModules启用模块的实际register调用（包含数字/循环注册）；
  * ③ 候选缺口 = 客户端静态引用且不在实际注册表中的协议。
  *
- * ⚠️ 缺口**不等于**"功能不可用"：网关对未注册的协议会回「安全默认包」
- *    （数值 0、`code/res` = 1），所以有的界面"点一下有反应但数据是空的"。
+ * ⚠️ 缺口**不等于**"功能不可用"：网关默认不回应未注册协议；仅显式打开defaultReply后才按schema回默认包
+ *    （code/res为1，其他数值0、数组为空），不代表业务执行成功。
  *    真正要判断优先级，还得看客户端宿主函数名（本脚本会带出来）。
  */
 'use strict';
@@ -103,8 +103,8 @@ if (process.argv.includes('--full') || process.argv.includes('--md')) {
   lines.push(`> 由 \`node tools/proto_gap_audit.js --md\` 生成（${auditDate}，代码${revision.slice(0,7)}）。`);
   lines.push(`> 协议表 ${all.length} 条 ⇒ 已注册 ${all.length - missing.length} 条、未注册 ${missing.length} 条；`);
   lines.push(`> 客户端有静态引用的 ${liveSent.size} 条 ⇒ **候选缺口 ${realGaps.length} 条**。`);
-  lines.push('>', '> 通过createModules逐个register到真实createRegistry计数，包含数字/循环注册，不统计未启用模块；重复注册会使脚本失败。', '> 静态引用不保证运行时可达或功能已开放；已注册也不等于业务完整，仍须验真实效果/收益/存档。', '>', '> 缺口不等于"界面坏了"：未注册的协议走网关「安全默认包」（数值 0、`res/code` = 1），');
-  lines.push('> 表现是"点了有反应但没数据/没变化"。挑优先级时看客户端宿主函数名。', '');
+  lines.push('>', '> 通过createModules逐个register到真实createRegistry计数，包含数字/循环注册，不统计未启用模块；重复注册会使脚本失败。', '> 静态引用不保证运行时可达或功能已开放；已注册也不等于业务完整，仍须验真实效果/收益/存档。', '>', '> 默认defaultReply=false，未注册协议只记诊断而不回包；仅显式开启且有回包schema时返回默认值（code/res为1，其他数值0、数组空），不代表业务成功。');
+  lines.push('> 挑优先级时需核对客户端宿主、功能门槛和实际入口。', '');
   for (const [p, list] of [...byPrefix.entries()].sort((a, b) => a[1][0] - b[1][0])) {
     lines.push(`## ${p}xx（${list.length} 条）`, '');
     lines.push('| 协议 | 客户端发送点（宿主函数@行） |', '|---|---|');
