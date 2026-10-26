@@ -107,6 +107,7 @@ import { DgnModule } from './dgn.ts';
 import { GuildWarModule } from './guildWar.ts';
 import { SevenLoginModule } from './sevenLogin.ts';
 import { JinnangCraftingModule } from './jinnangCrafting.ts';
+import { HeroFragmentResolveModule } from './heroFragmentResolve.ts';
 import { HorseFragmentModule } from './horseFragment.ts';
 import { BagSellingModule } from './bagSelling.ts';
 import { GiftSelectionModule } from './giftSelection.ts';
@@ -195,5 +196,6 @@ export function createModules(): GameModule[] {
   new BagSellingModule(),
   new HorseFragmentModule(),
   new JinnangCraftingModule(),
+  new HeroFragmentResolveModule(),
   ];
 }

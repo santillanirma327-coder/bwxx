@@ -110,3 +110,5 @@ git push -u origin HEAD
 普通金色锦囊已接入全部34原始指定配方，叠堆材料可逐单位选择，精确扣费、动画后奖励与真实穿戴/冷登录均已验收，见[锦囊合成记录](docs/reverse/jinnang-crafting-settlement.md)。
 
 特殊锦囊已接入原20/40/70/100%概率、叠堆选择、失败提示及持久化结果；失败材料结算使用明确标注的[本地策略与验收记录](docs/reverse/special-silk-crafting-settlement.md)。
+
+武将碎片分解已覆盖111种原始道具与三档返还，精确扣所选库存、原子到账和原生预览/冷登录已验收，见[碎片分解记录](docs/reverse/hero-fragment-resolve-settlement.md)。
