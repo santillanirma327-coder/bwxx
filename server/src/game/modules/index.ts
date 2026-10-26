@@ -106,6 +106,7 @@ import { SoulBookModule } from './soulBook.ts';
 import { DgnModule } from './dgn.ts';
 import { GuildWarModule } from './guildWar.ts';
 import { SevenLoginModule } from './sevenLogin.ts';
+import { GiftSelectionModule } from './giftSelection.ts';
 import { CraftingModule } from './crafting.ts';
 
 /**
@@ -187,5 +188,6 @@ export function createModules(): GameModule[] {
   new GuildWarModule(),
   new SevenLoginModule(),
   new CraftingModule(),
+  new GiftSelectionModule(),
   ];
 }
