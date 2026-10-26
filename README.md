@@ -38,6 +38,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 背包出售已恢复229种原售价、四币收益和整批原子结算；166种空售价及穿戴/培养物品保护、原生报价和冷登录见[出售验收](docs/reverse/bag-selling-settlement.md)。
 
+15条战马碎片配方已恢复真实批量合成，独立坐骑编号可接图鉴与穿戴/培养；事务、容量和原生冷登录见[碎片合马验收](docs/reverse/horse-fragment-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
