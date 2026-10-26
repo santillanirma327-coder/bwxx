@@ -10,7 +10,7 @@ import { soulBookFlat } from '../services/soulBookState.ts';
  *   20005 S{id}          -> R{res,msg,id,stage}                          进阶
  *   20006 S{id,loss_list}-> R{res,msg,id,star}                           升星（带材料）
  *   20007 S{}            -> R{res,msg,max_num,buy_count}                 扩位
- *   20008 R{id,stage,attr_list} / 20009 R{id,star,attr_list}              进阶/升星后的属性推送
+ *   20008 R{id,stage,attr_list} / 20009 S{id,star}->R{id,star,attr_list}  进阶推送/只读升星预览
  *
  * 武将对象结构见 recv.json[20000].list[0]，共 30+ 字段（含 8 类装备子列表）。
  * 基础数据取自配置表 hero_data 的 heroBase sheet（realm/career/name/attr）。
@@ -46,6 +46,7 @@ import { getDungeonSave } from '../services/dungeonState.ts';
 import { rememberHeroHandbook } from '../services/heroHandbook.ts';
 import { denyDgnAction, dgnConst, dgnEffectiveHero, dgnMembership, dgnResidentIds } from '../services/dgnState.ts';
 import { dgnPanel } from '../services/dgnSharing.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 export interface EquipEntry {
   id: number;
@@ -202,6 +203,7 @@ export class HeroModule implements GameModule {
      */
     reg.on(NProto.S20008, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onStageUp(ctx);});
     reg.on(NProto.S20006, (ctx) => this.onStarUp(ctx));
+    reg.on(NProto.S20009, (ctx) => this.onStarPreview(ctx));
     /**
      * ★★★ **武将觉醒（成神）** `S20015 {id, loss_list}` → `R20015 {res, msg, id, lev}`。
      *
@@ -747,6 +749,24 @@ export class HeroModule implements GameModule {
     ctx.session.send(NProto.R20005, { res: 1, msg: '', id, stage: hero.stage });
     ctx.session.send(NProto.R20008, { id, stage: hero.stage, attr_list: this.heroToProto(hero,data,player).attr_list });
     pushRoleData(ctx.session);
+  }
+
+  /** The native star panel requests next-star attributes before selecting or paying any materials. */
+  private onStarPreview(ctx: GameContext): void {
+    const player=ctx.session.player;if(!player)return;
+    const rawId=ctx.data.id,requested=ctx.data.star,id=typeof rawId==='number'&&Number.isSafeInteger(rawId)&&rawId>0&&rawId<=0x7fffffff?rawId:0;
+    const empty=()=>ctx.session.send(NProto.R20009,{id,star:0,attr_list:[]});
+    if(!id||typeof requested!=='number'||!Number.isSafeInteger(requested)||requested<1||requested>127)return empty();
+    const saved=player.read<HeroSave>('hero');if(!saved||!Array.isArray(saved.heroes))return empty();
+    const matches=saved.heroes.filter(h=>h.id===id);if(matches.length!==1)return empty();const source=matches[0],data=ctx.world.deps.data,base=data.record<any>('hero_data','heroBase',source.base_id);
+    const cap=base?.max_star;if(!Number.isSafeInteger(cap)||cap<1||cap>15||!Number.isSafeInteger(source.star)||source.star<1||source.star>cap||requested!==source.star+1)return empty();
+    const star=Math.min(requested,cap);
+    if(star>=5&&!data.records<any>('hero_data','careerstar').some(row=>row.career===base.career&&row.star===star))return empty();
+    try{
+      const save=structuredClone(saved),hero=save.heroes.find(h=>h.id===id)!;hero.star=star;
+      const view=previewPlayer(player,{hero:save}),proto=this.heroToProto(hero,data,view);
+      ctx.session.send(NProto.R20009,{id,star,attr_list:proto.attr_list});
+    }catch(error){ctx.world.log.error('武将升星预览失败 rid='+player.rid+': '+String(error));empty();}
   }
 
   private onStarUp(ctx: GameContext): void {
