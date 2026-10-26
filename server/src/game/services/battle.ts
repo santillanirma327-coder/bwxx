@@ -1242,9 +1242,9 @@ export function calcDamage(
  * attr 77 = 客户端 `Player_crit_pro_per`「暴击几率」（万分比），78 = `Player_again_crit_per`「抗暴几率」。
  * 两者都没配置（基础表只有 11/13/29/30）时退化为原来的固定 15%。
  */
-export function critChanceOf(attacker: BattleUnit, target: BattleUnit, cfg: BattleConfig = DEFAULT_BATTLE_CONFIG): number {
+export function critChanceOf(attacker: BattleUnit, target: BattleUnit, cfg: BattleConfig = DEFAULT_BATTLE_CONFIG, conditionalPct = 0): number {
   const bonus = (toNum(attacker.critRateBonus) - toNum(target.antiCritBonus)) / 100;
-  return Math.min(100, Math.max(0, cfg.critRateBase + bonus));
+  return Math.min(100, Math.max(0, cfg.critRateBase + bonus + conditionalPct));
 }
 
 export interface BattleTeamBonus {
@@ -2116,7 +2116,7 @@ function buildAction(
     const stealthCritDamage = hidden ? Math.max(0, ...allies.filter(u => isLiving(u, hp)).map(u => u.talents?.stealthCritDamagePct ?? 0)) : 0;
     const critChance = Math.min(
       100,
-      critChanceOf(attacker, target, battleCfg) + (highTarget?.chance ?? 0) - (barrierDefense?.chance ?? 0) + stealthCrit + missingHpSteps * talents.lostHpCritPct +
+      critChanceOf(attacker, target, battleCfg, (highTarget?.chance ?? 0) - (barrierDefense?.chance ?? 0)) + stealthCrit + missingHpSteps * talents.lostHpCritPct +
       (attacker.tacticsRoundCrit?.round === round ? attacker.tacticsRoundCrit.pct : 0) +
       ([...attacker.buffs.keys()].some(bid => [1304, 1307, 1308, 1309].includes(bid)) ? 12 : 0) +
       (targetBurning ? info.burnCritUpPct + talents.burnCritPct + (useAnger ? talents.burnSkillCritPct : 0) : 0)

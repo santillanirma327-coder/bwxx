@@ -124,3 +124,10 @@ test('round-end regeneration does not resurrect a wearer killed earlier in round
  const f=fixture((a,b)=>{a[0].hp=2000;a[0].anger_skill=b[0].anger_skill=0;a[0].atk=0},{rune:9006005,rounds:4});
  assert.equal(f.rec.our_hp_left[1],0);assert.equal(f.ours[0].healed,0);
 });
+
+test('conditional critical probabilities combine before clamping, including excess crit and anti-crit',()=>{
+ const excess=fixture((a,b)=>{shield(a[0],10000);a[0].atk=0;b[0].critRateBonus=20000},{rune:9006006});
+ assert.ok(firstHit(excess,2).target_change_effs.some((e:any)=>e.key===3));
+ const resisted=fixture(a=>{a[0].critRateBonus=-10000},{rune:9005002});
+ assert.ok(firstHit(resisted).target_change_effs.some((e:any)=>e.key===2));
+});
