@@ -26,6 +26,8 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 兵符18条文本技能已接入真实战斗，含低血无敌/治疗/反击、限次斩杀/免费施法和各类条件被动；见[首批被动](docs/reverse/rune-combat-passives.md)与[触发/冷却/次数验收](docs/reverse/rune-combat-triggers.md)。
 
+经典七日登录已恢复真实注册日解锁、原生领奖、完整奖励/存档、拒重与领完入口隐藏，见[七日登录验收](docs/reverse/seven-login-settlement.md)。
+
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
