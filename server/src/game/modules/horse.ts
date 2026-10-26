@@ -32,7 +32,8 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import type { GameData } from '../../data/configLoader.ts';
-import { findHero, getHeroes } from './hero.ts';
+import { HeroModule, findHero, getHeroes } from './hero.ts';
+import {readHandbook,ownedHandbookHorses,handbookRow,handbookPanel,HorseHandbookError} from '../services/horseHandbook.ts';
 import type { HeroEntity } from './hero.ts';
 import { costByDesc, grantByDesc, parseDescriptors, type Descriptor } from '../services/rewards.ts';
 import {
@@ -229,30 +230,9 @@ export class HorseModule implements GameModule {
    * 按 `status` 切按钮，@89241）。奖励由 `S20064` 领取（`attr` + `power`，全队加成）。
    */
   private onHandbook(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const save = getHorseSave(player);
-    const owned = new Set<number>();
-    for (const it of getBag(player).items) owned.add(Number(it.base_id));
-    const list = data
-      .records<{ handbook_id?: number; horse_id1?: number; horse_id2?: number }>('hero_horse_data', 'hero_horse_handbook')
-      .map((row) => {
-        const h1 = Number(row.horse_id1 ?? 0);
-        const h2 = Number(row.horse_id2 ?? 0);
-        const got = (h1 > 0 && owned.has(h1) ? 1 : 0) + (h2 > 0 && owned.has(h2) ? 1 : 0);
-        const need = (h1 > 0 ? 1 : 0) + (h2 > 0 ? 1 : 0);
-        const id = Number(row.handbook_id ?? 0);
-        const collected = need > 0 && got >= need;
-        const status = save.handbookTaken[String(id)] ? 2 : collected ? 1 : 0;
-        return {
-          handbood_id: id,
-          horse_id: h1,
-          horse_id2: h2,
-          status,
-        };
-      });
-    ctx.session.send(NProto.R20063, { horse_book_list: list });
+    const player = ctx.session.player; if (!player) return;
+    try { ctx.session.send(NProto.R20063, { horse_book_list: handbookPanel(player, ctx.world.deps.data) }); }
+    catch (error) { ctx.world.log.error('战马图鉴查询失败 rid=' + player.rid + ': ' + String(error)); ctx.session.send(NProto.R20063, { horse_book_list: [] }); }
   }
 
   /* ------------------------- 升级 / 升星 ------------------------- */
@@ -446,29 +426,31 @@ export class HorseModule implements GameModule {
    * `HrsBIRdr.itemClick → sd20064(this.item_data.id)`，@89259）。
    *
    * 条件：两匹马都拥有（背包里有）且**未领过**；奖励 = `hero_horse_handbook.attr` + `power`（全队）。
-   * ❓ `status` 的 2 = 已领取 是推断（客户端只区分 0/1/其它），已领状态存在 `horse` 模块存档里。
+   * `status` 2 已由原生已领取渲染验证；领取记录同事务保存，激活后永久保留。
    */
   private onClaimHandbook(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const id = toNum(ctx.data.id);
-    const row = data.record<{ horse_id1?: number; horse_id2?: number }>('hero_horse_data', 'hero_horse_handbook', id);
-    if (!row) return ctx.session.send(NProto.R20064, { res: 0, msg: '图鉴不存在', id });
-    const save = getHorseSave(player);
-    if (save.handbookTaken[String(id)]) return ctx.session.send(NProto.R20064, { res: 0, msg: '该图鉴奖励已领取', id });
-    const owned = new Set<number>();
-    for (const it of getBag(player).items) owned.add(Number(it.base_id));
-    const h1 = Number(row.horse_id1 ?? 0);
-    const h2 = Number(row.horse_id2 ?? 0);
-    if (h1 > 0 && !owned.has(h1)) return ctx.session.send(NProto.R20064, { res: 0, msg: '还没有集齐这两匹战马', id });
-    if (h2 > 0 && !owned.has(h2)) return ctx.session.send(NProto.R20064, { res: 0, msg: '还没有集齐这两匹战马', id });
-    save.handbookTaken[String(id)] = 1;
-    player.markDirty('horse');
-    markSystemDirty(player, 'hero');
-    pushRoleData(ctx.session);
-    ctx.session.send(NProto.R20064, { res: 1, msg: '', id });
-    ctx.world.log.info(`战马图鉴领取 rid=${player.rid} handbook=${id}`);
+    const player = ctx.session.player; if (!player) return;
+    const requested = ctx.data.id, id = typeof requested === 'number' && Number.isInteger(requested) && requested >= 1 && requested <= 0x7fffffff ? requested : 0;
+    const original = ctx.session;
+    if (!id) { original.send(NProto.R20064, { res: 0, msg: '战马图鉴编号无效', id: 0 }); return; }
+    const session = Object.create(original);
+    session.send = (cmd: number, value: Record<string, unknown>) => { const copy = structuredClone(value); player.afterCommit(() => original.send(cmd, copy)); };
+    ctx = { ...ctx, session };
+    try {
+      player.commitMutation(() => {
+        const data = ctx.world.deps.data, row = handbookRow(data, id), save = readHandbook(player, data), owned = ownedHandbookHorses(player);
+        if (save.handbookTaken[String(id)] === 1) throw new HorseHandbookError('该图鉴奖励已领取');
+        if (!owned.has(row.horse_id1) || !owned.has(row.horse_id2)) throw new HorseHandbookError('还没有集齐这两匹战马');
+        player.set('horse', { ...save, handbookTaken: { ...save.handbookTaken, [String(id)]: 1 } });
+        new HeroModule().pushList(ctx.session); pushRoleData(ctx.session);
+        ctx.session.send(NProto.R20064, { res: 1, msg: '', id });
+        ctx.session.send(NProto.R20063, { horse_book_list: handbookPanel(player, data) });
+      });
+      ctx.world.log.info('战马图鉴已保存 rid=' + player.rid + ' handbook=' + id);
+    } catch (error) {
+      ctx.world.log.error('战马图鉴领奖失败 rid=' + player.rid + ': ' + String(error));
+      original.send(NProto.R20064, { res: 0, msg: error instanceof HorseHandbookError ? error.message : '战马图鉴保存失败，请重试', id });
+    }
   }
 
   /** 统一提交：落盘 + 推武将列表（`R20000` 带 `horse_list`）+ 背包（`R17001`）+ 战力 */
@@ -639,11 +621,12 @@ export function horseHandbookOf(
 ): { flat: Record<string, number>; fcBonus: number } {
   const flat: Record<string, number> = {};
   let fcBonus = 0;
-  const save = getHorseSave(player);
-  for (const [id, taken] of Object.entries(save.handbookTaken)) {
-    if (!taken) continue;
-    const row = data.record<{ attr?: unknown; power?: unknown }>('hero_horse_data', 'hero_horse_handbook', Number(id));
-    if (!row) continue;
+  const save = typeof player.read === 'function' ? player.read<HorseSave>('horse') : getHorseSave(player), ledger = save?.handbookTaken;
+  if (!ledger || typeof ledger !== 'object' || Array.isArray(ledger)) return { flat, fcBonus };
+  for (const [id, taken] of Object.entries(ledger)) {
+    if (taken !== 1 || !/^[1-9]\d*$/.test(id) || String(Number(id)) !== id) continue;
+    let row: { attr?: unknown; power?: unknown };
+    try { row = handbookRow(data, Number(id)); } catch { continue; }
     fcBonus += Number(row.power ?? 0) || 0;
     for (const [k, v] of Object.entries((row.attr ?? {}) as Record<string, unknown>)) {
       const val = Number(v) || 0;
