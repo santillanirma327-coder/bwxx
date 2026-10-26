@@ -1,0 +1,6 @@
+{
+  "source": "Client CombCtrl/CbSilkUi, base_data 401/402 and comb_data sheet 10 provide materials, target, level and rates; failure loss is not specified there.",
+  "failurePolicy": "consume-all-selected-no-refund",
+  "failurePolicySource": "Explicit local settlement policy pending original server evidence; the supplied rates are original, this loss policy is not claimed as original.",
+  "failureMessage": "合成失败，已消耗所选红色特殊锦囊"
+}

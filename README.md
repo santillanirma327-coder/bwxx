@@ -108,3 +108,5 @@ git push -u origin HEAD
 分支同步、冲突处理和合入 `main` 的步骤见协作流程。存档与凭据保留本机。仅操作当前仓库及其隔离环境。
 
 普通金色锦囊已接入全部34原始指定配方，叠堆材料可逐单位选择，精确扣费、动画后奖励与真实穿戴/冷登录均已验收，见[锦囊合成记录](docs/reverse/jinnang-crafting-settlement.md)。
+
+特殊锦囊已接入原20/40/70/100%概率、叠堆选择、失败提示及持久化结果；失败材料结算使用明确标注的[本地策略与验收记录](docs/reverse/special-silk-crafting-settlement.md)。
