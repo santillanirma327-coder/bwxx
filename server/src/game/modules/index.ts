@@ -106,6 +106,7 @@ import { SoulBookModule } from './soulBook.ts';
 import { DgnModule } from './dgn.ts';
 import { GuildWarModule } from './guildWar.ts';
 import { SevenLoginModule } from './sevenLogin.ts';
+import { CraftingModule } from './crafting.ts';
 
 /**
  * 模块注册顺序 = 进场时 onEnter 的下发顺序，请保持登录/角色在前的顺序。
@@ -185,5 +186,6 @@ export function createModules(): GameModule[] {
   new DgnModule(),
   new GuildWarModule(),
   new SevenLoginModule(),
+  new CraftingModule(),
   ];
 }
