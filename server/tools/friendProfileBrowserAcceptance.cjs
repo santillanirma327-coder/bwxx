@@ -1,15 +1,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium,settings}=require('./browserRuntime.cjs');
 async function main(){
- const rt=settings(),cold=process.argv.includes('--cold'),stamp=Date.now();
- assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/friend-profile/'));
+ const rt=settings(),cold=process.argv.includes('--cold'),signature=process.argv.includes('--signature'),stamp=Date.now();
+ assert.ok(rt.dbFile.replaceAll('\\','/').includes(signature?'/runtime-verification/friend-signature/':'/runtime-verification/friend-profile/'));
  assert.equal(new URL(rt.origin).hostname,'127.0.0.1');
- assert.equal(new URL(rt.origin).port,'19490');assert.equal(process.env.WS_PORT,'19491');
+ assert.equal(new URL(rt.origin).port,signature?'19500':'19490');assert.equal(process.env.WS_PORT,signature?'19501':'19491');
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const {createHero}=await import('../src/game/modules/hero.ts'),{getRoleSave,computeFightCapacity}=await import('../src/game/modules/role.ts');
  const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts');
  const {decode,ByteReader}=await import('../src/net/codec.ts');
- const recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
+ const recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json'))),send=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/send.json')));
  const output=path.join(rt.outputRoot,'friend-profile-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');
  await fs.mkdir(output,{recursive:true});
  const dbCall=fn=>{const db=new Db(rt.dbFile);try{return fn(new Repo(db),db);}finally{db.close();}};
@@ -30,17 +30,17 @@ async function main(){
   return{owner:roles[0],target:roles[1]};
  });
  await fs.writeFile(fixtureFile,JSON.stringify(fixture));
- const report={origin:rt.origin,cold,fixture,checks:[],packets:[],errors:[],resources:[],nativeErrors:[]};
+ const report={origin:rt.origin,cold,signature,fixture,checks:[],packets:[],sent:[],errors:[],resources:[],nativeErrors:[]};
  const browser=await chromium.launch({headless:true}),pages=[];
  async function login(role,key){
   const page=await browser.newPage({viewport:{width:900,height:1000}});pages.push(page);
   page.on('pageerror',e=>report.errors.push(e.stack||e.message));
   page.on('requestfailed',r=>report.resources.push({url:r.url(),error:r.failure()?.errorText}));
   page.on('response',r=>{if(r.status()>=400)report.resources.push({url:r.url(),status:r.status()});});
-  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,'19491');ws.on('framereceived',f=>{
+  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,signature?'19501':'19491');ws.on('framereceived',f=>{
    if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);
-   if([11800,11801,11802,11808,11810,11811,12064].includes(cmd)&&recv[cmd])report.packets.push({key,cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});
-  });});
+   if([11800,11801,11802,11803,11808,11810,11811,12064].includes(cmd)&&recv[cmd])report.packets.push({key,cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});
+  });ws.on('framesent',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if([11802,11803].includes(cmd)&&send[cmd])report.sent.push({key,cmd,data:decode(send[cmd],new ByteReader(b.subarray(6)))});});});
   await page.goto(rt.origin+'/index.html');await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
   await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),role.account);await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);
   await page.evaluate(()=>LoginCtrl.gInst().connectServer());await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
@@ -50,7 +50,7 @@ async function main(){
  async function wait(start,cmd,key='owner'){
   for(let i=0;i<300;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key);if(p)return p.data;await new Promise(r=>setTimeout(r,40));}throw Error('Missing '+cmd+' '+key);
  }
- async function ask(page,cmd,data={}){const start=report.packets.length;await page.evaluate(({cmd,data})=>NetMgr.gInst().sendMsg(cmd,data),{cmd,data});return wait(start,cmd);}
+ async function ask(page,cmd,data={},key='owner'){const start=report.packets.length;await page.evaluate(({cmd,data})=>NetMgr.gInst().sendMsg(cmd,data),{cmd,data});return wait(start,cmd,key);}
  async function open(page){
   await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});FriendCtrl.gInst().openFriendFunc();});
   await page.waitForFunction(()=>{const root=ViewMgr.gInst().getViewByName(ViewConst.friendSystemUi);function walk(o){if(o instanceof FriendUi)return o;for(let i=0;i<(o?.numChildren||0);i++){const v=walk(o.getChildAt(i));if(v)return v;}}const v=walk(root);if(v)globalThis.__profileFriendUi=v;return !!v?.cp1?.getElementAt(0)?.headSolt;});
@@ -74,9 +74,22 @@ async function main(){
   await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.roleInfoUi)?.roleData?.id?.dataNum===rid,fixture.target.rid);await shot(owner,'02-mouse-avatar-exact-profile');
   assert.deepEqual(snapshot(),before);report.checks.push('Actual friend portrait mouse click queries exact12064 and opens matching original player profile without writing inspected target');
   if(!cold){
-   await login(fixture.target,'target');await open(owner);const online=await ask(owner,11801);checkProfile(online.list[0],1);
+   const target=await login(fixture.target,'target');await open(owner);const online=await ask(owner,11801);checkProfile(online.list[0],1);
    await shot(owner,'03-online-real-friend');report.checks.push('Second original client login switches real friend to online while retaining same saved avatar city and team combat power');
-  }else report.checks.push('Actual service restart and cold original login retain reciprocal friendship and matching durable profile');
+   if(signature){
+    const update=async text=>{const start=report.packets.length,wire=report.sent.length;await owner.evaluate(text=>FriendCtrl.gInst().send11803Msg(text),text);const reply=await wait(start,11803);assert.equal(report.sent.slice(wire).filter(p=>p.cmd===11803).length,1);assert.equal(report.sent.slice(wire).some(p=>p.cmd===11802),false);return reply;};
+    const graph=()=>dbCall(repo=>JSON.parse(repo.getGlobal('friend:1')));
+    const text='并肩三国，好友同行'+String(stamp).slice(-4);assert.equal((await update('  '+text+'  ')).result,1);
+    assert.equal((await ask(owner,11800)).signature,text);assert.equal((await ask(target,11801,{},'target')).list.find(r=>Number(r.id)===fixture.owner.rid).signature,text);
+    const saved=graph();assert.equal(saved.users[fixture.owner.rid].signature,text);
+    assert.equal((await update('签'.repeat(81))).result,0);assert.deepEqual(graph(),saved);
+    assert.equal((await update('   ')).result,1);assert.equal((await ask(owner,11800)).signature,'');
+    assert.equal((await update(text)).result,1);fixture.signature=text;await fs.writeFile(fixtureFile,JSON.stringify(fixture));
+    report.checks.push('Real native send11803Msg sends exact11803 once, trims and durably saves signature, peer11801 sees it, overlong text rejects atomically and blank clears');
+   }
+  }else {report.checks.push('Actual service restart and cold original login retain reciprocal friendship and matching durable profile');
+   if(signature){assert.ok(fixture.signature);assert.equal((await ask(owner,11800)).signature,fixture.signature);const target=await login(fixture.target,'target');assert.equal((await ask(target,11801,{},'target')).list.find(r=>Number(r.id)===fixture.owner.rid).signature,fixture.signature);report.checks.push('Actual restart cold original clients restore exact saved signature through11800 and reciprocal11801');}
+  }
   for(const page of pages)report.nativeErrors.push(...await page.evaluate(()=>__profileErrors));
   assert.deepEqual(report.errors,[]);assert.deepEqual(report.resources,[]);assert.deepEqual(report.nativeErrors,[]);report.passed=true;
  }catch(e){report.passed=false;report.error=e.stack||String(e);process.exitCode=1;for(let i=0;i<pages.length;i++)await shot(pages[i],'failure-'+i).catch(()=>{});}

@@ -156,3 +156,40 @@ test('friendship count and lifetime gift achievements use real relations; failed
     f.call(0,12501);assert.equal(entry(304).progress,11);
   }finally{f.db.close();}
 });
+
+test('friend signature saves trimmed Unicode, is visible to reciprocal friend, and survives a fresh Player',()=>{
+  const f=fixture();try{
+    f.connect(0,1);const before=f.snapshot();
+    f.call(0,11803,{signature:'  同游三国，携手前行  '});assert.equal(f.last(0,11803).result,1);
+    assert.equal(f.state().users[f.id(0)].signature,'同游三国，携手前行');
+    f.call(1,11801);assert.equal(f.last(1,11801).list[0].signature,'同游三国，携手前行');
+    f.sessions[0].player=new Player(f.repo,f.repo.getRole(f.id(0))!);
+    f.call(0,11800);assert.equal(f.last(0,11800).signature,'同游三国，携手前行');
+    assert.deepEqual(f.snapshot().players,before.players);assert.deepEqual(f.state().users[f.id(0)].friends,[f.id(1)]);
+  }finally{f.db.close();}
+});
+
+test('friend signature keeps established80-code-unit boundary and rejection preserves prior text',()=>{
+  const f=fixture();try{
+    f.connect(0,1);f.call(0,11803,{signature:'签'.repeat(80)});assert.equal(f.last(0,11803).result,1);const before=f.snapshot();
+    f.call(0,11803,{signature:'签'.repeat(81)});assert.equal(f.last(0,11803).result,0);assert.deepEqual(f.snapshot(),before);
+  }finally{f.db.close();}
+});
+
+test('friend signature explicit blank clears saved text without deleting relations or gift counters',()=>{
+  const f=fixture();try{
+    f.connect(0,1);f.call(0,11812,{ids:[{id:f.id(1)}]});f.call(0,11803,{signature:'原签名'});const before=f.snapshot();
+    f.call(0,11803,{signature:'   '});assert.equal(f.last(0,11803).result,1);const after=f.snapshot();
+    before.state.users[f.id(0)].signature='';assert.deepEqual(after,before);
+  }finally{f.db.close();}
+});
+
+test('friend signature graph write failure rolls back and never sends a successful result; retry persists once',()=>{
+  const f=fixture();try{
+    f.connect(0,1);f.call(0,11803,{signature:'旧签名'});const before=f.snapshot(),save=f.repo.setGlobal.bind(f.repo);
+    f.repo.setGlobal=(...args)=>{save(...args);throw Error('signature write failure');};
+    f.call(0,11803,{signature:'新签名'});assert.equal(f.last(0,11803).result,0);assert.deepEqual(f.snapshot(),before);
+    assert.equal(f.packets.some(p=>p.rid!==f.id(0)),false);assert.equal(f.packets.some(p=>p.cmd===11803&&p.data.result===1),false);
+    f.repo.setGlobal=save;f.call(0,11803,{signature:'新签名'});assert.equal(f.last(0,11803).result,1);assert.equal(f.state().users[f.id(0)].signature,'新签名');
+  }finally{f.db.close();}
+});
