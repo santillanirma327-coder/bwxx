@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [logout-presence-time.md](logout-presence-time.md) | 真正拥有会话的离线epoch、写后失败重试/查询只读、双原生与重启冷恢复 |
 | [recruit-info-isolation.md](recruit-info-isolation.md) | 酒馆固定门槛首次原子初始化、查询默认模块隔离与正常/重启冷验收 |
 | [recruit-balance-boundary.md](recruit-balance-boundary.md) | 招募整批积分/经验协议上限、首次失败隔离、真实友情单抽十连和冷恢复 |
 | [friend-points-boundary.md](friend-points-boundary.md) | 友情点整批uint32余额校验、拒绝回滚、精确满额和重启冷原生领取 |

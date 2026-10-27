@@ -2,6 +2,10 @@
 
 2026-10-28，负责人Codex，分支codex/logout-presence-time-20261028，起点542ce24。
 
+业务7f5ff12，合入0fbe8a5。
+
+合并后会话/好友/在线礼物/全部排行榜164项通过、0失败，logout-presence-merged01.log。
+
 role.last_logout_at已有表列和Repo更新能力，但真实断线没有写入，11801等好友资料的online_time只能沿用last_login_at。此批仅修实际拥有角色的会话离开时间，沿用登录的真实UTC epoch秒（不使用GM偏移）；保存失败保留原时刻并在心跳/停服重试，旧会话及重复cleanup不能覆盖新会话。好友只读查询在待保存期间呈现真实离线事件，不借查询执行写入。补事务写后失败、重连/顶号/切换、真实双客户端及实际同库重启验收。独立HTTP19590/WS19591、runtime-verification/logout-presence/game01.db/client01，不碰正式环境。
 
 ## 实现与失败边界
@@ -24,7 +28,7 @@ tests/logoutPresence.test.ts七项在起点全部失败，修后7/0：真实时�
 - node tools/logoutPresenceBrowserAcceptance.cjs --resume最终正常四项通过，logout-presence-browser-1793141560389/report.json。两个原客户端真实登录、好友原send11801Msg刷新显示在线且时间准确；实际连续在线65秒后关闭第二页面/真实socket，数据库记录断线epoch而非登录epoch，原列表为“离线1分钟”（旧算法已过去65秒会算2分钟）。重复11801及11802/11808/11810/11811不改离线目标SQL或关系图；真实重连/再次关闭记录最新断线。
 - 最初正常report1793141450642误把以“离线”开头的测试昵称当状态标签，状态本身正确；工具改为精确匹配原getFriendLeaveTime输出，保留失败证据并同库--resume重跑，未放松业务断言。
 - 实际停止服务同库重启后，--cold两项通过，logout-presence-browser-1793141725928/report.json。离线epoch精确恢复1793141635，随真实时间流逝原标签显示“离线2分钟”，三次原控制器查询仍只读。
-- 正常03-real-disconnect-offline-time.png与冷04-cold-actual-offline-time.png均实际查看；最终正常/冷页面、派发与资源错误0。此批仍需原列表查询刷新，不宣称已主动广播好友上下线。
+- 正常03-real-disconnect-offline-time.png与冷04-cold-actual-offline-time.png均实际查看；冷图头像尚在加载，仅作为准确离线文案证据，下一批工具需等可视资源就绪。最终正常/冷页面、派发与资源错误0。此批仍需原列表查询刷新，不宣称已主动广播好友上下线。
 - 正常PID14304/冷PID19736均核命令、创建时刻、双端口和专库日志后停止，19590/19591空闲；正式9000/9001、正式DB和时钟未动。原始数据库、报告、截图与测试账号只留本机runtime-verification。
 
 下一批补真实好友上下线对已打开列表的自动刷新，保护顶号时瞬时离线、非好友/外区/黑名单隔离及发送失败不阻断会话清理。
