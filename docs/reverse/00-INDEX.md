@@ -8,6 +8,7 @@
 | [ancient-adventure.md](ancient-adventure.md) | 古迹冒险：大汉皇陵 |
 | [apk-mining.md](apk-mining.md) | 霸王雄心.apk 挖掘结论 |
 | [apk-old-versions.md](apk-old-versions.md) | 老版本 APK 盘点（1.00.54 / 1.00.87） |
+| [animal-soul-settlement.md](animal-soul-settlement.md) | 兽灵激活、穿卸/转移、上阵攻击、重复返还、真实到期与冷登录 |
 | [artifact-tactics.md](artifact-tactics.md) | 神器搜寻 / 战法 —— 从"一片空白"到可用 |
 | [battle-balance.md](battle-balance.md) | 主线战斗难度平衡（实测） |
 | [battle-fields.md](battle-fields.md) | 战报（14002）字段消费对照表 |

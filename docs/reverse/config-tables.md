@@ -230,7 +230,7 @@ GlobalCtrl.gInst().getGlobalParam(key)               // GameGlobalTable_json[key
 | 28 | `spell_def_per` | 法术防御% | 85 | `dosis_curativa_per` | 持续治疗% |
 | 29 | `phy_def` | 物理防御 | 86 | `pvp_dmg_enhance` | PVP 伤害加成 |
 | 30 | `spell_def` | 法术防御 | 87 | `pvp_dmg_reduce` | PVP 伤害减免 |
-| 51 | `hp_max_per` | 生命% | 89 | `fight_dmg_per` | 战斗伤害% |
+| 51 | `hp_max_per` | 生命% | 89 | `fight_dmg_per` | 上阵武将攻击%（原lang13123） |
 | 53 | `dmg_per` | 攻击% | 142/143 | `kill_wei`/`kang_wei` | 对魏增伤/魏国减伤 |
 | 54 | `defence_per` | 防御% | 144/145 | `kill_shu`/`kang_shu` | 对蜀增伤/蜀国减伤 |
 | 70 | `critdmg_reduce` | 暴击伤害减免 | 146/147 | `kill_wu`/`kang_wu` | 对吴增伤/吴国减伤 |
