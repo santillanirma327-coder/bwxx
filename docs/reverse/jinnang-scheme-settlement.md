@@ -1,6 +1,6 @@
 # 锦囊配装方案、批量穿脱与实例归属
 
-负责人Codex；分支`codex/jinnang-scheme-audit-20261027`，起点92beeb8，业务d3cc5ca。状态：业务、完整测试与原生九组已通过，待合入记录。
+负责人Codex；分支`codex/jinnang-scheme-audit-20261027`，起点92beeb8，业务d3cc5ca、原生工具/记录7c295c5，合入main 3090a20。状态：已完成；合并相关269通过/0失败，见`server/data/runtime-verification/jinnang-schemes-merged-related.log`。
 
 ## 范围与原始依据
 
