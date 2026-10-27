@@ -255,11 +255,13 @@ export class RankModule implements GameModule {
 
     let selfRank = 0;
     let selfVal1 = 0;
+    let selfDesc = '';
     if (player) {
       const idx = scored.findIndex((s) => s.e.player.rid === player.rid);
       if (idx >= 0) {
         selfRank = idx + 1;
         selfVal1 = scored[idx].val1;
+        if (type === RANK_TYPE.campaign) selfDesc = scored[idx].desc;
       }
     }
 
@@ -286,7 +288,7 @@ export class RankModule implements GameModule {
       self_val2: 0,
       self_val3: 0,
       self_val4: 0,
-      desc: '',
+      desc: selfDesc,
       is_worship: WORSHIP_TYPES.has(type) && scored.length>0 ? worshiped : 1,
     });
   }

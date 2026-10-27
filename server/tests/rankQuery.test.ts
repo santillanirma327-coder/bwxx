@@ -8,6 +8,7 @@ import {RankModule} from '../src/game/modules/rank.ts';
 import {createHero} from '../src/game/modules/hero.ts';
 import {computeFightCapacity,buildLooks} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
+import {getHangup} from '../src/game/modules/hangup.ts';
 import {GameData} from '../src/data/configLoader.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
 const data=new GameData('data/config');
@@ -19,7 +20,7 @@ function fixture(t:TestContext){
  const own=add('榜查询者'),target=add('榜真人'),foreign=add('外区真人',2),packets:any[]=[],handlers=new Map<number,Function>();
  const session:any={player:own,world,send:(cmd:number,data:any)=>packets.push({cmd,data:structuredClone(data)})};
  world.addOnline(session);world.addOnline({player:target} as any);new RankModule().register({on:(cmd,h)=>handlers.set(cmd,h)});
- const call=(type=2)=>{packets.length=0;handlers.get(15001)!({cmd:15001,data:{type,page:1,num:20},session,world});return packets.find(p=>p.cmd===15001)?.data;};
+ const call=(type=2,page=1,num=20)=>{packets.length=0;handlers.get(15001)!({cmd:15001,data:{type,page,num},session,world});return packets.find(p=>p.cmd===15001)?.data;};
  const state=()=>structuredClone({roles:db.all('SELECT * FROM role ORDER BY rid'),modules:db.all('SELECT * FROM role_module ORDER BY rid,module'),global:db.all('SELECT * FROM global_kv ORDER BY k'),dirty:[own,target,foreign].map(p=>p.dirtyCount),heroes:[own,target,foreign].map(p=>p.read('hero'))});
  return{db,repo,world,own,target,foreign,session,call,state,add};
 }
@@ -64,4 +65,20 @@ test('login adds a newly created real player to an existing local cache and logo
  const f=fixture(t);f.world.rankEntries();const newcomer=f.add('新在线者'),s:any={player:newcomer};f.world.addOnline(s);
  assert.ok(f.world.rankEntries().some(e=>e.player.rid===newcomer.rid));newcomer.updateRole({name:'已保存新名'});f.world.removeOnline(s);
  assert.equal(f.world.rankEntries().find(e=>e.player.rid===newcomer.rid)!.player.name,'已保存新名');
+});
+
+test('campaign self description uses the real owner score even outside the current page and never the leader',t=>{
+ const f=fixture(t);getHangup(f.own).cur_id=12;f.own.markDirty('hangup');getHangup(f.target).cur_id=30;f.target.markDirty('hangup');const before=f.state();
+ for(const page of [1,2,99]){const r=f.call(3,page,1);assert.equal(r.self_rank,2);assert.equal(r.self_val1,12);assert.equal(r.desc,'12关');if(page===1)assert.equal(r.list[0].desc,'30关');assert.deepEqual(f.state(),before);}
+});
+
+test('campaign self description follows online pending progress immediately and preserves SQL and dirty state',t=>{
+ const f=fixture(t);getHangup(f.own).cur_id=12;f.own.markDirty('hangup');f.call(3);getHangup(f.own).cur_id=15;f.own.markDirty('hangup');const before=f.state();
+ const r=f.call(3);assert.equal(r.self_val1,15);assert.equal(r.desc,'15关');assert.deepEqual(f.state(),before);
+});
+
+test('missing own campaign score stays empty and other ordinary board descriptions keep their established contract',t=>{
+ const f=fixture(t),rank=f.world.rankEntries.bind(f.world);f.world.rankEntries=()=>rank().filter(e=>e.player.rid!==f.own.rid);
+ const r=f.call(3);assert.equal(r.self_rank,0);assert.equal(r.self_val1,0);assert.equal(r.desc,'');assert.ok(r.list.length>0);
+ for(const type of [2,4,5,7,21,22,23,24,25,999])assert.equal(f.call(type).desc,'');
 });
