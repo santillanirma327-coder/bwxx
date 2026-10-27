@@ -1,6 +1,6 @@
 # 好友查询资料与存档副作用
 
-2026-10-28，负责人Codex，分支`codex/friend-profile-readonly-20261028`，起点`4f37bca`，已完成验证待合入。
+2026-10-28，负责人Codex，分支`codex/friend-profile-readonly-20261028`，起点`4f37bca`，业务`b5dc1db`，合入`e9cabaa`；合并相关68/0，已发布。
 
 现FriendModule所有查询走Player.commitMutation，会提前保存本人与操作无关的待落盘模块；profile直接以真实在线Player计算战力/外观，也可能初始化并弄脏对手。好友列表、搜索、推荐/申请还使用旧数据库行的基础资料、硬编码头像100001与空城市。
 
