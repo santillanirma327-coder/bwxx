@@ -470,7 +470,7 @@ export function guildActiveLevelAttr(player: Player, data: GameData): Record<str
   const out: Record<string, number> = {};
   const g = guildOf(player);
   if (!g) return out;
-  const st = activeOf(g);
+  const st = activeOf({ ...g, active: structuredClone(g.active) });
   const rows = data.records<Record<string, unknown>>('guild_active_data', '2');
   /** 阈值升序（配置本来就是升序，这里保险起见排一次） */
   const sorted = rows
