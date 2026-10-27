@@ -2,6 +2,10 @@
 
 2026-10-28，负责人Codex，分支codex/recruit-info-isolation-20261028，起点c7488c8。
 
+业务4ba2399，合入a2e3dd5，合并后招募/好友/日常及其他招募相关87/0。首次合并检查误在仓库根目录运行、缺data/config导致失败，未改业务；纠正为server目录后87项全部通过，recruit-info-merged01.log。
+
+发布交付检查node tools/verify_handoff.js：222项/0失败，recruit-info-handoff02.log。
+
 30401在事务前getRes创建实际默认wallet，写后失败仍残留；门槛已为1000时infoPayload又在真实对象上getSave创建recruit。范围：保持首次1000积分兑换门槛的原合法持久事务，原始门槛缺失/损坏时直接规范到固定1000而非NaN差量，预检/信息只用隔离投影，失败不留默认模块、纯查询不提交待保存。费用/卡池/保底/05:00免费不变。独立19580/19581及runtime-verification/recruit-info/game01.db/client01验证原生信息刷新、免费可见与实际同库冷恢复。
 
 ## 修改与回归
