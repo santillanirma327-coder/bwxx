@@ -21,7 +21,7 @@ import type { Player } from '../player.ts';
 import { buildLooks } from './role.ts';
 import { computeFightCapacity } from './role.ts';
 import { RES_ATTR } from '../services/attrs.ts';
-import { addRes } from '../services/wallet.ts';
+import { addRes, getWallet } from '../services/wallet.ts';
 import { pushGainPopup } from '../services/rewards.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { artifactCollectionScore, heroCollectionScore, compareCollection, crossRankUnlocked } from '../services/crossRank.ts';
@@ -132,14 +132,21 @@ export class RankModule implements GameModule {
       : ctx.world.rankEntries().some(e=>e.player.row.zone_id===player.row.zone_id&&
         this.valueOf(type,e)!==null&&(![4,5].includes(type)||this.valueOf(type,e)!.val1>0));
     if(!populated){ctx.session.send(NProto.R15006,{res:0,msg:'该排行榜暂无上榜数据',type});return;}
-    const save = getWorshipSave(player);
+    const view = previewPlayer(player), save = getWorshipSave(view);
     const day = worshipDay(ctx);
     if (save.day >= day && save.types.includes(type)) {
       ctx.session.send(NProto.R15006, { res: 0, msg: '今天已经膜拜过该榜单了', type });
       return;
     }
+    // R12011.prestige is uint32; a rejected grant must leave the board and pending saves untouched.
+    const prestige = Number(getWallet(view).res[String(RES_ATTR.prestige)] ?? 0);
+    if (!Number.isSafeInteger(prestige) || prestige < 0 || prestige > 0xffffffff - WORSHIP_PRESTIGE) {
+      ctx.session.send(NProto.R15006, { res: 0, msg: '声望余额异常或已达上限，请先使用声望', type });
+      return;
+    }
     try {
       player.commitMutation(() => {
+        const save = getWorshipSave(player);
         if (save.day < day) { save.day = day; save.types = []; }
         save.types.push(type);
         player.markDirty('rankWorship');
