@@ -1,6 +1,6 @@
 # 好友签名协议调用
 
-2026-10-28，负责人Codex，分支`codex/friend-signature-client-20261028`，起点`977fec8`，验证通过待合入。
+2026-10-28，负责人Codex，分支`codex/friend-signature-client-20261028`，起点`977fec8`，业务`e427bc4`合入`fddf221`，合并相关65/0，已发布。
 
 `reference/third-party/main.beautified.js:12317`真实FriendCtrl.send11803Msg携带signature却发S11802（空查询），导致原方法不保存文字。服务端11803及原收包事件均已存在。当前两份原端只有该方法定义、没有可达的签名编辑界面或调用处；不能把控制器验收称为原按钮验收，也不在此批伪造编辑入口。
 
