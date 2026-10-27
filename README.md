@@ -114,3 +114,5 @@ git push -u origin HEAD
 武将碎片分解已覆盖111种原始道具与三档返还，精确扣所选库存、原子到账和原生预览/冷登录已验收，见[碎片分解记录](docs/reverse/hero-fragment-resolve-settlement.md)。
 
 武将升星页已接入权威下一星属性预览，与实际升星保持同一完整属性口径，预览不改变角色/材料/存档，见[升星预览记录](docs/reverse/hero-star-preview.md)。
+
+武将转化已接入40条原配方，精确材料和培养返还、同ID神兵转换、锦囊/战马退回及冷登录均已验收，见[武将转化记录](docs/reverse/hero-conversion-settlement.md)。

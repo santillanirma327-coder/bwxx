@@ -47,6 +47,10 @@ import { rememberHeroHandbook } from '../services/heroHandbook.ts';
 import { denyDgnAction, dgnConst, dgnEffectiveHero, dgnMembership, dgnResidentIds } from '../services/dgnState.ts';
 import { dgnPanel } from '../services/dgnSharing.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import { heroConversionPlan, HeroConversionError } from '../services/heroConversion.ts';
+import { BagModule, StorageType, BAG_VOLUME } from './bag.ts';
+import { labelToAttr } from '../services/attrs.ts';
+import { setExattr, EquipAttrType } from '../services/item.ts';
 
 export interface EquipEntry {
   id: number;
@@ -204,6 +208,7 @@ export class HeroModule implements GameModule {
     reg.on(NProto.S20008, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onStageUp(ctx);});
     reg.on(NProto.S20006, (ctx) => this.onStarUp(ctx));
     reg.on(NProto.S20009, (ctx) => this.onStarPreview(ctx));
+    reg.on(NProto.S20048, (ctx) => this.onConvert(ctx));
     /**
      * ★★★ **武将觉醒（成神）** `S20015 {id, loss_list}` → `R20015 {res, msg, id, lev}`。
      *
@@ -749,6 +754,30 @@ export class HeroModule implements GameModule {
     ctx.session.send(NProto.R20005, { res: 1, msg: '', id, stage: hero.stage });
     ctx.session.send(NProto.R20008, { id, stage: hero.stage, attr_list: this.heroToProto(hero,data,player).attr_list });
     pushRoleData(ctx.session);
+  }
+
+  /** Same-camp conversion keeps the hero ID; only original target fodder and pill fees are consumed. */
+  private onConvert(ctx: GameContext): void {
+    const player=ctx.session.player;if(!player)return;const original=ctx.session,session=Object.create(original);
+    session.send=(cmd:number,value:Record<string,unknown>)=>{const copy=structuredClone(value);player.afterCommit(()=>original.send(cmd,copy));};ctx={...ctx,session};
+    const requestedId=ctx.data.id,id=typeof requestedId==='number'&&Number.isSafeInteger(requestedId)&&requestedId>0&&requestedId<=0x7fffffff?requestedId:0;
+    try{player.commitMutation(()=>{
+      const q=heroConversionPlan(ctx,protectedHeroIds(player)),data=ctx.world.deps.data,refundLabels=new Set<string>();
+      // Reuse the exact trained-fodder refund/equipment lifecycle used by normal star upgrades.
+      for(const h of q.materials){const raws=this.progressRefunds(h,data);if(!raws)throw new HeroConversionError('请先卸下材料武将的特殊养成');for(const raw of raws){if(raw==='')continue;const entries=raw&&typeof raw==='object'?('type'in raw?[raw]:Object.values(raw)):[],rows=parseDescriptors(raw);if(!rows.length||rows.length!==entries.length)throw new HeroConversionError('材料武将培养返还配置缺失');for(const r of rows){if(r.type!=='gain'||typeof r.num!=='number'||!Number.isSafeInteger(r.num)||r.num<0)throw new HeroConversionError('材料武将培养返还配置无效');if(r.label==='item'){const cfg=data.record<any>('item_data','get_data',Number(r.base_id));if(!cfg||cfg.group===17||typeof r.base_id!=='number'||!Number.isSafeInteger(r.base_id)||r.base_id<1||![0,1].includes(Number(r.bind)))throw new HeroConversionError('材料武将培养返还道具缺失');}else{if(!['coin','hero_exp'].includes(r.label))throw new HeroConversionError('材料武将培养返还资源无效');refundLabels.add(r.label);}}}}
+      for(const label of refundLabels){const n=player.read<any>('wallet')?.res?.[String(labelToAttr(label))]??0;if(typeof n!=='number'||!Number.isSafeInteger(n)||n<0||n>0xffffffff)throw new HeroConversionError('材料返还资源存档无效');}
+      const removed={removed:[]as number[]},loss=[{ids:q.materials.map(h=>({id:h.id})),item_ids:[]}];
+      if(!this.consumeLossList(player,loss,{...q.source,base_id:q.target},'{self_point,5,'+q.materials.length+'}',data,removed))throw new HeroConversionError('目标五星武将材料不符合要求');
+      for(const [key,n]of q.feesById)if(!removeItemById(player,key,n))throw new HeroConversionError('转化丹数量已改变');
+      for(const entry of q.returns)returnEquipItem(player,entry,entry.bind??1);
+      q.source.jinnang_list=[];q.source.horse_list=[];if(q.weaponTarget!==undefined){const weapon=q.source.weapon_list[0],owned=player.read<any>('bag').items.find((i:any)=>i.id===weapon.id);if(!owned)throw new HeroConversionError('神兵背包引用缺失');weapon.base_id=owned.base_id=q.weaponTarget;owned.lev=q.weaponLevel!;owned.exattr=setExattr(structuredClone(owned.exattr??weapon.exattr??[]),EquipAttrType.weaponStren,q.weaponLevel!);weapon.lev=q.weaponLevel!;weapon.exattr=structuredClone(owned.exattr);player.markDirty('bag');notifyBagChange(player);}
+      q.source.base_id=q.target;q.source.skin_id=0;for(const key of ['career','realm','name'])if(key in q.source)(q.source as any)[key]=q.next[key];
+      rememberHeroHandbook(player,[q.source]);rememberHeroAwakening(player,[q.source],data);rememberTacticsSlots(player,[q.source],data);player.markDirty('hero');
+      // Refunds may create fresh stacks; check the complete native result before committing anything.
+      const bag=player.read<any>('bag');if(!Number.isSafeInteger(bag.next_id)||bag.next_id>0x7fffffff||bag.items.length+BAG_VOLUME>32767||bag.items.some((i:any)=>!Number.isSafeInteger(i.num)||i.num<1||i.num>0x7fffffff))throw new HeroConversionError('培养返还超出背包数量上限');
+      for(const label of refundLabels){const n=player.read<any>('wallet')?.res?.[String(labelToAttr(label))]??0;if(!Number.isSafeInteger(n)||n<0||n>0xffffffff)throw new HeroConversionError('培养返还超出资源数量上限');}
+      ctx.session.send(NProto.R20003,{ids:removed.removed.map(id=>({id}))});this.pushList(ctx.session);pushRoleData(ctx.session);ctx.session.send(17000,new BagModule().payload(player,StorageType.backpack));ctx.session.send(NProto.R20048,{res:1,msg:'转化成功',id:q.source.id});
+    });}catch(error){ctx.world.log.error('武将转化失败 rid='+player.rid+': '+String(error));original.send(NProto.R20048,{res:0,msg:error instanceof HeroConversionError?error.message:'武将转化保存失败，请重试',id});}
   }
 
   /** The native star panel requests next-star attributes before selecting or paying any materials. */
