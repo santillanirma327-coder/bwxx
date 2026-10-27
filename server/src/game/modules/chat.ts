@@ -4,16 +4,19 @@
  *   10400 S{channel, msg}                        -> R{channel, rid, platform, zone_id, name, sex, classes, lev, msg, guild_name, vip_lev, looks[], city}
  *   10402 S{id, platform, zone_id, msg}          -> R{t_id, t_platform, t_zone_id, rid, platform, zone_id, name, face, sex, lev, classes, guild, msg, looks[]}
  *
- * channel 语义（按客户端 UI 推断，可在 config.json 中调整）:
- *   1 = 世界  2 = 国家  3 = 跨服
+ * 原端公共频道：1世界、4军团、8跨服、13招募、14同省、15跨服攻城、16国家。
+ * 当前公共频道均限本区，军团/国家分别按真实归属过滤。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Session } from '../session.ts';
 import { getRes, ResType } from '../services/wallet.ts';
+import { findHeroShare } from './heroShare.ts';
+import { sendError } from './error.ts';
 
 const CHAT_CD_MS = 1000;
-const lastChatAt = new Map<number, number>();
+const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
+const chatCooldowns = new WeakMap<object, Map<number, number>>();
 
 /**
  * ★ 系统频道号 = **101**（`MsgEumn.ChatChannel.System = 101`）。
@@ -44,12 +47,13 @@ export const CHAT_CHANNEL_SYSTEM = 101;
  * 服务端原来**只广播（`R10400`）、从不保存**，`S10413` 也没注册
  * → **打开聊天面板是空的**（用户实测：「聊天里也没有显示」）。
  *
- * ⚠️ **只存内存**（重启即清空）。原版大概会持久化，但聊天记录不是关键数据，
- *   先保证"打开面板能看到刚才的消息"。
+ * 普通文本只保留世界实例内存；已发布武将分享另行持久保存，冷登录可重开原链接。
  */
 interface ChatHistoryEntry {
   channel: number;
-  rid: bigint;
+  rid: bigint | number;
+  _guildId?: number;
+  _realm?: number;
   sendtime: number;
   platform: string;
   zone_id: number;
@@ -65,10 +69,16 @@ interface ChatHistoryEntry {
 }
 
 const CHAT_HISTORY_MAX = 120;
-const chatHistory: ChatHistoryEntry[] = [];
+const chatHistories = new WeakMap<object, ChatHistoryEntry[]>();
+function history(ctx: GameContext): ChatHistoryEntry[] {
+  let entries = chatHistories.get(ctx.world);
+  if (!entries) { entries = []; chatHistories.set(ctx.world, entries); }
+  return entries;
+}
 
 /** 往聊天历史里追加一条（`broadcastSystem` / 玩家发言都走这里） */
-function pushHistory(entry: ChatHistoryEntry): void {
+function pushHistory(ctx: GameContext, entry: ChatHistoryEntry): void {
+  const chatHistory = history(ctx);
   chatHistory.push(entry);
   if (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.splice(0, chatHistory.length - CHAT_HISTORY_MAX);
 }
@@ -99,7 +109,7 @@ export function broadcastSystem(ctx: GameContext, msg: string, name = ''): void 
     city: '',
   };
   /** ★ 先记历史，再广播（顺序无所谓，但放一起便于维护） */
-  pushHistory(entry);
+  pushHistory(ctx, entry);
   ctx.world.broadcast(NProto.R10400, entry);
   ctx.world.log.info(`[系统播报] ${name ? name + ' ' : ''}${msg}`);
 }
@@ -125,6 +135,18 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
   /** `S10413 {}` → `R10413 {arr1, arr2}`（聊天历史） */
   private onHistory(ctx: GameContext): void {
     const cfg = ctx.world.deps.config;
+    const player = ctx.session.player;
+    if (!player) return;
+    const combined = new Map<string, ChatHistoryEntry>();
+    for (const entry of [...ctx.world.deps.repo.heroShareHistory(player.row.zone_id, ctx.world.now()), ...history(ctx)] as ChatHistoryEntry[]) {
+      if (entry.zone_id !== player.row.zone_id || (entry.channel === 4 && (!entry._guildId || entry._guildId !== player.row.guild_id))) continue;
+      if (entry.channel === 16 && entry._realm !== player.row.realm) continue;
+      // Expired share links are omitted without deleting or mutating history during a query.
+      const token = entry.msg.match(/\{hero_share,(\d+),[^,{}]+,([^,{}]+),(\d+)\}/);
+      if (token && !findHeroShare(ctx, Number(token[1]))) continue;
+      combined.set(`${entry.rid}:${entry.sendtime}:${entry.msg}`, entry);
+    }
+    const chatHistory = [...combined.values()].sort((a,b) => a.sendtime - b.sendtime).slice(-CHAT_HISTORY_MAX);
     ctx.session.send(NProto.R10413, {
       /** `arr1` = 最近的全服/系统消息（最新的在后，与实时推送顺序一致） */
       arr1: chatHistory.map((e) => ({ ...e })),
@@ -144,18 +166,21 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     const msg = sanitize(String(ctx.data.msg ?? ''));
     if (!msg) return;
 
-    const last = lastChatAt.get(player.rid) ?? 0;
-    if (Date.now() - last < CHAT_CD_MS) return;
-    lastChatAt.set(player.rid, Date.now());
-
-    const channel = Number(ctx.data.channel) || 1;
+    const channel = ctx.data.channel;
+    if (typeof channel !== 'number' || !PUBLIC_CHANNELS.has(channel) || (channel === 4 && !player.row.guild_id)) { sendError(ctx, 228); return; }
+    let lastChatAt = chatCooldowns.get(ctx.world);
+    if (!lastChatAt) { lastChatAt = new Map(); chatCooldowns.set(ctx.world, lastChatAt); }
+    const now = ctx.world.now(), last = lastChatAt.get(player.rid);
+    // A newly issued one-time share token has its own durable creation cooldown.
+    if (!msg.includes('hero_share') && last !== undefined && now * 1000 - last < CHAT_CD_MS) return;
     const payload = this.buildChat(session, channel, msg);
-
-    /** ★ 记进历史（否则打开面板看不到自己刚说的话） */
-    pushHistory({
+    payload.platform = ctx.world.deps.config.platform;
+    const entry: ChatHistoryEntry = {
       channel,
       rid: player.rid,
-      sendtime: Math.floor(Date.now() / 1000),
+      sendtime: now,
+      _guildId: channel === 4 ? player.row.guild_id : 0,
+      _realm: player.row.realm,
       platform: String(payload.platform ?? ''),
       zone_id: Number(payload.zone_id ?? 0),
       name: String(payload.name ?? ''),
@@ -167,10 +192,22 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       vip_lev: Number(payload.vip_lev ?? 0),
       looks: (payload.looks ?? []) as { key: number; val: number; str: string }[],
       city: String(payload.city ?? ''),
-    });
+    };
+
+    // Accept only the original token generated by a successful share of this player's own hero.
+    if (msg.includes('hero_share')) {
+      const token = msg.match(/^\{hero_share,([1-9]\d*),([^,{}]+),([^,{}]+),([1-9]\d*)\}$/);
+      try {
+        const share = token && findHeroShare(ctx, Number(token[1]));
+        if (!share || share.rid !== player.rid || share.channel !== channel || token![3] !== ctx.world.deps.config.platform || Number(token![4]) !== player.row.zone_id) throw Error('Invalid share token');
+        ctx.world.deps.repo.publishHeroShare(Number(token![1]), player.rid, entry, now);
+      } catch { sendError(ctx, 228); return; }
+    }
+    lastChatAt.set(player.rid, now * 1000);
+    pushHistory(ctx, entry);
 
     // 世界频道广播给所有在线玩家（含自己）
-    ctx.world.broadcast(NProto.R10400, payload);
+    ctx.world.broadcast(NProto.R10400, payload, s => s.player?.row.zone_id === player.row.zone_id && (channel !== 4 || s.player.row.guild_id === player.row.guild_id) && (channel !== 16 || s.player.row.realm === player.row.realm));
     ctx.world.log.debug(`[聊天:${channel}] ${player.name}: ${msg}`);
   }
 
