@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [hero-method-settlement.md](hero-method-settlement.md) | 兵法原费研习/进阶、十五档战斗、炎山材料即时同步与原生冷登录 |
 | [adventure-autopen.md](adventure-autopen.md) | 大汉皇陵「每次登录都自动弹出」 |
 | [ancient-adventure.md](ancient-adventure.md) | 古迹冒险：大汉皇陵 |
 | [apk-mining.md](apk-mining.md) | 霸王雄心.apk 挖掘结论 |

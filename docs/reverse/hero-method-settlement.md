@@ -31,7 +31,7 @@ node --test tests/heroMethodEconomy.test.ts tests/heroMethodCombat.test.ts tests
 node --test tests/*.test.ts
 ```
 
-- 初始经济8/8失败（处理器未接）；客户端空字典回归4项2失败/2通过，修改后通过。最终新增32项，包含1050实际研究事务和全部十五档战斗；完整 **2085通过/0失败/0跳过，65.38秒**，证据 `server/data/runtime-verification/hero-method/full03.log`。炎山相关57/0的早期批次另见related03.log；最终合并相关结果见流水。
+- 初始经济8/8失败（处理器未接）；客户端空字典回归4项2失败/2通过，修改后通过。最终新增32项，包含1050实际研究事务和全部十五档战斗；完整 **2085通过/0失败/0跳过，65.38秒**，证据 `server/data/runtime-verification/hero-method/full03.log`。炎山相关57/0的早期批次另见related03.log；最终合并相关101/0（merged-related.log）。
 - 隔离HTTP19370/WS19371，`DB_FILE=data/runtime-verification/hero-method/game01.db`，`GAME_OVERRIDE_ROOT=data/runtime-verification/hero-method/client01`，输出同目录；`tools/prepareAcceptanceClient.mjs --offline` 后启动 `src/main.ts`，再运行 `node tools/heroMethodBrowserAcceptance.cjs`。所有角色均工具新建，边界预置0星9阶5级、4星9阶6级、第二种材料449及184级明确标注；原账号与服务器时钟未动。
 - native01六组通过；接入即时资源后的native02/03暴露初始资源先于列表时原端空字典异常（native02诊断又遇循环对象序列化，现已改为有限字段且保证finally关闭浏览器），不是隐藏失败。下发顺序与原端保护修好后，**native04七组通过，页面/消息派发/资源错误均0**，目录 `hero-method-browser-1793107669186`，截图实际查看。最终native05目录 `hero-method-browser-1793107835748`，七组通过，三类错误均0；真实鼠标点击按钮、原领奖遮罩关闭后继续研习的截图亦实看。
 - 七组为原生六研习加一次双费进阶（3150残卷/450通卷）、即时属性、冷登录、真实两次按钮到一星解锁第二本并继续研究、实际主线战报自然完整播放、五星彩满各6750和绕过拒重/冷登录、真实炎山奖励500→鼠标研究450→余额50，以及材料不足与185级保护。三技能十五档具体战斗数值由真实战斗引擎定向测试覆盖；原生本次主线不声称展示了全部十五档技能。
