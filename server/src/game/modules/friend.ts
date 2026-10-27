@@ -5,6 +5,7 @@
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { Player } from '../player.ts';
 import type { RoleRow } from '../../db/repo.ts';
+import type { World } from '../world.ts';
 import { buildLooks, computeFightCapacity, pushRoleData } from './role.ts';
 import { addRes, type WalletSave } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
@@ -43,6 +44,28 @@ export class FriendModule implements GameModule {
     this.handle({ ...ctx, cmd: 11800 });
     this.handle({ ...ctx, cmd: 11801 });
     this.handle({ ...ctx, cmd: 11811 });
+  }
+  onPresenceChanged(world: World, rids: readonly number[]): void {
+    const changed = rids.map(rid => world.deps.repo.getRole(rid)).filter((row): row is RoleRow => !!row);
+    for (const [rid, session] of world.onlineByRid) {
+      const player = session.player;
+      if (!player || player.rid !== rid || session.isClosed) continue;
+      try {
+        const candidates = changed.filter(row => row.rid !== rid && row.zone_id === player.row.zone_id);
+        if (!candidates.length) continue;
+        const ctx: GameContext = { world, session, cmd: 11801, data: {}, reply() {} };
+        // load() projects daily rollover in memory; notifications never persist graph or player modules.
+        const state = this.load(ctx), own = state.users[String(rid)];
+        if (!own || !candidates.some(row => {
+          const other = state.users[String(row.rid)];
+          return own.friends.includes(row.rid) && other?.friends.includes(rid) &&
+            !own.blocked.includes(row.rid) && !other.blocked.includes(rid);
+        })) continue;
+        session.send(11801, this.list(ctx, state));
+      } catch (error) {
+        world.log.error(`好友在线状态推送失败 rid=${rid}: ${String(error)}`);
+      }
+    }
   }
   private load(ctx: GameContext): FriendState {
     const raw = ctx.world.deps.repo.getGlobal(friendStateKey(ctx.session.player!.row.zone_id));
