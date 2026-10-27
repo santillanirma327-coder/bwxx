@@ -14,6 +14,7 @@ import { getRes, ResType } from '../services/wallet.ts';
 import { findHeroShare } from './heroShare.ts';
 import {findEquipmentShare, equipmentPublication, equipmentTokenPattern, hasEquipmentCacheToken} from './equipmentShare.ts';
 import { sendError } from './error.ts';
+import {friendStateKey, type FriendState} from '../services/friendState.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -233,17 +234,43 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     // Cached public equipment links carry channel visibility; private publication is separate work.
     if(hasEquipmentCacheToken(msg)){sendError(ctx,228);return;}
 
-    const targetRid = toNumber(ctx.data.id);
-    const target = ctx.world.getOnline(targetRid);
     const cfg = ctx.world.deps.config;
+    const rawId = ctx.data.id;
+    const targetRid = typeof rawId === 'bigint' ? Number(rawId) : rawId;
+    if (typeof targetRid !== 'number' || !Number.isSafeInteger(targetRid) || targetRid <= 0 ||
+      ctx.data.platform !== cfg.platform || ctx.data.zone_id !== player.row.zone_id) {
+      sendError(ctx, 228); return;
+    }
+    if (targetRid === player.rid) { sendError(ctx, 1008008); return; }
+    const row = ctx.world.deps.repo.getRole(targetRid);
+    if (!row) { sendError(ctx, 1013001); return; }
+    if (row.zone_id !== player.row.zone_id) { sendError(ctx, 228); return; }
+    // Read durable relations without creating nodes, rotating daily gifts or flushing players.
+    // The original table has no private-chat blacklist text; reject with its generic bad request.
+    try {
+      const raw = ctx.world.deps.repo.getGlobal(friendStateKey(player.row.zone_id));
+      if (raw) {
+        const users = (JSON.parse(raw) as FriendState).users;
+        if (users[String(player.rid)]?.blocked.includes(targetRid) || users[String(targetRid)]?.blocked.includes(player.rid)) {
+          sendError(ctx, 228); return;
+        }
+      }
+    } catch (error) {
+      ctx.world.log.error(`私聊关系读取失败 rid=${player.rid}: ${String(error)}`);
+      sendError(ctx, 228); return;
+    }
+    const target = ctx.world.getOnline(targetRid);
+    if (!target?.player || target.player.rid !== targetRid || target.player.row.zone_id !== row.zone_id) {
+      sendError(ctx, 1008007); return;
+    }
 
     const payload: Record<string, unknown> = {
       t_id: BigInt(targetRid),
-      t_platform: String(ctx.data.platform ?? cfg.platform),
-      t_zone_id: Number(ctx.data.zone_id) || cfg.zoneId,
+      t_platform: cfg.platform,
+      t_zone_id: row.zone_id,
       rid: BigInt(player.rid),
       platform: cfg.platform,
-      zone_id: cfg.zoneId,
+      zone_id: player.row.zone_id,
       name: player.name,
       face: 0,
       sex: player.row.sex,
@@ -255,11 +282,7 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     };
 
     // 发给对方 + 回显给自己
-    target?.send(NProto.R10402, payload);
-    if (!target) {
-      ctx.reply(NProto.R10402, { ...payload, msg: `【对方不在线】${msg}` });
-      return;
-    }
+    target.send(NProto.R10402, payload);
     ctx.reply(NProto.R10402, payload);
   }
 
@@ -290,12 +313,6 @@ function sanitize(msg: string): string {
   const t = msg.replace(/[\r\n\t]/g, ' ').trim();
   if (t.length > 120) return t.slice(0, 120);
   return t;
-}
-
-function toNumber(v: unknown): number {
-  if (typeof v === 'bigint') return Number(v);
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
 }
 
 /** 供其它模块复用：角色当前资源快照 */
