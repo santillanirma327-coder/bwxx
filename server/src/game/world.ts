@@ -112,6 +112,15 @@ export class World {
     this.presenceTimer.unref();
   }
 
+  /** Called only after a durable identity mutation, separately from owning-session changes. */
+  notifyRoleProfileChanged(rid: number): void {
+    if (this.stopping) return;
+    for (const module of this.modules) {
+      try { module.onRoleProfileChanged?.(this, [rid]); }
+      catch (error) { this.log.error(`模块 ${module.name} 角色资料推送失败: ${String(error)}`); }
+    }
+  }
+
   /** A failed save must not make an offline friend appear absent since their login. */
   pendingLogoutAt(rid: number): number | undefined {
     return this.pendingLogouts.get(rid)?.at;

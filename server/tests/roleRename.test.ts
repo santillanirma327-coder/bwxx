@@ -12,7 +12,7 @@ const data=new GameData('data/config');
 function fixture(t:TestContext,bare=false){
  const db=new Db(':memory:'),repo=new Repo(db);t.after(()=>db.close());const a=repo.findOrCreateAccount({account:'rename-test',zoneId:1}),row=repo.createRole({accountId:a.id,zoneId:1,name:'原始名字',career:1,sex:1,realm:1,lev:1,gold:0}),player=new Player(repo,row);
  if(!bare){getRoleSave(player).rename_cnt=2;getWallet(player).res[String(RES_ATTR.gold)]=600;player.markDirty('role');player.markDirty('wallet');player.flush(true);}
- const packets:{cmd:number;data:any}[]=[],world:any={...WORLD_DEPS(data),deps:{...WORLD_DEPS(data),repo},now:()=>Math.floor(Date.now()/1000),log:{info(){},error(){}},invalidateRank(){}};
+ const packets:{cmd:number;data:any}[]=[],world:any={...WORLD_DEPS(data),deps:{...WORLD_DEPS(data),repo},now:()=>Math.floor(Date.now()/1000),log:{info(){},error(){}},invalidateRank(){},notifyRoleProfileChanged(){}};
  let observe:((cmd:number,value:any)=>void)|undefined;
  const session:any={player,world,send:(cmd:number,value:any)=>{observe?.(cmd,value);packets.push({cmd,data:structuredClone(value)});}},handlers=new Map<number,Function>();new RoleModule().register({on:(cmd,h)=>handlers.set(cmd,h)});
  const call=(cmd:number,args:any)=>{packets.length=0;handlers.get(cmd)!({session,world,cmd,data:args,reply:session.send});return packets.find(p=>p.cmd===cmd)?.data;};

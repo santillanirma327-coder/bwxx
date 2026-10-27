@@ -573,6 +573,7 @@ export class RoleModule implements GameModule {
     ctx.world.invalidateRank();
     ctx.reply(cmd, { res: 1, msg: '' });
     pushRoleData(ctx.session);
+    ctx.world.notifyRoleProfileChanged(player.rid);
     ctx.world.log.info(`角色改名(${cmd}) rid=${player.rid} -> ${name}（第 ${count + 1} 次，${free ? '免费' : '消耗 ' + RENAME_COST_GOLD + ' 元宝'}）`);
   }
 
