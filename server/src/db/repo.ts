@@ -285,6 +285,39 @@ export class Repo {
     return this.db.all<{message: string}>('SELECT message FROM equipment_share WHERE zone_id=? AND expires_at>? AND message IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 120',zoneId,now).reverse().map(row=>JSON.parse(row.message));
   }
 
+  publishDuelShare(input: {zoneId: number; platform: string; rid: number; recordId: number;
+    sourceName: string; targetName: string; channel: number; guildId: number; message: unknown;
+    now: number; keepSeconds: number; cooldownSeconds: number}): void {
+    this.db.tx(() => {
+      const row = this.db.get<{data: string}>('SELECT data FROM battle_record WHERE zone_id=? AND rid=? AND id=?', input.zoneId,input.rid,input.recordId);
+      const record = row ? JSON.parse(row.data) : undefined;
+      const source = record?.role_list?.find((r: any) => r.group === 1);
+      const target = record?.role_list?.find((r: any) => r.group === 2);
+      if (!record || record.type !== 2 || record.record_type !== 0 || Number(source?.id) !== input.rid ||
+          source?.name !== input.sourceName || target?.name !== input.targetName ||
+          !Number.isSafeInteger(Number(target?.id)) || Number(target?.id) <= 0 ||
+          ![1,4,8].includes(input.channel) || (input.channel === 4 && input.guildId <= 0)) {
+        throw Error('切磋录像不存在或不属于当前玩家');
+      }
+      const last = this.db.get<{created_at: number}>('SELECT created_at FROM duel_share WHERE zone_id=? AND rid=? ORDER BY created_at DESC,id DESC LIMIT 1',input.zoneId,input.rid);
+      if (last && input.now - last.created_at < input.cooldownSeconds) throw Error('切磋分享太频繁');
+      this.db.run('INSERT INTO duel_share(zone_id,platform,rid,record_id,channel,guild_id,message,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)',
+        input.zoneId,input.platform,input.rid,input.recordId,input.channel,input.guildId,JSON.stringify(input.message),input.now,input.now+input.keepSeconds);
+    });
+  }
+
+  duelSharePublished(input: {zoneId: number; platform: string; rid: number; recordId: number;
+    channel: number; guildId: number; msg: string; now: number}): boolean {
+    const row = this.db.get<{message: string}>('SELECT message FROM duel_share WHERE zone_id=? AND platform=? AND rid=? AND record_id=? AND channel=? AND guild_id=? AND expires_at>?',
+      input.zoneId,input.platform,input.rid,input.recordId,input.channel,input.guildId,input.now);
+    return !!row && JSON.parse(row.message).msg === input.msg && !!this.getBattleRecord(input.zoneId,input.recordId);
+  }
+
+  duelShareHistory(zoneId: number, platform: string, now: number): Record<string, unknown>[] {
+    return this.db.all<{message: string}>('SELECT s.message FROM duel_share s JOIN battle_record b ON b.id=s.record_id AND b.zone_id=s.zone_id WHERE s.zone_id=? AND s.platform=? AND s.expires_at>? ORDER BY s.created_at DESC,s.id DESC LIMIT 120',
+      zoneId,platform,now).reverse().map(row=>JSON.parse(row.message));
+  }
+
   getGlobal(key: string): string | undefined {
     const row = this.db.get<{ v: string }>('SELECT v FROM global_kv WHERE k = ?', key);
     return row?.v;

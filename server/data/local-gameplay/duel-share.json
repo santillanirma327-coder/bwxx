@@ -1,0 +1,5 @@
+{
+  "source": "Local compatibility policy; original duel-share history lifetime and publication cooldown were not recovered. Battle records themselves do not expire with chat history.",
+  "keepSeconds": 604800,
+  "cooldownSeconds": 1
+}
