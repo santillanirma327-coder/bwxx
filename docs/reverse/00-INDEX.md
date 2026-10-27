@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [friend-points-boundary.md](friend-points-boundary.md) | 友情点整批uint32余额校验、拒绝回滚、精确满额和重启冷原生领取 |
 | [rank-refresh.md](rank-refresh.md) | 五种榜同榜重拉/最新队列/空页替换、双端幂等和正常/重启冷验收 |
 | [rank-self-progress.md](rank-self-progress.md) | 征战本人真实页脚、非榜首/分页隔离与实际重启冷恢复 |
 | [rank-detail-figures.md](rank-detail-figures.md) | 五种原生榜缺模型中断保护、十种榜真实行/头像和重启冷恢复 |
