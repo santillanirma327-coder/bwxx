@@ -26,7 +26,7 @@ function entry(player: Player, week: number): MingzhaoRankEntry | undefined {
 }
 function snapshot(world: World, week: number): MingzhaoRankEntry[] {
   return world.deps.repo.allRoles(world.deps.config.zoneId).flatMap(row => {
-    const p = world.getOnline?.(row.rid)?.player ?? new Player(world.deps.repo, row);
+    const p = world.getOnline?.(row.rid)?.player ?? new Player(world.deps.repo, row, () => world.now());
     const e = entry(p, week); return e ? [e] : [];
   });
 }
@@ -70,7 +70,7 @@ export function settleMingzhaoRanking(world: World, refresh = false): void {
         const expire = mingzhaoRankCutoff(saved.week) + config.time;
         if (expire <= now) return;
         const row = repo.getRole(e.rid); if (!row) throw Error('冥沼排行角色不存在');
-        const p = world.getOnline?.(e.rid)?.player ?? new Player(repo, row);
+        const p = world.getOnline?.(e.rid)?.player ?? new Player(repo, row, () => world.now());
         const title = structuredClone(p.read<TitleSave>('title') ?? { owned: {} });
         title.owned ??= {};
         const old = title.owned[String(honor.designation_id)];

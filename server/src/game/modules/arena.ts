@@ -154,7 +154,7 @@ export class ArenaModule implements GameModule {
     if (online) return online;
     const row = ctx.world.deps.repo.getRole(rid);
     return row && row.zone_id === ctx.session.player!.row.zone_id
-      ? ctx.world.createPlayer?.(row) ?? new Player(ctx.world.deps.repo, row) : undefined;
+      ? ctx.world.createPlayer?.(row) ?? new Player(ctx.world.deps.repo, row, () => ctx.world.now()) : undefined;
   }
 
   private makeOpponents(ctx: GameContext, save: ArenaSave): ArenaOpponent[] {

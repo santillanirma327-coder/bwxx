@@ -6,6 +6,7 @@ import type { GameContext } from '../types.ts';
 import { applyDgnSharing } from './dgnSharing.ts';
 import {heroLinkEffective,storedLinkedIds} from './heroLinkState.ts';
 import {braveSoulEffective} from './braveSoulState.ts';
+import { animalSoulEffective } from './animalSoulState.ts';
 
 export interface DgnSlot { hero_id: number; cd: number; put_lev: number }
 export interface DgnSave { status: number; level: number; unlock: number; slots: Record<string,DgnSlot> }
@@ -69,7 +70,7 @@ export function denyDgnAction(ctx:GameContext,id:number,ordinaryOnly=false):bool
     lev:raw?.lev??0,stage:raw?.stage??0,new_lev:0,attr_list:[],base_id:0});return true;
 }
 export function dgnEffectiveHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number} {
-  return braveSoulEffective(data,dragonGrowthHero(data,p,hero));
+  return animalSoulEffective(data,p,braveSoulEffective(data,dragonGrowthHero(data,p,hero)));
 }
 function dragonGrowthHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number} {
   if(data.record<any>('hero_data','heroBase',hero.base_id)?.realm===5)return heroLinkEffective(data,p,hero);

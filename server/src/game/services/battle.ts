@@ -1,4 +1,5 @@
 import {heroLinkConflict} from './heroLinkState.ts';
+import { animalSoulAttack } from './animalSoulState.ts';
 import { runeCombatOf, type RuneCombatEffects, type RuneCombatState } from './runeCombat.ts';
 import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
@@ -3061,7 +3062,7 @@ export function ourUnits(
      * 同一个函数，`fc` 从此等于真实战斗强度。
      */
     const attrs = heroAttrs(data, {
-      ...hero, halo, teamAura,
+      ...hero, halo, teamAura, animal_soul_attack_per: animalSoulAttack(data, player),
       extraFlat: mergeFlat(teamFlat, tacticsAttrOf(player, data, hero.id)),
     }, base);
     /** 三围取值（配置缺行时的兜底与旧实现一致，保证极端存档不会 0 血 0 攻） */
@@ -3130,7 +3131,7 @@ export function ourUnits(
       realm: toNum(base.realm),
       skin_id: 0,
       wake_lev: Math.max(0, Number(hero.wake_lev ?? 0)),
-      soul_id: 0,
+      soul_id: Number((hero as any).animal_soul_id) || 0,
       normal_skill: normalSkill,
       anger_skill: angerSkill,
       talents: battleTalentsOf(data, { ...hero, tactics_list: tacticsListOf(player, hero) }),

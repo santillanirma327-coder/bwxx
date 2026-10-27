@@ -44,7 +44,7 @@ export class FriendModule implements GameModule {
   }
   private profile(ctx: GameContext, state: FriendState, row: RoleRow, owner: number): Record<string, unknown> {
     const online = ctx.world.getOnline(row.rid);
-    const player = online?.player ?? new Player(ctx.world.deps.repo, row);
+    const player = online?.player ?? new Player(ctx.world.deps.repo, row, () => ctx.world.now());
     const own = nodeOf(state, owner), other = nodeOf(state, row.rid);
     const fc = computeFightCapacity(player, ctx.world.deps.data);
     return { id: row.rid, platform: ctx.world.deps.config.platform ?? '', zone_id: row.zone_id,

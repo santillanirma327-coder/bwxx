@@ -11,7 +11,7 @@ const today = (world: World) => new Date((world.now() + 8 * 3600) * 1000).toISOS
 
 function snapshot(world: World): TrialRankDay['entries'] {
   return world.deps.repo.allRoles(world.deps.config.zoneId).map(row => {
-    const player = world.getOnline(row.rid)?.player ?? new Player(world.deps.repo, row);
+    const player = world.getOnline(row.rid)?.player ?? new Player(world.deps.repo, row, () => world.now());
     return { rid: row.rid, best: getDungeonSave(player).trial.best };
   }).filter(row => Number.isSafeInteger(row.best) && row.best > 0);
 }
