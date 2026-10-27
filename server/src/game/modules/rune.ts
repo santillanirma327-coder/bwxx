@@ -1,3 +1,4 @@
+import {heroLinkEffective} from '../services/heroLinkState.ts';
 /**
  * ★★★ **魂石 / 兵符**（`hero_rune_data`，协议段 **`17060~17063` + `20901~20913`**）—— 2026-10-05 重写。
  *
@@ -406,7 +407,7 @@ export class RuneModule implements GameModule {
     const base = data.record<{ max_star?: number }>('hero_data', 'heroBase', hero.base_id);
     if (Number(base?.max_star ?? 0) <= 9) return { ok: false, msg: '该武将不支持穿戴兵符' };
     const starLimit = Number(data.record<{ val?: number }>('hero_rune_data', '1', 'hero_star_limit')?.val ?? 10);
-    if (Number(hero.star ?? 0) < starLimit) return { ok: false, msg: `需要 ${starLimit} 星武将才能穿戴兵符` };
+    if (Number(heroLinkEffective(data,ctx.session.player!,hero).star ?? 0) < starLimit) return { ok: false, msg: `需要 ${starLimit} 星武将才能穿戴兵符` };
     return { ok: true };
   }
 

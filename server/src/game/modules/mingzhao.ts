@@ -1,3 +1,4 @@
+import {heroLinkConflict} from '../services/heroLinkState.ts';
 /**
  * 冥沼地道（SymbolCtrl，S11150~11157、S20920/20922；旧代码名mingzhao）。
  * 两场战斗使用分别保存的46/47队伍；只有双胜扣次数、记通关/积分，失败无奖。
@@ -858,6 +859,7 @@ export class MingzhaoModule implements GameModule {
           !ctx.world.deps.data.record('hero_data', 'heroBase', hero.base_id)) return;
         positions.add(pos); heroes.add(id); pos_list.push({ pos, id });
       }
+      if(heroLinkConflict(ctx.world.deps.data,player,pos_list.map(h=>h.id)))return;
       result.push({ type, pos_list });
     }
     return result.length ? result.sort((a, b) => a.type - b.type) : undefined;

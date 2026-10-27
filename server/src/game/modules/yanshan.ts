@@ -1,3 +1,4 @@
+import {heroLinkConflict} from '../services/heroLinkState.ts';
 /**
  * 炎山焰径（YsyjCtrl，S11330~S11337）。
  * 依据：原客户端 YsyjCtrl / SymbolChallUi / YsyjMn，以及 dungeon_flame_path_data 分表2/3/4。
@@ -806,6 +807,7 @@ export class YanshanModule implements GameModule {
             positions.add(pos); used.add(id); posList.push({ pos, id });
           }
         }
+        if(heroLinkConflict(ctx.world.deps.data,player,posList.map(h=>h.id)))return fail('羁绊链接的武将不可同时上阵');
         teams.push({ type, pos_list: posList });
       }
     }
@@ -878,6 +880,7 @@ export class YanshanModule implements GameModule {
       return fail('需要前一个关卡通关后才能进行挑战');
     }
     const teams = teamsOf(data, player, save);
+    if(save.teams.some(t=>heroLinkConflict(data,player,t.pos_list.map(h=>h.id))))return fail('羁绊链接的武将不可同时上阵');
     if ((teams['48'] ?? []).length === 0 || (teams['49'] ?? []).length === 0) {
       return fail('请先上阵两支队伍');
     }

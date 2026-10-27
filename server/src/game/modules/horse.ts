@@ -1,3 +1,4 @@
+import {heroLinkEffective} from '../services/heroLinkState.ts';
 /**
  * 战马（客户端 `horse_list`，道具分组 `EItmGp.gp31`）—— 协议段 2005x。
  *
@@ -490,7 +491,7 @@ function horseWearError(data: GameData, player: Player, hero: HeroEntity, pos: n
   if (pos === 2) {
     const level = horseKey(data, 'second_open_lev', 150), star = horseKey(data, 'second_hero_star', 12);
     if (player.lev < level) return `二号位需主角 ${level} 级`;
-    if (Number(hero.star) < star) return `二号位需武将 ${star} 星`;
+    if (Number(heroLinkEffective(data,player,hero).star) < star) return `二号位需武将 ${star} 星`;
   }
   const suit = String(data.record<{ suit_hero?: unknown }>('hero_horse_data', 'hero_horse_wear', baseId)?.suit_hero ?? '').trim();
   if (suit && !suit.split(',').map(Number).includes(Number(hero.base_id))) return '该武将不能骑乘这匹战马';

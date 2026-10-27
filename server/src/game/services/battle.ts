@@ -1,3 +1,4 @@
+import {heroLinkConflict} from './heroLinkState.ts';
 import { runeCombatOf, type RuneCombatEffects, type RuneCombatState } from './runeCombat.ts';
 import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
@@ -2991,6 +2992,8 @@ export function ourUnits(
   const roster = [...getHeroes(player).heroes, ...extraHeroes];
   const pos = positions ?? getFormationFor(player, formationSign);
   const onField = new Set(Object.values(pos).map(Number));
+  // Legacy or bypassed teams cannot fight a reciprocal pair together, including local assists.
+  if(heroLinkConflict(data,player,[...onField,...(assist?.heroId?[assist.heroId]:[])]))return [];
   const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
   const out: BattleUnit[] = [];
   /**

@@ -1,3 +1,4 @@
+import {heroLinkEffective} from '../services/heroLinkState.ts';
 /**
  * 战法系统 —— 协议 127xx。
  *
@@ -443,9 +444,10 @@ export class TacticsModule implements GameModule {
     const hero = this.hero(ctx, heroId);
     const row = ctx.world.deps.data.record<Record<string, unknown>>('tactics_data', 'tactics_lock', pos);
     const condition = (row?.unlock_cond as any)?.current_hero;
+    const effective=hero?heroLinkEffective(ctx.world.deps.data,player,hero):undefined;
     if (!this.isOpen(ctx, player) || !hero || !Number.isInteger(pos) || pos < 2 || pos > TACTICS_MAX_POS ||
       !row || this.slotOpen(player, hero, pos) ||
-      Number(hero.star) < Number(condition?.['0'] ?? 0) || Number(hero.wake_lev) < Number(condition?.['1'] ?? 0)) {
+      Number(effective?.star) < Number(condition?.['0'] ?? 0) || Number(effective?.wake_lev) < Number(condition?.['1'] ?? 0)) {
       ctx.session.send(NProto.R12703, { ...fields, res: 0, msg: '槽位已解锁或未满足解锁条件' }); return;
     }
     if (!canAfford(player, row.loss)) {

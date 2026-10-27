@@ -57,10 +57,12 @@ interface ItemRow {
 }
 
 import { denyDgnAction } from '../services/dgnState.ts';
+import {heroLinkGuard} from '../services/heroLinkGuards.ts';
 export class SealModule implements GameModule {
   readonly name = 'seal';
 
   register(reg: ModuleRegistrar): void {
+    reg=heroLinkGuard(reg);
     reg.on(NProto.S20040, (ctx) => this.onWear(ctx));
     reg.on(NProto.S20041, (ctx) => this.onTakeOff(ctx));
     reg.on(NProto.S20042, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onStrengthen(ctx);});

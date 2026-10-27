@@ -1,3 +1,4 @@
+import {heroLinkEffective,heroLinkPeer} from '../services/heroLinkState.ts';
 /**
  * ★★ **英魂**（`20090` 激活 / `20091` 升级）—— 2026-10-05 新增。
  *
@@ -148,6 +149,7 @@ export class BraveSoulModule implements GameModule {
       ctx.session.send(NProto.R20090, { res, msg, hero_id: heroId, brave_soul_status: status });
     const hero = findHero(player, heroId);
     if (!hero) return reply(0, '武将不存在', 0);
+    if(ctx.world.deps.data.record<any>('hero_data','heroBase',hero.base_id)?.realm===5&&(!heroLinkPeer(ctx.world.deps.data,player,hero.id)||heroLinkEffective(ctx.world.deps.data,player,hero).star<soulInfoOf(ctx.world.deps.data).activeStar))return reply(0,'请先链接达到英魂激活星级的武将',0);
     if (Number(hero.brave_soul_status) === 1) return reply(0, '英魂已经激活了', 1);
 
     const data = ctx.world.deps.data;
@@ -157,7 +159,7 @@ export class BraveSoulModule implements GameModule {
     if (Number(player.row.lev ?? player.lev ?? 0) < info.unlockRoleLev) {
       return reply(0, `主角 ${info.unlockRoleLev} 级才开启英魂`, 0);
     }
-    if (Number(hero.star ?? 0) < info.activeStar) {
+    if (Number(heroLinkEffective(data,player,hero).star ?? 0) < info.activeStar) {
       return reply(0, `武将达到 ${info.activeStar} 星才能激活英魂`, 0);
     }
     const afford = canAfford(player, row.loss);
@@ -194,6 +196,7 @@ export class BraveSoulModule implements GameModule {
     const data = ctx.world.deps.data;
     const info = soulInfoOf(data);
     const cur = Number(hero.brave_soul_lev ?? 0);
+    if(Number(heroLinkEffective(data,player,hero).brave_soul_status)!==1)return reply(0,'请先链接达到英魂激活星级的武将',cur);
     if (cur >= info.maxLev) return reply(0, '英魂已满级', cur);
     const row = soulStrOf(data, Number(careerOf(data, hero.base_id)), cur);
     if (!row) return reply(0, '英魂升级配置缺失', cur);

@@ -1,3 +1,4 @@
+import {heroLinkConflict,heroLinkEffective} from '../services/heroLinkState.ts';
 /**
  * 攻城略地 —— 协议段 `31901~31928`（`SiegeCtrl`）+ `31881~31892` 霸业之证（战令）
  *              + `19410/19412/19413` 攻城活跃任务（activity_id=5401）。
@@ -1312,11 +1313,12 @@ export class SiegeModule implements GameModule {
           ctx.session.send(NProto.R31911, { res: 0, msg: '存在未拥有的武将' });
           return;
         }
-        if (hid && Number(owned.get(hid)!.lev) < 100) {
+        if (hid && Number(heroLinkEffective(ctx.world.deps.data,player,owned.get(hid)!).lev) < 100) {
           ctx.session.send(NProto.R31911, { res: 0, msg: '武将达到100级才能上阵' }); return;
         }
         if (hid) pos[String(pi)] = hid;
       }
+      if(heroLinkConflict(ctx.world.deps.data,player,Object.values(pos))){ctx.session.send(NProto.R31911,{res:0,msg:'羁绊链接的武将不可同时上阵'});return;}
       const team = rs.emb[String(t)] ?? { city_id: 0, pos: {} };
       team.pos = pos;
       // Placement is a separate S31914 action; editing cannot move a team around its checks.

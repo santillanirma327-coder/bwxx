@@ -1,3 +1,4 @@
+import {heroLinkEffective} from '../services/heroLinkState.ts';
 /**
  * 锦囊（客户端 `silk` / `jinnang_list`，道具分组 `EItmGp.gp5`）—— 协议段 2003x。
  *
@@ -321,7 +322,7 @@ export class JinnangModule implements GameModule {
     const data = ctx.world.deps.data, player = ctx.session.player!;
     const cond = data.record<{ need_star: number; need_role_lev: number; type: number }>('hero_jinnang_data', 'pos', pos), info = jinnangInfo(data, baseId);
     if (!Number.isSafeInteger(pos) || !cond || !info || !isJinnangItem(data, baseId) || cond.type !== info.type) throw Error('锦囊类型与孔位不符');
-    if (player.lev < cond.need_role_lev || hero.star < cond.need_star) throw Error('等级或武将星级不足');
+    if (player.lev < cond.need_role_lev || heroLinkEffective(data,player,hero).star < cond.need_star) throw Error('等级或武将星级不足');
     // Native getIsSyByHeroBaseIdAnySilkBaseId checks limit as a hero base-id allowlist.
     const allowed = Object.values(info.limit ?? {}).map(Number);
     if (allowed.length && !allowed.includes(hero.base_id)) throw Error('该武将不适用此锦囊');
