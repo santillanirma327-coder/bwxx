@@ -19,6 +19,7 @@ import { JadeModule } from './jade.ts';
 import { JinnangModule } from './jinnang.ts';
 import { JinnangSchemesModule } from './jinnangSchemes.ts';
 import { PlayerInspectionModule } from './playerInspection.ts';
+import { PlayerDuelModule } from './playerDuel.ts';
 import { HeroShareModule } from './heroShare.ts';
 import { EquipmentShareModule } from './equipmentShare.ts';
 /**
@@ -146,6 +147,7 @@ export function createModules(): GameModule[] {
     new JinnangModule(),
     new JinnangSchemesModule(),
     new PlayerInspectionModule(),
+    new PlayerDuelModule(),
     new HeroShareModule(),
     new EquipmentShareModule(),
     new WeaponModule(),
