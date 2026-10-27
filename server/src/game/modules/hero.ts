@@ -477,7 +477,7 @@ export class HeroModule implements GameModule {
       link_id: player&&data?heroLinkPeer(data,player,hero.id):0,
       /** ★★ 英魂（`20090/20091`）：原来恒发 0 ⇒ 客户端永远显示"未激活"、英魂面板点不动 */
       brave_soul_status: Number(hero.brave_soul_status ?? 0),
-      brave_soul_lev: Number(hero.brave_soul_lev ?? 0),
+      brave_soul_lev: Number(originalHero.brave_soul_lev ?? 0),
       rune_id: hero.rune_id,
       soul_list: hero.soul_list,
     };
@@ -1229,8 +1229,14 @@ export class HeroModule implements GameModule {
   }
 
   /** Consume exact nested {ids,item_ids} groups from BWXX loss configuration. */
+  consumeBraveSoulMaterials(player:Player,raw:unknown,hero:HeroEntity,count:number,data:GameData,out:{removed:number[]}):boolean {
+    // The native soul chooser explicitly selects same-name five-star magic copies too.
+    const magicSoul=data.record<any>('hero_data','heroBase',hero.base_id)?.realm===5;
+    return this.consumeLossList(player,raw,hero,'{self_point,5,'+count+'}',data,out,magicSoul);
+  }
+
   private consumeLossList(player: Player, raw: unknown, hero: HeroEntity, rule: unknown,
-    data: GameData, out: { removed: number[] }): boolean {
+    data: GameData, out: { removed: number[] },magicSoul=false): boolean {
     const text = String(rule ?? '').replace(/\s/g, '');
     const matches = [...text.matchAll(/\{([^{}]+)\}/g)];
     if (!text || matches.map(m => m[0]).join(',') !== text || !Array.isArray(raw) || raw.length !== matches.length) return false;
@@ -1256,7 +1262,7 @@ export class HeroModule implements GameModule {
           h.replace_status || isHeroReplacing(player, id) || deployed.has(id)) return false;
         const material = data.record<Record<string, unknown>>('hero_data', 'heroBase', h.base_id);
         if (!material || h.star !== star || (baseId && h.base_id !== baseId) ||
-          (realm && Number(material.realm) !== realm) || Number(material.realm) === 5) return false;
+          (realm && Number(material.realm) !== realm) || Number(material.realm) === 5&&!(magicSoul&&baseId===hero.base_id&&star===5)) return false;
         if (h.wake_lev > 0 || !this.progressRefunds(h, data)) return false;
         needHeroes.add(id);
       }
