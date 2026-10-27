@@ -259,6 +259,32 @@ export class Repo {
     return this.db.all<{ message: string }>('SELECT message FROM hero_share WHERE zone_id=? AND expires_at>? AND message IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 120', zoneId, now).reverse().map(row => JSON.parse(row.message));
   }
 
+  createEquipmentShare(input: {zoneId: number; platform: string; rid: number; snapshot: unknown; now: number; keepSeconds: number; cooldownSeconds: number}): number {
+    return this.db.tx(() => {
+      const last = this.db.get<{created_at: number}>('SELECT created_at FROM equipment_share WHERE zone_id=? AND rid=? ORDER BY created_at DESC LIMIT 1', input.zoneId, input.rid);
+      if (last && input.now - last.created_at < input.cooldownSeconds) throw Error('分享太频繁，请稍后再试');
+      const id = this.db.run('INSERT INTO equipment_share(zone_id,platform,rid,data,created_at,expires_at) VALUES (?,?,?,?,?,?)', input.zoneId,input.platform,input.rid,JSON.stringify(input.snapshot),input.now,input.now+input.keepSeconds).lastInsertRowid;
+      if (!Number.isSafeInteger(id) || id <= 0 || id > 0xffffffff) throw Error('分享编号已用尽');
+      return id;
+    });
+  }
+
+  getEquipmentShare(zoneId: number, platform: string, id: number, now: number): {rid: number; snapshot: Record<string, any>; message: Record<string, any> | null} | undefined {
+    const row = this.db.get<{rid: number; data: string; message: string | null}>('SELECT rid,data,message FROM equipment_share WHERE zone_id=? AND platform=? AND id=? AND expires_at>?',zoneId,platform,id,now);
+    return row ? {rid:row.rid,snapshot:JSON.parse(row.data),message:row.message ? JSON.parse(row.message) : null} : undefined;
+  }
+
+  publishEquipmentShare(id: number, rid: number, message: unknown, now: number): void {
+    this.db.tx(() => {
+      const result = this.db.run('UPDATE equipment_share SET message=?,published_at=? WHERE id=? AND rid=? AND expires_at>? AND published_at IS NULL',JSON.stringify(message),now,id,rid,now);
+      if (result.changes !== 1) throw Error('分享不存在、已发布或已过期');
+    });
+  }
+
+  equipmentShareHistory(zoneId: number, now: number): Record<string, unknown>[] {
+    return this.db.all<{message: string}>('SELECT message FROM equipment_share WHERE zone_id=? AND expires_at>? AND message IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 120',zoneId,now).reverse().map(row=>JSON.parse(row.message));
+  }
+
   getGlobal(key: string): string | undefined {
     const row = this.db.get<{ v: string }>('SELECT v FROM global_kv WHERE k = ?', key);
     return row?.v;

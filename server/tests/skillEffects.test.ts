@@ -261,7 +261,12 @@ console.log('[6] 确定性：同一输入重放两次战报逐字节一致');
       foes: [{ base_id: 403010, lev: 100, star: 5, pos: 4 }],
     }));
   };
-  check('两次战报一致', run() === run());
+  // start_time is wall-clock metadata; equal-input replay must also use an equal clock.
+  const originalNow = Date.now;
+  try {
+    Date.now = () => 1793110000000;
+    check('两次战报一致', run() === run());
+  } finally { Date.now = originalNow; }
 }
 
 console.log('[7] 持续伤害和到期清除必须能从战报播放');

@@ -1,0 +1,12 @@
+const fs=require('fs'),path=require('path'),root=path.resolve(__dirname,'..');
+for(const rel of ['client/js/main.min_e2686cb9.js','server/data/acceptance-client/js/main.min_e2686cb9.js']){
+ let s=fs.readFileSync(path.join(root,rel),'utf8');
+ const replace=(from,to)=>{if(s.includes(to))return;if(s.split(from).length!==2)throw Error('Unexpected native pattern in '+rel+': '+from.slice(0,90));s=s.replace(from,to);};
+ replace('.prototype.On10416=function(t){var e=t.netData;e&&0!=e.res&&this.sendEvent(MsgEumn.SCMD_10416,e)}','.prototype.On10416=function(t){var e=t.netData;e&&(0!=e.res?this.sendEvent(MsgEumn.SCMD_10416,e):GlobalCtrl.gInst().showErrorMsg(e.msg))}');
+ replace('.prototype.On10417=function(t){var e=t.netData;if(e&&0!=e.res)','.prototype.On10417=function(t){var e=t.netData;if(e&&0==e.res)return void GlobalCtrl.gInst().showErrorMsg(e.msg);if(e&&0!=e.res)');
+ replace('else if("equip_show"==i[0]){var r=PropsCtrl.gInst().getItemDataConfigByBaseId(parseInt(i[2])),o=TipsCtrl.gInst().getEquipTipsDataByData(r);TipsCtrl.gInst().showEquipTips(o)}','else if("equip_show"==i[0]){if(i.length>=6)return void ChatCtrl.gInst().send10417(i[3],parseInt(i[4]),parseInt(i[5]));var r=PropsCtrl.gInst().getItemDataConfigByBaseId(parseInt(i[2])),o=TipsCtrl.gInst().getEquipTipsDataByData(r);TipsCtrl.gInst().showEquipTips(o)}');
+ replace('i+=StringUtil.format("<font color=[0]><a href=\'event:equip_show,[1],[2]\'>[[3]]</a></font>",PropsCtrl.gInst().getPropsColorStr(d.color),h[1],h[2],d.name)','i+=h.length>=6?StringUtil.format("<font color=[0]><a href=\'event:equip_show,[1],[2],[3],[4],[5]\'>[[6]]</a></font>",PropsCtrl.gInst().getPropsColorStr(d.color),h[1],h[2],h[3],h[4],h[5],d.name):StringUtil.format("<font color=[0]><a href=\'event:equip_show,[1],[2]\'>[[3]]</a></font>",PropsCtrl.gInst().getPropsColorStr(d.color),h[1],h[2],d.name)');
+ replace('this.wayType==e.facePanel?GlobalCtrl.gInst().sendEvent(MsgEumn.CHAT_EVT1,i.group,n):TipsCtrl.gInst().showEquipTips(n)','this.wayType==e.facePanel?ChatCtrl.gInst().send10416(this.m_itemData.hero_id||0,this.m_itemData.group||i.group,this.m_itemData.id):TipsCtrl.gInst().showEquipTips(n)');
+ s=s.split('\n').map(line=>line.includes('if(i.length>=6)return void ChatCtrl')||line.includes('.prototype.On10416=function')||line.includes('i+=h.length>=6?StringUtil.format')||line.includes('this.m_itemData.hero_id||0,this.m_itemData.group||i.group')?line.trimEnd():line).join('\n');
+ fs.writeFileSync(path.join(root,rel),s);
+}

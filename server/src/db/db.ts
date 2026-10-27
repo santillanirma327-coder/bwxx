@@ -121,6 +121,20 @@ CREATE TABLE IF NOT EXISTS hero_share (
 CREATE INDEX IF NOT EXISTS idx_hero_share_owner ON hero_share(zone_id, rid, created_at);
 CREATE INDEX IF NOT EXISTS idx_hero_share_history ON hero_share(zone_id, published_at);
 
+CREATE TABLE IF NOT EXISTS equipment_share (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,
+  rid INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  message TEXT,
+  published_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_equipment_share_owner ON equipment_share(zone_id, rid, created_at);
+CREATE INDEX IF NOT EXISTS idx_equipment_share_history ON equipment_share(zone_id, published_at);
+
 -- ★ 军团：跨玩家共享，必须独立成表（不能放 role_module，那是每角色一份）
 CREATE TABLE IF NOT EXISTS guild (
   guild_id     INTEGER PRIMARY KEY,
