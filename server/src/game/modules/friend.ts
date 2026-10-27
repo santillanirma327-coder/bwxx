@@ -46,6 +46,12 @@ export class FriendModule implements GameModule {
     this.handle({ ...ctx, cmd: 11811 });
   }
   onPresenceChanged(world: World, rids: readonly number[]): void {
+    this.pushFriendProfiles(world, rids);
+  }
+  onRoleProfileChanged(world: World, rids: readonly number[]): void {
+    this.pushFriendProfiles(world, rids);
+  }
+  private pushFriendProfiles(world: World, rids: readonly number[]): void {
     const changed = rids.map(rid => world.deps.repo.getRole(rid)).filter((row): row is RoleRow => !!row);
     for (const [rid, session] of world.onlineByRid) {
       const player = session.player;
@@ -63,7 +69,7 @@ export class FriendModule implements GameModule {
         })) continue;
         session.send(11801, this.list(ctx, state));
       } catch (error) {
-        world.log.error(`好友在线状态推送失败 rid=${rid}: ${String(error)}`);
+        world.log.error(`好友资料推送失败 rid=${rid}: ${String(error)}`);
       }
     }
   }

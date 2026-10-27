@@ -26,6 +26,8 @@ export interface GameModule {
   onEnter?(ctx: GameContext): void | Promise<void>;
   /** Coalesced owning-session changes; inspect current presence after synchronous takeover completes. */
   onPresenceChanged?(world: World, rids: readonly number[]): void;
+  /** Durable role identity changed; observers may project current profile without saving it. */
+  onRoleProfileChanged?(world: World, rids: readonly number[]): void;
 }
 
 /** 常用错误码: 与客户端 NNetConst.errorCode 对齐（0=失败 1=成功） */
