@@ -1,7 +1,7 @@
 /** 世界: 在线会话管理、全服广播、定时落盘 */
 import type { ServerConfig } from '../core/config.ts';
 import type { ProtocolRegistry } from '../net/protocol.ts';
-import type { Repo } from '../db/repo.ts';
+import type { Repo, RoleRow } from '../db/repo.ts';
 import type { RankEntry } from './modules/rank.ts';
 import { computeFightCapacity } from './modules/role.ts';
 import { getHangup } from './modules/hangup.ts';
@@ -25,6 +25,7 @@ import { Player } from './player.ts';
 import { settleAnimalSoul } from './modules/animalSoul.ts';
 import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
+import { previewPlayer } from './services/previewPlayer.ts';
 
 export interface WorldDeps {
   config: ServerConfig;
@@ -69,13 +70,13 @@ export class World {
   }
 
   addOnline(s: Session): void {
-    if (s.player) this.onlineByRid.set(s.player.rid, s);
+    if (s.player) { this.onlineByRid.set(s.player.rid, s); this.invalidateRank(); }
   }
 
   removeOnline(s: Session): void {
     if (s.player) {
       const cur = this.onlineByRid.get(s.player.rid);
-      if (cur === s) this.onlineByRid.delete(s.player.rid);
+      if (cur === s) { this.onlineByRid.delete(s.player.rid); this.invalidateRank(); }
     }
     this.removeSession(s);
   }
@@ -181,6 +182,7 @@ export class World {
 
   retainUnsavedPlayer(player: Player): void {
     this.unsavedPlayers.set(player.rid, player);
+    this.invalidateRank();
   }
 
   private retrySaves(): void {
@@ -201,48 +203,40 @@ export class World {
   /** 排行榜快照（含离线玩家），带 30 秒缓存，避免每翻一页都扫全表 */
   private rankCache: { at: number; list: RankEntry[] } | null = null;
 
+  private pendingRankPlayer(row: RoleRow): Player | undefined {
+    const candidates = [this.onlineByRid.get(row.rid)?.player, this.unsavedPlayers.get(row.rid)];
+    return candidates.find(player => player?.rid === row.rid && player.row.zone_id === row.zone_id);
+  }
+
+  private rankEntry(source: Player): RankEntry {
+    const player = previewPlayer(source), dungeon = getDungeonSave(player);
+    return { player, fc: computeFightCapacity(player, this.deps.data), stage: Number(getHangup(player).cur_id ?? 1),
+      arenaPoint: Number(getArenaSave(player).point ?? 0), runningMan: clearedEndlessFloors(player),
+      trialBest: dungeon.trial.best, ggzj: Number(getRgmanSave(player).hard_pass ?? 0) };
+  }
+
   rankEntries(): RankEntry[] {
     const now = Date.now();
-    if (this.rankCache && now - this.rankCache.at < 30_000) return this.rankCache.list;
-
-    const rows = this.deps.repo.allRoles(this.deps.config.zoneId);
-    const list: RankEntry[] = [];
-    for (const row of rows) {
-      // 在线玩家直接复用会话里的对象（保证脏数据已加载）
-      const online = this.onlineByRid.get(row.rid)?.player;
-      const player = online ?? this.createPlayer(row);
-      try {
-        const fc = computeFightCapacity(player, this.deps.data);
-        const hang = getHangup(player);
-        const arena = getArenaSave(player);
-        const dungeon = getDungeonSave(player);
-        list.push({
-          player,
-          fc,
-          stage: Number(hang.cur_id ?? 1),
-          arenaPoint: Number(arena.point ?? 0),
-          /**
-           * ★ 过关斩将的层数（榜单 type=4/5/25 用）。
-           *   普通 = `dungeon` 里 type=1（1010001~1011200）**通关的最高层** —— 层数是连续的，
-           *   所以"最高层"就等于"已通关层数"；困难 = `rgman.hard_pass`。
-           *   注意这两个读取对**离线玩家**是新建的临时 Player，只在内存里算，不会落盘。
-           */
-          runningMan: clearedEndlessFloors(player),
-          trialBest: dungeon.trial.best,
-          ggzj: Number(getRgmanSave(player).hard_pass ?? 0),
-        });
-      } catch {
-        // 单个玩家数据损坏不影响整张榜
+    if (!this.rankCache || now - this.rankCache.at >= 30_000) {
+      const list: RankEntry[] = [];
+      for (const row of this.deps.repo.allRoles(this.deps.config.zoneId)) {
+        try { list.push(this.rankEntry(this.pendingRankPlayer(row) ?? new Player(this.deps.repo, row, () => this.now()))); }
+        catch { /* A corrupt role must not prevent the other real players from ranking. */ }
       }
+      this.rankCache = { at: now, list };
     }
-    this.rankCache = { at: now, list };
-    return list;
+    // Cache only detached snapshots. Refresh online/pending saves, and never expose the cached Player to callers.
+    return this.rankCache.list.flatMap(entry => {
+      const current = this.pendingRankPlayer(entry.player.row);
+      try { return [current ? this.rankEntry(current) : { ...entry, player: previewPlayer(entry.player) }]; }
+      catch { return []; }
+    });
   }
 
   /** Fresh collection ownership; online objects include pending cultivation changes. */
   crossRankPlayers(): Player[] {
     return this.deps.repo.crossRankRoles().map(row =>
-      this.onlineByRid.get(row.rid)?.player ?? this.createPlayer(row));
+      previewPlayer(this.pendingRankPlayer(row) ?? new Player(this.deps.repo, row, () => this.now())));
   }
 
   /** 数据变化后让榜单缓存失效（升级/通关/擂台得分时调用） */

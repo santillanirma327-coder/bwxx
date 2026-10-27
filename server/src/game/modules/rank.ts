@@ -29,6 +29,7 @@ import type { CollectionScore, RankExtra } from '../services/crossRank.ts';
 import { rankDetailsHidden } from '../services/systemSettings.ts';
 import { quickRanked, quickTerm } from '../services/quickActivity.ts';
 import { ysyjRankOf } from './yanshan.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 /** 客户端 `RankConst.RankType` */
 export const RANK_TYPE = {
@@ -160,7 +161,7 @@ export class RankModule implements GameModule {
     if (type >= 21 && type <= 24) {
       const first = (type + 87) * 10000;
       let pass = 0;
-      for (const [key, history] of Object.entries(getDungeonSave(e.player).his)) {
+      for (const [key, history] of Object.entries(getDungeonSave(previewPlayer(e.player)).his)) {
         const layer = Number(key) - first;
         if (history.count > 0 && layer > 0 && layer <= 600) pass = Math.max(pass, layer);
       }
@@ -235,7 +236,7 @@ export class RankModule implements GameModule {
         career: Number(p.row.career ?? 0),
         sex: Number(p.row.sex ?? 1),
         image: 0,
-        looks: buildLooks(p),
+        looks: buildLooks(previewPlayer(p)),
         val1: it.val1,
         val2: 0,
         val3: 0,
@@ -262,7 +263,7 @@ export class RankModule implements GameModule {
      */
     let worshiped = 0;
     if (player) {
-      const ws = getWorshipSave(player);
+      const ws = getWorshipSave(previewPlayer(player));
       const day = worshipDay(ctx);
       if (ws.day >= day && ws.types.includes(type)) worshiped = 1;
     }
@@ -287,7 +288,7 @@ export class RankModule implements GameModule {
   private onYanshanQuery(ctx: GameContext, page: number, num: number): void {
     const player = ctx.session.player;
     const scored = ctx.world.rankEntries().flatMap(entry => {
-      const p = entry.player;
+      const p = previewPlayer(entry.player);
       if (p.lev < 185 || (player && p.row.zone_id !== player.row.zone_id)) return [];
       const score = ysyjRankOf(p, ctx.world.deps.data);
       return score ? [{ player: p, ...score }] : [];
@@ -314,7 +315,7 @@ export class RankModule implements GameModule {
       const p=e.player;
       return[{rank:row.rank,id:p.rid,role_id:p.rid,name:p.name,zone_id:p.row.zone_id,platform:'',
         lev:p.lev,career:p.row.career,sex:p.row.sex,image:0,
-        looks:buildLooks(p).map(look=>look.key===3&&!look.val?{...look,val:10501001}:look),
+        looks:buildLooks(previewPlayer(p)).map(look=>look.key===3&&!look.val?{...look,val:10501001}:look),
         val1:row.times,val2:0,val3:0,val4:0,desc:'',extra:[]}];
     });
     const own=rows.find(r=>r.rid===ctx.session.player?.rid);
@@ -326,7 +327,8 @@ export class RankModule implements GameModule {
   private crossRows(ctx:GameContext,type:number):RankRow[]{
     if(!crossRankUnlocked(ctx.world))return [];
     const scored:{player:Player;score:CollectionScore}[]=[];
-    for(const player of ctx.world.crossRankPlayers()){
+    for(const source of ctx.world.crossRankPlayers()){
+      const player=previewPlayer(source);
       const score=type===18?heroCollectionScore(player,ctx.world.deps.data):artifactCollectionScore(player,ctx.world.deps.data);
       if(score)scored.push({player,score});
     }
@@ -344,7 +346,7 @@ export class RankModule implements GameModule {
   }
 
   private onCrossQuery(ctx:GameContext,type:number,page:number,num:number):void{
-    const rows=this.crossRows(ctx,type),player=ctx.session.player;
+    const rows=this.crossRows(ctx,type),player=ctx.session.player?previewPlayer(ctx.session.player):undefined;
     const own=rows.find(row=>row.id===player?.rid);
     const score=player&&crossRankUnlocked(ctx.world)
       ?(type===18?heroCollectionScore(player,ctx.world.deps.data):artifactCollectionScore(player,ctx.world.deps.data)):null;
@@ -368,13 +370,13 @@ export class RankModule implements GameModule {
       if(!actual.length)continue;
       const capacity=ctx.world.deps.data.record<{member_num:number}>('guild_data','4',Math.max(1,guild.lev))?.member_num??20;
       rows.push({rank:0,id:guild.guild_id,role_id:leader.rid,name:leader.name,zone_id:own.row.zone_id,platform:'',lev:leader.lev,
-        career:leader.row.career,sex:leader.row.sex,image:0,looks:buildLooks(leader),val1:actual.reduce((n,e)=>n+e.fc,0),
+        career:leader.row.career,sex:leader.row.sex,image:0,looks:buildLooks(previewPlayer(leader)),val1:actual.reduce((n,e)=>n+e.fc,0),
         val2:guild.lev,val3:actual.length,val4:capacity,desc:guild.name,extra:[]});
     }
     rows.sort((a,b)=>b.val1-a.val1||a.id-b.id);rows.forEach((row,index)=>row.rank=index+1);return rows;
   }
   private onGuildQuery(ctx:GameContext,page:number,num:number):void{
-    const player=ctx.session.player,rows=this.guildRows(ctx),own=rows.find(row=>row.id===player?.row.guild_id),save=player?getWorshipSave(player):undefined;
+    const player=ctx.session.player,rows=this.guildRows(ctx),own=rows.find(row=>row.id===player?.row.guild_id),save=player?getWorshipSave(previewPlayer(player)):undefined;
     ctx.session.send(NProto.R15001,{type:RANK_TYPE.guild,page,num,total:rows.length,list:rows.slice((page-1)*num,page*num),
       self_rank:own?.rank??0,self_val1:own?.val1??0,self_val2:own?.val2??0,self_val3:own?.val3??0,self_val4:own?.val4??0,desc:own?.desc??'',
       is_worship:rows.length&&!(save&&save.day>=worshipDay(ctx)&&save.types.includes(RANK_TYPE.guild))?0:1});
