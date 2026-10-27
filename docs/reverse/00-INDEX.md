@@ -33,6 +33,7 @@
 | [help-protocols.md](help-protocols.md) | 助战（help）协议规格 —— 守卫荆州 / 单骑救主 / 远征的"借将" |
 | [hero-link-audit.md](hero-link-audit.md) | 羁绊链接、共享装备与成长、同战互斥及原端验收 |
 | [brave-soul-settlement.md](brave-soul-settlement.md) | 英魂精确费用/同名材料、有效属性、原端连续培养与冷登录 |
+| [hero-material-choice.md](hero-material-choice.md) | 升星/觉醒材料后台刷新、计数和继续手选、真实扣料与冷登录 |
 | [hero-advance.md](hero-advance.md) | 武将进阶 / 突破（advancement）—— 配置与待办 |
 | [hero-levelup.md](hero-levelup.md) | 武将培养（升级 / 进阶 / 升星）协议语义与等级上限 |
 | [horse-protocols.md](horse-protocols.md) | 战马（horse）协议与配置规格 |
