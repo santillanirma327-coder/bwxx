@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {test,type TestContext} from 'node:test';
+import {Db} from '../src/db/db.ts';
+import {Repo} from '../src/db/repo.ts';
+import {Player} from '../src/game/player.ts';
+import {GameData} from '../src/data/configLoader.ts';
+import {ChatModule,broadcastSystem} from '../src/game/modules/chat.ts';
+import {buildLooks} from '../src/game/modules/role.ts';
+import {previewPlayer} from '../src/game/services/previewPlayer.ts';
+import {HeroShareModule} from '../src/game/modules/heroShare.ts';
+import {createHero} from '../src/game/modules/hero.ts';
+import {WORLD_DEPS} from '../tools/testEnv.ts';
+const data=new GameData('data/config');
+function fixture(t:TestContext){
+ const db=new Db(':memory:'),repo=new Repo(db);t.after(()=>db.close());let now=1793120000;const packets:any[]=[],sessions:any[]=[],handlers=new Map<number,Function>();
+ const world:any={deps:{...WORLD_DEPS(data),repo,config:{platform:'release',zoneId:1}},now:()=>now,log:{debug(){},info(){},error(){}},broadcast(cmd:number,value:any,filter:any){for(const s of sessions)if(!filter||filter(s))s.send(cmd,value);}};
+ for(let i=0;i<2;i++){const a=repo.findOrCreateAccount({account:'public-profile-'+i,zoneId:1}),player=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'公聊'+i,lev:200,career:1,sex:1,realm:1,gold:0}));player.flush(true);sessions.push({player,send:(cmd:number,value:any)=>packets.push({rid:player.rid,cmd,data:structuredClone(value)})});}
+ for(const m of [new ChatModule(),new HeroShareModule()])m.register({on:(id,fn)=>handlers.set(id,fn)});
+ const call=(cmd:number,args:any={},i=0)=>{packets.length=0;const session=sessions[i];handlers.get(cmd)!({world,session,cmd,data:args,reply:session.send});return packets.find(p=>p.rid===session.player.rid&&p.cmd===cmd)?.data;};
+ const state=()=>structuredClone({roles:db.all('SELECT * FROM role ORDER BY rid'),modules:db.all('SELECT * FROM role_module ORDER BY rid,module'),dirty:sessions.map(s=>s.player.dirtyCount)});
+ return{db,repo,world,packets,sessions,call,state,advance:()=>now++};
+}
+test('public live text and history project current actual sender appearance and guild without saving pending state',t=>{const f=fixture(t),p=f.sessions[0].player;p.set('look',{cur:{head:100002,frame:10000000,bubble:20000001,figure:10501001,title:0}});p.set('role',{city:'杭州'});p.updateRole({guild_name:'实装军团',vip_lev:3});const before=f.state();f.call(10400,{channel:1,msg:'公聊真实资料'});const live=f.packets[0].data;assert.deepEqual(live.looks,buildLooks(previewPlayer(p)));assert.equal(live.guild_name,'实装军团');assert.equal(live.city,'杭州');assert.equal(live.vip_lev,3);const history=f.call(10413,{},1).arr1[0];for(const key of ['looks','guild_name','city','vip_lev','platform','zone_id'])assert.deepEqual(history[key],live[key]);assert.deepEqual(f.state(),before);assert.equal(f.repo.loadModule(p.rid,'look',null),null);});
+test('default public appearance initializes only detached view, never sender or viewer modules',t=>{const f=fixture(t),before=f.state();f.call(10400,{channel:1,msg:'新号消息'});assert.equal(f.packets[0].data.looks.find((l:any)=>l.key===1).val,100001);f.call(10413,{},1);assert.deepEqual(f.state(),before);});
+test('public VIP and looks share original clamped authority including old out-of-range rows',t=>{const f=fixture(t),p=f.sessions[0].player;for(const value of [-1,3,15]){p.updateRole({vip_lev:value});const before=f.state();f.call(10400,{channel:1,msg:'官职'+value});const r=f.packets[0].data;assert.equal(r.vip_lev,Math.max(0,Math.min(13,value)));assert.equal(r.looks.find((l:any)=>l.key===5).val,r.vip_lev);assert.deepEqual(f.state(),before);f.advance();}});
+test('changing current appearance cannot rewrite earlier in-memory public history',t=>{const f=fixture(t),p=f.sessions[0].player;p.set('look',{cur:{head:100001,bubble:20000001}});f.call(10400,{channel:1,msg:'旧外观'});const original=f.packets[0].data;p.read<any>('look').cur.head=100002;f.advance();f.call(10400,{channel:1,msg:'新外观'});const history=f.call(10413,{},1).arr1;assert.equal(history.length,2);assert.deepEqual(history[0].looks,original.looks);assert.equal(history[0].looks.find((l:any)=>l.key===1).val,100001);assert.equal(history[1].looks.find((l:any)=>l.key===1).val,100002);});
+test('published durable hero history preserves original sender profile after growth and a fresh world',t=>{const f=fixture(t),p=f.sessions[0].player;p.set('hero',{heroes:[createHero(105010,40,40,6)],next_id:41,max_num:100,buy_count:0});p.set('look',{cur:{head:100002,bubble:20000001}});p.updateRole({guild_name:'发布时军团',vip_lev:3});const share=f.call(10411,{hero_id:40,sign:1});assert.equal(share.res,1);f.call(10400,{channel:1,msg:'{hero_share,'+share.id+',司马懿,release,1}'});const sent=f.packets[0].data;p.read<any>('look').cur.head=100001;p.updateRole({guild_name:'新军团',vip_lev:5});const before=f.state(),packets:any[]=[],world={...f.world},session={player:f.sessions[1].player,send:(cmd:number,value:any)=>packets.push({cmd,data:value})},handlers=new Map<number,Function>();new ChatModule().register({on:(id,fn)=>handlers.set(id,fn)});handlers.get(10413)!({world,session,data:{}});const saved=packets[0].data.arr1[0];assert.equal(saved.looks.find((l:any)=>l.key===1).val,100002);for(const key of ['looks','guild_name','vip_lev'])assert.deepEqual(saved[key],sent[key]);assert.deepEqual(f.state(),before);});
+test('system broadcast retains explicit system identity and does not invent player profile',t=>{const f=fixture(t),before=f.state();broadcastSystem({world:f.world,session:f.sessions[0]} as any,'系统测试');assert.ok(f.packets.every(p=>p.data.channel===101&&p.data.rid===0n&&p.data.looks.length===0));assert.deepEqual(f.state(),before);});
