@@ -1,6 +1,6 @@
 # 聊天冷历史保留顺序
 
-负责人Codex，分支codex/chat-history-audit-20261028，起点9407a9e。审查中，未发布。
+负责人Codex，分支codex/chat-history-audit-20261028，起点9407a9e。业务aee7b92已合main 88fc53a，合并相关53/0通过。
 
 原端ChatModel.scmd10413Handler先按sendtime倒序遍历，AppendHistoryMsg对每频道只保留最后20条，末尾再升序。因此收到超过20条时，最新消息被裁掉，保留最旧20条；武将/装备持久分享后会使实际冷登录遇到此边界。
 
