@@ -61,3 +61,45 @@ test('four country rankings read their own persistent clears, include offline ro
   f.call(15006,{type:21});assert.equal(f.last(15006).res,0);
  }finally{f.db.close();}
 });
+
+test('first worship write-after failure restores absent marker and pending state before a successful retry',()=>{
+ const f=fixture();try{
+  const p=f.players[0];p.set('pending-proof',{n:7});const dirty=p.dirtyCount;
+  const before=f.db.all('SELECT * FROM role_module ORDER BY rid,module'),save=f.repo.saveModule.bind(f.repo);
+  f.repo.saveModule=(...args)=>{save(...args);if(args[1]==='wallet')throw Error('write-after worship failure');};
+  f.call(15006,{type:2});assert.equal(f.last(15006).res,0);assert.equal(f.last(17021),undefined);
+  assert.equal(p.read('rankWorship'),undefined);assert.equal(p.read('wallet'),undefined);assert.equal(p.dirtyCount,dirty);
+  assert.deepEqual(f.db.all('SELECT * FROM role_module ORDER BY rid,module'),before);assert.deepEqual(p.read('pending-proof'),{n:7});
+  f.repo.saveModule=save;f.call(15006,{type:2});assert.equal(f.last(15006).res,1);assert.equal(getByLabel(p,'prestige'),50);
+  assert.deepEqual(new Player(f.repo,f.repo.getRole(p.rid)!).read('rankWorship'),{day:'2026-10-22',types:[2]});
+ }finally{f.db.close();}
+});
+
+test('worship rejects uint32 prestige overflow without consuming a board or touching pending modules',()=>{
+ const f=fixture();try{
+  const p=f.players[0];p.set('wallet',{res:{'-46':0xffffffff-49}});p.flush(true);p.set('pending-proof',{n:8});
+  const dirty=p.dirtyCount,before=f.db.all('SELECT * FROM role_module ORDER BY rid,module');
+  f.call(15006,{type:2});assert.equal(f.last(15006).res,0);assert.equal(f.last(17021),undefined);assert.equal(p.read('rankWorship'),undefined);
+  assert.equal(getByLabel(p,'prestige'),0xffffffff-49);assert.equal(p.dirtyCount,dirty);assert.deepEqual(f.db.all('SELECT * FROM role_module ORDER BY rid,module'),before);
+ }finally{f.db.close();}
+});
+
+test('worship accepts the exact uint32 ceiling then rejects another board without losing its eligibility',()=>{
+ const f=fixture();try{
+  const p=f.players[0];p.set('wallet',{res:{'-46':0xffffffff-50}});p.flush(true);
+  f.call(15006,{type:2});assert.equal(f.last(15006).res,1);assert.equal(getByLabel(p,'prestige'),0xffffffff);
+  assert.equal(getByLabel(new Player(f.repo,f.repo.getRole(p.rid)!),'prestige'),0xffffffff);
+  f.call(15006,{type:3});assert.equal(f.last(15006).res,0);assert.equal(f.last(17021),undefined);assert.deepEqual(getWorshipSave(p).types,[2]);
+  f.call(15001,{type:3});assert.equal(f.last(15001).is_worship,0);
+ }finally{f.db.close();}
+});
+
+test('malformed prestige balances cannot create a successful worship or persistent default marker',()=>{
+ for(const value of [-1,1.5,NaN,Infinity,'invalid']){
+  const f=fixture();try{
+   const p=f.players[0];p.set('wallet',{res:{'-46':value}});const dirty=p.dirtyCount;
+   f.call(15006,{type:2});assert.equal(f.last(15006).res,0,String(value));assert.equal(f.last(17021),undefined);assert.equal(p.read('rankWorship'),undefined);assert.equal(p.dirtyCount,dirty);
+   assert.equal(f.db.all('SELECT * FROM role_module WHERE rid=?',p.rid).length,0);
+  }finally{f.db.close();}
+ }
+});
