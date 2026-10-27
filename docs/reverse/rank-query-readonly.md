@@ -54,3 +54,5 @@ node tools/rankQueryBrowserAcceptance.cjs --cold
 - 自有服务原PID9140、纠正夹具后PID13512、实际冷PID11380均核命令、创建时间、双端口与专用库后停止，端口已空闲。service01/02/03.json与原始输出仅留本机runtime-verification，不提交测试账号或数据库。
 
 下一步检查排行榜真实膜拜入口和各榜模型缺配置处理，再按可达玩法选缺口；静态候选不等同实际业务完成。
+
+业务99e8e83合入c475b3b后，九组排行榜/竞技场/活动/冥沼相关95通过/0失败；rank-query-merged01.log。最终补丁重复运行SHA256一致，git diff --check通过。
