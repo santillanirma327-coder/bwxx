@@ -37,6 +37,7 @@ import { artifactWarehouseItems } from './artifact.ts';
 import { ErrorCode } from '../../core/errorCode.ts';
 import { sendBagError } from './error.ts';
 import { useAnimalSoul } from './animalSoul.ts';
+import { methodBalance } from '../services/heroMethodState.ts';
 
 /** 仓库类型: 与客户端 Storagetype 对齐 */
 export const StorageType = {
@@ -60,6 +61,7 @@ let worldRef: GameContext['world'] | null = null;
 /** 待同步的玩家（同一 tick 内去重，避免一次发奖推好几个包） */
 const pendingBagSync = new Set<Player>();
 let bagSyncScheduled = false;
+const methodResourceSnapshots = new WeakMap<Player,string>();
 
 function flushBagSync(): void {
   bagSyncScheduled = false;
@@ -71,6 +73,11 @@ function flushBagSync(): void {
     try {
       const session = world.getOnline(player.rid);
       if (!session) continue; // 离线玩家不用推，下次登录会全量下发
+      // Method rewards remain physical bag items, while original BFa reads
+      // RoleInfo.method_1/2. Publish their aggregate only when it changes.
+      const attrs=[{key:-93,val:methodBalance(player,1000140)},{key:-94,val:methodBalance(player,1000141)}];
+      const methodSnapshot=JSON.stringify(attrs);
+      if(methodResourceSnapshots.get(player)!==methodSnapshot){session.send(12001,{attrs});methodResourceSnapshots.set(player,methodSnapshot);}
       /**
        * R17001 only merges entries and cannot remove an exhausted stack.
        * R17000 replaces the native inventory, including deletions.
@@ -143,6 +150,7 @@ export class BagModule implements GameModule {
   onEnter(ctx: GameContext): void {
     worldRef = ctx.world;
     if (!ctx.session.player) return;
+    methodResourceSnapshots.set(ctx.session.player,JSON.stringify([{key:-93,val:methodBalance(ctx.session.player,1000140)},{key:-94,val:methodBalance(ctx.session.player,1000141)}]));
     ctx.session.send(NProto.R17000, this.payload(ctx.session.player, StorageType.backpack));
     ctx.session.send(NProto.R17000, this.payload(ctx.session.player, StorageType.godAnimal));
   }

@@ -1,4 +1,5 @@
 import { soulBookFlat } from '../services/soulBookState.ts';
+import { methodBalance } from '../services/heroMethodState.ts';
 import { dgnEffectiveHero } from '../services/dgnState.ts';
 /**
  * 角色系统（协议段 120xx）。
@@ -244,7 +245,7 @@ export function pushRoleData(session: Session): void {
   };
   for (const [attrId, field] of RES_FIELDS) {
     if (field === 'exp' || field === 'vip_lev' || field === 'fc') continue;
-    data[field] = getRes(player, attrId);
+    data[field] = field === 'method_1' ? methodBalance(player, 1000140) : field === 'method_2' ? methodBalance(player, 1000141) : getRes(player, attrId);
   }
   data.vip_lev = vipLevel(player);
   data.fc = computeFightCapacity(player, session.world.deps.data);

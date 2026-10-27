@@ -110,6 +110,7 @@ import { JinnangCraftingModule } from './jinnangCrafting.ts';
 import { HeroFragmentResolveModule } from './heroFragmentResolve.ts';
 import {HeroLinkModule} from './heroLink.ts';
 import { AnimalSoulModule } from './animalSoul.ts';
+import { HeroMethodModule } from './heroMethod.ts';
 import { HorseFragmentModule } from './horseFragment.ts';
 import { BagSellingModule } from './bagSelling.ts';
 import { GiftSelectionModule } from './giftSelection.ts';
@@ -147,6 +148,7 @@ export function createModules(): GameModule[] {
     /** ★ 英魂（`20090/20091`）：激活 + 升级，`soul_str.attr/power` 进 fc */
     new BraveSoulModule(),
     new AnimalSoulModule(),
+    new HeroMethodModule(),
     new FormationModule(),
     new BattleRecordsModule(),
     new RecruitModule(),

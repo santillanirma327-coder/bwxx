@@ -1,5 +1,6 @@
 import {heroLinkConflict} from './heroLinkState.ts';
 import { animalSoulAttack } from './animalSoulState.ts';
+import {heroMethodEffects,methodBorrowRoll,type HeroMethodEffects} from './heroMethodCombat.ts';
 import { runeCombatOf, type RuneCombatEffects, type RuneCombatState } from './runeCombat.ts';
 import { soulBookEffectsOf, type SoulBookEffects } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
@@ -127,6 +128,11 @@ export interface BattleUnit {
   talents?: BattleTalents;
   soulBook?: SoulBookEffects;
   runeCombat?: RuneCombatEffects;
+  heroMethod?: HeroMethodEffects;
+  methodGuard?: {cut:number;damage:number};
+  methodWeaken?: {cut:number;evasion:number};
+  methodRollSerial?: number;
+  methodEnemies?: () => BattleUnit[];
   runeState?: RuneCombatState;
   runeRollSerial?: number;
   runeBlockedAtDeath?: boolean;
@@ -1210,10 +1216,10 @@ function attributeDamageFactor(attacker: BattleUnit, target: BattleUnit): number
   const pvpDamage = pvp ? Math.max(0, toNum(attacker.combatAttrs?.get(86))) : 0;
   const pvpCut = pvp ? Math.max(0, toNum(target.combatAttrs?.get(87))) : 0;
   const weaken = 1800 * Math.min(3, target.buffs?.get(11011)?.stack ?? 0);
-  const cut = Math.min(9000, Math.max(0, toNum(target.dmgCut) * 10000 + toNum(target.combatAttrs?.get(23)) + resist + pvpCut) - weaken);
+  const cut = Math.min(9000, Math.max(0, toNum(target.dmgCut) * 10000 + toNum(target.combatAttrs?.get(23)) + resist + pvpCut + (target.methodGuard?.cut??0)*100) - weaken - (target.methodWeaken?.cut??0)*100);
   // Combine basis points before dividing: 5%/5% must yield .9975 rather
   // than 1.05*.95=.9974999999999999 and rounding an exact 997.5 to 997.
-  return (10000 + Math.max(0, toNum(attacker.combatAttrs?.get(22))) + kill + pvpDamage) * (10000 - cut) / 1e8;
+  return (10000 + Math.max(0, toNum(attacker.combatAttrs?.get(22))) + kill + pvpDamage + (attacker.methodGuard?.damage??0)*100) * (10000 - cut) / 1e8;
 }
 
 export function calcDamage(
@@ -2101,7 +2107,7 @@ function buildAction(
     const runeCriticalCut = (barrierDefense?.damage ?? 0) + (lifeDefense && !lowDefense ? lifeDefense.critical : 0);
     const artifactHit = [...attacker.buffs.keys()].some(bid => [1303, 1304, 1306, 1307, 1308, 1309].includes(bid)) ? 1200 : 0;
     const hitChance = Math.max(0, Math.min(10000, 10000 + (attacker.combatAttrs?.get(82) ?? 0) + artifactHit + healthyHit * 100 -
-      (target.combatAttrs?.get(79) ?? 0) - silkBonus(target.silkState, 'reviveEvasion', round) * 100));
+      (target.combatAttrs?.get(79) ?? 0) - silkBonus(target.silkState, 'reviveEvasion', round) * 100 + (target.methodWeaken?.evasion??0)*100));
     let hitSeed = Math.imul(round, 0x9e3779b1) ^ Math.imul(order, 0x85ebca6b) ^
       Math.imul(attacker.id, 0xc2b2ae35) ^ Math.imul(target.id, 0x27d4eb2d);
     hitSeed ^= hitSeed >>> 16; hitSeed = Math.imul(hitSeed, 0x85ebca6b); hitSeed ^= hitSeed >>> 13;
@@ -2346,6 +2352,23 @@ function buildAction(
     /** 累计真实伤害 —— 客户端结算面板直接读 hero_stat.total_dmg（偏移 445975） */
     recordDamage(attacker, target, applied, damageTraits ? Math.min(before,applied) : 0,silkTargetCapacity);
     totalApplied += applied;
+    // Borrowed damage uses actual direct HP loss (not overkill or absorbed shield),
+    // and only the opposite row in the same formation column. It never re-enters buildAction.
+    const borrow=attacker.heroMethod?.borrow;
+    if(borrow&&applied>0&&foeGroup!==selfGroup&&!attacker.buffs.has(10701)&&!attacker.buffs.has(1331)&&
+      methodBorrowRoll(attacker.id,target.id,round,attacker.methodRollSerial=(attacker.methodRollSerial??0)+1,borrow.chance)) {
+      for(const neighbor of (attacker.methodEnemies?.()??targets).filter(u=>u!==target&&Number.isInteger(u.pos)&&u.pos>=1&&u.pos<=6&&
+        Number.isInteger(target.pos)&&target.pos>=1&&target.pos<=6&&Math.abs(u.pos-target.pos)===3&&isLiving(u,hp))) {
+        const oldHp=hp.get(neighbor.id)??neighbor.hp,barrier=neighbor.shield;
+        const loss=neighbor.invincible?0:damageLoss(neighbor,oldHp,
+          (applied*borrow.damage/100+lifeDamage(neighbor,neighbor.hp_max*borrow.hp/100))*Math.max(0,1-(neighbor.silk?.indirectCutPct??0)/100));
+        if(!loss)continue;
+        hp.set(neighbor.id,Math.max(0,oldHp-loss));recordDamage(attacker,neighbor,loss,damageTraits?Math.min(oldHp,loss):0,silkTargetCapacity);
+        pending.push({order,indirect:true,hpDelta:-loss,bypassShield:barrier,autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,
+          casterId:attacker.id,casterGroup:selfGroup,targetId:neighbor.id,targetGroup:foeGroup});
+        if(!isLiving(neighbor,hp))clearDeadState(ctx,neighbor);
+      }
+    }
     reactions.push({ source: target, attacker, sourceGroup: foeGroup, attackerGroup: selfGroup,
       damage: applied, normal: !useAnger, critical: isCrit, attackerBurning: hasType(attacker, 8), singleSkill: useAnger && info.pickCount === 1 &&
         [FoeScope.single, FoeScope.front, FoeScope.back, FoeScope.pick].includes(info.scope as never) });
@@ -3137,6 +3160,7 @@ export function ourUnits(
       talents: battleTalentsOf(data, { ...hero, tactics_list: tacticsListOf(player, hero) }),
       soulBook: soulBookEffectsOf(data, player),
       runeCombat: runeCombatOf(data, hero),
+      heroMethod: heroMethodEffects(data, player),
       silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id, hero.lev),
       combatAttrs: attrs,
       normal_info: skillInfoOf(ctx, normalSkill),
@@ -4127,7 +4151,8 @@ export function makeBattleRecord(
       stats: [] as Record<string, unknown>[], gaStats: [] as Record<string, unknown>[], hpLeft: {} as Record<string, number>,
     };
     const startArtifactStats = artifacts.map(a => ({ dmg: a.actor.dealt, heal: a.actor.healed, add: a.actor.angerAdded, dec: a.actor.angerSpent, kills: a.kills }));
-    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; if (gi === 0) {u.runeState={};u.runeRollSerial=0;u.runeBlockedAtDeath=false;u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
+    for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; u.methodEnemies=()=>ours.includes(u)?foes:ours;
+      if (gi === 0) {u.methodGuard=undefined;u.methodWeaken=undefined;u.methodRollSerial=0;u.runeState={};u.runeRollSerial=0;u.runeBlockedAtDeath=false;u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
     const startStats = new Map([...ours, ...foes].map(u => [u, { dealt: u.dealt, healed: u.healed, added: u.angerAdded, spent: u.angerSpent, palsy: u.palsyCount, stun: u.stunCount, silence: u.silenceCount }]));
     /**
      * ★ **每一关各自最多 `MAX_ROUND` 轮**（用这一关自己的计数，不能用全局 `round` 当界 ——
@@ -4137,6 +4162,12 @@ export function makeBattleRecord(
     while (roundsThisStage < maxRounds) {
       roundsThisStage++;
       round++;
+      // A role-wide method remains active when a particular bearer falls. A
+      // single assignment per side prevents stacking once for every deployed hero.
+      for(const [side,enemy]of [[ours,foes],[foes,ours]]) {
+        const weaken=round>=3?enemy.find(u=>u.heroMethod?.weaken)?.heroMethod?.weaken:undefined;
+        for(const unit of side)unit.methodWeaken=weaken?{...weaken}:undefined;
+      }
       const actions: Record<string, unknown>[] = [];
       const tacticsActions = new Map<BattleUnit, number>();
       const tacticsRepeatBarriers = new Map<BattleUnit, number>();
@@ -6303,6 +6334,12 @@ export function makeBattleRecord(
      *   而且**永远不会调用 `addBuff`** → 客户端 buff 状态建立不起来。
      */
       flushPending(); resolveDeaths();
+      for(const side of [ours,foes]) {
+        const guard=side.find(u=>u.heroMethod?.guard)?.heroMethod?.guard;
+        const fallen=side.filter(u=>!isLiving(u,hp)).length;
+        for(const unit of side)unit.methodGuard=guard&&isLiving(unit,hp)?
+          {cut:guard.cut+guard.cutPerDead*fallen,damage:guard.damage+guard.damagePerDead*fallen}:undefined;
+      }
       roundList.push({ round, skill_action_list: actions, buff_action_list: lifecycleBuffs });
       if (alive(foes).length === 0 || alive(ours).length === 0) break;
     }
