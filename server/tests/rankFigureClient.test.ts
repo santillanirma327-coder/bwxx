@@ -23,7 +23,7 @@ for(const file of ['../client/js/main.min_e2686cb9.js','data/acceptance-client/j
  test(file+': native15001 handler with figure0 continues to render remaining real ranks',()=>{
   const sandbox:any={...ctx(null),RankConst:{RankType:{fc:2}},SettingConst:{lookType:{figure:3,title:4,vip:5}},RoleCtrl:{gInst:()=>({getRoleInfo:()=>({fc:100})})},CommonUtils:{compareUp:()=>((a:any,b:any)=>a.rank-b.rank)},ResMgr:{gInst:()=>({loadRemoteIcon(){}})},egret:{startTick(){}}};
   const set=vm.runInNewContext('('+figure+')',sandbox),handler=vm.runInNewContext('('+receive+')',sandbox);
-  const view:any={myRankLab:{},myPowerLabel:{},slot:{updateData(){}},nameLab:{},powerLabel:{},setHeroModel:set,disposeBones(){},addShowDataToView(){}};
+  const view:any={myRankLab:{},myPowerLabel:{},slot:{updateData(){}},nameLab:{},powerLabel:{},setHeroModel:set,disposeBones(){},addShowDataToView(){},listCollection:{removeAll(){}}};
   handler.call(view,{getDataArray:()=>[{type:2,self_rank:2,list:[{rank:1,name:'实际榜首',val1:{dataNum:200},looks:[{key:3,val:0},{key:1,val:100002}]},{rank:2,name:'实际第二',val1:{dataNum:100},looks:[]}]}]});
   assert.equal(view.nameLab.text,'实际榜首');assert.equal(view.powerLabel.text,200);assert.equal(view.m_waitShowData.length,1);assert.equal(view.m_waitShowData[0].name,'实际第二');
  });

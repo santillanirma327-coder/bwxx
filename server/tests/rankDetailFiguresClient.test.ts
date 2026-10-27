@@ -25,7 +25,7 @@ for(const file of ['../client/js/main.min_e2686cb9.js','data/acceptance-client/j
   });
   test(prefix+': real rank handler with figure0 keeps first identity and remaining real row',()=>{
    const sandbox:any={...context(null),RankConst:{RankType:{arena:7,campagin:3,endlessTrial:5,runningMan:4,guild:6,ggzj:25,singCamp_wei:21,singCamp_shu:22,singCamp_wu:23,singCamp_qun:24}},SettingConst:{lookType:{figure:3,title:4,vip:5}},RoleCtrl:{gInst:()=>({getRoleInfo:()=>({fc:100})})},CommonUtils:{compareUp:()=>((a:any,b:any)=>a.rank-b.rank)},ResMgr:{gInst:()=>({loadRemoteIcon(){}})},egret:{startTick(){}},StringUtil:{format:(s:string,...values:any[])=>s.replace(/\[(\d+)\]/g,(_,i)=>String(values[Number(i)]))}};
-   const set=vm.runInNewContext('('+figure+')',sandbox),receive=vm.runInNewContext('('+handler+')',sandbox),view:any={slot:{updateData(){}},setHeroModel:set,disposeBones(){},addShowDataToView(){},listCol:{}};
+   const set=vm.runInNewContext('('+figure+')',sandbox),receive=vm.runInNewContext('('+handler+')',sandbox),view:any={slot:{updateData(){}},setHeroModel:set,disposeBones(){},addShowDataToView(){},listCol:{},listCollection:{removeAll(){}}};
    for(const key of ['myRankLab','myScoreLab','nameLab','scoreLab','myProgressLab','progressLab','myGuildNameLab','myFightLab','guildNameLab','guildLeaderLab','levelLab','personNumLab','fightLab','cp11','cp5','cp4','cp2','cp3'])view[key]={};
    const first={rank:1,role_id:123,name:'真实榜首',desc:'实际军团',val1:{dataNum:200},val2:2,val3:1,val4:21,looks:[{key:3,val:0},{key:1,val:100002}]};
    receive.call(view,{getDataArray:()=>[{type,self_rank:2,self_val1:{dataNum:100},desc:'自己的进度',list:[first,{rank:2,name:'真实第二',val1:{dataNum:100},looks:[]}]}]});

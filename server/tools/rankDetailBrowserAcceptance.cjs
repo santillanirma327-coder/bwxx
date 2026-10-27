@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium,settings}=require('./browserRuntime.cjs');
 async function main(){
- const rt=settings(),cold=process.argv.includes('--cold'),selfProgress=process.argv.includes('--self-progress'),stamp=Date.now(),task=selfProgress?'rank-self-progress':'rank-detail',httpPort=selfProgress?'19540':'19530',wsPort=selfProgress?'19541':'19531';
+ const rt=settings(),cold=process.argv.includes('--cold'),selfProgress=process.argv.includes('--self-progress'),refresh=process.argv.includes('--refresh'),stamp=Date.now(),task=refresh?'rank-refresh':selfProgress?'rank-self-progress':'rank-detail',httpPort=refresh?'19550':selfProgress?'19540':'19530',wsPort=refresh?'19551':selfProgress?'19541':'19531';
+ assert.ok(!(selfProgress&&refresh),'Select exactly one task mode');
  assert.equal(rt.origin,'http://127.0.0.1:'+httpPort);assert.equal(process.env.WS_PORT,wsPort);assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/'+task+'/'));
  const output=path.join(rt.outputRoot,'rank-detail-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
@@ -26,7 +27,7 @@ async function main(){
    assert.equal(p.flush(true),true);return[key,{rid:p.rid,account,name:p.name,gid,guildName}];
   }));
  });await fs.writeFile(fixtureFile,JSON.stringify(fixture));
- const report={cold,selfProgress,origin:rt.origin,checks:[],packets:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']}),page=await browser.newPage({viewport:{width:900,height:1000}});
+ const report={cold,selfProgress,refresh,origin:rt.origin,checks:[],packets:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']}),page=await browser.newPage({viewport:{width:900,height:1000}});
  page.on('pageerror',e=>report.errors.push(e.stack||e.message));page.on('requestfailed',r=>report.resources.push(r.url()));page.on('response',r=>{if(r.status()>=400)report.resources.push(r.url());});
  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,wsPort);ws.on('framereceived',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if([15001,12064].includes(cmd))report.packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});});});
  const shot=async name=>{await page.waitForTimeout(700);await page.screenshot({path:path.join(output,name+'.png')});};
@@ -42,7 +43,7 @@ async function main(){
   await page.goto(rt.origin+'/index.html');await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),fixture.owner.account);await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);await page.evaluate(()=>LoginCtrl.gInst().connectServer());await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
   await page.evaluate(()=>{globalThis.__detailErrors=[];const n=NetMgr.gInst(),dispatch=n.dispatchEvent;n.dispatchEvent=function(){try{return dispatch.apply(this,arguments);}catch(e){__detailErrors.push(e.stack||String(e));throw e;}};});await page.waitForFunction(()=>!!RankCtrl.gInst().getCurlModel().getRankDataByType(2),null,{timeout:90000});await clean();
   const before=saved(),expectedFc=dbCall(repo=>computeFightCapacity(previewPlayer(new Player(repo,repo.getRole(fixture.target.rid))),data));
-  const boards=selfProgress?[{type:3,key:'rankCampaginUi',group:'rankGroup1'}]:[{type:3,key:'rankCampaginUi',group:'rankGroup1'},{type:5,key:'rankEndlessTrailUi',group:'rankGroup3'},{type:6,key:'rankGuildUi',group:'rankGroup4'},{type:7,key:'rankArenaUi'},{type:4,key:'rankRunningManUi',group:'rankGroup2'},...[25,21,22,23,24].map(type=>({type,key:'rankRunningManUi'}))];
+  const boards=selfProgress?[{type:3,key:'rankCampaginUi',group:'rankGroup1'}]:refresh?[{type:3,key:'rankCampaginUi',group:'rankGroup1'},{type:5,key:'rankEndlessTrailUi',group:'rankGroup3'},{type:6,key:'rankGuildUi',group:'rankGroup4'},{type:7,key:'rankArenaUi'},{type:2,key:'rankFcUi',group:'rankGroup5'},{type:4,key:'rankRunningManUi',group:'rankGroup2'}]:[{type:3,key:'rankCampaginUi',group:'rankGroup1'},{type:5,key:'rankEndlessTrailUi',group:'rankGroup3'},{type:6,key:'rankGuildUi',group:'rankGroup4'},{type:7,key:'rankArenaUi'},{type:4,key:'rankRunningManUi',group:'rankGroup2'},...[25,21,22,23,24].map(type=>({type,key:'rankRunningManUi'}))];
   for(const board of boards){
    await clean();const rank=await query(board.type);assert.equal(rank.total,2);assert.equal(Number(rank.list[0].role_id),fixture.target.rid);assert.equal(rank.list[0].looks.find(l=>l.key===3).val,0);
    if(board.group){
@@ -54,8 +55,15 @@ async function main(){
    const rendered=await page.evaluate(({key,type})=>{const v=ViewMgr.gInst().getViewByName(ViewConst[key]);return{rid:v.first_data.role_id.dataNum,items:key==='rankRunningManUi'?v.listCol.length:v.listCollection.length,label:type===6?v.guildNameLab.text:key==='rankRunningManUi'?v.cp2.text:v.nameLab.text,score:v.first_data.val1.dataNum};},board);
    assert.equal(rendered.rid,fixture.target.rid);assert.equal(rendered.items,1);assert.equal(rendered.label,board.type===6?fixture.target.guildName:fixture.target.name);assert.equal(rendered.score,Number(rank.list[0].val1));await shot('board-'+board.type+'-detail');
    if(selfProgress){assert.equal(rank.self_rank,2);assert.equal(Number(rank.self_val1),1);assert.equal(rank.desc,'1关');assert.equal(rank.list[0].desc,'2关');await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.rankCampaginUi).myProgressLab.text==='征战进度：1关');}
+   if(refresh){
+    const count=()=>page.evaluate(key=>{const v=ViewMgr.gInst().getViewByName(ViewConst[key]);return(key==='rankRunningManUi'?v.listCol:v.listCollection).length;},board.key);
+    for(let i=0;i<3;i++){await query(board.type);await page.waitForTimeout(200);assert.equal(await count(),1,'repeated full page on board'+board.type);}
+    const start=report.packets.length;await page.evaluate(type=>{RankCtrl.gInst().send15001(type,1,50);RankCtrl.gInst().send15001(type,1,1);},board.type);await wait(start,15001,r=>r.type===board.type&&r.num===1);await page.waitForTimeout(350);assert.equal(await count(),0,'latest queued leader-only reply');
+    await query(board.type,2,1);await page.waitForTimeout(200);assert.equal(await count(),1,'own-only second page');await query(board.type,99,1);await page.waitForTimeout(200);assert.equal(await count(),0,'empty page must clear old rows');await shot('board-'+board.type+'-empty-page');
+    await query(board.type);await page.waitForTimeout(300);assert.equal(await count(),1,'restored full page');await shot('board-'+board.type+'-refresh-restored');
+   }
    if(board.type!==6){const start=report.packets.length;await click(board.key,board.key==='rankRunningManUi'?'cp9':'item');const detail=await wait(start,12064);assert.equal(Number(detail.rid),fixture.target.rid);assert.equal(detail.fc,expectedFc);await page.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.roleInfoUi)?.roleData?.id?.dataNum===rid,fixture.target.rid);}assert.deepEqual(saved(),before);
-   report.checks.push('Original board'+board.type+' '+board.key+': figure0 keeps exact first name/score and one real remaining row; '+(board.type===6?'original guild labels and scores agree':'native portrait mouse opens exact12064')+'; target SQL/guild unchanged'+(cold?' after actual restart':''));
+   report.checks.push('Original board'+board.type+' '+board.key+': figure0 keeps exact first name/score and one real remaining row; '+(board.type===6?'original guild labels and scores agree':'native portrait mouse opens exact12064')+'; '+(refresh?'three full refreshes, latest queued reply, own-only and empty-page replacement; ':'')+'target SQL/guild unchanged'+(cold?' after actual restart':''));
   }
   if(selfProgress){
    await page.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true,[ViewConst.rankCampaginUi]:true}));
