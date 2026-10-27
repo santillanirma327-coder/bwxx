@@ -53,16 +53,20 @@ export class RecruitModule implements GameModule {
   private onInfo(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    if (getRes(player, RES_ATTR.call_score_max) !== 1000) {
+    if (getWallet(previewPlayer(player)).res[String(RES_ATTR.call_score_max)] !== 1000) {
       try {
-        player.commitMutation(() => addRes(player, RES_ATTR.call_score_max, 1000 - getRes(player, RES_ATTR.call_score_max)));
+        player.commitMutation(() => {
+          // This is a fixed native exchange threshold, not a grant or a delta from corrupt saved data.
+          getWallet(player).res[String(RES_ATTR.call_score_max)] = 1000;
+          player.markDirty('wallet');
+        });
       } catch (error) {
         ctx.world.log.error(`招募积分初始化失败 rid=${player.rid}: ${(error as Error).message}`);
         return;
       }
       pushRoleData(ctx.session);
     }
-    ctx.session.send(NProto.R30401, this.infoPayload(ctx, player));
+    ctx.session.send(NProto.R30401, this.infoPayload(ctx, previewPlayer(player)));
   }
   private infoPayload(ctx: GameContext, player: Player): Record<string, number> {
     const save = getSave(player);

@@ -251,3 +251,30 @@ test('first free recruit write-after failure restores absence of default modules
     f.repo.saveModule=save;f.call(1,1);assert.equal(f.last().res,1);assert.equal(getHeroes(p).heroes.length,1);assert.equal(getRes(p,RES_ATTR.call_score),1);assert.equal(p.read<any>('recruit').warFreeAt,f.world.now());
   }finally{f.db.close();}
 });
+
+test('initialized recruit information is read-only and never creates a default recruit module',()=>{
+  const f=fixture();try{
+    const row=f.repo.createRole({accountId:f.player.row.account_id,zoneId:1,name:'BareInfo',career:1,sex:1,realm:1,lev:1,gold:0}),p=new Player(f.repo,row);f.session.player=p;
+    p.set('wallet',{res:{[RES_ATTR.call_score]:700,[RES_ATTR.call_score_max]:1000}});p.flush(true);p.set('pending-recruit-info',{value:8});
+    const dirty=p.dirtyCount,sql=f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',p.rid);
+    for(let i=0;i<3;i++){f.info();const r=f.packets.find(p=>p.cmd===30401)!.data;assert.equal(r.free_war,1);assert.equal(r.free_famous,1);assert.equal(r.init_left_times,30);assert.equal(p.read('recruit'),undefined);assert.equal(p.dirtyCount,dirty);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',p.rid),sql);assert.equal(f.packets.some(p=>p.cmd===12011),false);}
+  }finally{f.db.close();}
+});
+
+test('pristine score-threshold write-after failure leaves no wallet/recruit defaults and retry saves exactly1000',()=>{
+  const f=fixture();try{
+    const row=f.repo.createRole({accountId:f.player.row.account_id,zoneId:1,name:'BareInit',career:1,sex:1,realm:1,lev:1,gold:0}),p=new Player(f.repo,row);f.session.player=p;
+    const save=f.repo.saveModule.bind(f.repo);f.repo.saveModule=(...args)=>{save(...args);throw Error('pristine info write-after failure');};
+    f.info();assert.equal(f.packets.some(p=>[12011,30401].includes(p.cmd)),false);assert.equal(p.dirtyCount,0);assert.equal(p.read('wallet'),undefined);assert.equal(p.read('recruit'),undefined);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=?',p.rid),[]);
+    f.repo.saveModule=save;f.info();assert.equal(f.packets.find(p=>p.cmd===12011)!.data.call_score_max,1000);assert.equal(getRes(new Player(f.repo,f.repo.getRole(p.rid)!),RES_ATTR.call_score_max),1000);assert.equal(p.read('recruit'),undefined);assert.ok(f.packets.some(p=>p.cmd===30401));
+  }finally{f.db.close();}
+});
+
+test('recruit information canonicalizes the fixed score threshold without corrupting saved points',()=>{
+  for(const value of [NaN,Infinity,'invalid',null,-1,1000.5,'1000']){
+    const f=fixture();try{
+      const w=getWallet(f.player);w.res[String(RES_ATTR.call_score)]=700;w.res[String(RES_ATTR.call_score_max)]=value as any;f.player.markDirty('wallet');f.player.flush(true);
+      f.info();assert.equal(getWallet(f.player).res[String(RES_ATTR.call_score_max)],1000,String(value));assert.equal(getRes(f.player,RES_ATTR.call_score),700);assert.equal(getRes(new Player(f.repo,f.repo.getRole(f.player.rid)!),RES_ATTR.call_score_max),1000);assert.ok(f.packets.some(p=>p.cmd===30401));
+    }finally{f.db.close();}
+  }
+});
