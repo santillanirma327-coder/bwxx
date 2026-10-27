@@ -15,6 +15,8 @@ import { findHeroShare } from './heroShare.ts';
 import {findEquipmentShare, equipmentPublication, equipmentTokenPattern, hasEquipmentCacheToken} from './equipmentShare.ts';
 import { sendError } from './error.ts';
 import {friendStateKey, type FriendState} from '../services/friendState.ts';
+import {buildLooks} from './role.ts';
+import {previewPlayer} from '../services/previewPlayer.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -264,6 +266,7 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       sendError(ctx, 1008007); return;
     }
 
+    const looks = buildLooks(previewPlayer(player));
     const payload: Record<string, unknown> = {
       t_id: BigInt(targetRid),
       t_platform: cfg.platform,
@@ -272,13 +275,13 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       platform: cfg.platform,
       zone_id: player.row.zone_id,
       name: player.name,
-      face: 0,
+      face: looks.find(look => look.key === 1)?.val ?? 0,
       sex: player.row.sex,
       lev: player.row.lev,
       classes: player.row.career,
-      guild: '',
+      guild: player.row.guild_name ?? '',
       msg,
-      looks: [],
+      looks,
     };
 
     // 发给对方 + 回显给自己
