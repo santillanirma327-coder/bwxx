@@ -116,3 +116,5 @@ git push -u origin HEAD
 武将升星页已接入权威下一星属性预览，与实际升星保持同一完整属性口径，预览不改变角色/材料/存档，见[升星预览记录](docs/reverse/hero-star-preview.md)。
 
 武将转化已接入40条原配方，精确材料和培养返还、同ID神兵转换、锦囊/战马退回及冷登录均已验收，见[武将转化记录](docs/reverse/hero-conversion-settlement.md)。
+
+首次自动布阵已修正即时保存及武将上阵标记、队伍战力同步，原生保护提示与冷登录已验收，见[初始布阵同步记录](docs/reverse/initial-formation-sync.md)。
