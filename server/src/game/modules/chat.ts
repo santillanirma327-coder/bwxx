@@ -17,6 +17,7 @@ import { sendError } from './error.ts';
 import {friendStateKey, type FriendState} from '../services/friendState.ts';
 import {buildLooks} from './role.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
+import {vipLevel} from './recharge.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -179,8 +180,7 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     const now = ctx.world.now(), last = lastChatAt.get(player.rid);
     // A newly issued one-time share token has its own durable creation cooldown.
     if (!msg.includes('hero_share') && last !== undefined && now * 1000 - last < CHAT_CD_MS) return;
-    const payload = this.buildChat(session, channel, msg);
-    payload.platform = ctx.world.deps.config.platform;
+    const payload = this.buildChat(session, channel, msg, ctx.world.deps.config.platform);
     const entry: ChatHistoryEntry = {
       channel,
       rid: player.rid,
@@ -289,24 +289,23 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     ctx.reply(NProto.R10402, payload);
   }
 
-  private buildChat(session: Session, channel: number, msg: string): Record<string, unknown> {
+  private buildChat(session: Session, channel: number, msg: string, platform: string): Record<string, unknown> {
     const player = session.player!;
-    const cfg = session.conn ? undefined : undefined;
-    void cfg;
+    const view = previewPlayer(player);
     return {
       channel,
       rid: BigInt(player.rid),
-      platform: 'local',
+      platform,
       zone_id: player.row.zone_id,
       name: player.name,
       sex: player.row.sex,
       classes: player.row.career,
       lev: player.row.lev,
       msg,
-      guild_name: '',
-      vip_lev: player.row.vip_lev,
-      looks: [],
-      city: '',
+      guild_name: player.row.guild_name ?? '',
+      vip_lev: vipLevel(view),
+      looks: buildLooks(view),
+      city: String(view.read<{city?:string}>('role')?.city ?? ''),
     };
   }
 }
