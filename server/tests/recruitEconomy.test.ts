@@ -32,7 +32,7 @@ function fixture() {
   const info = () => { packets.length = 0; handlers.get(30401)({ data: {}, world, session }); };
   const save = (p = player) => structuredClone({ heroes: getHeroes(p), bag: getBag(p), wallet: getWallet(p),
     recruit: p.get('recruit', () => ({})), daily: getDailyTaskSave(p), vip: p.get('recharge', () => ({})) });
-  return { db, repo, player, world, packets, call, info, save, last: () => packets.findLast(p => p.cmd === 30402)?.data };
+  return { db, repo, player, session, world, packets, call, info, save, last: () => packets.findLast(p => p.cmd === 30402)?.data };
 }
 
 test('ten draws require ten slots before spending anything; invalid inputs are inert', () => {
@@ -196,4 +196,58 @@ test('only famous draws affect pity; a five-star early in a batch retains later 
       assert.equal(Number(base.is_hidden ?? 0), 0); assert.notEqual(Number(base.realm), 5);
     }
   } finally { Math.random = random; f.db.close(); }
+});
+
+test('all paid draw pools reject a whole single or ten batch before uint32 score overflow',()=>{
+  for(const type of [1,2,3])for(const times of [1,10]){
+    const f=fixture();try{
+      f.save();const bonus=({1:1,2:2,3:20} as any)[type]*times;getWallet(f.player).res[String(RES_ATTR.call_score)]=0xffffffff-bonus+1;f.player.markDirty('wallet');f.player.flush(true);f.player.set('pending-recruit-boundary',{value:1});
+      const before=f.save(),dirty=f.player.dirtyCount,sql=f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',f.player.rid);
+      f.call(type,times);assert.equal(f.last().res,0,`${type}/${times}`);assert.match(f.last().msg,/积分.*上限/);assert.deepEqual(f.save(),before);assert.equal(f.player.dirtyCount,dirty);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',f.player.rid),sql);
+      assert.equal(f.packets.some(p=>[12011,20000,30502].includes(p.cmd)),false);
+    }finally{f.db.close();}
+  }
+});
+
+test('recruit permits exact uint32 score and famous EXP ceilings, persists heroes and rejects the next draw',()=>{
+  for(const type of [1,2,3]){
+    const f=fixture();try{
+      const wallet=getWallet(f.player);wallet.res[String(RES_ATTR.call_score)]=0xffffffff-({1:1,2:2,3:20} as any)[type];if(type===3)wallet.res[String(RES_ATTR.hero_exp)]=0xffffffff-5000;f.player.markDirty('wallet');f.player.flush(true);
+      f.call(type,1);assert.equal(f.last().res,1);assert.equal(getRes(f.player,RES_ATTR.call_score),0xffffffff);assert.equal(getHeroes(f.player).heroes.length,1);if(type===3)assert.equal(getRes(f.player,RES_ATTR.hero_exp),0xffffffff);
+      const reloaded=new Player(f.repo,f.repo.getRole(f.player.rid)!);assert.equal(getRes(reloaded,RES_ATTR.call_score),0xffffffff);assert.equal(getHeroes(reloaded).heroes.length,1);
+      const before=f.save();f.call(type,1);assert.equal(f.last().res,0);assert.deepEqual(f.save(),before);
+    }finally{f.db.close();}
+  }
+});
+
+test('famous recruit EXP overflow leaves wine, pity, heroes and daily/VIP tasks untouched',()=>{
+  for(const times of [1,10]){const f=fixture();try{
+    f.save();getWallet(f.player).res[String(RES_ATTR.hero_exp)]=0xffffffff-5000*times+1;f.player.markDirty('wallet');f.player.flush(true);const before=f.save();
+    f.call(3,times);assert.equal(f.last().res,0);assert.match(f.last().msg,/武将经验.*上限/);assert.deepEqual(f.save(),before);assert.equal(f.packets.some(p=>[12011,20000,30502].includes(p.cmd)),false);
+  }finally{f.db.close();}}
+});
+
+test('friendship recruit refuses malformed or unrepresentable raw balances before truncation',()=>{
+  for(const attr of [RES_ATTR.energy,RES_ATTR.call_score])for(const value of [-1,100.5,NaN,Infinity,'invalid',null,0x100000000]){
+    const f=fixture();try{
+      f.save();getWallet(f.player).res[String(attr)]=value as any;f.player.markDirty('wallet');const before=f.save(),dirty=f.player.dirtyCount;
+      f.call(2,1);assert.equal(f.last().res,0,`${attr}/${value}`);assert.deepEqual(f.save(),before);assert.equal(f.player.dirtyCount,dirty);
+    }finally{f.db.close();}
+  }
+});
+
+test('a pristine rejected recruit never creates or dirties default modules',()=>{
+  const f=fixture();try{
+    const row=f.repo.createRole({accountId:f.player.row.account_id,zoneId:1,name:'BareReject',career:1,sex:1,realm:1,lev:1,gold:0}),p=new Player(f.repo,row);f.session.player=p;
+    for(const [type,times] of [[999,1],[2,1],[3,10],[1,10]]){f.call(type,times);assert.equal(f.last().res,0);assert.equal(p.dirtyCount,0);for(const module of ['hero','recruit','wallet','bag'])assert.equal(p.read(module),undefined,module);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=?',p.rid),[]);}
+  }finally{f.db.close();}
+});
+
+test('first free recruit write-after failure restores absence of default modules and retry creates exactly one hero',()=>{
+  const f=fixture();try{
+    const row=f.repo.createRole({accountId:f.player.row.account_id,zoneId:1,name:'BareRetry',career:1,sex:1,realm:1,lev:1,gold:0}),p=new Player(f.repo,row);f.session.player=p;
+    const save=f.repo.saveModule.bind(f.repo);f.repo.saveModule=(...args)=>{save(...args);throw Error('first recruit write-after failure');};
+    f.call(1,1);assert.equal(f.last().res,0);assert.equal(p.dirtyCount,0);for(const module of ['hero','recruit','wallet','bag'])assert.equal(p.read(module),undefined,module);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=?',p.rid),[]);assert.equal(f.packets.some(p=>[12011,20000,30502].includes(p.cmd)),false);
+    f.repo.saveModule=save;f.call(1,1);assert.equal(f.last().res,1);assert.equal(getHeroes(p).heroes.length,1);assert.equal(getRes(p,RES_ATTR.call_score),1);assert.equal(p.read<any>('recruit').warFreeAt,f.world.now());
+  }finally{f.db.close();}
 });

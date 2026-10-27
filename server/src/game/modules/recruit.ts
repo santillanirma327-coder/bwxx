@@ -3,13 +3,14 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import { countItem, removeItem } from '../services/item.ts';
-import { getRes, costRes, addRes, ResType } from '../services/wallet.ts';
+import { getWallet, getRes, costRes, addRes, ResType } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 import { addHero, HeroModule, getHeroes } from './hero.ts';
 import { broadcastSystem } from './chat.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { bumpVipTask } from './recharge.ts';
 import { pushRoleData } from './role.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 const ITEM_WAR = 1000070;
 const ITEM_FAMOUS = 1000080;
@@ -82,35 +83,50 @@ export class RecruitModule implements GameModule {
   private onDraw(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    const view = previewPlayer(player);
     const type = Number(ctx.data.type);
     const times = Number(ctx.data.times);
     const tab = TABS[type];
     const fail = (msg: string) => ctx.session.send(NProto.R30402, {
       res: 0, msg, type: Number.isSafeInteger(type) && type >= 0 && type <= 255 ? type : 0,
-      change_list: [], ...this.tail(ctx, player),
+      change_list: [], ...this.tail(ctx, view),
     });
     if (!tab || (times !== 1 && times !== 10) || (type === 4 && times !== 1)) return fail('参数错误');
-    if (type === 4 && getRes(player, RES_ATTR.money) < 100) return fail('累计充值100元方可招募');
-    if (type === 4 && getRes(player, RES_ATTR.call_score) < 1000) return fail('招募积分不足');
-    const heroes = getHeroes(player);
+    if (type === 4 && getRes(view, RES_ATTR.money) < 100) return fail('累计充值100元方可招募');
+    if (type === 4 && getRes(view, RES_ATTR.call_score) < 1000) return fail('招募积分不足');
+    const heroes = getHeroes(view);
     if (heroes.heroes.length + times > heroes.max_num) return fail('武将背包剩余空间不足');
     const pool = this.pool(ctx, tab.minStar);
     if (!pool.length) return fail('卡池为空');
-    const save = getSave(player);
+    const save = getSave(view);
     const now = ctx.world.now();
     const isFree = times === 1 && (type === 1 ? freeDue(save.warFreeAt) <= now
       : type === 3 ? freeDue(save.famousFreeAt) <= now : false);
     const item = type === 1 ? ITEM_WAR : ITEM_FAMOUS;
-    const useItem = !isFree && (type === 1 || type === 3) && countItem(player, item) >= times;
+    const useItem = !isFree && (type === 1 || type === 3) && countItem(view, item) >= times;
     const currency = type === 4 ? RES_ATTR.call_score : type === 2 ? RES_FRIEND : ResType.gold;
     const cost = isFree ? 0 : useItem ? times : type === 4 ? 1000 : type === 2 ? times * 100 : times === 10 ? 2000 : 220;
-    if (!isFree && !useItem && (type === 1 || getRes(player, currency) < cost)) {
+    if (!isFree && !useItem && (type === 1 || getRes(view, currency) < cost)) {
       return fail(type === 1 ? '十年杜康不足' : type === 2 ? '友情点不足' : `元宝不足（需要 ${cost}）`);
+    }
+    // R12011 balances are uint32; validate the whole grant/spend before truncating raw wallet values.
+    const changes = new Map<number,number>();
+    if (!isFree && !useItem) changes.set(currency,-cost);
+    if (DRAW_SCORE[type]) changes.set(RES_ATTR.call_score,(changes.get(RES_ATTR.call_score) ?? 0)+DRAW_SCORE[type]*times);
+    if (type === 3) changes.set(RES_ATTR.hero_exp,5000*times);
+    for (const [attr,delta] of changes) {
+      const raw = getWallet(view).res[String(attr)], balance = raw === undefined ? 0 : raw;
+      if (typeof balance !== 'number' || !Number.isSafeInteger(balance) || balance < 0 || balance > 0xffffffff ||
+          balance+delta < 0 || balance+delta > 0xffffffff) {
+        const label = attr===RES_ATTR.call_score?'招募积分':attr===RES_ATTR.hero_exp?'武将经验':attr===RES_ATTR.energy?'友情点':'元宝';
+        return fail(label+'余额异常或超过上限');
+      }
     }
     const change: { base_id: number }[] = [];
     const fiveStars: Pick[] = [];
     try {
       player.commitMutation(() => {
+        const save = getSave(player);
         if (!isFree) {
           const paid = useItem ? removeItem(player, item, cost)
             : costRes(player, currency, cost);
