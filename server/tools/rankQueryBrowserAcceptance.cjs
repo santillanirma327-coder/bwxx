@@ -1,0 +1,64 @@
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
+const {chromium,settings}=require('./browserRuntime.cjs');
+async function main(){
+ const rt=settings(),cold=process.argv.includes('--cold'),stamp=Date.now();
+ assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/rank-query/'));
+ assert.equal(new URL(rt.origin).hostname,'127.0.0.1');assert.equal(new URL(rt.origin).port,'19510');assert.equal(process.env.WS_PORT,'19511');
+ const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
+ const {createHero}=await import('../src/game/modules/hero.ts'),{computeFightCapacity}=await import('../src/game/modules/role.ts');
+ const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
+ const gameData=new GameData('data/config'),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
+ const output=path.join(rt.outputRoot,'rank-query-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
+ const dbCall=fn=>{const db=new Db(rt.dbFile);try{return fn(new Repo(db),db);}finally{db.close();}};
+ let fixture;
+ if(cold||process.argv.includes('--resume'))fixture=JSON.parse(await fs.readFile(fixtureFile));
+ else fixture=dbCall(repo=>{
+  const roles=['查询','榜首','外区'].map((label,i)=>{
+   const zone=i===2?2:1,account='rank_query_'+stamp+'_'+i,a=repo.findOrCreateAccount({account,zoneId:zone});
+   const p=new Player(repo,repo.createRole({accountId:a.id,zoneId:zone,name:label+String(stamp).slice(-5),lev:200,career:1,sex:1,realm:1,gold:0}));
+   const hero=createHero(105010,10,[10,40,80][i],10);hero.stage=[0,2,4][i];
+   p.set('hero',{heroes:[hero],next_id:11,max_num:100,buy_count:0});p.set('formation',{pos:{1:10}});
+   p.set('wallet',{res:{'-2':100000000,'-50':100000000}});
+   p.set('look',{cur:{title:0,frame:10000000,head:i?100002:100001,figure:0,bubble:20000001},owned:{title:[],frame:[10000000],head:[100001,100002],figure:[],bubble:[20000001]},expire:{title:{},frame:{},head:{},figure:{},bubble:{}}});p.flush(true);
+   return{account,rid:p.rid,name:p.name};
+  });return{owner:roles[0],target:roles[1],foreign:roles[2]};
+ });
+ await fs.writeFile(fixtureFile,JSON.stringify(fixture));
+ const report={origin:rt.origin,cold,fixture,checks:[],packets:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']}),pages=[];
+ async function login(role,key){
+  const page=await browser.newPage({viewport:{width:900,height:1000}});pages.push(page);
+  page.on('pageerror',e=>report.errors.push(e.stack||e.message));page.on('requestfailed',r=>report.resources.push({url:r.url(),error:r.failure()?.errorText}));page.on('response',r=>{if(r.status()>=400)report.resources.push({url:r.url(),status:r.status()});});
+  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,'19511');ws.on('framereceived',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if([15001,15006,12064,20004].includes(cmd)&&recv[cmd])report.packets.push({key,cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});});});
+  await page.goto(rt.origin+'/index.html');await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),role.account);await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);await page.evaluate(()=>LoginCtrl.gInst().connectServer());await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
+  await page.evaluate(()=>{globalThis.__rankErrors=[];const n=NetMgr.gInst(),dispatch=n.dispatchEvent;n.dispatchEvent=function(){try{return dispatch.apply(this,arguments);}catch(e){__rankErrors.push(e.stack||String(e));throw e;}};ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});});
+  await page.waitForFunction(()=>!!RankCtrl.gInst().getCurlModel().getRankDataByType(2),null,{timeout:90000});return page;
+ }
+ async function wait(start,cmd,key='owner'){for(let i=0;i<300;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key);if(p)return p.data;await new Promise(r=>setTimeout(r,40));}throw Error('Missing '+cmd+' '+key);}
+ async function query(page,type=2){const start=report.packets.length;await page.evaluate(type=>RankCtrl.gInst().send15001(type,1,50),type);return wait(start,15001);}
+ async function click(page,view,cp){await page.waitForTimeout(250);const point=await page.evaluate(({view,cp})=>{const v=ViewMgr.gInst().getViewByName(ViewConst[view]),o=v?.[cp];if(!o?.visible||!o.stage)throw Error('Missing visible '+view+'.'+cp);const b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect();return{x:c.left+(b.x+b.width*(cp==='rankGroup5'?.25:.5))*c.width/o.stage.stageWidth,y:c.top+(b.y+b.height*(cp==='rankGroup5'?.2:.5))*c.height/o.stage.stageHeight};},{view,cp});report.lastClick={view,cp,point};await page.mouse.click(point.x,point.y);}
+ async function open(page){await page.evaluate(()=>RankCtrl.gInst().showRankMainView());await page.waitForFunction(()=>!!ViewMgr.gInst().getViewByName(ViewConst.rankUi)?.rankGroup5);await page.waitForTimeout(700);}
+ const shot=async(page,name)=>{await page.waitForTimeout(700);return page.screenshot({path:path.join(output,name+'.png')});};
+ const saved=()=>dbCall((repo,db)=>({modules:db.all('SELECT * FROM role_module WHERE rid IN (?,?) ORDER BY rid,module',fixture.target.rid,fixture.foreign.rid),globals:db.all('SELECT * FROM global_kv ORDER BY k')}));
+ const targetFc=()=>dbCall(repo=>computeFightCapacity(previewPlayer(new Player(repo,repo.getRole(fixture.target.rid))),gameData));
+ try{
+  const owner=await login(fixture.owner,'owner'),before=saved(),fc=targetFc();
+  let rank=await query(owner);assert.equal(rank.total,2);assert.equal(Number(rank.list[0].id),fixture.target.rid);assert.equal(Number(rank.list[0].val1),fc);assert.equal(rank.list[0].looks.find(l=>l.key===1).val,100002);
+  for(const type of [3,4,5,6,7,10,18,20,21,22,23,24,25,26])await query(owner,type);
+  assert.deepEqual(saved(),before);report.checks.push('Original15001 boards leave offline target/foreign SQL and globals unchanged; local FC ranks exact real same-zone players with saved avatar and same-team power');
+  await open(owner);await shot(owner,'01-native-rank-main');report.main=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankUi),m=RankCtrl.gInst().getCurlModel(),r=m.getRankDataByType(2),b=v.rankGroup5.getTransformedBounds(v.stage);return{modelTypes:Object.keys(m.rankDataDic),fc:RankConst.RankType.fc,data:r&&{type:r.type,length:r.list.length,name:r.list[0]?.name,id:r.list[0]?.role_id?.dataNum},label:v.rankGroup5.getChildByName('infoGroup').getChildByName('name').text,bounds:{x:b.x,y:b.y,width:b.width,height:b.height}};});await click(owner,'rankUi','rankGroup5');
+  await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.first_data?.role_id?.dataNum===rid,fixture.target.rid,{timeout:10000});await owner.waitForTimeout(700);await shot(owner,'02-native-power-detail');
+  const rendered=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankFcUi);return{name:v.nameLab.text,power:Number(v.powerLabel.text),items:v.listCollection.length};});assert.equal(rendered.name,fixture.target.name);assert.equal(rendered.power,fc);assert.equal(rendered.items,1);
+  let start=report.packets.length;await click(owner,'rankFcUi','item');const detail=await wait(start,12064);assert.equal(Number(detail.rid),fixture.target.rid);assert.equal(detail.fc,fc);await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.roleInfoUi)?.roleData?.id?.dataNum===rid,fixture.target.rid);await shot(owner,'03-native-rank-avatar-profile');assert.deepEqual(saved(),before);
+  report.checks.push('Real main-rank mouse button opens populated FC view; actual portrait click queries exact12064 and agrees with visible name power and saved avatar');
+  if(!cold){
+   const target=await login(fixture.target,'target');await query(owner);start=report.packets.length;await target.evaluate(()=>NetMgr.gInst().sendMsg(20004,{id:10}));const upgrade=await wait(start,20004,'target');assert.equal(upgrade.res,1);assert.equal(upgrade.lev,41);
+   rank=await query(owner);const grown=Number(rank.list.find(r=>Number(r.id)===fixture.target.rid).val1);assert.ok(grown>fc);assert.equal(grown,targetFc());fixture.grownFc=grown;await fs.writeFile(fixtureFile,JSON.stringify(fixture));
+   await owner.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});RankCtrl.gInst().showRankView(RankConst.RankType.fc);});await owner.waitForFunction(value=>Number(ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.powerLabel?.text)===value,grown);await shot(owner,'04-live-grown-power');
+   report.checks.push('Second original client real20004 upgrade charges and saves level41; immediate query inside30seconds refreshes online FC and visible rank without waiting for old cache');
+  }else{assert.ok(fixture.grownFc);assert.equal(fc,fixture.grownFc);report.checks.push('Actual service restart and cold original login retain level41 saved power, same-zone order and exact native profile');}
+  for(const page of pages)report.nativeErrors.push(...await page.evaluate(()=>__rankErrors));assert.deepEqual(report.errors,[]);assert.deepEqual(report.nativeErrors,[]);assert.deepEqual(report.resources,[]);report.passed=true;
+ }catch(e){report.passed=false;report.error=e.stack||String(e);process.exitCode=1;for(let i=0;i<pages.length;i++){report.nativeErrors.push(...await pages[i].evaluate(()=>globalThis.__rankErrors||[]).catch(()=>[]));await shot(pages[i],'failure-'+i).catch(()=>{});}}
+ finally{await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,(_,v)=>typeof v==='bigint'?String(v):v,2));await browser.close();}
+ console.log(JSON.stringify({output,passed:report.passed,checks:report.checks,error:report.error}));
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
