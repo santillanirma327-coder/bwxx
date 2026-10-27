@@ -40,3 +40,5 @@ node tools/rankDetailBrowserAcceptance.cjs --self-progress --cold
 分页截图同时暴露原列表将第二人重复追加、空页未清理旧行；这属于客户端刷新生命周期缺陷，与此次服务端desc不同，下一批单独复现修复，不把页脚通过宣称为动态列表完成。
 
 实际同库重启冷rank-detail-browser-1793137465911/report.json两项通过，页脚/排名/原头像及分页描述恢复，目标SQL不变；页面/派发/资源错误0，冷详情截图实际查看。自有PID5732和冷PID3084核命令/创建时间/双端口/专库后停止，端口空闲，正式环境与时钟未动。
+
+业务abf09a5合入712f695，合并后十组相关142通过/0失败，rank-self-progress-merged01.log。没有新增协议，585处理器/0重复保持。
