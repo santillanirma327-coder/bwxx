@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [rank-refresh.md](rank-refresh.md) | 五种榜同榜重拉/最新队列/空页替换、双端幂等和正常/重启冷验收 |
 | [rank-self-progress.md](rank-self-progress.md) | 征战本人真实页脚、非榜首/分页隔离与实际重启冷恢复 |
 | [rank-detail-figures.md](rank-detail-figures.md) | 五种原生榜缺模型中断保护、十种榜真实行/头像和重启冷恢复 |
 | [rank-worship-native.md](rank-worship-native.md) | 膜拜失败回滚、声望uint32边界、真实鼠标奖励/红点与重启冷恢复 |

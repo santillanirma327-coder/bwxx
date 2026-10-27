@@ -2,6 +2,8 @@
 
 2026-10-28，负责人Codex，分支codex/rank-refresh-20261028，起点9e0bfdd。
 
+业务提交b49d179，合并e824392；合并后rank系列与资料/切磋相关140/0。发布入口集中更新。
+
 上一批实际分页截图出现同一个第二名重复两行，空页仍留旧数据。五种RankFc/Arena/Campagin/EndlessTrail/Guild详情的15001处理器排队addItem而未清理旧listCollection；RankRunningMan用listCol.source整体替换可作对照。范围：匹配本榜包时替换列表，保持最新队列、其他榜包不清屏，保留分数/个人页脚/缺模型保护；不改服务端数据。新增双端VM、严格局部幂等补丁、原生工具--refresh模式；独立19550/19551与runtime-verification/rank-refresh/game01.db/client01验正常/实际冷重启。
 
 ## 修改与回归
