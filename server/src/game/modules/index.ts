@@ -17,6 +17,7 @@ import { HeroModule } from './hero.ts';
 import { SealModule } from './seal.ts';
 import { JadeModule } from './jade.ts';
 import { JinnangModule } from './jinnang.ts';
+import { JinnangSchemesModule } from './jinnangSchemes.ts';
 /**
  * ★ 神兵（`weapon_list`，20020~20023）—— 2026-10-05 补。
  *   原来只做了「神兵属性进战力」，玩家**没有任何入口**穿/强化；
@@ -140,6 +141,7 @@ export function createModules(): GameModule[] {
     new SealModule(),
     new JadeModule(),
     new JinnangModule(),
+    new JinnangSchemesModule(),
     new WeaponModule(),
     new HorseModule(),
     /** ★ 助战（`14020~14023`）：守卫荆州/单骑救主/远征共用 */

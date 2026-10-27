@@ -319,16 +319,7 @@ export class JinnangModule implements GameModule {
   /* ------------------------- 内部工具 ------------------------- */
 
   private validatePlacement(ctx: GameContext, hero: HeroEntity, pos: number, baseId: number, excluded: { hero: number; pos: number }[]): void {
-    const data = ctx.world.deps.data, player = ctx.session.player!;
-    const cond = data.record<{ need_star: number; need_role_lev: number; type: number }>('hero_jinnang_data', 'pos', pos), info = jinnangInfo(data, baseId);
-    if (!Number.isSafeInteger(pos) || !cond || !info || !isJinnangItem(data, baseId) || cond.type !== info.type) throw Error('锦囊类型与孔位不符');
-    if (player.lev < cond.need_role_lev || heroLinkEffective(data,player,hero).star < cond.need_star) throw Error('等级或武将星级不足');
-    // Native getIsSyByHeroBaseIdAnySilkBaseId checks limit as a hero base-id allowlist.
-    const allowed = Object.values(info.limit ?? {}).map(Number);
-    if (allowed.length && !allowed.includes(hero.base_id)) throw Error('该武将不适用此锦囊');
-    if (SINGLE_WEARER.has(baseId) && getHeroes(player).heroes.some(h => h.jinnang_list.some(e =>
-      e.base_id === baseId && !excluded.some(x => x.hero === h.id && x.pos === e.pos)))) throw Error('此锦囊仅限1名武将佩戴');
-    if (info.type === 1 && hero.jinnang_list.some(e => e.base_id === baseId && !excluded.some(x => x.hero === hero.id && x.pos === e.pos))) throw Error('该武将已穿戴同款锦囊');
+    validateJinnangPlacement(ctx.world.deps.data, ctx.session.player!, hero, pos, baseId, excluded);
   }
 
   /** 20034/20035 type is NSpSilkCt.EType: 1 bag, 2 hero; quality comes from the actual item. */
@@ -357,6 +348,19 @@ export class JinnangModule implements GameModule {
   private fail(ctx: GameContext, cmd: number, msg: string, heroId = 0, pos = 0): void {
     ctx.session.send(cmd, { res: 0, msg, hero_id: heroId, pos, item_id: toNum(ctx.data.item_id), type: toNum(ctx.data.type) });
   }
+}
+
+/** Shared by individual wear/swap and atomic preset plans; roster may be the planned final state. */
+export function validateJinnangPlacement(data: GameData, player: Player, hero: HeroEntity, pos: number, baseId: number, excluded: {hero:number;pos:number}[], roster = getHeroes(player).heroes): void {
+    const cond = data.record<{ need_star: number; need_role_lev: number; type: number }>('hero_jinnang_data', 'pos', pos), info = jinnangInfo(data, baseId);
+    if (!Number.isSafeInteger(pos) || !cond || !info || !isJinnangItem(data, baseId) || cond.type !== info.type) throw Error('锦囊类型与孔位不符');
+    if (player.lev < cond.need_role_lev || heroLinkEffective(data,player,hero).star < cond.need_star) throw Error('等级或武将星级不足');
+    // Native getIsSyByHeroBaseIdAnySilkBaseId checks limit as a hero base-id allowlist.
+    const allowed = Object.values(info.limit ?? {}).map(Number);
+    if (allowed.length && !allowed.includes(hero.base_id)) throw Error('该武将不适用此锦囊');
+    if (SINGLE_WEARER.has(baseId) && roster.some(h => h.jinnang_list.some(e =>
+      e.base_id === baseId && !excluded.some(x => x.hero === h.id && x.pos === e.pos)))) throw Error('此锦囊仅限1名武将佩戴');
+    if (info.type === 1 && hero.jinnang_list.some(e => e.base_id === baseId && !excluded.some(x => x.hero === hero.id && x.pos === e.pos))) throw Error('该武将已穿戴同款锦囊');
 }
 
 /** 技能池：`hero_jinnang_data#skillCfg` 里 `lev == 2` 的行的**键**（客户端 `gSilkSkill(id)` 也按键查） */
