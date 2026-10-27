@@ -37,6 +37,7 @@ import { artifactWarehouseItems } from './artifact.ts';
 import { ErrorCode } from '../../core/errorCode.ts';
 import { sendBagError } from './error.ts';
 import { useAnimalSoul } from './animalSoul.ts';
+import {atticEntries,ATTIC_LOCAL} from '../services/heroAtticState.ts';
 import { methodBalance } from '../services/heroMethodState.ts';
 
 /** 仓库类型: 与客户端 Storagetype 对齐 */
@@ -61,6 +62,8 @@ let worldRef: GameContext['world'] | null = null;
 /** 待同步的玩家（同一 tick 内去重，避免一次发奖推好几个包） */
 const pendingBagSync = new Set<Player>();
 let bagSyncScheduled = false;
+const atticResourceSnapshots=new WeakMap<Player,string>();
+const atticBagSnapshot=(p:Player)=>JSON.stringify((p.read<any>('bag')?.items??[]).filter((i:any)=>[8001001,8001002].includes(i?.base_id)));
 const methodResourceSnapshots = new WeakMap<Player,string>();
 
 function flushBagSync(): void {
@@ -105,6 +108,9 @@ function flushBagSync(): void {
           exattr: bagExattr(it),
         })),
       });
+      const atticSnapshot=atticBagSnapshot(player);
+      if(atticResourceSnapshots.get(player)!==atticSnapshot&&player.lev>=ATTIC_LOCAL.openLevel&&world.deps?.data){session.send(12801,{is_open:1,hero_attic_list:atticEntries(world.deps.data,player)});}
+      atticResourceSnapshots.set(player,atticSnapshot);
       session.send(NProto.R17000, { storagetype: StorageType.godAnimal, volume: BAG_VOLUME, items: artifactWarehouseItems(player) });
     } catch {
       /* 忽略单个玩家失败 */
@@ -150,6 +156,7 @@ export class BagModule implements GameModule {
   onEnter(ctx: GameContext): void {
     worldRef = ctx.world;
     if (!ctx.session.player) return;
+    atticResourceSnapshots.set(ctx.session.player,atticBagSnapshot(ctx.session.player));
     methodResourceSnapshots.set(ctx.session.player,JSON.stringify([{key:-93,val:methodBalance(ctx.session.player,1000140)},{key:-94,val:methodBalance(ctx.session.player,1000141)}]));
     ctx.session.send(NProto.R17000, this.payload(ctx.session.player, StorageType.backpack));
     ctx.session.send(NProto.R17000, this.payload(ctx.session.player, StorageType.godAnimal));

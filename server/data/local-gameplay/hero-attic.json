@@ -1,0 +1,10 @@
+{
+  "source": "Original hero_attic_data, HAtticUi and language#10702; Python gear.py reference supplies uniform attribute choice and 20% double growth. Original server opening condition and RNG weights are absent.",
+  "openLevel": 80,
+  "openingPolicy": "local-level-from-original-material-level",
+  "maxBatch": 10,
+  "doubleGrowthPercent": 20,
+  "tripleGrowthPercent": 0,
+  "starProgressPolicy": "preserve-counts-under-raised-original-cap",
+  "randomPolicy": "hmac-sha256-private-persisted-cursor"
+}

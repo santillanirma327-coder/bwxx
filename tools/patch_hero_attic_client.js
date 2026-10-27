@@ -1,0 +1,5 @@
+/** Original attic help accidentally reuses tactics language 10500/10501. */
+import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const before='e.title=this.gLang("10500"),e.desc=this.gLang("10501")',after='e.title="武阁",e.desc="80级开启武阁。消耗武牌培养对应职业属性，十次培养最多执行到属性全满，只扣实际培养次数。四项属性全满后消耗武阁令升星，保留培养属性并提升上限。升星天赋为全体上阵武将提供属性，三星起激活对应职业战斗效果。四座武阁达到共同星级可获得额外属性加成。"';
+for(const rel of ['client/js/main.min_e2686cb9.js','server/data/acceptance-client/js/main.min_e2686cb9.js']){const file=path.join(root,rel);let source=fs.readFileSync(file,'utf8'),start=source.indexOf('var HAtticCtrl='),end=source.indexOf('__reflect(HAtticCtrl.prototype',start),part=source.slice(start,end);if(start<0||end<0)throw Error('Missing HAtticCtrl');if(!part.includes(after)){if(part.split(before).length!==2)throw Error('Unexpected attic help');source=source.slice(0,start)+part.replace(before,after)+source.slice(end);}source=source.split('\n').map(l=>l.includes(after)?l.trimEnd():l).join('\n');fs.writeFileSync(file,source);console.log('Native attic help: '+rel);}

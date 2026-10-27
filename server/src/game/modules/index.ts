@@ -110,6 +110,7 @@ import { JinnangCraftingModule } from './jinnangCrafting.ts';
 import { HeroFragmentResolveModule } from './heroFragmentResolve.ts';
 import {HeroLinkModule} from './heroLink.ts';
 import { AnimalSoulModule } from './animalSoul.ts';
+import { HeroAtticModule } from './heroAttic.ts';
 import { HeroMethodModule } from './heroMethod.ts';
 import { HorseFragmentModule } from './horseFragment.ts';
 import { BagSellingModule } from './bagSelling.ts';
@@ -149,6 +150,7 @@ export function createModules(): GameModule[] {
     new BraveSoulModule(),
     new AnimalSoulModule(),
     new HeroMethodModule(),
+    new HeroAtticModule(),
     new FormationModule(),
     new BattleRecordsModule(),
     new RecruitModule(),
