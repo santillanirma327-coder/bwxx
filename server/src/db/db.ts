@@ -135,6 +135,22 @@ CREATE TABLE IF NOT EXISTS equipment_share (
 CREATE INDEX IF NOT EXISTS idx_equipment_share_owner ON equipment_share(zone_id, rid, created_at);
 CREATE INDEX IF NOT EXISTS idx_equipment_share_history ON equipment_share(zone_id, published_at);
 
+CREATE TABLE IF NOT EXISTS duel_share (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,
+  rid INTEGER NOT NULL,
+  record_id INTEGER NOT NULL,
+  channel INTEGER NOT NULL,
+  guild_id INTEGER NOT NULL DEFAULT 0,
+  message TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  UNIQUE(zone_id, platform, rid, record_id, channel, guild_id)
+);
+CREATE INDEX IF NOT EXISTS idx_duel_share_owner ON duel_share(zone_id, rid, created_at);
+CREATE INDEX IF NOT EXISTS idx_duel_share_history ON duel_share(zone_id, platform, created_at);
+
 -- ★ 军团：跨玩家共享，必须独立成表（不能放 role_module，那是每角色一份）
 CREATE TABLE IF NOT EXISTS guild (
   guild_id     INTEGER PRIMARY KEY,
