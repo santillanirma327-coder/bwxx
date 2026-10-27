@@ -38,6 +38,7 @@ export class World {
   readonly sessions = new Map<string, Session>();
   readonly onlineByRid = new Map<number, Session>();
   private unsavedPlayers = new Map<number, Player>();
+  private pendingLogouts = new Map<number, { player: Player; at: number }>();
   readonly log = createLogger('world');
   readonly startedAt = Date.now();
   /** 已装载的业务模块（进场时按顺序下发初始数据） */
@@ -76,9 +77,34 @@ export class World {
   removeOnline(s: Session): void {
     if (s.player) {
       const cur = this.onlineByRid.get(s.player.rid);
-      if (cur === s) { this.onlineByRid.delete(s.player.rid); this.invalidateRank(); }
+      if (cur === s) {
+        this.onlineByRid.delete(s.player.rid);
+        this.invalidateRank();
+        // Presence uses the same real epoch seconds as login, independently of the GM clock.
+        this.pendingLogouts.set(s.player.rid, { player: s.player, at: Math.floor(Date.now() / 1000) });
+        this.saveLogout(s.player.rid);
+      }
     }
     this.removeSession(s);
+  }
+
+  /** A failed save must not make an offline friend appear absent since their login. */
+  pendingLogoutAt(rid: number): number | undefined {
+    return this.pendingLogouts.get(rid)?.at;
+  }
+
+  private saveLogout(rid: number): void {
+    const pending = this.pendingLogouts.get(rid);
+    if (!pending) return;
+    try {
+      this.deps.repo.transaction(() => this.deps.repo.updateRoleFields(rid, { last_logout_at: pending.at }));
+      pending.player.row.last_logout_at = pending.at;
+      const online = this.onlineByRid.get(rid)?.player;
+      if (online?.rid === rid) online.row.last_logout_at = pending.at;
+      this.pendingLogouts.delete(rid);
+    } catch (error) {
+      this.log.error(`离线时刻保存失败，将重试 rid=${rid}: ${String(error)}`);
+    }
   }
 
   getOnline(rid: number): Session | undefined {
@@ -148,7 +174,8 @@ export class World {
     for (const s of this.sessions.values()) s.cleanup();
     this.retrySaves();
     if (this.unsavedPlayers.size) this.log.error(`停服时仍有 ${this.unsavedPlayers.size} 个角色未保存`);
-    return this.unsavedPlayers.size === 0;
+    if (this.pendingLogouts.size) this.log.error(`停服时仍有 ${this.pendingLogouts.size} 个角色离线时刻未保存`);
+    return this.unsavedPlayers.size === 0 && this.pendingLogouts.size === 0;
   }
 
   private tick(): void {
@@ -189,6 +216,7 @@ export class World {
     for (const [rid, player] of this.unsavedPlayers) {
       if (player.flush(true)) this.unsavedPlayers.delete(rid);
     }
+    for (const rid of this.pendingLogouts.keys()) this.saveLogout(rid);
   }
 
   /** 新建玩家对象 */

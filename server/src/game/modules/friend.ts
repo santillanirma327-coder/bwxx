@@ -65,7 +65,8 @@ export class FriendModule implements GameModule {
     return { id: row.rid, platform: ctx.world.deps.config.platform ?? '', zone_id: row.zone_id,
       type: own.blocked.includes(row.rid) ? 1 : 0, intimacy: 0, name: row.name, online: online ? 1 : 0,
       sex: row.sex, classes: row.career, lev: row.lev, fc, total_fc: fc, face: looks.find(l=>l.key===1)?.val ?? 0,
-      glamor: 0, signature: other.signature, city: player.read<{city?:string}>('role')?.city ?? '', online_time: Math.max(row.last_login_at,row.last_logout_at),
+      glamor: 0, signature: other.signature, city: player.read<{city?:string}>('role')?.city ?? '',
+      online_time: Math.max(row.last_login_at,row.last_logout_at,ctx.world.pendingLogoutAt?.(row.rid) ?? 0),
       guild: row.guild_name, looks, offline_push: 0, tx_figure: 0,
       energy_give_status: own.given.includes(row.rid) ? 1 : 0,
       energy_accept_status: own.accepted.includes(row.rid) ? 1 : own.inbox.includes(row.rid) ? 2 : 0 };

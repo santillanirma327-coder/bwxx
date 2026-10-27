@@ -272,7 +272,9 @@ export class LoginModule implements GameModule {
     session.state = SessionState.inGame;
     const enteringPlayer = session.player, generation = ++session.entryGeneration;
     world.addOnline(session);
-    repo.updateRoleFields(rid, { last_login_at: nowSec() });
+    const loginAt = nowSec();
+    repo.updateRoleFields(rid, { last_login_at: loginAt });
+    enteringPlayer.row.last_login_at = loginAt;
 
     reply(rcmd, { code: 1, msg: '', timestamp: world.now(), world_lev: cfg.worldLevel });
 
