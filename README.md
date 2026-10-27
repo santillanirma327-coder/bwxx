@@ -42,7 +42,7 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 
 战马图鉴激活已修复提交后才成功、即时已激活显示、真实收集头像及回收后的永久属性；原12组合/双将冷登录见[图鉴验收](docs/reverse/horse-handbook-settlement.md)。
 
-羁绊链接已接通三魔武将的动态共享成长、装备/宝器/神兵、同战互斥与100元宝解除，保留真实物品归属；见[链接验收](docs/reverse/hero-link-audit.md)。英魂已补原始游魂费用、精确同名五星材料、培养返还、觉醒及15星门槛和连续升级/冷登录，见[英魂验收](docs/reverse/brave-soul-settlement.md)。升星/觉醒材料的后台刷新、计数和继续手选保护见[材料选择验收](docs/reverse/hero-material-choice.md)。兽灵已接入真实激活、穿卸/转移、上阵攻击、重复返还和到期清理；续期与属性叠加采用标注的本地规则，见[兽灵验收](docs/reverse/animal-soul-settlement.md)。兵法已接入原表研习/进阶、三本全局属性与十五档战斗技能，支持炎山材料即时研习，见[兵法验收](docs/reverse/hero-method-settlement.md)。武阁已接入原始培养/升星费用、共同星级属性及四职业十二档战斗天赋，见[武阁验收](docs/reverse/hero-attic-settlement.md)。锦囊方案已接通保存/编辑/跨将套用、实际实例移动、扩容与一键穿脱，见[方案验收](docs/reverse/jinnang-scheme-settlement.md)。当前最新完整回归2133项通过；整体可玩性仍按项目流水持续补齐。
+羁绊链接已接通三魔武将的动态共享成长、装备/宝器/神兵、同战互斥与100元宝解除，保留真实物品归属；见[链接验收](docs/reverse/hero-link-audit.md)。英魂已补原始游魂费用、精确同名五星材料、培养返还、觉醒及15星门槛和连续升级/冷登录，见[英魂验收](docs/reverse/brave-soul-settlement.md)。升星/觉醒材料的后台刷新、计数和继续手选保护见[材料选择验收](docs/reverse/hero-material-choice.md)。兽灵已接入真实激活、穿卸/转移、上阵攻击、重复返还和到期清理；续期与属性叠加采用标注的本地规则，见[兽灵验收](docs/reverse/animal-soul-settlement.md)。兵法已接入原表研习/进阶、三本全局属性与十五档战斗技能，支持炎山材料即时研习，见[兵法验收](docs/reverse/hero-method-settlement.md)。武阁已接入原始培养/升星费用、共同星级属性及四职业十二档战斗天赋，见[武阁验收](docs/reverse/hero-attic-settlement.md)。锦囊方案已接通保存/编辑/跨将套用、实际实例移动、扩容与一键穿脱，见[方案验收](docs/reverse/jinnang-scheme-settlement.md)。玩家资料已恢复在线/离线真实上阵属性及原生详情，查询无存档副作用，见[玩家资料验收](docs/reverse/player-inspection.md)。当前最新完整回归2145项通过；整体可玩性仍按项目流水持续补齐。
 ## 首次运行
 
 标准环境：**Windows + PowerShell、Git for Windows、Node.js 24.x**。浏览器验收使用 Edge 和仓库锁定的 playwright-core；服务端无第三方运行依赖。
