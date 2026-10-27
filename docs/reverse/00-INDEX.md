@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [hero-attic-settlement.md](hero-attic-settlement.md) | 武阁原费培养/升星、共同属性、四职业十二档战斗及原生冷登录 |
 | [hero-method-settlement.md](hero-method-settlement.md) | 兵法原费研习/进阶、十五档战斗、炎山材料即时同步与原生冷登录 |
 | [adventure-autopen.md](adventure-autopen.md) | 大汉皇陵「每次登录都自动弹出」 |
 | [ancient-adventure.md](ancient-adventure.md) | 古迹冒险：大汉皇陵 |
