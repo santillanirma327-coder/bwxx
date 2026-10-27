@@ -1,3 +1,5 @@
+import {atticEffects,atticRoll,type AtticEffects} from './heroAtticCombat.ts';
+import {atticAttributes} from './heroAtticState.ts';
 import {heroLinkConflict} from './heroLinkState.ts';
 import { animalSoulAttack } from './animalSoulState.ts';
 import {heroMethodEffects,methodBorrowRoll,type HeroMethodEffects} from './heroMethodCombat.ts';
@@ -129,6 +131,11 @@ export interface BattleUnit {
   soulBook?: SoulBookEffects;
   runeCombat?: RuneCombatEffects;
   heroMethod?: HeroMethodEffects;
+  heroAttic?: AtticEffects;
+  atticFragile?: {pct:number;round:number};
+  atticBoost?: {pct:number;round:number};
+  atticBoostUsedRound?:number;
+  atticRollSerial?:number;
   methodGuard?: {cut:number;damage:number};
   methodWeaken?: {cut:number;evasion:number};
   methodRollSerial?: number;
@@ -365,9 +372,16 @@ function increaseAnger(unit: BattleUnit, amount: number, extra = true) {
 
 // Father protection keeps the native actor at zero HP. Damage still reaches it,
 // but cannot kill it; awakened Liu Shan stores a fraction for his next skill.
-function damageLoss(unit: BattleUnit, before: number, damage: number): number {
+function atticIncoming(unit:BattleUnit):number{return unit.atticFragile&&unit.atticFragile.round===unit.silkRound?1+unit.atticFragile.pct/100:1;}
+function atticSupport(source:BattleUnit,target:BattleUnit,amount:number,round:number):void{
+ const effect=source.heroAttic?.support;if(!effect||source===target||amount<=0||source.buffs.has(1331)||source.buffs.has(10701)||target.buffs.has(1331)||target.atticBoostUsedRound===round)return;
+ if(atticRoll(source.id,target.id,round,source.atticRollSerial=(source.atticRollSerial??0)+1,amount*effect.chancePerAnger)){
+  target.atticBoostUsedRound=round;target.atticBoost={pct:effect.damage,round};
+ }
+}
+function damageLoss(unit: BattleUnit, before: number, damage: number, amplify=true): number {
   if (unit.buffs.has(1331)) return 0;
-  const amount = Math.max(0, Math.round(damage));
+  const amount = Math.max(0, Math.round(damage*(amplify?atticIncoming(unit):1)));
   if (amount > 0 && before > 0) unit.tacticsBeforeDamage ??= before;
   if (unit.unyieldActive) {
     unit.unyieldDamage = (unit.unyieldDamage ?? 0) + amount * (unit.talents?.unyieldAbsorbPct ?? 0) / 100;
@@ -399,7 +413,7 @@ function clearDeadState(ctx: GameContext, unit: BattleUnit) {
   unit.suppressedAtDeath ||= [...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 31);
   unit.sleepingAtDeath ||= [...unit.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 38);
   unit.buffs.clear(); unit.shield = 0; unit.invincible = false;
-  unit.silkState = {};
+  unit.silkState = {};unit.atticFragile=undefined;unit.atticBoost=undefined;
   unit.silkDrainPending = 0;
   unit.silkSplitPoints = 0; unit.silkSplitReady = false;
   if (unit.maze) unit.maze.poison = [];
@@ -1219,7 +1233,7 @@ function attributeDamageFactor(attacker: BattleUnit, target: BattleUnit): number
   const cut = Math.min(9000, Math.max(0, toNum(target.dmgCut) * 10000 + toNum(target.combatAttrs?.get(23)) + resist + pvpCut + (target.methodGuard?.cut??0)*100) - weaken - (target.methodWeaken?.cut??0)*100);
   // Combine basis points before dividing: 5%/5% must yield .9975 rather
   // than 1.05*.95=.9974999999999999 and rounding an exact 997.5 to 997.
-  return (10000 + Math.max(0, toNum(attacker.combatAttrs?.get(22))) + kill + pvpDamage + (attacker.methodGuard?.damage??0)*100) * (10000 - cut) / 1e8;
+  return (10000 + Math.max(0, toNum(attacker.combatAttrs?.get(22))) + kill + pvpDamage + (attacker.methodGuard?.damage??0)*100 + (attacker.atticBoost&&attacker.atticBoost.round===attacker.silkRound?attacker.atticBoost.pct*100:0)) * (10000 - cut) / 1e8 * atticIncoming(target);
 }
 
 export function calcDamage(
@@ -1744,6 +1758,21 @@ function buildAction(
    *   desc 里没有"造成…伤害"，目标是自己人，效果是回血。
    *   原来是"所有怒气技都打敌方"，把奶妈当输出用。
    */
+  const teamAngerEffs: { id: number; group: number; val: number }[] = [];
+  const grantSkillTeamAnger=()=>{if (info.teamAnger > 0) {
+    for (const ally of allies) {
+      if (ally.id === attacker.id) continue;
+      if (!isLiving(ally, hp) || ally.buffs.has(1331)) continue;
+      if ([...ally.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 31)) continue;
+      const add = info.teamAnger;
+      if (add <= 0) continue;
+      const oldAnger=ally.anger;increaseAnger(ally, add);
+      if(useAnger&&damageTraits&&isLiving(attacker,hp))atticSupport(attacker,ally,ally.anger-oldAnger,round);
+
+      teamAngerEffs.push({ id: ally.id, group: selfGroup, val: add });
+    }
+  }};
+
   if (info.isHeal) {
     const alive = allies.filter((u) => (hp.get(u.id) ?? u.hp) > 0 && !u.buffs.has(1331));
     const pool = alive.length > 0 ? alive : [attacker];
@@ -1820,10 +1849,11 @@ function buildAction(
       });
     }
     if (cleanseTarget) clearControl(cleanseTarget);
+    grantSkillTeamAnger();for(const e of teamAngerEffs)pending.push({order,action:{skill_play_list:[{order:0,sub_order:1,action_type:1,skill_id:0,self_type:1,self_id:attacker.id,self_group:selfGroup,self_change_effs:[],target_id:e.id,target_group:selfGroup,target_change_effs:[{key:EFF_ANGER,val:e.val}]}]},autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,casterId:attacker.id,casterGroup:selfGroup,targetId:e.id,targetGroup:selfGroup});
     // A valid cast still consumes its turn and anger when healing is suppressed.
     // Its action must reach the client, and its post-cast talents must still run.
     if (plays.length === 0) return null;
-    return { order, skill_play_list: plays, soulBookTargets: healTargets.map(t=>t.id) };
+    return { order, skill_play_list: plays, soulBookTargets: healTargets.map(t=>t.id),...(useAnger&&damageTraits&&teamAngerEffs.length?{silkSkillAngerTargets:teamAngerEffs.map(e=>e.id)}:{}) };
   }
 
   /**
@@ -2046,6 +2076,15 @@ function buildAction(
   const subOrder = 1;
   /** 本次出手的真实伤害总量（吸血按比例回血的基数，MIGRATE-2.2） */
   let totalApplied = 0;
+  const atticEnemies=attacker.methodEnemies?.()??targets;
+  const atticAliveBefore=new Set(atticEnemies.filter(u=>isLiving(u,hp)));
+  const atticIndirect=(target:BattleUnit,amount:number)=>{
+   if(!isLiving(target,hp)||target.invincible||attacker.buffs.has(10701)||attacker.buffs.has(1331))return;
+   const before=hp.get(target.id)??target.hp,barrier=target.shield,loss=damageLoss(target,before,amount*Math.max(0,1-(target.silk?.indirectCutPct??0)/100));if(!loss)return;
+   hp.set(target.id,Math.max(0,before-loss));recordDamage(attacker,target,loss,damageTraits?Math.min(before,loss):0,silkTargetCapacity);
+   pending.push({order,indirect:true,hpDelta:-loss,bypassShield:barrier,autoId:0,buffId:0,stack:1,duration:0,durationLeft:0,casterId:attacker.id,casterGroup:selfGroup,targetId:target.id,targetGroup:foeGroup});
+   if(!isLiving(target,hp))clearDeadState(ctx,target);
+  };
   let conditionalDrain = 0;
   /**
    * ★★ `selfEffs` 是否已经**真的挂出去过**（这里只是重复说明，声明在上面 ——
@@ -2077,19 +2116,7 @@ function buildAction(
     }
   }
   /** 队友加怒：先记下来，等攻击帧 push 完再补帧（顺序见上） */
-  const teamAngerEffs: { id: number; group: number; val: number }[] = [];
-  if (info.teamAnger > 0) {
-    for (const ally of allies) {
-      if (ally.id === attacker.id) continue;
-      if (!isLiving(ally, hp) || ally.buffs.has(1331)) continue;
-      if ([...ally.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 31)) continue;
-      const add = info.teamAnger;
-      if (add <= 0) continue;
-      increaseAnger(ally, add);
-      if (useAnger && damageTraits) silkSkillAngerTargets.add(ally.id);
-      teamAngerEffs.push({ id: ally.id, group: selfGroup, val: add });
-    }
-  }
+  grantSkillTeamAnger();if(useAnger&&damageTraits)for(const e of teamAngerEffs)silkSkillAngerTargets.add(e.id);
 
   const soulBookTargets: number[] = [];
   for (const [targetIndex, target] of picked.entries()) {
@@ -2120,6 +2147,7 @@ function buildAction(
         self_type: 1, self_id: attacker.id, self_group: selfGroup,
         self_change_effs: emittedSelf ? [] : selfEffs,
         target_id: target.id, target_group: foeGroup, target_change_effs: [{ key: 1, val: 1 }] });
+      if(useAnger&&damageTraits&&foeGroup!==selfGroup&&attacker.heroAttic?.control&&!attacker.buffs.has(10701)&&!attacker.buffs.has(1331)&&[1,5,6,23,26,38].includes(buffInfoOf(ctx,info.buffId)?.effType??0)&&(!info.requiresBurn||targetBurning))target.atticFragile={pct:Math.max(target.atticFragile?.round===round?target.atticFragile.pct:0,attacker.heroAttic.control.fragile),round};
       emittedSelf = true;
       continue;
     }
@@ -2325,7 +2353,7 @@ function buildAction(
         }
       }
     }
-    let applied = damageLoss(target, before, directAmount);
+    let applied = damageLoss(target, before, directAmount,false);
     target.silkDirectDamage = (target.silkDirectDamage ?? 0) + Math.min(before, applied);
     const bypassApplied = Math.min(shieldBypass, Math.max(0, applied - dmg));
     if (bypassApplied > 0) pending.push({ order, indirect: true, hpDelta: -bypassApplied, bypassShield: target.shield,
@@ -2352,6 +2380,13 @@ function buildAction(
     /** 累计真实伤害 —— 客户端结算面板直接读 hero_stat.total_dmg（偏移 445975） */
     recordDamage(attacker, target, applied, damageTraits ? Math.min(before,applied) : 0,silkTargetCapacity);
     totalApplied += applied;
+    if(foeGroup!==selfGroup&&applied>0&&isLiving(target,hp)&&!target.unyieldActive&&target.heroAttic?.tank&&
+      !target.buffs.has(10701)&&!target.buffs.has(1331)&&ctx.world.deps.data.record('hero_data','heroBase',attacker.base_id)){
+     const bid=1001,old=target.buffs.get(bid),autoId=old?.autoId??++autoIdSeq.v;
+     target.buffs.set(bid,{src:target,left:MAX_ROUND,duration:MAX_ROUND,autoId,shieldLeft:old?.shieldLeft??0,roundEnd:Number.MAX_SAFE_INTEGER});
+     const shieldDelta=replaceShield(target,bid,Math.min(before,applied)*target.heroAttic.tank/100,false,true);
+     pending.push({order,autoId,buffId:bid,stack:1,duration:MAX_ROUND,durationLeft:MAX_ROUND,casterId:target.id,casterGroup:foeGroup,targetId:target.id,targetGroup:foeGroup,shieldDelta});
+    }
     // Borrowed damage uses actual direct HP loss (not overkill or absorbed shield),
     // and only the opposite row in the same formation column. It never re-enters buildAction.
     const borrow=attacker.heroMethod?.borrow;
@@ -2589,6 +2624,12 @@ function buildAction(
      *   受击、被奶、被控一律不加；`hero_stat.add_anger` 与帧自然一致。
      *   旧逻辑（被打 +2）已删除。
      */
+    const atticControl=attacker.heroAttic?.control;
+    if(atticControl&&useAnger&&damageTraits&&foeGroup!==selfGroup&&isLiving(target,hp)&&!attacker.buffs.has(10701)&&!attacker.buffs.has(1331)&&
+      [1,5,6,23,26,38].includes(buffInfoOf(ctx,info.buffId)?.effType??0)&&(!info.requiresBurn||targetBurning||extraStun)){
+     if(acceptsBuff)atticIndirect(target,Math.min(before,applied)*atticControl.damage/100);
+     else target.atticFragile={pct:Math.max(target.atticFragile?.round===round?target.atticFragile.pct:0,atticControl.fragile),round};
+    }
     const extraAngerDown = useAnger && talents.highAngerSkillDown &&
       target.anger - info.targetAngerDown > talents.highAngerSkillDown.above ? talents.highAngerSkillDown.amount : 0;
     const controlAngerDown = useAnger && talents.controlSkillAngerDown && hasType(target, talents.controlSkillAngerDown.type)
@@ -2641,6 +2682,9 @@ function buildAction(
     if (!wasLinked && applied > 0 && !talents.ignoreLinkShare) linkHits.push({ applied,
       reduction: Math.max(talents.linkShareReductionPct, useAnger && targetBurning ? talents.burnSkillLinkShareReductionPct ?? 0 : 0) });
   }
+
+  if(damageTraits&&foeGroup!==selfGroup&&attacker.heroAttic?.output&&totalApplied>0&&picked.length&&
+    ![...atticAliveBefore].some(u=>!isLiving(u,hp)))atticIndirect(picked[0],totalApplied*attacker.heroAttic.output/picked.length/100);
 
   if (useAnger && !forced?.passive && attacker.silk?.revealChance &&
     silkProc(attacker, attacker, 129, attacker.silk.revealChance / silkTargetCapacity)) {
@@ -3085,7 +3129,7 @@ export function ourUnits(
      * 同一个函数，`fc` 从此等于真实战斗强度。
      */
     const attrs = heroAttrs(data, {
-      ...hero, halo, teamAura, animal_soul_attack_per: animalSoulAttack(data, player),
+      ...hero, halo, teamAura, attic_attrs:atticAttributes(data,player,Number(base.career??0),true), animal_soul_attack_per: animalSoulAttack(data, player),
       extraFlat: mergeFlat(teamFlat, tacticsAttrOf(player, data, hero.id)),
     }, base);
     /** 三围取值（配置缺行时的兜底与旧实现一致，保证极端存档不会 0 血 0 攻） */
@@ -3161,6 +3205,7 @@ export function ourUnits(
       soulBook: soulBookEffectsOf(data, player),
       runeCombat: runeCombatOf(data, hero),
       heroMethod: heroMethodEffects(data, player),
+      heroAttic: atticEffects(data,player,Number(base.career??0)),
       silk: silkEffectsOf(data, hero.jinnang_list, hero.base_id, hero.lev),
       combatAttrs: attrs,
       normal_info: skillInfoOf(ctx, normalSkill),
@@ -4152,7 +4197,7 @@ export function makeBattleRecord(
     };
     const startArtifactStats = artifacts.map(a => ({ dmg: a.actor.dealt, heal: a.actor.healed, add: a.actor.angerAdded, dec: a.actor.angerSpent, kills: a.kills }));
     for (const u of [...ours,...foes]) { u.battleGroup = groupOf(u); u.silkDrainPending = 0; u.methodEnemies=()=>ours.includes(u)?foes:ours;
-      if (gi === 0) {u.methodGuard=undefined;u.methodWeaken=undefined;u.methodRollSerial=0;u.runeState={};u.runeRollSerial=0;u.runeBlockedAtDeath=false;u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
+      if (gi === 0) {u.atticFragile=undefined;u.atticBoost=undefined;u.atticBoostUsedRound=undefined;u.atticRollSerial=0;u.methodGuard=undefined;u.methodWeaken=undefined;u.methodRollSerial=0;u.runeState={};u.runeRollSerial=0;u.runeBlockedAtDeath=false;u.silkActedRound=undefined;u.silkFemaleReactRound=undefined;} }
     const startStats = new Map([...ours, ...foes].map(u => [u, { dealt: u.dealt, healed: u.healed, added: u.angerAdded, spent: u.angerSpent, palsy: u.palsyCount, stun: u.stunCount, silence: u.silenceCount }]));
     /**
      * ★ **每一关各自最多 `MAX_ROUND` 轮**（用这一关自己的计数，不能用全局 `round` 当界 ——
@@ -4517,7 +4562,7 @@ export function makeBattleRecord(
     const mazeDamage = (source: BattleUnit, target: BattleUnit, amount: number, nonlethal = false) => {
       if (!isLiving(target, hp) || target.invincible) return;
       const before = hp.get(target.id) ?? 0;
-      const loss = damageLoss(target, before, nonlethal ? Math.min(amount, Math.max(0, before - 1)) : amount);
+      const loss = damageLoss(target, before, nonlethal ? Math.min(amount*atticIncoming(target), Math.max(0, before - 1)) : amount, !nonlethal);
       hp.set(target.id, Math.max(0, before - loss)); recordDamage(source, target, loss, Math.min(before,loss));
       mazeEffect(source, target, EFF_HP, -loss);
       if (!isLiving(target, hp)) clearDeadState(ctx, target);
@@ -5157,13 +5202,13 @@ export function makeBattleRecord(
       } finally { resolvingDeaths = false; }
     };
     const critTriggers = new Set<string>();
-    const grantAnger = (source: BattleUnit, target: BattleUnit, amount: number) => {
+    const grantAnger = (source: BattleUnit, target: BattleUnit, amount: number,fromSkill=false) => {
       if (!amount || !isLiving(target, hp) || target.buffs.has(1331) || source.buffs.has(1331) || source !== target &&
         [...target.buffs.keys()].some(bid => buffInfoOf(ctx, bid)?.effType === 31)) return;
       const delta = Math.max(-target.anger, Math.trunc(amount));
       if (delta < 0 && source !== target && angerReductionImmune(ctx, target, source)) return;
       if (!delta) return;
-      if (delta > 0) increaseAnger(target, delta);
+      if (delta > 0) {increaseAnger(target, delta);if(fromSkill&&isLiving(source,hp))atticSupport(source,target,delta,round);}
       else { target.anger += delta; target.angerSpent -= delta; target.onAngerLoss?.(-delta); }
       actions.push({ order: ++order, skill_play_list: [{ order: 0, sub_order: 1, action_type: 1,
         skill_id: 0, self_type: 1, self_id: source.id, self_group: ours.includes(source) ? 1 : 2,
@@ -5536,7 +5581,7 @@ export function makeBattleRecord(
           roundBuffs.push({ order, autoId, buffId: bid, stack: 1, duration, durationLeft: duration,
             casterId: attacker.id, casterGroup: group, targetId: target.id, targetGroup: group });
           flushPending();
-          if (t.invincibleAllyAnger) grantAnger(attacker, target, t.invincibleAllyAnger);
+          if (t.invincibleAllyAnger) grantAnger(attacker, target, t.invincibleAllyAnger,true);
         }
         if (recipients.length && t.invincibleAllyAnger) grantAnger(attacker, attacker, t.invincibleAllyAnger);
       }
@@ -5904,8 +5949,8 @@ export function makeBattleRecord(
         const shield = target.shield;
         const protectedDeath = execute && (target.unyieldActive || !target.unyieldUsed && (target.talents?.unyieldRounds ?? 0) > 0);
         const amount = fixedAmount ?? (execute ? before : target.hp_max * pct / 100);
-        const capped = leavePct ? Math.min(amount, Math.max(0, before - Math.ceil(target.hp_max * leavePct / 100))) : amount;
-        const loss = target.invincible || protectedDeath ? 0 : damageLoss(target, before, capped);
+        const capped = leavePct ? Math.min(amount*atticIncoming(target), Math.max(0, before - Math.ceil(target.hp_max * leavePct / 100))) : amount;
+        const loss = target.invincible || protectedDeath ? 0 : damageLoss(target, before, capped,!leavePct);
         hp.set(target.id, Math.max(0, before - loss)); recordDamage(artifact.actor, target, loss, 0);
         if (loss && before > 0 && loss >= before && !target.unyieldActive) artifact.kills++;
         if (!isLiving(target, hp)) clearDeadState(ctx, target);

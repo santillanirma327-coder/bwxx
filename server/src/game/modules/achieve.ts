@@ -26,6 +26,7 @@ import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
 import { getHeroes } from './hero.ts';
 import { computeFightCapacity } from './role.ts';
 import { pushRoleData } from './role.ts';
+import {atticEntries,ATTIC_LOCAL} from '../services/heroAtticState.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { heroAcquisitionProgress, gameplayAchievementProgress, rememberHeroAwakening, rememberTacticsSlots } from '../services/achievementProgress.ts';
@@ -230,6 +231,8 @@ export class AchieveModule implements GameModule {
           break;
         }
         case 82: value = tacticsSlots; break;
+        case 83: value=player.lev>=ATTIC_LOCAL.openLevel?1:0;break;
+        case 84: {const match=row.name?.match(/升星至(\d+)星/);if(match)value=atticEntries(data,player).filter(e=>e.star>=Number(match[1])).length;break;}
         case 91: value = heroes.filter(h => Number(h.brave_soul_status) > 0).length; break;
         case 92: {
           const match = row.name?.match(/^(\d+)个武将英魂升到(\d+)级$/);
