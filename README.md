@@ -2,6 +2,8 @@
 
 基于 1.01.92 原生 H5 客户端的本地兼容服务端，使用 TypeScript、Node.js 内置 SQLite 和 WebSocket。长期目标是优先补齐 8827 已有内容并逐步达到相近可玩性；当前仍在修复和验证，不能视为全游戏完成。
 
+私聊10402已校验真实同区目标与双方持久黑名单，离线/自聊不再写入伪成功消息；双原生收发、屏蔽解除与冷登录见[私聊边界记录](docs/reverse/private-chat-boundaries.md)。
+
 ## 仓库与开发入口
 
 - 主仓库：<https://gitee.com/zhang99034/bwxx.git>，集成分支 `main`，开发使用独立工作分支。
