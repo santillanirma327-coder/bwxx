@@ -7,7 +7,7 @@ import { GameData } from '../src/data/configLoader.ts';
 import { FriendModule, friendStateKey, FRIEND_ACCEPT_LIMIT, FRIEND_GIFT_POINTS } from '../src/game/modules/friend.ts';
 import { DailyTaskModule, getDailyTaskSave } from '../src/game/modules/dailyTask.ts';
 import { AchieveModule } from '../src/game/modules/achieve.ts';
-import { getRes, getWallet } from '../src/game/services/wallet.ts';
+import { costRes, getRes, getWallet } from '../src/game/services/wallet.ts';
 import { RES_ATTR } from '../src/game/services/attrs.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
 
@@ -167,6 +167,51 @@ test('friend signature saves trimmed Unicode, is visible to reciprocal friend, a
     f.call(0,11800);assert.equal(f.last(0,11800).signature,'同游三国，携手前行');
     assert.deepEqual(f.snapshot().players,before.players);assert.deepEqual(f.state().users[f.id(0)].friends,[f.id(1)]);
   }finally{f.db.close();}
+});
+
+test('friend claim overflow preserves inbox, existing claim count, dirty modules and durable SQL',()=>{
+  const f=fixture();try{
+    f.connect(0,1);f.connect(0,2);f.call(1,11812,{ids:[{id:f.id(0)}]});f.call(2,11812,{ids:[{id:f.id(0)}]});
+    f.call(0,11813,{ids:[{id:f.id(1)}]});assert.equal(f.last(0,11813).res,1);
+    const p=f.sessions[0].player;getWallet(p).res[String(RES_ATTR.energy)]=0xffffffff-FRIEND_GIFT_POINTS+1;p.markDirty('wallet');assert.equal(p.flush(true),true);
+    p.set('pending-friend-boundary',{value:7});const before=f.snapshot(),dirty=p.dirtyCount,sql=f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',p.rid);
+    f.call(0,11813,{ids:[{id:f.id(2)}]});assert.equal(f.last(0,11813).res,0);assert.equal(f.last(0,11813).code,1001041);assert.equal(f.last(0,11813).energy_accept_count,1);
+    assert.deepEqual(f.snapshot(),before);assert.equal(p.dirtyCount,dirty);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',p.rid),sql);
+    assert.equal(f.packets.some(p=>p.cmd===12011||p.cmd===30502||p.rid!==f.id(0)),false);
+  }finally{f.db.close();}
+});
+
+test('friend one-key batch rejects total uint32 overflow before consuming any gift',()=>{
+  const f=fixture();try{
+    for(const i of [1,2]){f.connect(0,i);f.call(i,11812,{ids:[{id:f.id(0)}]});}
+    const p=f.sessions[0].player;getWallet(p).res[String(RES_ATTR.energy)]=0xffffffff-FRIEND_GIFT_POINTS*2+1;p.markDirty('wallet');p.flush(true);
+    const before=f.snapshot();f.call(0,11813,{ids:[1,2].map(i=>({id:f.id(i)}))});assert.equal(f.last(0,11813).res,0);assert.equal(f.last(0,11813).energy_accept_count,0);assert.deepEqual(f.snapshot(),before);
+    f.call(0,11813,{ids:[{id:f.id(1)}]});assert.equal(f.last(0,11813).res,1);assert.equal(getRes(p,RES_ATTR.energy),0xffffffff-FRIEND_GIFT_POINTS+1);
+    const after=f.snapshot();f.call(0,11813,{ids:[{id:f.id(2)}]});assert.equal(f.last(0,11813).res,0);assert.deepEqual(f.snapshot(),after);
+  }finally{f.db.close();}
+});
+
+test('friend claim permits exact uint32 ceiling, persists once and retries a rejected gift after spending',()=>{
+  const f=fixture();try{
+    for(const i of [1,2]){f.connect(0,i);f.call(i,11812,{ids:[{id:f.id(0)}]});}
+    const p=f.sessions[0].player;getWallet(p).res[String(RES_ATTR.energy)]=0xffffffff-FRIEND_GIFT_POINTS;p.markDirty('wallet');p.flush(true);
+    f.call(0,11813,{ids:[{id:f.id(1)}]});assert.equal(f.last(0,11813).res,1);assert.equal(getRes(p,RES_ATTR.energy),0xffffffff);assert.equal(getRes(new Player(f.repo,f.repo.getRole(p.rid)!),RES_ATTR.energy),0xffffffff);
+    const before=f.snapshot();for(const i of [1,2]){f.call(0,11813,{ids:[{id:f.id(i)}]});assert.equal(f.last(0,11813).res,0);assert.deepEqual(f.snapshot(),before);}
+    p.commitMutation(()=>assert.equal(costRes(p,RES_ATTR.energy,FRIEND_GIFT_POINTS),true));
+    f.call(0,11813,{ids:[{id:f.id(2)}]});assert.equal(f.last(0,11813).res,1);assert.equal(f.last(0,11813).energy_accept_count,2);assert.equal(getRes(p,RES_ATTR.energy),0xffffffff);
+  }finally{f.db.close();}
+});
+
+test('friend claim rejects malformed raw energy rather than truncating it and preserves pending state',()=>{
+  for(const value of [-1,.5,NaN,Infinity,'invalid',null,0x100000000]){
+    const f=fixture(2);try{
+      f.connect(0,1);f.call(1,11812,{ids:[{id:f.id(0)}]});const p=f.sessions[0].player;
+      getWallet(p).res[String(RES_ATTR.energy)]=value as any;p.markDirty('wallet');p.set('pending-friend-boundary',{value:3});
+      const before=f.snapshot(),dirty=p.dirtyCount,sql=f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',p.rid);
+      f.call(0,11813,{ids:[{id:f.id(1)}]});assert.equal(f.last(0,11813).res,0,String(value));assert.deepEqual(f.snapshot(),before);assert.equal(p.dirtyCount,dirty);assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module',p.rid),sql);
+      assert.equal(f.packets.some(p=>p.cmd===12011||p.cmd===30502),false);
+    }finally{f.db.close();}
+  }
 });
 
 test('friend signature keeps established80-code-unit boundary and rejection preserves prior text',()=>{
