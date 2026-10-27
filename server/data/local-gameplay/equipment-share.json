@@ -1,0 +1,5 @@
+{
+  "source": "Local compatibility policy; original cache retention and rate limits are unavailable. Public channels are local to one zone.",
+  "keepSeconds": 604800,
+  "cooldownSeconds": 1
+}
