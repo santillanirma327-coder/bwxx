@@ -249,8 +249,10 @@ export class Repo {
   }
 
   publishHeroShare(id: number, rid: number, message: unknown, now: number): void {
-    const result = this.db.run('UPDATE hero_share SET message=?,published_at=? WHERE id=? AND rid=? AND expires_at>? AND published_at IS NULL', JSON.stringify(message), now, id, rid, now);
-    if (result.changes !== 1) throw new Error('分享不存在、已发布或已过期');
+    this.db.tx(() => {
+      const result = this.db.run('UPDATE hero_share SET message=?,published_at=? WHERE id=? AND rid=? AND expires_at>? AND published_at IS NULL', JSON.stringify(message), now, id, rid, now);
+      if (result.changes !== 1) throw new Error('分享不存在、已发布或已过期');
+    });
   }
 
   heroShareHistory(zoneId: number, now: number): Record<string, unknown>[] {
