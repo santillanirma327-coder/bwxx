@@ -84,7 +84,7 @@ for(const cmd of [11804,11805,11812,11813])test(`friend ${cmd} rolls back graph 
   const f=fixture();try{
     if(cmd===11805)f.call(1,11804,{id:f.id(0)});
     else if(cmd!==11804){f.connect(0,1);if(cmd===11813)f.call(1,11812,{ids:[{id:f.id(0)}]});}
-    else f.call(0,11801);
+    else f.repo.setGlobal(friendStateKey(1),JSON.stringify({day:'2026-10-22',users:{}}));
     const before=f.snapshot(),original=f.repo.setGlobal.bind(f.repo);
     f.repo.setGlobal=(...args)=>{original(...args);throw Error('injected graph persistence failure');};
     const args=cmd===11812||cmd===11813?{ids:[{id:f.id(1)}]}:{id:f.id(1),flag:1};
