@@ -24,6 +24,8 @@ export interface GameModule {
   register(reg: ModuleRegistrar): void;
   /** 玩家进入游戏时调用（下发初始数据），可选 */
   onEnter?(ctx: GameContext): void | Promise<void>;
+  /** Coalesced owning-session changes; inspect current presence after synchronous takeover completes. */
+  onPresenceChanged?(world: World, rids: readonly number[]): void;
 }
 
 /** 常用错误码: 与客户端 NNetConst.errorCode 对齐（0=失败 1=成功） */

@@ -39,6 +39,9 @@ export class World {
   readonly onlineByRid = new Map<number, Session>();
   private unsavedPlayers = new Map<number, Player>();
   private pendingLogouts = new Map<number, { player: Player; at: number }>();
+  private presenceChanges = new Set<number>();
+  private presenceTimer: NodeJS.Timeout | null = null;
+  private stopping = false;
   readonly log = createLogger('world');
   readonly startedAt = Date.now();
   /** 已装载的业务模块（进场时按顺序下发初始数据） */
@@ -71,7 +74,11 @@ export class World {
   }
 
   addOnline(s: Session): void {
-    if (s.player) { this.onlineByRid.set(s.player.rid, s); this.invalidateRank(); }
+    if (s.player && this.onlineByRid.get(s.player.rid) !== s) {
+      this.onlineByRid.set(s.player.rid, s);
+      this.invalidateRank();
+      this.queuePresence(s.player.rid);
+    }
   }
 
   removeOnline(s: Session): void {
@@ -83,9 +90,26 @@ export class World {
         // Presence uses the same real epoch seconds as login, independently of the GM clock.
         this.pendingLogouts.set(s.player.rid, { player: s.player, at: Math.floor(Date.now() / 1000) });
         this.saveLogout(s.player.rid);
+        this.queuePresence(s.player.rid);
       }
     }
     this.removeSession(s);
+  }
+
+  private queuePresence(rid: number): void {
+    if (this.stopping) return;
+    this.presenceChanges.add(rid);
+    if (this.presenceTimer) return;
+    this.presenceTimer = setTimeout(() => {
+      this.presenceTimer = null;
+      const rids = [...this.presenceChanges];
+      this.presenceChanges.clear();
+      for (const module of this.modules) {
+        try { module.onPresenceChanged?.(this, rids); }
+        catch (error) { this.log.error(`模块 ${module.name} 在线状态推送失败: ${String(error)}`); }
+      }
+    }, 0);
+    this.presenceTimer.unref();
   }
 
   /** A failed save must not make an offline friend appear absent since their login. */
@@ -151,6 +175,7 @@ export class World {
   }
 
   start(): void {
+    this.stopping = false;
     try { settleQuickActivity(this); }
     catch (error) { this.log.error('速战达人结算失败，将重试: '+String(error)); }
     if (this.timer) return;
@@ -169,6 +194,10 @@ export class World {
   }
 
   stop(): boolean {
+    this.stopping = true;
+    if (this.presenceTimer) clearTimeout(this.presenceTimer);
+    this.presenceTimer = null;
+    this.presenceChanges.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     for (const s of this.sessions.values()) s.cleanup();
