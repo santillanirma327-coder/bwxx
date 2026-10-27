@@ -19,10 +19,12 @@ export class Player {
   private log;
 
   private repo: Repo;
+  readonly now: () => number;
 
-  constructor(repo: Repo, row: RoleRow) {
+  constructor(repo: Repo, row: RoleRow, now: () => number = () => Math.floor(Date.now() / 1000)) {
     this.repo = repo;
     this.row = row;
+    this.now = now;
     this.log = createLogger(`player:${row.rid}`);
   }
 

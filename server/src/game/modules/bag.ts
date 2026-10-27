@@ -36,6 +36,7 @@ import { artifactWarehouseItems } from './artifact.ts';
 /** 背包通用错误推送（R17099，MIGRATE-3.1） */
 import { ErrorCode } from '../../core/errorCode.ts';
 import { sendBagError } from './error.ts';
+import { useAnimalSoul } from './animalSoul.ts';
 
 /** 仓库类型: 与客户端 Storagetype 对齐 */
 export const StorageType = {
@@ -174,6 +175,7 @@ export class BagModule implements GameModule {
     const cfg = ctx.world.deps.data.record<ItemRow>('item_data', 'get_data', item.base_id) ?? {};
     if (quantity > item.num) { sendBagError(ctx, ErrorCode.ITEM_SHORT); return; }
     const use = quantity;
+    if (Number(cfg.group) === 34) { useAnimalSoul(ctx); return; }
     if (isOrdinaryConsumable(cfg)) { this.useOrdinaryConsumable(ctx, instanceId, use); return; }
     if (cfg.effect && typeof cfg.effect === 'object' && 'charge' in cfg.effect) {
       const session = Object.create(ctx.session);

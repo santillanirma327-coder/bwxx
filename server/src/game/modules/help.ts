@@ -61,7 +61,7 @@ function friendIds(ctx:GameContext):number[]{
 function ownerOf(ctx:GameContext,id:number):Player|undefined {
   const own=ctx.session.player!;if(id===own.rid)return own;
   const row=ctx.world.deps.repo.getRole(id);if(!row||row.zone_id!==own.row.zone_id)return;
-  return ctx.world.getOnline(id)?.player??new Player(ctx.world.deps.repo,row);
+  return ctx.world.getOnline(id)?.player??new Player(ctx.world.deps.repo,row,()=>ctx.world.now());
 }
 function dispatches(ctx:GameContext,owner:Player,type:number):HeroEntity[]{
   const ids=getHelpSave(owner).dispatched[String(type)]??[];

@@ -753,7 +753,7 @@ export function refreshSiege(world: GameContext['world']): void {
   for (const row of repo.allRoles(world.deps.config.zoneId).sort((a, b) => a.rid - b.rid)) {
     const realm = myRealm(g, row.rid);
     if (!realm || row.lev < OPEN_LEV || row.zone_id !== world.deps.config.zoneId) continue;
-    const subject = world.getOnline(row.rid)?.player ?? world.createPlayer?.(row) ?? new Player(repo, row);
+    const subject = world.getOnline(row.rid)?.player ?? world.createPlayer?.(row) ?? new Player(repo, row, () => world.now());
     const fc = computeFightCapacity(subject, world.deps.data);
     if (leaders[String(realm)] === undefined || fc > strength[String(realm)]) {
       leaders[String(realm)] = row.rid; strength[String(realm)] = fc;
@@ -1551,7 +1551,7 @@ export class SiegeModule implements GameModule {
     const roleList: CityRoleBrief[] = [];
     for (const r of visible ? ctx.world.deps.repo.allRoles(player.row.zone_id) : []) {
       if (myRealm(g, r.rid) !== realm || r.zone_id !== player.row.zone_id) continue;
-      const subject = ctx.world.getOnline(r.rid)?.player ?? new Player(ctx.world.deps.repo, r);
+      const subject = ctx.world.getOnline(r.rid)?.player ?? new Player(ctx.world.deps.repo, r, () => ctx.world.now());
       const raw = subject.peek<SiegeRoleSave>('siege') ?? ctx.world.deps.repo.loadModule<SiegeRoleSave | null>(r.rid, 'siege', null);
       const emb = raw?.emb;
       if (!emb) continue;

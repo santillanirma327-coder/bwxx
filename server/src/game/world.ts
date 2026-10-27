@@ -22,6 +22,7 @@ import type { GameData } from '../data/configLoader.ts';
 import type { Session } from './session.ts';
 import type { GameModule } from './types.ts';
 import { Player } from './player.ts';
+import { settleAnimalSoul } from './modules/animalSoul.ts';
 import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
 
@@ -169,7 +170,10 @@ export class World {
     try { refreshSiege(this); }
     catch (error) { this.log.error(`攻城指挥者每日更新失败，将重试: ${String(error)}`); }
     for (const s of this.sessions.values()) {
-      if (s.player) { getDungeonSave(s.player, this.now()); settleOnlineGift(s.player, this.now()); }
+      if (s.player) {
+        getDungeonSave(s.player, this.now()); settleOnlineGift(s.player, this.now());
+        if (this.modules.some(m => m.name === 'animalSoul')) settleAnimalSoul({ session: s, world: this, cmd: 20700, data: {}, reply() {} });
+      }
       s.player?.flush();
     }
     this.retrySaves();
@@ -191,7 +195,7 @@ export class World {
     if (pending) {
       return pending;
     }
-    return new Player(this.deps.repo, row);
+    return new Player(this.deps.repo, row, () => this.now());
   }
 
   /** 排行榜快照（含离线玩家），带 30 秒缓存，避免每翻一页都扫全表 */

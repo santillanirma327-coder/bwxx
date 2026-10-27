@@ -26,7 +26,7 @@ export class DragonArenaModule implements GameModule {
  }
  private allowed(c:GameContext){return !!c.session.player&&c.session.player.lev>=Number(dragonValue(c.world,'role_lev'))&&dragonUnlocked(c.world);}
  private active(c:GameContext,s:DragonSeason|undefined){return this.allowed(c)&&dragonOpen(c.world).active&&!!s&&!s.settled&&c.world.now()>=s.start&&c.world.now()<s.end;}
- private player(c:GameContext,rid:number){const row=c.world.deps.repo.getRole(rid);return row&&row.zone_id===c.world.deps.config.zoneId?c.world.getOnline(rid)?.player??new Player(c.world.deps.repo,row):undefined;}
+ private player(c:GameContext,rid:number){const row=c.world.deps.repo.getRole(rid);return row&&row.zone_id===c.world.deps.config.zoneId?c.world.getOnline(rid)?.player??new Player(c.world.deps.repo,row,()=>c.world.now()):undefined;}
  private score(c:GameContext,s:DragonSeason|undefined,rid:number){return s?.scores[rid]??Number(dragonValue(c.world,'base_score'));}
  private teamUnits(c:GameContext,p:Player,t:DragonTeam){return ourUnits(c,p,undefined,t.type,Object.fromEntries(t.pos_list.map(x=>[String(x.pos),x.id])));}
  private validTeams(c:GameContext,p:Player,teams:DragonTeam[],defense=false):boolean {

@@ -20,7 +20,7 @@ export class SwordModule implements GameModule {
  private season(ctx:GameContext){return settleSwordSeason(ctx.world);}
  private allowed(ctx:GameContext){return !!ctx.session.player&&ctx.session.player.lev>=10&&swordUnlocked(ctx.world);}
  private active(ctx:GameContext,s: SwordSeason|undefined){const now=ctx.world.now();return this.allowed(ctx)&&!!s&&!s.settled&&now>=s.start&&now<s.end&&s.ranks.includes(ctx.session.player!.rid);}
- private person(ctx:GameContext,rid:number){const row=ctx.world.deps.repo.getRole(rid);return row?ctx.world.getOnline(rid)?.player??new Player(ctx.world.deps.repo,row):undefined;}
+ private person(ctx:GameContext,rid:number){const row=ctx.world.deps.repo.getRole(rid);return row?ctx.world.getOnline(rid)?.player??new Player(ctx.world.deps.repo,row,()=>ctx.world.now()):undefined;}
  private row(ctx:GameContext,s:SwordSeason,rid:number,index:number){const p=this.person(ctx,rid);if(!p)return undefined;return{index:rid,rank:index+1,is_robot:0,id:rid,name:p.name,lev:p.lev,zone_id:p.row.zone_id,fc:Math.min(0xffffffff,computeFightCapacity(p,ctx.world.deps.data)),guild_name:p.row.guild_name,looks:buildLooks(p)};}
  private rows(ctx:GameContext,s:SwordSeason|undefined){return s?s.ranks.map((rid,i)=>this.row(ctx,s,rid,i)).filter((r):r is NonNullable<typeof r>=>!!r):[];}
  private opponents(ctx:GameContext,s:SwordSeason|undefined){if(!s||!this.active(ctx,s))return[];const rank=s.ranks.indexOf(ctx.session.player!.rid);return this.rows(ctx,s).filter(r=>r.id!==ctx.session.player!.rid).sort((a,b)=>Math.abs(a.rank-rank-1)-Math.abs(b.rank-rank-1)||a.rank-b.rank).slice(0,5).sort((a,b)=>a.rank-b.rank);}

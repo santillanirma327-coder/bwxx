@@ -1,4 +1,5 @@
 import { soulBookFlat } from '../services/soulBookState.ts';
+import { animalSoulHeroIds, animalSoulId } from '../services/animalSoulState.ts';
 /**
  * 武将系统（协议段 200xx）。
  *
@@ -471,7 +472,7 @@ export class HeroModule implements GameModule {
       dragon_weapon_lev: dragonWeaponLevel,
       dragon_eqm_list: hero.dragon_eqm_list,
       dragon_slot: dragon.kind,
-      soul_id: 0,
+      soul_id: player && data ? animalSoulId(data, player, hero.id) : 0,
       tactics_list: player ? tacticsListOf(player, hero) : hero.tactics_list,
       dragon_seal_list: hero.dragon_seal_list,
       link_id: player&&data?heroLinkPeer(data,player,hero.id):0,
@@ -1354,7 +1355,7 @@ const RESOLVE_MAX = 8;
 function protectedHeroIds(player: Player): Set<number> {
   const formation = player.get<{ pos: Record<string, number>; trial?: Record<string, number>; bySign?: Record<string, Record<string, number>> }>('formation', () => ({ pos: {} }));
   const help = player.get<{ sel: Record<string, number>; dispatched: Record<string, number[]> }>('help', () => ({ sel: {}, dispatched: {} }));
-  return new Set([...storedLinkedIds(player),...dgnResidentIds(player), ...Object.values(formation.pos), ...Object.values(formation.trial ?? {}),
+  return new Set([...animalSoulHeroIds(player),...storedLinkedIds(player),...dgnResidentIds(player), ...Object.values(formation.pos), ...Object.values(formation.trial ?? {}),
     ...Object.values(getDungeonSave(player).endlessRun?.positions ?? {}),
     ...Object.values(formation.bySign ?? {}).flatMap(p => Object.values(p)),
     ...Object.values(help.sel ?? {}), ...Object.values(help.dispatched ?? {}).flat()].map(Number));
