@@ -188,7 +188,7 @@ export function wearEquip(
    */
   const old = entryAtPos(hero, kind, target);
   if (old) {
-    returnEquipItem(player, { id: Number(old.id), base_id: Number(old.base_id), exattr: old.exattr, lev: Number(old.lev ?? 0) });
+    returnEquipItem(player, { id: Number(old.id), base_id: Number(old.base_id), exattr: old.exattr, lev: Number(old.lev ?? 0) }, old.bind ?? 1);
     const list = equipList(hero, kind);
     const idx = list.findIndex((e) => Number(e.pos) === Number(target));
     if (idx >= 0) list.splice(idx, 1);
@@ -201,6 +201,7 @@ export function wearEquip(
   equipList(hero, kind).push({
     id: Number(taken.id),
     base_id: Number(taken.base_id),
+    bind: taken.bind,
     pos: target,
     lev: Number(taken.lev ?? 0),
     exattr: Array.isArray(taken.exattr) ? (taken.exattr as Exattr[]) : [],
@@ -222,7 +223,7 @@ export function takeOffEquip(player: Player, hero: HeroEntity, kind: EquipKind, 
     base_id: Number(entry.base_id),
     exattr: Array.isArray(entry.exattr) ? (entry.exattr as Exattr[]) : [],
     lev: Number(entry.lev ?? 0),
-  });
+  }, entry.bind ?? 1);
   player.markDirty('hero');
   markSystemDirty(player, 'hero');
   return { ok: true };

@@ -1,0 +1,8 @@
+{
+  "source": "Local policies only: original assets supply initial/max limits but no expansion price or auto-selection order.",
+  "expandGold": 100,
+  "nameMaxCodePoints": 20,
+  "autoPolicy": "Fill unlocked empty normal slots from compatible backpack items by descending original fc, then base ID, then instance ID. Keep equipped items and never steal from another hero.",
+  "takeOffPolicy": "Remove all real jinnang slots including special slots; normal presets only replace slots 1 through 10.",
+  "useHeroIdPolicy": "Reserved zero: original int8 wire field is unused by the native client and cannot encode actual int32 hero IDs."
+}
