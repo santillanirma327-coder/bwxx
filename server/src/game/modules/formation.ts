@@ -9,7 +9,7 @@
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
-import { findHero, getHeroes } from './hero.ts';
+import { findHero, getHeroes, HeroModule } from './hero.ts';
 import { pushRoleData } from './role.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
 /** 客户端错误码推送（R12199，MIGRATE-3.1） */
@@ -215,7 +215,22 @@ export class FormationModule implements GameModule {
   onEnter(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    this.autoFill(player);
+    const saved=player.read<FormationSave>('formation'),heroes=player.read<{heroes?:{id:number}[]}>('hero')?.heroes??[];
+    if((!saved||Object.keys(saved.pos??{}).length===0)&&heroes.length>0){
+      const original=ctx.session,session=Object.create(original);
+      session.send=(cmd:number,value:Record<string,unknown>)=>{const copy=structuredClone(value);player.afterCommit(()=>original.send(cmd,copy));};
+      try{player.commitMutation(()=>{
+        if(this.autoFill(player)){
+          // Hero/role entry ran earlier; replace their pre-formation fields and power before announcing this team.
+          new HeroModule().pushList(session);pushRoleData(session);
+        }
+        session.send(NProto.R14012,this.payload(player,FormationType.base,FormationSign.hangup));
+      });}catch(error){
+        ctx.world.log.error('初始阵容保存失败 rid='+player.rid+': '+String(error));sendError(ctx,2150031);
+        original.send(NProto.R14012,{type:FormationType.base,sign:FormationSign.hangup,pos_list:[],assist_list:[],hp_list:[]});
+      }
+      return;
+    }
     ctx.session.send(NProto.R14012, this.payload(player, FormationType.base, FormationSign.hangup));
   }
 
@@ -259,17 +274,20 @@ export class FormationModule implements GameModule {
   }
 
   /** 空阵容时自动把已有武将按顺序上阵，保证战斗有队伍 */
-  autoFill(player: Player): void {
+  autoFill(player: Player): boolean {
     const save = getFormation(player);
-    if (Object.keys(save.pos).length > 0) return;
+    if (Object.keys(save.pos).length > 0) return false;
     const heroes = getHeroes(player).heroes;
+    const seen=new Set<number>();
     let pos = 1;
     for (const h of heroes) {
       if (pos > MAX_POS) break;
-      if (!findHero(player, h.id)) continue;
+      if (!Number.isSafeInteger(h.id)||h.id<1||seen.has(h.id)||!findHero(player, h.id)) continue;
+      seen.add(h.id);
       save.pos[String(pos++)] = h.id;
     }
     if (pos > 1) player.markDirty('formation');
+    return pos>1;
   }
 
   private payload(player: Player, type: number, sign: number): Record<string, unknown> {
