@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [rank-detail-figures.md](rank-detail-figures.md) | 五种原生榜缺模型中断保护、十种榜真实行/头像和重启冷恢复 |
 | [rank-worship-native.md](rank-worship-native.md) | 膜拜失败回滚、声望uint32边界、真实鼠标奖励/红点与重启冷恢复 |
 | [rank-query-readonly.md](rank-query-readonly.md) | 排行榜隔离查询、在线即时成长、缺模型保护与正常/重启冷原生验收 |
 | [player-inspection.md](player-inspection.md) | 玩家在线/离线只读资料、真实上阵属性、VIP与详情归属及原生四组验收 |
