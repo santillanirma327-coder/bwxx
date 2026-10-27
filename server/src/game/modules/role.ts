@@ -14,7 +14,7 @@ import { dgnEffectiveHero } from '../services/dgnState.ts';
  *   12067  R{world_lv,...}      世界等级 / 跨服状态
  *   12075  R{old_lev,new_lev}   升级
  *   12071  S{name,sex} -> R{res,msg}   改名
- *   12072  S{name}     -> R{res,msg}   名字可用性检查
+ *   12072  S{name}     -> R{res,msg}   个人空间改名
  *
  * ★ S12066 是进场闸门: 客户端没有定义 R12066，它要的角色数据走 R12011
  *   （见 docs/re/boot-sequence.md §最小可玩闭环）。不回这个包，十几个等级门控系统只挂监听不发请求。
@@ -35,7 +35,8 @@ import { fightCapacity, heroFightCapacity, teamTalentAuraOf, runeHandbookOf } fr
 import { artifactAttrOf } from './artifact.ts';
 import { guildSkillPer, guildActiveLevelAttr } from './guild.ts';
 import { mergeFlat } from '../services/fighting.ts';
-import { getRes, addRes, costRes, onWalletChange } from '../services/wallet.ts';
+import { getRes, getWallet, addRes, onWalletChange } from '../services/wallet.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 import { currentHalo, getHeroes } from './hero.ts';
 /**
  * ★★★ **VIP 等级的唯一下发口**（`vipLevel`）。
@@ -503,8 +504,8 @@ export class RoleModule implements GameModule {
     reg.on(NProto.S12066, (ctx) => pushRoleData(ctx.session));
     reg.on(NProto.S12020, (ctx) => pushRoleData(ctx.session));
     reg.on(NProto.S12085, (ctx) => pushWorldInfo(ctx.session));
-    reg.on(NProto.S12071, (ctx) => this.onRename(ctx));
-    reg.on(NProto.S12072, (ctx) => this.onCheckName(ctx));
+    reg.on(NProto.S12071, (ctx) => this.onRename(ctx, NProto.R12071));
+    reg.on(NProto.S12072, (ctx) => this.onRename(ctx, NProto.R12072));
     /**
      * ⚠️ **`S11201` 已移交给 `GuideModule`**（`guide.ts`）。
      *
@@ -526,111 +527,55 @@ export class RoleModule implements GameModule {
     ctx.session.send(NProto.R12010, {});
   }
 
-  private onRename(ctx: GameContext): void {
+  /** Original guide12071 and personal-space12072 share naming rules and one durable mutation. */
+  private onRename(ctx: GameContext, cmd: number): void {
     const player = ctx.session.player;
     if (!player) return;
     const name = String(ctx.data.name ?? '').trim();
-    const sex = Number(ctx.data.sex) || player.row.sex;
-    const repo = ctx.world.deps.repo;
-
-    if (name.length < 2 || name.length > 7) {
-      ctx.reply(NProto.R12071, { res: 0, msg: '角色名长度需要 2~7 个字' });
-      return;
-    }
-    const exist = repo.getRoleByName(name, player.row.zone_id);
-    if (exist && exist.rid !== player.rid) {
-      ctx.reply(NProto.R12071, { res: 0, msg: '该角色名已被使用' });
-      return;
-    }
-
-    const save = getRoleSave(player);
-    /**
-     * ★ 首次命名必须免费，否则玩家会卡在「三国志」命名框里出不去。
-     * 客户端依据: checkName() 在 rename_cnt==0 时打开命名引导框(guideNameUi)，
-     * ChangeNameUi.setData() 在 rename_cnt<=1 时显示「首次更改免费哦~」。
-     * 所以 rename_cnt 是「已改名次数」: 0=还没正式命名, 1=命名过一次(首次改名仍免费),
-     * >=2 才需要消耗改名道具。
-     */
-    const free = save.rename_cnt <= 1;
-    if (!free) {
-      const cost = RENAME_COST_GOLD;
-      if (getRes(player, RES_ATTR.gold) < cost) {
-        ctx.reply(NProto.R12071, { res: 0, msg: `元宝不足，改名需要 ${cost} 元宝` });
-        return;
-      }
-      costRes(player, RES_ATTR.gold, cost);
-    }
-
-    player.updateRole({ name, sex });
-    save.rename_cnt += 1;
-    player.markDirty('role');
-    ctx.world.log.info(`角色命名/改名 rid=${player.rid} -> ${name}（第 ${save.rename_cnt} 次，${free ? '免费' : '消耗 ' + RENAME_COST_GOLD + ' 元宝'}）`);
-
-    ctx.reply(NProto.R12071, { res: 1, msg: '' });
-    pushRoleData(ctx.session);
-  }
-
-  /**
-   * ★★★ **`S12072 {name}` = 个人空间铅笔按钮的改名提交**（2026-10 修）。
-   *
-   * ## 之前为什么"改不了名"
-   *
-   * 这个方法原来叫 `onCheckName`，**只做长度 + 重名校验**，
-   * 然后回 `{res: 1}` 表示"名字可用" —— **但从不真的改名**。
-   * 玩家点了确定 → 服务端回成功 → **名字没变、`rename_cnt` 也没加**。
-   *
-   * 实测证据（`renameProbe.ts`）：
-   * ```
-   * S12072 name=试8760 → res=1
-   * 改名后: name=测8760  rename_cnt=0     ← 名字没改
-   * ```
-   *
-   * ## 客户端依据（`ChangeNameUi`，客户端 @2676936）
-   *
-   * ```js
-   * btnClick: okBtn → RoleCtrl.gInst().send12072(this.textDisplay.text)   // ★ 提交改名
-   * setData:  rename_cnt <= 1 ? "首次更改免费哦~" : "改名需消耗200"
-   * ```
-   * → **`S12072` 是"提交改名"**，不是"查重名"。
-   *   `rename_cnt <= 1` 免费（前两次），`>= 2` 消耗 `RENAME_COST_GOLD` 元宝。
-   *
-   * ## 校验（与 `onRename` 的 `S12071` 保持一致）
-   * 长度 2~7、不能与别人重名；免费规则同 `rename_cnt <= 1`。
-   */
-  private onCheckName(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const name = String(ctx.data.name ?? '').trim();
-    const fail = (msg: string): void => ctx.reply(NProto.R12072, { res: 0, msg });
+    const sex = cmd === NProto.R12071 ? Number(ctx.data.sex ?? player.row.sex) : player.row.sex;
+    const fail = (msg: string): void => ctx.reply(cmd, { res: 0, msg });
     if (name.length < 2 || name.length > 7) return fail('角色名长度需要 2~7 个字');
+    if (sex !== 0 && sex !== 1) return fail('角色性别无效');
+    const existing = ctx.world.deps.repo.getRoleByName(name, player.row.zone_id);
+    if (existing && existing.rid !== player.rid) return fail('该角色名已被使用');
 
-    const repo = ctx.world.deps.repo;
-    const exist = repo.getRoleByName(name, player.row.zone_id);
-    /** 名字就是自己当前的 → 直接算成功（不消耗次数） */
-    if (exist && exist.rid === player.rid) {
-      ctx.reply(NProto.R12072, { res: 1, msg: '' });
+    const preview = previewPlayer(player), count = getRoleSave(preview).rename_cnt;
+    // Personal-space repeats have always been free. Guide repeats are inert after formal naming.
+    if (name === player.name && sex === player.row.sex && (cmd === NProto.R12072 || count > 0)) {
+      ctx.reply(cmd, { res: 1, msg: '' });
       return;
     }
-    if (exist) return fail('该角色名已被使用');
-
-    const save = getRoleSave(player);
-    /** `rename_cnt <= 1` 免费（与客户端 `ChangeNameUi.setData` 的文案一致） */
-    const free = save.rename_cnt <= 1;
-    if (!free && getRes(player, RES_ATTR.gold) < RENAME_COST_GOLD) {
-      return fail(`元宝不足，改名需要 ${RENAME_COST_GOLD} 元宝`);
+    if (!Number.isSafeInteger(count) || count < 0 || count >= 65535) return fail('改名次数异常或已达上限');
+    // Original guide naming and first subsequent rename are free; the native dialog then quotes200.
+    const free = count <= 1;
+    if (!free) {
+      const gold = getWallet(preview).res[String(RES_ATTR.gold)] ?? 0;
+      if (!Number.isSafeInteger(gold) || gold < 0 || gold > 0xffffffff) return fail('元宝余额异常或超过上限');
+      if (gold < RENAME_COST_GOLD) return fail(`元宝不足，改名需要 ${RENAME_COST_GOLD} 元宝`);
     }
-    if (!free) costRes(player, RES_ATTR.gold, RENAME_COST_GOLD);
-
-    /** ★ 真正改名（与 `onRename`/`S12071` 用同一套写法） */
-    player.updateRole({ name, sex: player.row.sex });
-    save.rename_cnt += 1;
-    player.markDirty('role');
-    ctx.reply(NProto.R12072, { res: 1, msg: '' });
+    try {
+      player.commitMutation(() => {
+        if (!free) {
+          // Notify only after commit through pushRoleData; a rolled-back debit must not enqueue a push.
+          const wallet = getWallet(player), key = String(RES_ATTR.gold);
+          wallet.res[key] -= RENAME_COST_GOLD;
+          player.markDirty('wallet');
+        }
+        player.updateRole({ name, sex });
+        const save = getRoleSave(player);
+        save.rename_cnt = count + 1;
+        player.markDirty('role');
+      });
+    } catch (error) {
+      ctx.world.log.error(`角色改名保存失败 rid=${player.rid}: ${String(error)}`);
+      return fail('改名保存失败，请重试');
+    }
+    ctx.world.invalidateRank();
+    ctx.reply(cmd, { res: 1, msg: '' });
     pushRoleData(ctx.session);
-    ctx.world.log.info(
-      `角色改名(S12072) rid=${player.rid} -> ${name}（第 ${save.rename_cnt} 次，${free ? '免费' : `消耗 ${RENAME_COST_GOLD} 元宝`}）`
-    );
+    ctx.world.log.info(`角色改名(${cmd}) rid=${player.rid} -> ${name}（第 ${count + 1} 次，${free ? '免费' : '消耗 ' + RENAME_COST_GOLD + ' 元宝'}）`);
   }
+
 }
 
 export { ROLE_CONST, parseAttrObject };
