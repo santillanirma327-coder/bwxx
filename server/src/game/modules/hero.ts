@@ -71,6 +71,8 @@ export interface EquipEntry {
 
 export interface HeroEntity {
   id: number;
+  /** Reciprocal peer ID for native dimensional-hero links; absent in legacy unlinked saves. */
+  link_id?: number;
   base_id: number;
   lev: number;
   star: number;
