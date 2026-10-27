@@ -42,3 +42,5 @@ node tools/rankWorshipBrowserAcceptance.cjs --cold
 - 本机自有PID5240、冷PID22192均核创建时间/命令/双端口/专库后停止，端口空闲；正式9000/9001、库与账号及GM时钟未动。测试账号/DB/原始报告不提交。
 
 下一批复现其他原生榜详情的figure0配置缺失，按实际入口补齐同类中断保护；不伪造模型或排名数据。
+
+业务8c7a4b7合入8a30adc，合并后九组相关99/0，证据rank-worship-merged01.log；没有新增协议，585处理器/0重复保持。
