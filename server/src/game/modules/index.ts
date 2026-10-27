@@ -108,6 +108,7 @@ import { GuildWarModule } from './guildWar.ts';
 import { SevenLoginModule } from './sevenLogin.ts';
 import { JinnangCraftingModule } from './jinnangCrafting.ts';
 import { HeroFragmentResolveModule } from './heroFragmentResolve.ts';
+import {HeroLinkModule} from './heroLink.ts';
 import { HorseFragmentModule } from './horseFragment.ts';
 import { BagSellingModule } from './bagSelling.ts';
 import { GiftSelectionModule } from './giftSelection.ts';
@@ -131,6 +132,7 @@ export function createModules(): GameModule[] {
     new HangupModule(),
     new BagModule(),
     new HeroModule(),
+    new HeroLinkModule(),
     /** ★ 命格 / 玉石 / 锦囊 / 神兵（都在 `hero.<xxx>_list` 上，紧随武将模块注册） */
     new SealModule(),
     new JadeModule(),

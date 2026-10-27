@@ -30,6 +30,7 @@ import type { GameData } from '../../data/configLoader.ts';
 import type { EquipEntry, HeroEntity } from '../modules/hero.ts';
 import { findItemById, returnEquipItem, takeEquipItem, type Exattr } from './item.ts';
 import { markSystemDirty } from './systemSync.ts';
+import {heroLinkEffective} from './heroLinkState.ts';
 
 export type EquipKind = 'seal' | 'jade' | 'jinnang';
 
@@ -166,7 +167,7 @@ export function wearEquip(
     const needLev = Math.trunc(Number(cond.need_role_lev ?? 0));
     if (needLev > 0 && player.lev < needLev) return { ok: false, msg: `主角等级需达到 ${needLev} 级` };
     const needStar = Math.trunc(Number(cond.need_star ?? 0));
-    if (needStar > 0 && Number(hero.star) < needStar) return { ok: false, msg: `武将需 ${needStar} 星` };
+    if (needStar > 0 && Number(heroLinkEffective(data,player,hero).star) < needStar) return { ok: false, msg: `武将需 ${needStar} 星` };
     const needType = Math.trunc(Number(cond.need_type ?? 0));
     /**
      * 玉石每个孔位只收对应类型的玉石（`hero_jade_pos.need_type`）。

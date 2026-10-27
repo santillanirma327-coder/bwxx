@@ -1,4 +1,5 @@
 import { denyDgnAction } from '../services/dgnState.ts';
+import {heroLinkGuard} from '../services/heroLinkGuards.ts';
 /**
  * 将军府（招贤纳士 / 武将置换）—— `303xx` 段。
  *
@@ -109,6 +110,7 @@ export class GeneralModule implements GameModule {
   }
 
   register(reg: ModuleRegistrar): void {
+    reg=heroLinkGuard(reg);
     reg.on(NProto.S30301, (ctx) => this.onRecruit(ctx));
     reg.on(NProto.S30302, (ctx) => this.onQuery(ctx));
     reg.on(NProto.S30303, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.id)))this.onReplace(ctx);});

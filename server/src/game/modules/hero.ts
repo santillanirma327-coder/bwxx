@@ -46,6 +46,8 @@ import { getDungeonSave } from '../services/dungeonState.ts';
 import { rememberHeroHandbook } from '../services/heroHandbook.ts';
 import { denyDgnAction, dgnConst, dgnEffectiveHero, dgnMembership, dgnResidentIds } from '../services/dgnState.ts';
 import { dgnPanel } from '../services/dgnSharing.ts';
+import {heroLinkGuard} from '../services/heroLinkGuards.ts';
+import {heroLinkPeer,storedLinkedIds} from '../services/heroLinkState.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { heroConversionPlan, HeroConversionError } from '../services/heroConversion.ts';
 import { BagModule, StorageType, BAG_VOLUME } from './bag.ts';
@@ -191,6 +193,7 @@ export class HeroModule implements GameModule {
   readonly name = 'hero';
 
   register(reg: ModuleRegistrar): void {
+    reg=heroLinkGuard(reg);
     /**
      * ★★ 声明「武将数据变了怎么推给客户端」——
      *   任何地方改完武将（抽卡 / 升级 / 进阶 / 升星 / 装备）只要调
@@ -343,7 +346,7 @@ export class HeroModule implements GameModule {
   private pushChanged(ctx: GameContext, hero: HeroEntity): void {
     const player = ctx.session.player!;
     // Donor level/equipment changes can affect every off-field borrower too.
-    if (player.read('dgn')) { this.pushList(ctx.session); return; }
+    if (player.read('dgn')||storedLinkedIds(player).size) { this.pushList(ctx.session); return; }
     ctx.session.send(NProto.R20002, { flag: 1,
       list: [hero, ...getHeroes(player).heroes.filter(h => h.id !== hero.id && isOnFormation(player, h.id))]
         .map(h => this.heroToProto(h, ctx.world.deps.data, player)),
@@ -456,7 +459,8 @@ export class HeroModule implements GameModule {
       arena_status: hero.arena_status,
       attr_list: attrList,
       eqm_list: originalHero.eqm_list,
-      weapon_list: originalHero.weapon_list,
+      // Native equipment slots clone this inline record. Linked weapons are display-only negative-ID loans.
+      weapon_list: player&&data&&base.realm===5&&heroLinkPeer(data,player,hero.id)?hero.weapon_list:originalHero.weapon_list,
       jinnang_list: hero.jinnang_list,
       seal_list: hero.seal_list,
       skin_id: hero.skin_id,
@@ -470,7 +474,7 @@ export class HeroModule implements GameModule {
       soul_id: 0,
       tactics_list: player ? tacticsListOf(player, hero) : hero.tactics_list,
       dragon_seal_list: hero.dragon_seal_list,
-      link_id: 0,
+      link_id: player&&data?heroLinkPeer(data,player,hero.id):0,
       /** ★★ 英魂（`20090/20091`）：原来恒发 0 ⇒ 客户端永远显示"未激活"、英魂面板点不动 */
       brave_soul_status: Number(hero.brave_soul_status ?? 0),
       brave_soul_lev: Number(hero.brave_soul_lev ?? 0),
@@ -790,6 +794,7 @@ export class HeroModule implements GameModule {
     if(!id||typeof requested!=='number'||!Number.isSafeInteger(requested)||requested<1||requested>127)return empty();
     const saved=player.read<HeroSave>('hero');if(!saved||!Array.isArray(saved.heroes))return empty();
     const matches=saved.heroes.filter(h=>h.id===id);if(matches.length!==1)return empty();const source=matches[0],data=ctx.world.deps.data,base=data.record<any>('hero_data','heroBase',source.base_id);
+    if(base?.realm===5)return empty();
     const cap=base?.max_star;if(!Number.isSafeInteger(cap)||cap<1||cap>15||!Number.isSafeInteger(source.star)||source.star<1||source.star>cap||requested!==source.star+1)return empty();
     const star=Math.min(requested,cap);
     if(star>=5&&!data.records<any>('hero_data','careerstar').some(row=>row.career===base.career&&row.star===star))return empty();
@@ -1343,7 +1348,7 @@ const RESOLVE_MAX = 8;
 function protectedHeroIds(player: Player): Set<number> {
   const formation = player.get<{ pos: Record<string, number>; trial?: Record<string, number>; bySign?: Record<string, Record<string, number>> }>('formation', () => ({ pos: {} }));
   const help = player.get<{ sel: Record<string, number>; dispatched: Record<string, number[]> }>('help', () => ({ sel: {}, dispatched: {} }));
-  return new Set([...dgnResidentIds(player), ...Object.values(formation.pos), ...Object.values(formation.trial ?? {}),
+  return new Set([...storedLinkedIds(player),...dgnResidentIds(player), ...Object.values(formation.pos), ...Object.values(formation.trial ?? {}),
     ...Object.values(getDungeonSave(player).endlessRun?.positions ?? {}),
     ...Object.values(formation.bySign ?? {}).flatMap(p => Object.values(p)),
     ...Object.values(help.sel ?? {}), ...Object.values(help.dispatched ?? {}).flat()].map(Number));

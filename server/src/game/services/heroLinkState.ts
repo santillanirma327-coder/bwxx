@@ -10,7 +10,7 @@ function roster(p:Reader):HeroEntity[]{const saved=p.read?.<HeroSave>('hero');re
 export interface HeroLinkPair {avatar:HeroEntity;donor:HeroEntity}
 export function heroLinkPair(data:GameData,p:Reader,id:number):HeroLinkPair|undefined {
  const heroes=roster(p),first=heroes.filter(h=>h.id===id);if(first.length!==1)return;
- const h=first[0];if(!positive(h.link_id))return;const other=heroes.filter(o=>o.id===h.link_id);if(other.length!==1)return;const o=other[0];if(o.link_id!==h.id||h.id===o.id||magic(data,h)===magic(data,o))return;
+ const h=first[0];if(!positive(h.id)||!positive(h.link_id))return;const other=heroes.filter(o=>o.id===h.link_id);if(other.length!==1)return;const o=other[0];if(!positive(o.id)||o.link_id!==h.id||h.id===o.id||magic(data,h)===magic(data,o))return;
  const avatar=magic(data,h)?h:o,donor=avatar===h?o:h,base=data.record<any>('hero_data','heroBase',donor.base_id);
  if(!base||!positive(donor.lev)||!Number.isSafeInteger(donor.star)||donor.star<6||donor.star>Number(base.max_star)||
    !Number.isSafeInteger(donor.stage)||donor.stage<0||donor.stage>255||!Number.isSafeInteger(donor.wake_lev)||donor.wake_lev<0||donor.wake_lev>Number(base.wake_lev??0))return;
@@ -26,7 +26,7 @@ function loan(entry:EquipEntry,avatar:number,kind:number):EquipEntry {
 }
 export function heroLinkEffective(data:GameData,p:Reader,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number}{
  if(!magic(data,hero))return hero;const pair=heroLinkPair(data,p,hero.id);
- if(!pair)return Number(hero.brave_soul_status)?{...hero,brave_soul_status:0}:hero;
+ if(!pair||pair.avatar.base_id!==hero.base_id||pair.avatar.link_id!==hero.link_id)return Number(hero.brave_soul_status)?{...hero,brave_soul_status:0}:hero;
  const donor=pair.donor,equipment=(Array.isArray(donor.eqm_list)?donor.eqm_list:[]).map(e=>loan(e,hero.id,1)),seals=(Array.isArray(donor.seal_list)?donor.seal_list:[]).map(e=>loan(e,hero.id,2));
  const out={...hero,lev:donor.lev,star:donor.star,stage:donor.stage,wake_lev:donor.wake_lev,
   eqm_list:equipment,dragon_eqm_list:equipment,seal_list:seals,dragon_seal_list:[],weapon_list:[]as EquipEntry[],dragon_weapon_lev:0};

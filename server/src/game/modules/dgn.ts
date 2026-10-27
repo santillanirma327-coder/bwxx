@@ -6,6 +6,7 @@ import { returnEquipItem } from '../services/item.ts';
 import { getHeroes, HeroModule } from './hero.ts';
 import { pushRoleData } from './role.ts';
 import { isHeroReplacing } from './general.ts';
+import {storedLinkedIds} from '../services/heroLinkState.ts';
 import { dgnPanel, dgnSharing } from '../services/dgnSharing.ts';
 import { dgnConst, dgnMaxLevel, dgnSlotCount, dgnView, newDgn, validateDgn, type DgnSave } from '../services/dgnState.ts';
 
@@ -71,6 +72,7 @@ export class DgnModule implements GameModule {
         if(index>count)throw Error('槽位未解锁');const old=s.slots[index];
         if(cmd===12606){
           hero_id=integer(ctx.data.hero_id);const hero=getHeroes(p).heroes.find(h=>h.id===hero_id);if(!hero)throw Error('武将不存在');
+          if(data.record<any>('hero_data','heroBase',hero.base_id)?.realm===5||storedLinkedIds(p).has(hero_id))throw Error('魔武将及链接中的武将不能驻留龙脉');
           if(hero.replace_status||isHeroReplacing(p,hero_id))throw Error('请先保存或取消武将置换');
           if(view.envoys.some(e=>e.hero_id===hero_id)||view.slots.some(e=>e.hero_id===hero_id))throw Error('该武将已是使者或已驻留');
           if(view.slots.find(e=>e.index===index)?.hero_id)throw Error('槽位已有武将');if((view.slots.find(e=>e.index===index)?.cd??0)>now)throw Error('槽位冷却中');

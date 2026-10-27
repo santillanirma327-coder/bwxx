@@ -1,3 +1,4 @@
+import {heroLinkConflict} from '../services/heroLinkState.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import { Player } from '../player.ts';
@@ -34,6 +35,7 @@ export class DragonArenaModule implements GameModule {
   for(const [i,t] of teams.entries()){
    if(t.type!==types[i]||!Array.isArray(t.pos_list)||t.pos_list.length<1||t.pos_list.length>6||![0,1].includes(t.is_hide))return false;
    const positions=new Set<number>(),names=new Set<number>();
+   if(heroLinkConflict(c.world.deps.data,p,t.pos_list.map(h=>h.id)))return false;
    for(const h of t.pos_list){
     const hero=findHero(p,h.id);if(!Number.isSafeInteger(h.pos)||h.pos<1||h.pos>6||positions.has(h.pos)||!Number.isSafeInteger(h.id)||!hero||ids.has(h.id)||names.has(hero.base_id))return false;
     positions.add(h.pos);ids.add(h.id);names.add(hero.base_id);

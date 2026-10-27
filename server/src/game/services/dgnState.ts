@@ -4,6 +4,7 @@ import type { Player } from '../player.ts';
 import type { HeroEntity, HeroSave } from '../modules/hero.ts';
 import type { GameContext } from '../types.ts';
 import { applyDgnSharing } from './dgnSharing.ts';
+import {heroLinkEffective,storedLinkedIds} from './heroLinkState.ts';
 
 export interface DgnSlot { hero_id: number; cd: number; put_lev: number }
 export interface DgnSave { status: number; level: number; unlock: number; slots: Record<string,DgnSlot> }
@@ -24,9 +25,9 @@ export function dgnView(data:GameData,p:Pick<Player,'read'>){
     // Empty rows clear native heroDt; passively removed heroes have no cooldown.
     return {index:i+1,hero_id:valid?h.id:0,cd:valid?0:h?0:s?.hero_id?0:Number(s?.cd??0),put_lev:valid?Number(s?.put_lev??h.lev):0};
   });
-  const n=dgnConst(data,'envoy_num');
+  const n=dgnConst(data,'envoy_num'),linked=storedLinkedIds(p);
   const envoys=save.status===2?slots.slice(0,n).filter(s=>s.hero_id).map(s=>({index:s.index,hero_id:s.hero_id})):
-    heroes.filter(h=>!seen.has(h.id)&&Number.isSafeInteger(h.id)&&h.id>0)
+    heroes.filter(h=>!seen.has(h.id)&&Number.isSafeInteger(h.id)&&h.id>0&&!linked.has(h.id)&&data.record<any>('hero_data','heroBase',h.base_id)?.realm!==5)
       .slice().sort((a,b)=>b.lev-a.lev||a.id-b.id).filter((h,i,all)=>all.findIndex(v=>v.id===h.id)===i)
       .slice(0,n).map((h,i)=>({index:i+1,hero_id:h.id}));
   const level=save.status===2?save.level:envoys.length===n?Math.min(...envoys.map(e=>byId.get(e.hero_id)!.lev)):0;
@@ -67,6 +68,7 @@ export function denyDgnAction(ctx:GameContext,id:number,ordinaryOnly=false):bool
     lev:raw?.lev??0,stage:raw?.stage??0,new_lev:0,attr_list:[],base_id:0});return true;
 }
 export function dgnEffectiveHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number} {
+  if(data.record<any>('hero_data','heroBase',hero.base_id)?.realm===5)return heroLinkEffective(data,p,hero);
   const view=dgnView(data,p),slot=view.slots.find(s=>s.hero_id===hero.id);
   if(!slot||view.level<=0)return hero;
   const rows=data.records<any>('hero_data','lev_limit').filter(r=>Number(r.star)===hero.star&&Number(r.wake_lev??0)===hero.wake_lev);

@@ -17,6 +17,7 @@ import { sendError } from './error.ts';
 import { ErrorCode } from '../../core/errorCode.ts';
 import { mazeEmbattle } from './activity/secret.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
+import {heroLinkConflict} from '../services/heroLinkState.ts';
 
 export interface FormationSave {
   /** 上阵位置 -> 武将实例 id（**主阵容**，`sign = hangup(1)`） */
@@ -168,6 +169,7 @@ export class FormationModule implements GameModule {
       next[String(pos)] = id;
       seen.add(id);
     }
+    if(heroLinkConflict(ctx.world.deps.data,player,seen)){ctx.session.send(NProto.R14010,{res:0,msg:'羁绊链接的武将不可同时上阵',sign});return;}
     if (trial) {
       const positions = getDungeonSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000)).endlessRun?.positions;
       const locked = positions && Object.fromEntries(Object.entries(positions).filter(([,id]) => owned.has(id)));
@@ -283,6 +285,8 @@ export class FormationModule implements GameModule {
     for (const h of heroes) {
       if (pos > MAX_POS) break;
       if (!Number.isSafeInteger(h.id)||h.id<1||seen.has(h.id)||!findHero(player, h.id)) continue;
+      // The reciprocal raw IDs also protect initial fill before a GameData reader is available.
+      if(h.link_id&&seen.has(h.link_id)||heroes.some(v=>seen.has(v.id)&&v.link_id===h.id))continue;
       seen.add(h.id);
       save.pos[String(pos++)] = h.id;
     }
