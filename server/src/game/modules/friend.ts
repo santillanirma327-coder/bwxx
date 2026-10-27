@@ -6,7 +6,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { Player } from '../player.ts';
 import type { RoleRow } from '../../db/repo.ts';
 import { buildLooks, computeFightCapacity, pushRoleData } from './role.ts';
-import { addRes } from '../services/wallet.ts';
+import { addRes, type WalletSave } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { friendStateKey, type FriendNode, type FriendState } from '../services/friendState.ts';
@@ -21,6 +21,16 @@ const newNode = (): FriendNode => ({ friends: [], blocked: [], requests: [], giv
 const nodeOf = (state: FriendState, rid: number): FriendNode => state.users[String(rid)] ??= newNode();
 const without = (values: number[], id: number) => values.filter(v => v !== id);
 const QUERY_COMMANDS = new Set([11800,11801,11802,11808,11810,11811]);
+const FRIEND_POINT_BALANCE_CODE = 1001041; // Original error_code_data: 超出上限.
+
+/** Reject inside the mutation so neither the graph nor unrelated dirty modules are committed. */
+class FriendClaimBalanceError extends Error {
+  readonly response: Record<string, unknown>;
+  constructor(response: Record<string, unknown>) {
+    super('好友点余额异常或领取后超过协议上限');
+    this.response = response;
+  }
+}
 
 export class FriendModule implements GameModule {
   readonly name = 'friend';
@@ -81,6 +91,7 @@ export class FriendModule implements GameModule {
         ctx.world.deps.repo.setGlobal(friendStateKey(player.row.zone_id),JSON.stringify(state));
       });
     } catch (error) {
+      if (error instanceof FriendClaimBalanceError) { ctx.session.send(11813,error.response); return; }
       ctx.world.log.error(`好友操作保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
       ctx.session.send(ctx.cmd, { res: 0, result: 0, flag: 0, code: 0, msg: '好友操作保存失败，请重试', id: Number(ctx.data.id) || 0,
         ids: [], list: [], attrs: [], friend_request: [], energy_give_count: 0, energy_accept_count: 0 });
@@ -196,6 +207,13 @@ export class FriendModule implements GameModule {
     if (claim && (own.accepted.length + ids.length > FRIEND_ACCEPT_LIMIT || ids.some(id=>!own.inbox.includes(id) || own.accepted.includes(id)))) return fail();
     if (!claim && ids.some(id=>own.given.includes(id))) return fail();
     if (claim) {
+      // R12011.energy is uint32. Inspect the raw value before addRes can truncate/coerce it.
+      const raw = player.read<WalletSave>('wallet')?.res[String(RES_ATTR.energy)];
+      const balance = raw === undefined ? 0 : raw;
+      if (typeof balance !== 'number' || !Number.isSafeInteger(balance) || balance < 0 ||
+          balance > 0xffffffff - ids.length * FRIEND_GIFT_POINTS) {
+        throw new FriendClaimBalanceError({res:0,code:FRIEND_POINT_BALANCE_CODE,ids:[],energy_give_count:own.given.length,energy_accept_count:own.accepted.length});
+      }
       own.accepted.push(...ids); own.inbox = own.inbox.filter(id=>!ids.includes(id));
       addRes(player,RES_ATTR.energy,ids.length * FRIEND_GIFT_POINTS);
     } else {
