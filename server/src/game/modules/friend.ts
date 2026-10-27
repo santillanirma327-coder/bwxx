@@ -11,6 +11,7 @@ import { RES_ATTR } from '../services/attrs.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { friendStateKey, type FriendNode, type FriendState } from '../services/friendState.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
+import {previewPlayer} from '../services/previewPlayer.ts';
 export { friendStateKey } from '../services/friendState.ts';
 
 export const FRIEND_LIMIT = 100;
@@ -19,6 +20,7 @@ export const FRIEND_GIFT_POINTS = 10; // Local provisional amount; receiving was
 const newNode = (): FriendNode => ({ friends: [], blocked: [], requests: [], given: [], accepted: [], inbox: [], signature: '', givenTotal: 0 });
 const nodeOf = (state: FriendState, rid: number): FriendNode => state.users[String(rid)] ??= newNode();
 const without = (values: number[], id: number) => values.filter(v => v !== id);
+const QUERY_COMMANDS = new Set([11800,11801,11802,11808,11810,11811]);
 
 export class FriendModule implements GameModule {
   readonly name = 'friend';
@@ -42,16 +44,19 @@ export class FriendModule implements GameModule {
     }
     return state;
   }
-  private profile(ctx: GameContext, state: FriendState, row: RoleRow, owner: number): Record<string, unknown> {
-    const online = ctx.world.getOnline(row.rid);
-    const player = online?.player ?? new Player(ctx.world.deps.repo, row, () => ctx.world.now());
+  private profile(ctx: GameContext, state: FriendState, sourceRow: RoleRow, owner: number): Record<string, unknown> {
+    const candidate = ctx.world.getOnline(sourceRow.rid);
+    const online = candidate?.player?.rid === sourceRow.rid && candidate.player.row.zone_id === sourceRow.zone_id ? candidate : undefined;
+    const player = previewPlayer(online?.player ?? new Player(ctx.world.deps.repo, sourceRow, () => ctx.world.now()));
+    const row = player.row;
     const own = nodeOf(state, owner), other = nodeOf(state, row.rid);
     const fc = computeFightCapacity(player, ctx.world.deps.data);
+    const looks = buildLooks(player);
     return { id: row.rid, platform: ctx.world.deps.config.platform ?? '', zone_id: row.zone_id,
       type: own.blocked.includes(row.rid) ? 1 : 0, intimacy: 0, name: row.name, online: online ? 1 : 0,
-      sex: row.sex, classes: row.career, lev: row.lev, fc, total_fc: fc, face: 100001,
-      glamor: 0, signature: other.signature, city: '', online_time: Math.max(row.last_login_at,row.last_logout_at),
-      guild: row.guild_name, looks: buildLooks(player), offline_push: 0, tx_figure: 0,
+      sex: row.sex, classes: row.career, lev: row.lev, fc, total_fc: fc, face: looks.find(l=>l.key===1)?.val ?? 0,
+      glamor: 0, signature: other.signature, city: player.read<{city?:string}>('role')?.city ?? '', online_time: Math.max(row.last_login_at,row.last_logout_at),
+      guild: row.guild_name, looks, offline_push: 0, tx_figure: 0,
       energy_give_status: own.given.includes(row.rid) ? 1 : 0,
       energy_accept_status: own.accepted.includes(row.rid) ? 1 : own.inbox.includes(row.rid) ? 2 : 0 };
   }
@@ -69,6 +74,7 @@ export class FriendModule implements GameModule {
       const copy = structuredClone(value); player.afterCommit(() => ctx.session.send(cmd,copy));
     };
     try {
+      if (QUERY_COMMANDS.has(ctx.cmd)) { this.query(ctx); return; }
       player.commitMutation(() => {
         const state = this.load(ctx);
         this.run({ ...ctx,session },state);
@@ -79,6 +85,17 @@ export class FriendModule implements GameModule {
       ctx.session.send(ctx.cmd, { res: 0, result: 0, flag: 0, code: 0, msg: '好友操作保存失败，请重试', id: Number(ctx.data.id) || 0,
         ids: [], list: [], attrs: [], friend_request: [], energy_give_count: 0, energy_accept_count: 0 });
     }
+  }
+  private query(ctx: GameContext): void {
+    const repo = ctx.world.deps.repo, key = friendStateKey(ctx.session.player!.row.zone_id);
+    const previous = repo.getGlobal(key), state = this.load(ctx);
+    // Preserve the established durable Shanghai rollover, but never persist nodes added only by a preview.
+    const rollover = previous && state.day !== (JSON.parse(previous) as FriendState).day ? JSON.stringify(state) : undefined;
+    const packets: {cmd: number; data: Record<string, unknown>}[] = [], session = Object.create(ctx.session);
+    session.send = (cmd: number, data: Record<string, unknown>) => packets.push({cmd,data:structuredClone(data)});
+    this.run({...ctx,session},state);
+    if (rollover !== undefined) repo.transaction(() => repo.setGlobal(key,rollover));
+    for (const packet of packets) ctx.session.send(packet.cmd,packet.data);
   }
   private notify(ctx: GameContext, ids: number[], cmd: number, payload: Record<string, unknown>): void {
     ctx.session.player!.afterCommit(() => {
@@ -127,7 +144,7 @@ export class FriendModule implements GameModule {
         send(11810,{type:Number(ctx.data.type)||0,attrs:candidates.map(row=>this.profile(ctx,state,row,rid))}); return;
       }
       case 11811: {
-        send(11811,{friend_request:own.requests.map(id=>ctx.world.deps.repo.getRole(id)).filter((r):r is RoleRow=>!!r)
+        send(11811,{friend_request:own.requests.map(id=>ctx.world.deps.repo.getRole(id)).filter((r):r is RoleRow=>!!r&&r.zone_id===player.row.zone_id)
           .map(row=>this.profile(ctx,state,row,rid))}); return;
       }
       case 11812: case 11813: this.points(ctx,state); return;
