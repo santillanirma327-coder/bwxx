@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [recruit-balance-boundary.md](recruit-balance-boundary.md) | 招募整批积分/经验协议上限、首次失败隔离、真实友情单抽十连和冷恢复 |
 | [friend-points-boundary.md](friend-points-boundary.md) | 友情点整批uint32余额校验、拒绝回滚、精确满额和重启冷原生领取 |
 | [rank-refresh.md](rank-refresh.md) | 五种榜同榜重拉/最新队列/空页替换、双端幂等和正常/重启冷验收 |
 | [rank-self-progress.md](rank-self-progress.md) | 征战本人真实页脚、非榜首/分页隔离与实际重启冷恢复 |
