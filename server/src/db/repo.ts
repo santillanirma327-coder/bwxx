@@ -233,6 +233,30 @@ export class Repo {
 
   /* ---------------- 全服 kv ---------------- */
 
+  createHeroShare(input: { zoneId: number; platform: string; rid: number; guildId: number; channel: number; snapshot: unknown; now: number; keepSeconds: number; cooldownSeconds: number }): number {
+    return this.db.tx(() => {
+      const last = this.db.get<{ created_at: number }>('SELECT created_at FROM hero_share WHERE zone_id = ? AND rid = ? ORDER BY created_at DESC LIMIT 1', input.zoneId, input.rid);
+      if (last && input.now - last.created_at < input.cooldownSeconds) throw new Error('分享太频繁，请稍后再试');
+      const id = this.db.run('INSERT INTO hero_share(zone_id,platform,rid,guild_id,channel,data,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?)', input.zoneId, input.platform, input.rid, input.guildId, input.channel, JSON.stringify(input.snapshot), input.now, input.now + input.keepSeconds).lastInsertRowid;
+      if (!Number.isSafeInteger(id) || id <= 0 || id > 0xffffffff) throw new Error('分享编号已用尽');
+      return id;
+    });
+  }
+
+  getHeroShare(zoneId: number, platform: string, id: number, now: number): { rid: number; guildId: number; channel: number; published: boolean; snapshot: { hero_list: Record<string, unknown>[]; guild_skill_list: unknown[] } } | undefined {
+    const row = this.db.get<{ rid: number; guild_id: number; channel: number; data: string; published_at: number | null }>('SELECT rid,guild_id,channel,data,published_at FROM hero_share WHERE zone_id=? AND platform=? AND id=? AND expires_at>?', zoneId, platform, id, now);
+    return row ? { rid: row.rid, guildId: row.guild_id, channel: row.channel, published: row.published_at !== null, snapshot: JSON.parse(row.data) } : undefined;
+  }
+
+  publishHeroShare(id: number, rid: number, message: unknown, now: number): void {
+    const result = this.db.run('UPDATE hero_share SET message=?,published_at=? WHERE id=? AND rid=? AND expires_at>? AND published_at IS NULL', JSON.stringify(message), now, id, rid, now);
+    if (result.changes !== 1) throw new Error('分享不存在、已发布或已过期');
+  }
+
+  heroShareHistory(zoneId: number, now: number): Record<string, unknown>[] {
+    return this.db.all<{ message: string }>('SELECT message FROM hero_share WHERE zone_id=? AND expires_at>? AND message IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 120', zoneId, now).reverse().map(row => JSON.parse(row.message));
+  }
+
   getGlobal(key: string): string | undefined {
     const row = this.db.get<{ v: string }>('SELECT v FROM global_kv WHERE k = ?', key);
     return row?.v;

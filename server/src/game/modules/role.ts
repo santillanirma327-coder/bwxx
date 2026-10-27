@@ -202,7 +202,7 @@ export function pushRoleData(session: Session): void {
     name: player.name,
     zone_aid: 0,
     zone_id: player.row.zone_id,
-    reg_pf: '',
+    reg_pf: session.world.deps.config.platform ?? '',
     career: player.row.career,
     realm: player.row.realm,
     lev: player.row.lev,

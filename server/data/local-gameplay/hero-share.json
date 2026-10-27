@@ -1,0 +1,5 @@
+{
+  "source": "Local policy; original share lifetime and request cooldown were not recovered.",
+  "keepSeconds": 604800,
+  "cooldownSeconds": 1
+}
