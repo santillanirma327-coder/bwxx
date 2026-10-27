@@ -147,6 +147,7 @@ export type AttrObject = Record<string, unknown>;
 export interface HeroAttrInput {
   base_id: number;
   animal_soul_attack_per?: number;
+  method_attrs?: Record<string, number>;
   /**
    * ★ **当前穿戴的武将时装（皮肤）**（`hero.skin_id`，0 = 默认外观）。
    *   皮肤属性来自 `hero_skin_data#skin[{hero_id,skin_id}].item_id` → `item_data[item_id].attr`，
@@ -262,6 +263,7 @@ export function heroAttrs(data: GameData, hero: HeroAttrInput, base: HeroBaseLik
   };
 
   add(base?.attr);
+  add(hero.method_attrs);
 
   const career = Number(base?.career) || 0;
   const lev = Math.max(1, Number(hero.lev) || 1);
