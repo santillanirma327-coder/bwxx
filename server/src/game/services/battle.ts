@@ -29,7 +29,7 @@ import { artifactAttrOf, equippedArtifactsOf } from '../modules/artifact.ts';
 import { guildSkillPer, guildActiveLevelAttr } from '../modules/guild.ts';
 import { tacticsAttrOf, tacticsListOf } from '../modules/tactics.ts';
 import { horseHandbookOf } from '../modules/horse.ts';
-import { vipAchAttr } from './progress.ts';
+import {vipAttrFlat} from './vipAttributes.ts';
 /** ★ MIGRATE-2.1：性别目标过滤（孙鲁班「全体男性」/ 邓艾「全体未混乱的女性」） */
 import { genderOf } from '../../data/heroGender.ts';
 /** ★ 新手保护配置（MIGRATE-1.3）：读 ServerConfig.newbieProtection，可在 config.json 里覆盖 */
@@ -3065,18 +3065,6 @@ export function ourUnits(
   const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
   const out: BattleUnit[] = [];
   /**
-   * ★★ **VIP 官职加成**（`vip_data#1[任务等级].attr`）。
-   *
-   * 2026-10-03 补：`recharge.ts` 的注释一直写着"由 `vipAttrBonus` 汇总"，但那个函数
-   * **根本不存在** ⇒ 玩家升了官职（"获得官职[令史] 全体攻击+180 全体生命+1800"）
-   * 属性一分没加（用户实测："实际上的增益也没有"）。
-   * 现在和称号走同一条加法 ✓。
-   */
-  const vipBonus = vipAchAttr(player, data);
-  const tHp = vipBonus.get(11) ?? 0;
-  const tAtk = vipBonus.get(13) ?? 0;
-  const tDef = vipBonus.get(29) ?? 0;
-  /**
    * ★★★ 国家队加成（halo = 阵法）—— **全体上阵武将吃同一条**。
    *
    * 配置 `hero_data#halo` 的 `desc` 原文：「上阵同国家的 3 名武将，**全体上阵武将**可获得
@@ -3092,7 +3080,7 @@ export function ourUnits(
     dmgPer: (formationHalo?.dmgPer ?? 0) + guildPer.dmgPer,
     dmgReducePer: formationHalo?.dmgReducePer ?? 0,
   };
-  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat, soulBookFlat(data, player), titleAttrFlat(player, data));
+  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat, soulBookFlat(data, player), titleAttrFlat(player, data), vipAttrFlat(player, data));
   /** halo 的「伤害减免+5%/10%」不进战力，只在战斗结算里生效 */
   const haloDmgCut = Math.min(0.9, Math.max(0, (halo?.dmgReducePer ?? 0) / 1e4));
   /** 已占用的站位（保证同侧不重复，见下面 pos 的注释） */
@@ -3128,9 +3116,9 @@ export function ourUnits(
       extraFlat: mergeFlat(teamFlat, tacticsAttrOf(player, data, hero.id)),
     }, base);
     /** 三围取值（配置缺行时的兜底与旧实现一致，保证极端存档不会 0 血 0 攻） */
-    const hpMax = attrOr(attrs, 11, 1600) + tHp;
-    const atk = attrOr(attrs, 13, 240) + tAtk;
-    const defTotal = attrOr(attrs, 29, 80) + tDef;
+    const hpMax = attrOr(attrs, 11, 1600);
+    const atk = attrOr(attrs, 13, 240);
+    const defTotal = attrOr(attrs, 29, 80);
     const normalSkill = skillOf(base, 'normal_skill');
     const angerSkill = skillOf(base, 'anger_skill');
     /** Use the same initial-anger talent as the hero attributes panel. */

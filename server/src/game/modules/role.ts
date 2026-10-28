@@ -1,3 +1,4 @@
+import {vipAttrFlat} from '../services/vipAttributes.ts';
 import {titleAttrFlat} from '../services/titleAttributes.ts';
 import {effectiveCurrentLooks} from '../services/lookExpiry.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
@@ -422,7 +423,8 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
           horseHandbookOf(data, player).flat,
           runeHandbookOf(data, player).flat,
           soulBookFlat(data, player),
-          titleAttrFlat(player, data)
+          titleAttrFlat(player, data),
+          vipAttrFlat(player, data)
         ),
         /** ★ 兵法固定战力（`tactics_data.power` + 图鉴 `power`）+ 战马图鉴 `power` */
         extraFcBonus:

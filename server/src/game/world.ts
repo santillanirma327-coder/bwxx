@@ -1,3 +1,4 @@
+import {syncVipAttributes} from './services/vipAttributeSync.ts';
 import {syncTitleAttributes} from './services/titleAttributeSync.ts';
 /** 世界: 在线会话管理、全服广播、定时落盘 */
 import type { ServerConfig } from '../core/config.ts';
@@ -247,6 +248,7 @@ export class World {
       if (s.player) {
         getDungeonSave(s.player, this.now()); settleOnlineGift(s.player, this.now());
         if (this.modules.some(m => m.name === 'title')) syncTitleAttributes(s);
+        if (this.modules.some(m => m.name === 'recharge')) syncVipAttributes(s);
         if (this.modules.some(m => m.name === 'look')) settleLookExpiry({session: s, world: this, cmd: 0, data: {}, reply() {}});
         if (this.modules.some(m => m.name === 'animalSoul')) settleAnimalSoul({ session: s, world: this, cmd: 20700, data: {}, reply() {} });
       }
