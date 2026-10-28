@@ -11,6 +11,14 @@ export function titleAttrBonus(player: Reader, data: GameData): Map<number, numb
   const out = new Map<number, number>();
   const save = player.read ? player.read<TitleSave>('title') : player.peek?.<TitleSave>('title');
   const now = player.now?.() ?? Math.floor(Date.now() / 1000);
+  const owned = save?.owned;
+  if (!owned) return out;
+  // Empty JSON saves cannot contribute attributes. Keep non-enumerable and
+  // inherited legacy records on the original lookup path; never cache absence.
+  if (typeof owned === 'object' && Reflect.ownKeys(owned).length === 0) {
+    const prototype = Object.getPrototypeOf(owned);
+    if (prototype === Object.prototype || prototype === null) return out;
+  }
   for (const row of data.records<TitleRow>('designation_data', '1')) {
     const rec = save?.owned?.[String(row.id)];
     if (!rec || (!rec.permanent && !(rec.expire > now)) || !row.attr || typeof row.attr !== 'object') continue;
