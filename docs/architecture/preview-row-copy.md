@@ -1,6 +1,6 @@
 # 预览角色主表复制
 
-2026-10-29，负责人 Codex，分支 `codex/preview-row-copy-20261029`，起点 `dc7c095`。本批只调整预览角色主表的复制方式，不修改模块克隆、真实Player、持久化、战斗或协议。验证与发布状态见下文和项目流水。
+2026-10-29，负责人 Codex，分支 `codex/preview-row-copy-20261029`，起点 `dc7c095`。本批只调整预览角色主表的复制方式，不修改模块克隆、真实Player、持久化、战斗或协议。业务 `8111146`、主线合并 `432e622` 已推送并核实远端。
 
 ## 定位与兼容约束
 
@@ -44,4 +44,4 @@ node tools/runOptimizationAcceptance.cjs --rank
 
 ## 完整功能验收
 
-完整2715通过、0失败、0跳过，67.168秒；`project-optimization/row-copy-full.log`。原生正常三项及真正停服同库冷恢复三项通过，`rank-query/optimization-1793211629465`，正常 `1793211630335`、冷 `1793211648507`；真实40→41升级、即时与冷26121战力一致，页面/原包/资源错误全部0，冷资料截图实际查看，19510/19511已退出。汇总 `project-optimization/row-copy-native.log`。文档资源350/0，发布后补业务和合并版本。
+完整2715通过、0失败、0跳过，67.168秒；`project-optimization/row-copy-full.log`。原生正常三项及真正停服同库冷恢复三项通过，`rank-query/optimization-1793211629465`，正常 `1793211630335`、冷 `1793211648507`；真实40→41升级、即时与冷26121战力一致，页面/原包/资源错误全部0，冷资料截图实际查看，19510/19511已退出。汇总 `project-optimization/row-copy-native.log`。合并相关88/0（`project-optimization/row-copy-merged.log`）、文档资源350/0及差异检查通过。工作分支和main均已推送，远端核实 `432e62293dd7df1dea3a1bc0797f351edac0ba49`。
