@@ -2,6 +2,8 @@
 
 2026-10-28，负责人Codex，分支`codex/bubble-native-wear-20261028`，起点`c0c63af`。
 
+业务`1aab0d3`及视觉验收补充`93d70da`，合入`29ee75a`/`a92f90a`；合并后气泡/称号/外观/好友/资料/排行/改名211项通过、0失败，见merged.log。
+
 原`ChangeLookUi.chaTBBtn`发送12253，原模型用成功回复的id更新wear_id；服务端此前却按解锁处理，任意有效配置ID可被授予且限时被续长，cur.bubble仍不变。12251返回全部配置，使未拥有气泡看似永久；time发送剩余秒数，但原timerFunc用绝对epoch相减，显示00:00:00。
 
 ## 修复范围
