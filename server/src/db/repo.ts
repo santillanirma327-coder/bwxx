@@ -181,6 +181,22 @@ export class Repo {
     }
   }
 
+  /** Fresh, parameterized reads; missing/corrupt values match loadModule's fallback. */
+  loadModules(rid: number, modules: readonly string[]): Map<string, unknown> {
+    const keys = [...new Set(modules)], values = new Map<string, unknown>();
+    // Bound SQL statement shapes and placeholder counts even for non-rank callers.
+    for (let offset = 0; offset < keys.length; offset += 64) {
+      const batch = keys.slice(offset, offset + 64);
+      const rows = this.db.all<{module: string; data: string}>(
+        'SELECT module, data FROM role_module WHERE rid = ? AND module IN (' + batch.map(() => '?').join(',') + ')', rid, ...batch);
+      for (const row of rows) {
+        try { values.set(row.module, JSON.parse(row.data)); }
+        catch { /* Match loadModule: corrupt JSON is absent to this reader. */ }
+      }
+    }
+    return values;
+  }
+
   saveModule(rid: number, module: string, data: unknown): void {
     const now = Math.floor(Date.now() / 1000);
     this.db.run(

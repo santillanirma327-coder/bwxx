@@ -114,3 +114,15 @@ test('rank source clock expiry remains immediately visible on a non-rebuilding n
  now++;const next=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
  assert.ok(next.fc<first.fc);assert.equal(next.fc,computeFightCapacity(previewPlayer(f.target),data));
 });
+
+test('rank projections group missing growth modules in one fresh query per online player',t=>{
+ const f=fixture(t);f.world.rankEntries();const before=f.state(),get=f.db.get.bind(f.db),all=f.db.all.bind(f.db);let singles=0,batches=0;
+ f.db.get=((sql:string,...args:unknown[])=>{if(sql.includes('FROM role_module')&&args[0]===f.target.rid)singles++;return get(sql,...args);}) as typeof f.db.get;
+ f.db.all=((sql:string,...args:unknown[])=>{if(sql.includes('FROM role_module')&&args[0]===f.target.rid)batches++;return all(sql,...args);}) as typeof f.db.all;
+ const first=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.equal(singles,0);assert.equal(batches,1);assert.deepEqual(f.state(),before);
+ f.repo.saveModule(f.target.rid,'title',{owned:{3000001:{permanent:true,expire:0}}});
+ const second=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.ok(second.fc>first.fc,'module created after the previous request must be visible immediately');
+ assert.equal(batches,2);assert.equal(singles,0);
+});

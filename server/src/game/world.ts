@@ -31,6 +31,11 @@ import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
 import { previewPlayer } from './services/previewPlayer.ts';
 
+// Modules observed together in rankEntry; this is a request-local SQL batch,
+// not a player-state cache. Unlisted/conditional modules retain lazy reads.
+const rankProjectionModules = ['dungeon', 'dgn', 'animalSoul', 'heroMethod', 'heroAttic',
+  'artifact', 'tactics', 'horse', 'rune', 'soulBook', 'title', 'hangup', 'arena', 'rgman'] as const;
+
 export interface WorldDeps {
   config: ServerConfig;
   protocol: ProtocolRegistry;
@@ -287,7 +292,7 @@ export class World {
   }
 
   private rankEntry(source: Player): RankEntry {
-    const player = previewPlayer(source), dungeon = getDungeonSave(player);
+    const player = previewPlayer(source, undefined, rankProjectionModules), dungeon = getDungeonSave(player);
     return { player, fc: computeFightCapacity(player, this.deps.data), stage: Number(getHangup(player).cur_id ?? 1),
       arenaPoint: Number(getArenaSave(player).point ?? 0), runningMan: clearedEndlessFloors(player),
       trialBest: dungeon.trial.best, ggzj: Number(getRgmanSave(player).hard_pass ?? 0) };
