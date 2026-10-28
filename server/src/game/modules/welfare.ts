@@ -44,6 +44,7 @@
  * ### 月卡（`scmd30107andler`）
  * 领每日奖励后把 `card_list[i].is_award = 1`；`expire >= now` 才算有效。
  */
+import { deliverSkinShopCharge, validateSkinShopCharge } from './activity/dsoSkin.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
@@ -339,6 +340,11 @@ function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareSave): v
 
 /** Resolve the exact displayed SKU before any cash, VIP or reward mutation. */
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
+  if (chargeType === 34) {
+    try { validateSkinShopCharge(ctx, player, productId, quantity); }
+    catch (error) { throw new WelfarePurchaseError(String((error as Error).message)); }
+    return [];
+  }
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   if (giftType === undefined) return [];
   const save = getSave(player);
@@ -1347,6 +1353,7 @@ export function deliverChargeProduct(
   productId: number,
   price: number
 ): { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } {
+  if (chargeType === 34) return deliverSkinShopCharge(ctx, player, productId);
   const save = getSave(player);
   const result = {
     items: [] as { base_id: number; num: number }[],
