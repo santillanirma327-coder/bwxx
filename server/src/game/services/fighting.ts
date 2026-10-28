@@ -684,7 +684,7 @@ export function mergeFlat(...maps: (Record<string, number> | undefined | null)[]
 
 export function weaponAttrOf(data: GameData, weaponList: unknown): Record<string, number> {
   const out: Record<string, number> = {};
-  if (!Array.isArray(weaponList)) return out;
+  if (!Array.isArray(weaponList) || weaponList.length === 0) return out;
   /**
    * ★ 只有 `hero_weapon_data#base_info` 里登记过的 `weapon_id` 才算**真神兵**，
    *   才允许吃 `strengthen` 强化属性 —— 否则随便往 `weapon_list` 塞一件普通道具
