@@ -70,6 +70,26 @@ export class Player {
     return loaded;
   }
 
+  /** Cache-first batch reads, with no defaults, dirty marks or negative cache. */
+  readMany(modules: readonly string[]): Map<string, unknown> {
+    const values = new Map<string, unknown>(), missing: string[] = [];
+    for (const key of new Set(modules)) {
+      const value = this.cache.get(key);
+      values.set(key, value);
+      if (value === undefined) missing.push(key);
+    }
+    if (missing.length) {
+      const loaded = this.repo.loadModules(this.rid, missing);
+      for (const key of missing) {
+        const value = loaded.get(key);
+        if (value === undefined || value === null) continue;
+        this.cache.set(key, value);
+        values.set(key, value);
+      }
+    }
+    return values;
+  }
+
   set<T>(module: string, value: T): void {
     this.cache.set(module, value);
     this.dirty.add(module);
