@@ -15,7 +15,7 @@
 | `src/game/modules/` | 各玩法协议处理器 |
 | `src/game/services/` | 战斗、属性、经济、奖励、状态同步等共享逻辑 |
 | `src/http/httpServer.ts`、`src/http/staticClient.ts` | API路由和异步流式H5托管 |
-| `src/net/byteQueue.ts` | 分段网络接收缓冲，避免TCP碎片拼接时重复复制；容量限制由协议层负责 |
+| `src/net/byteQueue.ts` | 分段网络接收缓冲，避免TCP碎片拼接时重复复制；WS消息和完整游戏包均受16 MiB上限保护 |
 | `tests/`、`tools/` | 单元/集成、联网与原生客户端验收 |
 
 ## Windows启动与测试

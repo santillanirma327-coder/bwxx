@@ -17,7 +17,8 @@ import { createLogger } from '../core/log.ts';
 import { ByteQueue } from './byteQueue.ts';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MAX_FRAME_SIZE = 16 * 1024 * 1024;
+// Shared upper bound for transport messages and the game packet carried inside them.
+export const MAX_FRAME_SIZE = 16 * 1024 * 1024;
 
 const OP = {
   CONT: 0x0,
@@ -92,6 +93,7 @@ export class WebSocketConnection extends EventEmitter {
     reasonBuf.copy(payload, 2);
     this.sendFrame(OP.CLOSE, payload);
     this.closed = true;
+    this.clearReceiveBuffer();
     // 给对端一点时间收到 close 帧
     setTimeout(() => {
       try {
@@ -123,9 +125,15 @@ export class WebSocketConnection extends EventEmitter {
     if (this.closeEmitted) return;
     this.closeEmitted = true;
     this.closed = true;
+    this.clearReceiveBuffer();
+    this.emit('close');
+  }
+
+  private clearReceiveBuffer(): void {
     this.pending.clear();
     this.fragments = [];
-    this.emit('close');
+    this.fragmentOpcode = 0;
+    this.fragmentTotal = 0;
   }
 
   private sendFrame(opcode: number, payload: Buffer): void {
@@ -159,7 +167,7 @@ export class WebSocketConnection extends EventEmitter {
     if (this.closed) return;
     this.pending.append(chunk);
     try {
-      while (this.parseFrame()) {
+      while (!this.closed && this.parseFrame()) {
         /* 继续解析 */
       }
     } catch (e) {
@@ -231,6 +239,7 @@ export class WebSocketConnection extends EventEmitter {
         const code = payload.length >= 2 ? payload.readUInt16BE(0) : 1005;
         this.emit('closeFrame', code);
         this.closed = true;
+        this.clearReceiveBuffer();
         this.sendFrame(OP.CLOSE, payload.subarray(0, Math.min(2, payload.length)));
         setTimeout(() => this.destroy(), 10);
         return;
@@ -247,7 +256,9 @@ export class WebSocketConnection extends EventEmitter {
         }
         this.fragmentTotal += payload.length;
         if (this.fragmentTotal > MAX_FRAME_SIZE) throw new Error('分片消息过大');
-        this.fragments.push(payload);
+        // Empty continuation frames are legal, but retaining each one bypasses the byte cap.
+        // fragmentOpcode already records the open message, including an entirely empty one.
+        if (payload.length > 0) this.fragments.push(payload);
         if (!fin) return;
         const full = this.fragments.length === 1 ? this.fragments[0] : Buffer.concat(this.fragments, this.fragmentTotal);
         const op = this.fragmentOpcode;

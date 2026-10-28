@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import type { ServerConfig } from '../core/config.ts';
 import type { ProtocolRegistry } from './protocol.ts';
 import type { WebSocketConnection } from './wsServer.ts';
-import { WebSocketServer } from './wsServer.ts';
+import { MAX_FRAME_SIZE, WebSocketServer } from './wsServer.ts';
 import { ByteReader, FRAME_HEADER_SIZE, decode, encodeFrame, makeDefaultResponse } from './codec.ts';
 import { createLogger } from '../core/log.ts';
 import { ByteQueue } from './byteQueue.ts';
@@ -134,7 +134,7 @@ export class Gateway extends EventEmitter {
 
   private onMessage(conn: WebSocketConnection, chunk: Buffer): void {
     const st = this.states.get(conn.id);
-    if (!st || st.dropped) return;
+    if (!st || st.dropped || conn.closed) return;
     st.lastActive = Date.now();
 
     const now = Date.now();
@@ -142,31 +142,48 @@ export class Gateway extends EventEmitter {
       st.secondStart = now;
       st.framesThisSecond = 0;
     }
-    st.framesThisSecond++;
-
     st.buffer.append(chunk);
 
-    while (st.buffer.length >= FRAME_HEADER_SIZE) {
+    while (!conn.closed && st.buffer.length >= FRAME_HEADER_SIZE) {
       const header = st.buffer.peek(FRAME_HEADER_SIZE);
       const total = header.readUInt32LE(0);
       if (total < 2) {
         this.log.warn(`非法帧长度 ${total}，断开 ${conn.id}`);
-        conn.close(1002, 'bad frame length');
+        this.dropConnection(st, 1002, 'bad frame length');
+        return;
+      }
+      // A packet can span WebSocket messages, so the outer message cap alone is insufficient.
+      // total includes the command's 2 bytes, but excludes the 4-byte length prefix.
+      if (total > MAX_FRAME_SIZE - 4) {
+        this.log.warn(`协议帧过大 ${total + 4}，断开 ${conn.id}`);
+        this.dropConnection(st, 1009, 'game frame too large');
         return;
       }
       const bodyLen = total - 2;
       if (st.buffer.length < FRAME_HEADER_SIZE + bodyLen) return; // 半包，等下一片
       const cmd = header.readUInt16LE(4);
       st.buffer.discard(FRAME_HEADER_SIZE);
-      const body = st.buffer.read(bodyLen);
+      st.framesThisSecond++;
 
       if (this.opts.config.maxFramesPerSecond > 0 && st.framesThisSecond > this.opts.config.maxFramesPerSecond) {
-        this.log.warn(`连接 ${conn.id} 发包过快 (${st.framesThisSecond}/s)，丢弃该帧`);
+        // Count complete game packets, not WebSocket fragments; avoid decoding/copying dropped bodies.
+        st.buffer.discard(bodyLen);
+        if (st.framesThisSecond === this.opts.config.maxFramesPerSecond + 1) {
+          this.log.warn(`连接 ${conn.id} 发包超过 ${this.opts.config.maxFramesPerSecond}/s，本窗口后续帧将丢弃`);
+        }
         continue;
       }
 
+      const body = st.buffer.read(bodyLen);
       void this.dispatch(conn, cmd, body);
     }
+    if (conn.closed) { st.dropped = true; st.buffer.clear(); }
+  }
+
+  private dropConnection(st: ConnState, code: number, reason: string): void {
+    st.dropped = true;
+    st.buffer.clear();
+    st.conn.close(code, reason);
   }
 
   private async dispatch(conn: WebSocketConnection, cmd: number, body: Buffer): Promise<void> {
