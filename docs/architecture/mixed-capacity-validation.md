@@ -2,6 +2,8 @@
 
 2026-10-29，基线主线 `d69b3c5`，分支 `codex/mixed-capacity-validation-20261029`。本批实测50/100/300真实在线角色，定位并减少一个配置扫描热点；**未宣称300人重负载已达标**。
 
+发布：业务 `7b80932`，主线合并 `a3c3fed` 已推送并核对远端引用；合并后挂机相关35/0（`project-optimization/capacity-merged.log`），文档319/0。
+
 ## 可复验方法
 
 从 `server` 目录运行（也可从仓库根使用 `node server/tools/mixedCapacityBench.mjs`）：
