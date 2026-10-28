@@ -41,7 +41,7 @@ test('capacity projects only deployed heroes once and shares horse and rune book
   view.get = ((key: string, init: () => unknown) => { gets.set(key, (gets.get(key) ?? 0) + 1); return get(key, init); }) as typeof view.get;
   const expected = baselineFightCapacity(previewPlayer(f.p), data);
   assert.equal(computeFightCapacity(view, data), expected);
-  assert.equal(reads.get('dgn'), 6, 'each of six deployed ordinary heroes gets one growth projection');
+  assert.equal(reads.get('dgn'), 1, 'six deployed ordinary heroes share one dragon roster projection within this calculation');
   assert.equal(reads.get('horse'), 1, 'flat attributes and fixed power share one book projection');
   assert.equal(gets.get('rune'), 1, 'each hero must not repeat the player-wide rune book');
 });

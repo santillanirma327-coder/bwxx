@@ -8,7 +8,7 @@ import { dgnConst, dgnHeroes, dgnMaxLevel, dgnView } from './dgnState.ts';
 type Reader=Pick<Player,'read'>&{readonly lev?:number};
 export function dgnPanel(data:GameData,p:Reader):Record<string,unknown>{
   const v=dgnView(data,p);
-  return {...dgnSharing(data,p).panel,dragon_level:v.level,max_dragon_level:v.save.status===2?dgnMaxLevel(data,p):v.level,active_status:v.save.status,
+  return {...dgnSharing(data,p,v).panel,dragon_level:v.level,max_dragon_level:v.save.status===2?dgnMaxLevel(data,p):v.level,active_status:v.save.status,
     slot_num:v.count,player_unlock_num:v.save.unlock,envoy_list:v.envoys,slot_hero_list:v.slots};
 }
 function exattr(e:EquipEntry,type:number):number{return Math.max(0,Number(e.exattr?.find(a=>a.type===type)?.value)||0);}
@@ -24,8 +24,8 @@ function budget(data:GameData,color:number,lev:number):number|null {
   if(ds.length!==1||ds[0].type!=='gain'||ds[0].label!=='item'||Number(ds[0].base_id)!==76||!Number.isSafeInteger(Number(ds[0].num))||Number(ds[0].num)<1)return null;
   return Number(ds[0].num);
 }
-export function dgnSharing(data:GameData,p:Reader){
-  const view=dgnView(data,p),heroes=dgnHeroes(p),donors=view.envoys.map(e=>heroes.find(h=>h.id===e.hero_id)!).filter(Boolean),full=donors.length===dgnConst(data,'envoy_num');
+export function dgnSharing(data:GameData,p:Reader,view=dgnView(data,p)){
+  const heroes=dgnHeroes(p),donors=view.envoys.map(e=>heroes.find(h=>h.id===e.hero_id)!).filter(Boolean),full=donors.length===dgnConst(data,'envoy_num');
   const panel={share_weapon_status:0,weapon_hero_id:0,weapon_lev:0,all_weapon_lev:0,share_eqm_status:0,eqm_hero_id:0,eqm_color:0,eqm_star:0,reason:full?1:0,reason2:full?1:0,
     share_seal_lev_status:0,seal_hero_id:0,seal_lev:0,reason3:full?1:0,share_destiny_status:0,destiny_hero_id:0,destiny_lev_list:[] as {color:number;lev:number}[],reason4:full?1:0};
   const equipment:EquipEntry[]=[];
@@ -65,8 +65,8 @@ export function dgnSharing(data:GameData,p:Reader){
   }
   return {panel,equipment};
 }
-export function applyDgnSharing(data:GameData,p:Reader,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number}{
-  const {panel,equipment}=dgnSharing(data,p),weaponId=Number(data.record<any>('hero_weapon_data','base_info',hero.base_id)?.weapon_id);
+export function applyDgnSharing(data:GameData,p:Reader,hero:HeroEntity,view?:ReturnType<typeof dgnView>):HeroEntity&{dragon_weapon_lev?:number}{
+  const {panel,equipment}=dgnSharing(data,p,view),weaponId=Number(data.record<any>('hero_weapon_data','base_info',hero.base_id)?.weapon_id);
   const eligible=hero.weapon_list.some(w=>w.base_id===weaponId);
   const out={...hero,dragon_eqm_list:equipment,eqm_list:equipment.length?equipment:hero.eqm_list,
     weapon_list:hero.weapon_list.map(w=>({...w,lev:panel.share_weapon_status&&w.base_id===weaponId?Math.max(Number(w.lev??0),panel.weapon_lev):w.lev})),

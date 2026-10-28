@@ -5,7 +5,7 @@ import {Repo} from '../src/db/repo.ts';
 import {Player} from '../src/game/player.ts';
 import {GameData} from '../src/data/configLoader.ts';
 import {createHero,HeroModule} from '../src/game/modules/hero.ts';
-import {dgnEffectiveHero} from '../src/game/services/dgnState.ts';
+import {dgnEffectiveHero,dgnEffectiveHeroes} from '../src/game/services/dgnState.ts';
 import {dgnSharing} from '../src/game/services/dgnSharing.ts';
 import {ourUnits} from '../src/game/services/battle.ts';
 import {computeFightCapacity} from '../src/game/modules/role.ts';
@@ -37,6 +37,22 @@ test('all four loans follow the six real envoys; equipment minimum considers eve
  assert.equal(s.panel.seal_lev,8);assert.equal(s.panel.seal_hero_id,6);assert.equal(s.panel.destiny_hero_id,6);
  assert.deepEqual(s.panel.destiny_lev_list,[{color:1,lev:10},{color:2,lev:9},{color:3,lev:8},{color:4,lev:7},{color:5,lev:7}]);
  assert.deepEqual(f.save(),before);assert.equal(f.p.dirtyCount,0);
+});
+
+test('batched residents reuse one roster view without sharing mutable loan results',t=>{
+ const f=fixture(t),second={...structuredClone(f.h),id:8};
+ f.heroes.push(second);f.p.read<any>('hero').next_id=9;
+ f.p.read<any>('dgn').unlock=1;f.p.read<any>('dgn').slots[2]={hero_id:8,cd:0,put_lev:10};
+ const before=f.save(),expected=[f.h,second].map(h=>dgnEffectiveHero(data,f.p,h));
+ const read=f.p.read.bind(f.p);let views=0;
+ f.p.read=((key:string)=>{if(key==='dgn')views++;return read(key);}) as typeof f.p.read;
+ const projected=dgnEffectiveHeroes(data,f.p,[f.h,second]);
+ assert.deepEqual(projected,expected);assert.equal(views,1);
+ assert.equal(projected[0].dragon_eqm_list.length,4);
+ assert.equal(projected[1].dragon_eqm_list.length,4);
+ projected[0].dragon_eqm_list[0].base_id=1;
+ projected[0].dragon_seal_list[0].dragon_seal_lev=0;
+ assert.deepEqual(projected[1],expected[1]);assert.deepEqual(f.save(),before);
 });
 test('native hero, team power and battle attributes receive the same virtual equipment without writing or granting an instance',t=>{
  const f=fixture(t),before=f.save(),effective=dgnEffectiveHero(data,f.p,f.h),proto=new HeroModule().heroToProto(f.h,data,f.p),unit=ourUnits(f.ctx,f.p).find(u=>u.id===7)!;
