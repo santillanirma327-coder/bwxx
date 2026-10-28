@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [tax-balance-boundary.md](tax-balance-boundary.md) | 征收uint32余额/int32奖励边界、原按钮溢出拒绝/精确满额/完整SQL及真实冷恢复 |
 | [tax-query-isolation.md](tax-query-isolation.md) | 征收查询/拒绝无默认污染、首次失败回滚、真实免费付费与完整SQL/冷恢复 |
 | [vip-new-badge-layout.md](vip-new-badge-layout.md) | VIP富文本布局后定位“新”标签、全13档真实几何/原鼠标升级/冷登录验收 |
 | [vip-info-isolation.md](vip-info-isolation.md) | VIP12401无默认/镜像写入、真实pending/冷普通进度读取、合法后续事务及原生/冷验收 |

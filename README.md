@@ -1,5 +1,7 @@
 # 霸王雄心 BWXX Unified
 
+征收奖励超出余额或弹窗协议范围时会先拒绝，保留元宝和次数；免费、付费精确满额仍可成功，完整2591项及原生/冷恢复通过，见[征收边界记录](docs/reverse/tax-balance-boundary.md)。
+
 征收查询及失败操作已隔离默认存档，首次事务失败可完整回滚，原免费/付费与VIP加成照常；完整2581项及同库真实冷恢复通过，见[征收只读记录](docs/reverse/tax-query-isolation.md)。
 
 VIP“新”标签已在原富文本完成布局后定位，翻页和冷登录不再遮住百分比；全部13档双向检查及完整2573项通过，见[标签布局记录](docs/reverse/vip-new-badge-layout.md)。

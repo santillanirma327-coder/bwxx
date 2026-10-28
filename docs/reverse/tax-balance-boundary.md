@@ -41,3 +41,5 @@ node tools/taxBalanceBrowserAcceptance.cjs --cold
 ```
 
 下一批优先审协作者7e1562d：保留原提交/分支，独立核halfGift规则和经济事务、shuoyue抽奖/商店保存失败、dsoSkin状态与stopgap真实协议归属/只读/时区；确认后再合入，不以注册覆盖数增加代表可玩。
+
+发布：业务189f039、合入811efa5；合并后相关25/0（merged.log，0.71秒）。下一批协作者审查不改写本批验证所对应的模块集合。
