@@ -98,7 +98,7 @@ export interface ServerConfig {
   logLevel: LogLevelName;
   /** 心跳超时（毫秒）：超过则断线 */
   heartbeatTimeoutMs: number;
-  /** 单连接收包频率上限（每秒帧数），0 表示不限 */
+  /** 单连接每秒完整游戏协议帧上限（合包分别计数、拆包只计一次），0 表示不限 */
   maxFramesPerSecond: number;
   /** 未实现协议是否返回安全默认包 */
   defaultReply: boolean;

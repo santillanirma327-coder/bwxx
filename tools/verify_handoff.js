@@ -16,7 +16,8 @@ const required = ['server/src/main.ts', 'server/src/start.mjs', 'server/config.j
   'resources-merged/config', 'reference/third-party/main.beautified.js',
   'reference/third-party/8827wan_main.beautified.js', 'reference/third-party/protocol_8827wan.json',
   'docs/项目评估与实施计划.md', 'docs/文档清理清单.csv',
-  'docs/architecture/server-authoritative.md', 'docs/reverse/http-static-performance.md'];
+  'docs/architecture/server-authoritative.md', 'docs/architecture/gateway-resource-boundaries.md',
+  'docs/reverse/http-static-performance.md'];
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
