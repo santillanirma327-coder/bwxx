@@ -1,6 +1,7 @@
 /** Detached module reads for derived-attribute previews. No save, dirty marker or side effect reaches the real player. */
 import type { Player } from '../player.ts';
 import { types } from 'node:util';
+import { clonePlainSave } from './clonePlainSave.ts';
 
 /** SQLite rows contain scalars. Keep structuredClone semantics for extensions. */
 function cloneRow(row: Player['row']): Player['row'] {
@@ -31,7 +32,7 @@ export function previewPlayer(player: Player, overrides?: Record<string, unknown
       const value = batch?.has(key) ? batch.get(key) : player.read(key);
       // Missing modules have no mutable data to clone. Cache absence only in this
       // detached view; a new request must observe modules created since this read.
-      values.set(key, value === undefined ? undefined : structuredClone(value));
+      values.set(key, value === undefined ? undefined : key === 'dungeon' ? clonePlainSave(value) : structuredClone(value));
     }
     return values.get(key);
   };
