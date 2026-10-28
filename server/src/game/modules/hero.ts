@@ -1,3 +1,4 @@
+import {titleAttrFlat} from '../services/titleAttributes.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
 import { animalSoulHeroIds, animalSoulId } from '../services/animalSoulState.ts';
 /**
@@ -409,7 +410,8 @@ export class HeroModule implements GameModule {
             /** ★ 战马图鉴（全队）：已领取的 `hero_horse_handbook.attr` */
             player ? horseHandbookOf(data, player).flat : {},
             runeHandbookOf(data, player).flat,
-            soulBookFlat(data, player)
+            soulBookFlat(data, player),
+            titleAttrFlat(player, data)
           )
         : undefined;
     const extraFcBonus =

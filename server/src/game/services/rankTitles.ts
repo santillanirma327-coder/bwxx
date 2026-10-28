@@ -1,9 +1,10 @@
+import {syncTitleAttributes} from './titleAttributeSync.ts';
 import type {World} from '../world.ts';
 import type {Session} from '../session.ts';
 import {Player} from '../player.ts';
-import {buildTitleList, type TitleSave, type TitleRow} from '../modules/title.ts';
+import {type TitleSave, type TitleRow} from '../modules/title.ts';
 import type {LookSave} from '../modules/look.ts';
-import {pushLooks, pushRoleData} from '../modules/role.ts';
+import {pushLooks} from '../modules/role.ts';
 import {previewPlayer} from './previewPlayer.ts';
 
 // designation_data.type is a source ID, not RankConst.RankType.
@@ -98,7 +99,7 @@ export function settleRankTitles(world: World, focus: readonly Player[], querySe
   if (!plans.size) return true;
   world.invalidateRank();
   for (const plan of plans.values()) {
-    if (plan.profileChanged) world.notifyRoleProfileChanged(plan.player.rid);
+    world.notifyRoleProfileChanged(plan.player.rid);
     const online = world.getOnline?.(plan.player.rid);
     const session = online?.player === plan.player ? online : querySession?.player === plan.player ? querySession : undefined;
     if (!session || session.isClosed) continue;
@@ -106,9 +107,8 @@ export function settleRankTitles(world: World, focus: readonly Player[], querySe
       const projected = Object.create(session);
       projected.player = previewPlayer(plan.player);
       projected.send = (cmd: number, value: Record<string, unknown>) => session.send(cmd, value);
-      if (session !== querySession) session.send(12211, {arr: buildTitleList(projected.player, world.deps.data)});
+      syncTitleAttributes(session, {force: true, list: session !== querySession, notify: false});
       if (plan.profileChanged) pushLooks(projected);
-      pushRoleData(projected);
     } catch (error) {world.log.error(`称号已保存，但本人同步失败 rid=${plan.player.rid}: ${String(error)}`);}
   }
   return true;

@@ -22,7 +22,7 @@ import type { Player } from '../player.ts';
 import { getFormationFor } from '../modules/formation.ts';
 import { currentHalo, findHero, getHeroes } from '../modules/hero.ts';
 import type { HeroEntity } from '../modules/hero.ts';
-import { titleAttrBonus } from '../modules/title.ts';
+import {titleAttrFlat} from './titleAttributes.ts';
 import { heroAttrs, mergeFlat, teamTalentAuraOf, runeHandbookOf } from './fighting.ts';
 import { battleTalentsOf, type BattleTalents } from './battleTalents.ts';
 import { artifactAttrOf, equippedArtifactsOf } from '../modules/artifact.ts';
@@ -3065,11 +3065,6 @@ export function ourUnits(
   const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
   const out: BattleUnit[] = [];
   /**
-   * ★ 称号属性加成（`designation_data.attr`，例如「十大战力」攻击+200/生命+2000）。
-   *   属性 id 与武将属性一致：11=生命 13=攻击 29=防御。
-   */
-  const titleBonus = titleAttrBonus(player, data);
-  /**
    * ★★ **VIP 官职加成**（`vip_data#1[任务等级].attr`）。
    *
    * 2026-10-03 补：`recharge.ts` 的注释一直写着"由 `vipAttrBonus` 汇总"，但那个函数
@@ -3078,9 +3073,9 @@ export function ourUnits(
    * 现在和称号走同一条加法 ✓。
    */
   const vipBonus = vipAchAttr(player, data);
-  const tHp = (titleBonus.get(11) ?? 0) + (vipBonus.get(11) ?? 0);
-  const tAtk = (titleBonus.get(13) ?? 0) + (vipBonus.get(13) ?? 0);
-  const tDef = (titleBonus.get(29) ?? 0) + (vipBonus.get(29) ?? 0);
+  const tHp = vipBonus.get(11) ?? 0;
+  const tAtk = vipBonus.get(13) ?? 0;
+  const tDef = vipBonus.get(29) ?? 0;
   /**
    * ★★★ 国家队加成（halo = 阵法）—— **全体上阵武将吃同一条**。
    *
@@ -3097,7 +3092,7 @@ export function ourUnits(
     dmgPer: (formationHalo?.dmgPer ?? 0) + guildPer.dmgPer,
     dmgReducePer: formationHalo?.dmgReducePer ?? 0,
   };
-  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat, soulBookFlat(data, player));
+  const teamFlat = mergeFlat(artifactAttrOf(data, player), guildActiveLevelAttr(player, data), horseHandbookOf(data, player).flat, runeHandbookOf(data, player).flat, soulBookFlat(data, player), titleAttrFlat(player, data));
   /** halo 的「伤害减免+5%/10%」不进战力，只在战斗结算里生效 */
   const haloDmgCut = Math.min(0.9, Math.max(0, (halo?.dmgReducePer ?? 0) / 1e4));
   /** 已占用的站位（保证同侧不重复，见下面 pos 的注释） */
