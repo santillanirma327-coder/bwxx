@@ -64,7 +64,7 @@ test('uncloneable values reject and previews never retain a partial failed clone
 test('other modules and explicit overrides keep their original native cloning path', t => {
   const native = structuredClone, save = { n: { x: 1 } }, seen: unknown[] = [];
   t.mock.method(globalThis, 'structuredClone', (v: unknown) => { seen.push(v); return native(v); });
-  const copy = view(save, 'hero'); assert.deepEqual(copy, save); assert.ok(seen.includes(save));
+  const copy = view(save, 'bag'); assert.deepEqual(copy, save); assert.ok(seen.includes(save));
   const p = previewPlayer({ row: { rid: 42 }, read() {} } as unknown as Player, { dungeon: save });
   assert.notEqual(p.read('dungeon'), save); p.set('dungeon', save); assert.ok(seen.includes(save));
 });

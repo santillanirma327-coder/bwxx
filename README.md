@@ -6,7 +6,9 @@ HTTP 静态资源服务已改为异步文件检查和流式传输，并支持有
 
 已针对大存档加入[关卡预览复制优化](docs/architecture/dungeon-preview-copy.md)：保持查询深隔离和即时状态，20/50高养成短测及50角色同库冷恢复通过；50人排行p95从3.29秒降至2.99秒，但CPU、内存上升且仍有约3秒阻塞，不能外推为300人容量达标。
 
-2026-10-29 当前回归：完整 **2728 项通过、0 失败、0 跳过**。性能与[网关资源边界](docs/architecture/gateway-resource-boundaries.md)批次已发布；新增[50/100/300真实角色混合负载验证](docs/architecture/mixed-capacity-validation.md)，已减少挂机章节重复扫描，300人短测与同库重启通过，但重负载仍有数秒尾延迟，已进一步减少[单次战力投影重复工作](docs/architecture/fight-capacity-projection.md)，并减少[排行快照重建与无值克隆](docs/architecture/rank-snapshot-work.md)，新增[空称号与空神兵扫描优化](docs/architecture/empty-attribute-projections.md)，随后补充[排行模块批读](docs/architecture/rank-module-batch.md)，缺失模块14次单读合为1批读；300人CPU略降但排行p95为3.72秒、内存峰值上升；再经[预览主表复制优化](docs/architecture/preview-row-copy.md)，本轮排行p95为3.56秒，仍有数秒阻塞，不能称容量达标；[两分钟阶段验证](docs/architecture/sustained-capacity-validation.md)也已完成300人存档与冷恢复核对。另补齐[预览对象写入入口隔离](docs/architecture/preview-write-boundaries.md)，防止只读查询误写真实角色。按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
+随后将同一兼容复制路径扩展到[英雄预览存档](docs/architecture/hero-preview-copy.md)，50/100高养成短测及100角色冷恢复通过。100人排行p95从14.04秒降至12.22秒，但最大阻塞上升至12.96秒，50人部分指标退化；吞吐改善不等于已适合该强度的持续运行。
+
+2026-10-29 当前回归：完整 **2732 项通过、0 失败、0 跳过**。性能与[网关资源边界](docs/architecture/gateway-resource-boundaries.md)批次已发布；新增[50/100/300真实角色混合负载验证](docs/architecture/mixed-capacity-validation.md)，已减少挂机章节重复扫描，300人短测与同库重启通过，但重负载仍有数秒尾延迟，已进一步减少[单次战力投影重复工作](docs/architecture/fight-capacity-projection.md)，并减少[排行快照重建与无值克隆](docs/architecture/rank-snapshot-work.md)，新增[空称号与空神兵扫描优化](docs/architecture/empty-attribute-projections.md)，随后补充[排行模块批读](docs/architecture/rank-module-batch.md)，缺失模块14次单读合为1批读；300人CPU略降但排行p95为3.72秒、内存峰值上升；再经[预览主表复制优化](docs/architecture/preview-row-copy.md)，本轮排行p95为3.56秒，仍有数秒阻塞，不能称容量达标；[两分钟阶段验证](docs/architecture/sustained-capacity-validation.md)也已完成300人存档与冷恢复核对。另补齐[预览对象写入入口隔离](docs/architecture/preview-write-boundaries.md)，防止只读查询误写真实角色。按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
 
 以下为此前各批次的历史验证记录，测试数量对应当时版本：
 

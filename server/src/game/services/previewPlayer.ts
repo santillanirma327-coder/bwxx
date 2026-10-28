@@ -32,7 +32,7 @@ export function previewPlayer(player: Player, overrides?: Record<string, unknown
       const value = batch?.has(key) ? batch.get(key) : player.read(key);
       // Missing modules have no mutable data to clone. Cache absence only in this
       // detached view; a new request must observe modules created since this read.
-      values.set(key, value === undefined ? undefined : key === 'dungeon' ? clonePlainSave(value) : structuredClone(value));
+      values.set(key, value === undefined ? undefined : key === 'dungeon' || key === 'hero' ? clonePlainSave(value) : structuredClone(value));
     }
     return values.get(key);
   };

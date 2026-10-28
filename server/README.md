@@ -2,7 +2,7 @@
 
 完整启动、仓库工作方式和文档导航见 [根 README](../README.md)。本目录是唯一运行服务端；`reference/python-server` 仅为历史参考。
 
-大关卡存档的预览读取现使用兼容普通数据图的独立深复制；其他模块和特殊值继续走原生structuredClone。实现边界、20/50高养成负载及验证命令见[关卡预览复制](../docs/architecture/dungeon-preview-copy.md)。不要取消隔离或添加无可靠失效的在线TTL缓存来掩盖排行阻塞。
+大关卡和英雄存档的预览读取现使用兼容普通数据图的独立深复制；其他模块和特殊值继续走原生structuredClone。实现边界、负载及验证命令见[关卡预览复制](../docs/architecture/dungeon-preview-copy.md)和[英雄预览复制](../docs/architecture/hero-preview-copy.md)。不要取消隔离或添加无可靠失效的在线TTL缓存来掩盖排行阻塞。
 
 ## 架构
 
