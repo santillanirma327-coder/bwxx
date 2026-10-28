@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [look-wear-atomic.md](look-wear-atomic.md) | 原生头像/头像框/形象事务存档、失败回滚、原视图空形象防护与冷恢复 |
 | [friend-rename-refresh.md](friend-rename-refresh.md) | 改名提交后原好友新名/性别主动刷新、失败隔离与双原生冷恢复 |
 | [role-rename-atomic.md](role-rename-atomic.md) | 命名/改名同事务落盘、女性0、写后失败回滚与原生收费/冷恢复 |
 | [friend-presence-push.md](friend-presence-push.md) | 原生好友上下线主动刷新、同轮顶号合并/隔离与零查询正常/冷验收 |
