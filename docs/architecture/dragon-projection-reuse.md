@@ -1,6 +1,6 @@
 # 单次战力计算复用龙脉阵容
 
-2026-10-29，负责人 Codex，分支 `codex/dragon-projection-reuse-20261029`，起点 `30f7e09`。本批减少同一次同步战力计算中的重复扫描，不缓存下一请求的在线状态。发布状态见项目流水顶部。
+2026-10-29，负责人 Codex，分支 `codex/dragon-projection-reuse-20261029`，起点 `30f7e09`。本批减少同一次同步战力计算中的重复扫描，不缓存下一请求的在线状态。业务 `df510c3`、主线合并 `a18799c` 已推送并核实远端。
 
 ## 定位与实现
 
@@ -46,4 +46,4 @@ gzip主JS p95：50人4846.04→4394.43ms，100人15501.62→14132.82ms；本阶�
 
 另外复用既有 `tools/dgnBrowserAcceptance.cjs`，独立19120/19121及新建dgn目录数据库，完成8项原生流程：驻留330级且保留原10级/原装备，激活扣除六使者等级并迁至第七槽，升级331及真实费用，解锁八槽/消耗100龙魂，移除恢复10级并启动冷却，供给者卸装即时撤回4件借用装备，200元宝清冷却再放入且不重复装备，新浏览器登录保持精确存档。结果 `dgn/optimization-1793216107117/dgn-browser-1793216108244`，页面/原包/请求错误全0，最终331级/7占用/8槽图实际查看。
 
-龙脉这8项包含新浏览器登录，**不是服务端重启冷验收**；服务端实际重启证据来自本批排行榜和100角色负载，不能混同。此轮本机执行器由既有runOptimizationAcceptance复制，显式改为dgn工具/新输出目录/19120与19121，保留端口拒占用和IPC正常退出，省去不被dgn工具支持的--cold步骤；可在server目录复现 `node data/runtime-verification/project-optimization/run-dragon-projection-ui.cjs`，执行器与日志仅在本机忽略目录。汇总 `project-optimization/dragon-projection-native-dgn.log`；四个自建监听端口已退出。文档资源385/0及差异检查通过，合并复验与发布结果见项目流水。
+龙脉这8项包含新浏览器登录，**不是服务端重启冷验收**；服务端实际重启证据来自本批排行榜和100角色负载，不能混同。此轮本机执行器由既有runOptimizationAcceptance复制，显式改为dgn工具/新输出目录/19120与19121，保留端口拒占用和IPC正常退出，省去不被dgn工具支持的--cold步骤；可在server目录复现 `node data/runtime-verification/project-optimization/run-dragon-projection-ui.cjs`，执行器与日志仅在本机忽略目录。汇总 `project-optimization/dragon-projection-native-dgn.log`；四个自建监听端口已退出。文档资源385/0及差异检查通过，合并相关117/0，日志 `project-optimization/dragon-projection-merged.log`；工作分支和main均已推送，远端核实 `a18799cdbf79e528863f53e76fb391cdde6a29f3`。
