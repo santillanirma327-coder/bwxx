@@ -11,6 +11,7 @@
     "start": "node src/start.mjs",
     "dev": "node --watch src/start.mjs",
     "test": "node --test tests/*.test.ts",
+    "bench:capacity": "node tools/mixedCapacityBench.mjs",
     "prepare:client": "node tools/prepareAcceptanceClient.mjs --offline",
     "sim": "node tools/simClient.ts",
     "dump": "node ../tools/dump_proto.js ../protocol",

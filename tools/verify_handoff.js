@@ -5,9 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const docs = ['README.md', 'server/README.md', 'docs/开发与验证.md', 'docs/继续开发提示词.md',
-  'docs/仓库整理与交付.md', 'docs/reverse/00-INDEX.md'];
+  'docs/仓库整理与交付.md', 'docs/reverse/00-INDEX.md',
+  'docs/architecture/server-authoritative.md', 'docs/architecture/gateway-resource-boundaries.md',
+  'docs/architecture/mixed-capacity-validation.md'];
 const required = ['server/src/main.ts', 'server/src/start.mjs', 'server/config.json', 'server/package.json',
   'server/tools/performanceBench.mjs', 'server/tools/runOptimizationAcceptance.cjs',
+  'server/tools/mixedCapacityBench.mjs', 'server/tools/capacityClient.mjs',
   'server/data/config', 'server/data/local-gameplay', 'server/data/placeholders',
   'server/data/protocol/recv.json', 'server/data/protocol/send.json',
   'server/data/acceptance-client/js/main.min_e2686cb9.js',

@@ -241,6 +241,8 @@ export class HangupModule implements GameModule {
      * `main_guard_data#bossAwardData`（**80 行**）：`stage_id` = 通关关卡门槛
      * （1/5/10/15/20/25/30/40…）。普通列表展示并领取reward，show_sign横幅单独领取reward_2。
      */
+    // Build once per projection, not once per chapter. Keep it request-local so edited config is visible.
+    const chapterStarts = data.has('main_guard_data') ? firstStagesByChapter(data) : new Map<number, number>();
     session.send(NProto.R14101, {
       cur_id: save.cur_id,
       reward_ids: save.reward_ids.map((id) => ({ id })),
@@ -255,7 +257,7 @@ export class HangupModule implements GameModule {
       chapter_ids: data.has('main_guard_data')
         ? Object.keys(data.sheet('main_guard_data', 'chapterData'))
             .map((k) => Number(k))
-            .filter((n) => Number.isFinite(n) && firstStageOfChapter(data, n) <= save.cur_id)
+            .filter((n) => Number.isFinite(n) && (chapterStarts.get(n) ?? 0) <= save.cur_id)
             .map((chapter_id) => ({ chapter_id }))
         : [],
       need_to_active: 0,
@@ -659,13 +661,22 @@ function firstStageOfChapter(
   data: { sheet: (name: string, sheetKey?: string | number) => Record<string, StageRow> },
   chapterId: number
 ): number {
+  return firstStagesByChapter(data).get(chapterId) ?? 0;
+}
+
+/** One pass over stages; the zero sentinel and row traversal order match the original lookup. */
+function firstStagesByChapter(
+  data: { sheet: (name: string, sheetKey?: string | number) => Record<string, StageRow> }
+): Map<number, number> {
   const stages = data.sheet('main_guard_data', 'stageData');
-  let best = 0;
+  const starts = new Map<number, number>();
   for (const [idStr, row] of Object.entries(stages)) {
-    if (Number(row.chapter) !== chapterId) continue;
+    const chapterId = Number(row.chapter);
+    if (Number.isNaN(chapterId)) continue;
     const id = Number(idStr);
     if (!Number.isFinite(id)) continue;
-    if (best === 0 || id < best) best = id;
+    const best = starts.get(chapterId) ?? 0;
+    if (best === 0 || id < best) starts.set(chapterId, id);
   }
-  return best;
+  return starts;
 }
