@@ -295,6 +295,7 @@ export class World {
 
   rankEntries(): RankEntry[] {
     const now = Date.now();
+    let rebuilt = false;
     if (!this.rankCache || now - this.rankCache.at >= 30_000) {
       const list: RankEntry[] = [];
       for (const row of this.deps.repo.allRoles(this.deps.config.zoneId)) {
@@ -302,10 +303,13 @@ export class World {
         catch { /* A corrupt role must not prevent the other real players from ranking. */ }
       }
       this.rankCache = { at: now, list };
+      rebuilt = true;
     }
     // Cache only detached snapshots. Refresh online/pending saves, and never expose the cached Player to callers.
     return this.rankCache.list.flatMap(entry => {
-      const current = this.pendingRankPlayer(entry.player.row);
+      // A rebuild already projected each live source in this synchronous call.
+      // The next call must still refresh it, even without a dirty/version marker.
+      const current = rebuilt ? undefined : this.pendingRankPlayer(entry.player.row);
       try { return [current ? this.rankEntry(current) : { ...entry, player: previewPlayer(entry.player) }]; }
       catch { return []; }
     });
