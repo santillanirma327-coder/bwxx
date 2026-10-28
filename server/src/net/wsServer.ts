@@ -14,6 +14,7 @@ import http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../core/log.ts';
+import { ByteQueue } from './byteQueue.ts';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME_SIZE = 16 * 1024 * 1024;
@@ -34,7 +35,7 @@ export class WebSocketConnection extends EventEmitter {
   closed = false;
 
   private log = createLogger('ws');
-  private pending: Buffer = Buffer.alloc(0);
+  private pending = new ByteQueue();
   private fragments: Buffer[] = [];
   private fragmentOpcode = 0;
   private fragmentTotal = 0;
@@ -122,6 +123,8 @@ export class WebSocketConnection extends EventEmitter {
     if (this.closeEmitted) return;
     this.closeEmitted = true;
     this.closed = true;
+    this.pending.clear();
+    this.fragments = [];
     this.emit('close');
   }
 
@@ -154,7 +157,7 @@ export class WebSocketConnection extends EventEmitter {
 
   private onData(chunk: Buffer): void {
     if (this.closed) return;
-    this.pending = this.pending.length === 0 ? chunk : Buffer.concat([this.pending, chunk]);
+    this.pending.append(chunk);
     try {
       while (this.parseFrame()) {
         /* 继续解析 */
@@ -167,7 +170,7 @@ export class WebSocketConnection extends EventEmitter {
 
   /** 解析一帧，返回是否还需要继续解析 */
   private parseFrame(): boolean {
-    const buf = this.pending;
+    const buf = this.pending.peek(Math.min(this.pending.length, 14));
     if (buf.length < 2) return false;
 
     const b0 = buf[0];
@@ -201,17 +204,16 @@ export class WebSocketConnection extends EventEmitter {
       offset += 4;
     }
 
-    if (buf.length < offset + len) return false;
+    if (this.pending.length < offset + len) return false;
 
-    let payload = buf.subarray(offset, offset + len);
+    this.pending.discard(offset);
+    let payload = this.pending.read(len);
     if (maskKey) {
       // 复制一份再解码，避免污染待处理缓冲
       const copy = Buffer.allocUnsafe(len);
       for (let i = 0; i < len; i++) copy[i] = payload[i] ^ maskKey[i & 3];
       payload = copy;
     }
-    this.pending = buf.subarray(offset + len);
-
     this.handleFrame(opcode, fin, payload);
     return this.pending.length >= 2;
   }

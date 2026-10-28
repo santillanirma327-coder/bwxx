@@ -1,0 +1,104 @@
+// Exercise the real client, then stop the server and repeat against the same saved database.
+// Fixed ports match the existing browser acceptance guards; refuse to use occupied ports.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const net = require('node:net');
+const { spawn } = require('node:child_process');
+const assert = require('node:assert/strict');
+
+const serverRoot = path.resolve(__dirname, '..');
+const base = path.join(serverRoot, 'data/runtime-verification/hangup-stage-award-audit', `optimization-${Date.now()}`);
+fs.mkdirSync(base, { recursive: true });
+const env = {
+  ...process.env,
+  HTTP_PORT: '29780',
+  WS_PORT: '29781',
+  BROWSER_ORIGIN: 'http://127.0.0.1:29780',
+  DB_FILE: path.join(base, 'game.db'),
+  LOG_DIR: path.join(base, 'logs'),
+  GAME_OVERRIDE_ROOT: path.join(base, 'client'),
+  ACCEPTANCE_OUTPUT: base,
+};
+
+function run(file, args = []) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [file, ...args], {
+      cwd: serverRoot, env, stdio: 'inherit', windowsHide: true,
+    });
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error(`${file} exited ${code}`)));
+  });
+}
+
+let server;
+async function start() {
+  for (const port of [29780, 29781]) {
+    await new Promise((resolve, reject) => {
+      const probe = net.createServer();
+      probe.once('error', reject);
+      probe.listen(port, '0.0.0.0', () => probe.close(resolve));
+    });
+  }
+  const log = fs.createWriteStream(path.join(base, 'server.log'), { flags: 'a' });
+  // Windows does not deliver POSIX SIGTERM. IPC invokes the same graceful shutdown handler.
+  server = spawn(process.execPath, ['--input-type=module', '-e',
+    "process.on('message', () => process.emit('SIGTERM')); await import('./src/start.mjs');"], {
+    cwd: serverRoot, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
+  });
+  let spawnError;
+  server.once('error', error => { spawnError = error; log.end(); });
+  server.stdout.pipe(log, { end: false });
+  server.stderr.pipe(log, { end: false });
+  server.once('close', () => log.end());
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (spawnError) throw spawnError;
+    assert.equal(server.exitCode, null, 'server exited before becoming ready');
+    try {
+      const response = await fetch(`${env.BROWSER_ORIGIN}/health`, { signal: AbortSignal.timeout(1000) });
+      await response.arrayBuffer();
+      if (response.ok) return;
+    } catch { /* The listener may not be ready yet. */ }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error('startup timeout');
+}
+
+async function stop() {
+  const child = server;
+  server = undefined;
+  if (!child || child.exitCode !== null || !child.pid) return;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('shutdown timeout'));
+    }, 10_000);
+    child.once('exit', code => {
+      clearTimeout(timer);
+      code === 0 ? resolve() : reject(new Error(`server exit ${code}`));
+    });
+    child.send('stop', error => {
+      if (error) { clearTimeout(timer); child.kill(); reject(error); }
+    });
+  });
+}
+
+async function main() {
+  try {
+    await run('tools/prepareAcceptanceClient.mjs', ['--offline']);
+    await start();
+    await run('tools/prepareAcceptanceClient.mjs');
+    await run('tools/hangupStageBrowserAcceptance.cjs');
+    await stop();
+    await start();
+    await run('tools/hangupStageBrowserAcceptance.cjs', ['--cold']);
+    await stop();
+    console.log(`NATIVE_OK ${base}`);
+  } finally {
+    await stop();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

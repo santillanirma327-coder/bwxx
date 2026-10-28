@@ -19,5 +19,5 @@ echo.
 
 node tools\checkEnvironment.cjs
 if errorlevel 1 exit /b 1
-node src\main.ts
+node src\start.mjs
 pause

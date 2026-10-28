@@ -91,8 +91,7 @@ export class GameData {
   /** 取一个 sheet: { id: row } */
   sheet<T = Record<string, unknown>>(name: string, sheetKey?: string | number): Record<string, T> {
     const t = this.table<Record<string, Record<string, T>>>(name);
-    const keys = Object.keys(t);
-    const key = sheetKey === undefined ? keys[0] : String(sheetKey);
+    const key = sheetKey === undefined ? Object.keys(t)[0] : String(sheetKey);
     if (!key || t[key] === undefined) return {};
     const bucket = t[key];
     if (bucket === null || typeof bucket !== 'object' || Array.isArray(bucket)) return {};

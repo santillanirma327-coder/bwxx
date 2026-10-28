@@ -39,27 +39,25 @@
 <script>
     var loadScript = function (list, callback) {
         var loaded = 0;
-        var loadNext = function () {
-            loadSingleScript(list[loaded], function () {
+        if (list.length === 0) { callback(); return; }
+        // async=false keeps manifest execution order while downloads run concurrently.
+        for (var i = 0; i < list.length; i++) {
+            loadSingleScript(list[i], function () {
                 loaded++;
-                if (loaded >= list.length) {
+                if (loaded === list.length) {
                     callback();
                 }
-                else {
-                    loadNext();
-                }
-            })
-        };
-        loadNext();
+            });
+        }
     };
 
     var loadSingleScript = function (src, callback) {
         var s = document.createElement('script');
         s.async = false;
         s.src = src;
-        s.addEventListener('load', function () {
+        s.addEventListener('load', function onLoad() {
             s.parentNode.removeChild(s);
-            s.removeEventListener('load', arguments.callee, false);
+            s.removeEventListener('load', onLoad, false);
             callback();
         }, false);
         document.body.appendChild(s);

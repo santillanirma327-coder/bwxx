@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "[错误] 未找到 node，请先安装 Node.js 22.6 或更高版本" >&2
+  echo "[错误] 未找到 node，请先安装 Node.js 24.x" >&2
   exit 1
 fi
 
@@ -14,4 +14,5 @@ echo "  按 Ctrl+C 停止（会自动保存存档）"
 echo "============================================"
 echo
 
-exec node src/main.ts
+node tools/checkEnvironment.cjs
+exec node src/start.mjs
