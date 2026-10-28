@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [look-expiry-sync.md](look-expiry-sync.md) | 当前称号/框/气泡到期只读投影、在线原子清理/重试与好友推送、真实等待及旧发布快照冷恢复 |
 | [frame-info-ownership.md](frame-info-ownership.md) | 框充值资格原子初始化、真实拥有/限时清单、活动来源保护与原生灰态/冷恢复 |
 | [bubble-native-wear.md](bubble-native-wear.md) | 气泡只穿戴真实已有有效项、绝对到期/只读清单及原生更换/重启/真实聊天显示 |
 | [title-native-wear.md](title-native-wear.md) | 原称号按钮只穿戴真实已有有效称号、禁止续期/伪解锁、同源清单及重启恢复 |
