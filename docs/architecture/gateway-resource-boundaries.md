@@ -2,6 +2,8 @@
 
 2026-10-29，基线为已发布优化主线 `0a35621`，分支 `codex/gateway-resource-boundaries-20261029`。这是服务端权威的网络入口保护，不改变合法业务的费用、奖励、战斗或持久化规则。
 
+已发布业务 `7cc9d02`、主线合并 `a1a52da`，远端 main 引用已核实。合并后在server目录相关31项通过、交付304项通过；最初从根目录误跑导致既有coreSafety两项读错相对配置路径，失败日志单独保留为 `gateway-merged-root-cwd.log`，正确目录复验为 `gateway-merged.log`。
+
 ## 已复现问题
 
 - `maxFramesPerSecond` 原按 WebSocket message 递增：一个 message 中拼接20个游戏操作只算1次，拆成10个 message 的单个合法操作却算10次。请求者可以通过合包绕过原有单连接限流。
