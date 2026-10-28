@@ -1,6 +1,6 @@
 # 关卡预览存档复制
 
-2026-10-29，负责人 Codex，分支 `codex/dungeon-preview-copy-20261029`，起点 `076591e`。本批仅优化 `previewPlayer.read('dungeon')` 的深复制，保持服务端权威、真实存档隔离及每次请求即时读取。发布状态以项目流水顶部和远端 Git 引用为准。
+2026-10-29，负责人 Codex，分支 `codex/dungeon-preview-copy-20261029`，起点 `076591e`。本批仅优化 `previewPlayer.read('dungeon')` 的深复制，保持服务端权威、真实存档隔离及每次请求即时读取。业务 `8635a4e`、主线合并 `f165f50` 已推送并核实远端。
 
 ## 实现与兼容边界
 
@@ -40,4 +40,4 @@ gzip主JS p95：20人1072.81→799.69ms，50人3978.40→3711.42ms。50人排行
 
 初始6项用例5过1败，预期失败为大关卡图仍调用原生复制。实现后将特殊键回退和循环/稀疏数组快路径拆成独立用例，共新增7项；相关108通过、0失败、0跳过，21.568秒，覆盖真实排行旧档迁移、深隔离和即时未落盘成长。日志 `project-optimization/dungeon-copy-before.log` / `dungeon-copy-after.log`。
 
-完整2728通过、0失败、0跳过，68.051秒，`project-optimization/dungeon-copy-full.log`。原生正常三项及真正停服同库冷恢复三项通过：`rank-query/optimization-1793214483040`，正常子目录 `1793214483885`、冷子目录 `1793214502115`。真实40→41升级、即时/冷26121战力一致；页面/原包/资源错误全部0，冷头像详情截图实际查看，19510/19511监听已退出。汇总 `project-optimization/dungeon-copy-native.log`。文档资源371项、0失败，差异检查通过；最终合并复验和发布结果见项目流水。
+完整2728通过、0失败、0跳过，68.051秒，`project-optimization/dungeon-copy-full.log`。原生正常三项及真正停服同库冷恢复三项通过：`rank-query/optimization-1793214483040`，正常子目录 `1793214483885`、冷子目录 `1793214502115`。真实40→41升级、即时/冷26121战力一致；页面/原包/资源错误全部0，冷头像详情截图实际查看，19510/19511监听已退出。汇总 `project-optimization/dungeon-copy-native.log`。文档资源371项、0失败，差异检查通过；合并专项43/0，日志 `project-optimization/dungeon-copy-merged.log`；工作分支/main已推送，远端核实 `f165f509da62c5a4423b1deddce587d15346524c`。
