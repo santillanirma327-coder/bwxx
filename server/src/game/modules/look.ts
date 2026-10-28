@@ -30,6 +30,7 @@ import { RES_ATTR } from '../services/attrs.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { getRechargeSave } from './recharge.ts';
 import { buildTitleList } from './title.ts';
+import { expiredCurrentLooks } from '../services/lookExpiry.ts';
 
 /** 五类外观 */
 export const LOOK_KIND = { title: 'title', frame: 'frame', head: 'head', figure: 'figure', bubble: 'bubble' } as const;
@@ -42,6 +43,40 @@ export interface LookSave {
   owned: Record<string, number[]>;
   /** 限时解锁：id -> 到期时间戳（`time>0` 的外观用） */
   expire: Record<string, Record<string, number>>;
+}
+
+/** Persist automatic current-slot expiry before notifying the owner or any friend. */
+export function settleLookExpiry(ctx: GameContext, notify = true): boolean {
+  const player = ctx.session.player;
+  if (!player || ctx.session.isClosed || (ctx.world.getOnline && ctx.world.getOnline(player.rid) !== ctx.session)) return true;
+  const resets = expiredCurrentLooks(player), kinds = Object.keys(resets) as LookKind[];
+  if (!kinds.length) return true;
+  try {
+    player.commitMutation(() => {
+      Object.assign(getLookSave(player).cur, resets);
+      player.markDirty('look');
+    });
+  } catch (error) {
+    ctx.world.log.error(`外观到期保存失败，将重试 rid=${player.rid}: ${String(error)}`);
+    return false;
+  }
+  ctx.world.invalidateRank();
+  if (notify) {
+    // Notify healthy observers before attempting writes to the owning socket.
+    ctx.world.notifyRoleProfileChanged(player.rid);
+    try {
+      const session = Object.create(ctx.session);
+      session.player = previewPlayer(player);
+      session.send = (cmd: number, value: Record<string, unknown>) => ctx.session.send(cmd, value);
+      const module = new LookModule(), projected = {...ctx, session};
+      for (const kind of kinds) module.pushKind(projected, kind);
+      pushLooks(session);
+      pushRoleData(session);
+    } catch (error) {
+      ctx.world.log.error(`外观已到期，但本人同步失败 rid=${player.rid}: ${String(error)}`);
+    }
+  }
+  return true;
 }
 
 export function getLookSave(player: Player): LookSave {
@@ -247,10 +282,10 @@ export class LookModule implements GameModule {
   }
 
   /** 是否已解锁（永久或限时未过期） */
-  private isOwned(save: LookSave, kind: LookKind, id: number): boolean {
+  private isOwned(save: LookSave, kind: LookKind, id: number, now: number): boolean {
     if ((save.owned[kind] ?? []).includes(id)) return true;
     const exp = save.expire[kind]?.[String(id)] ?? 0;
-    return exp > Math.floor(Date.now() / 1000);
+    return exp > now;
   }
 
   /**
@@ -300,7 +335,7 @@ export class LookModule implements GameModule {
     const need = this.frameRechargeNeed(row);
     if (need !== null) return this.rechargeTotal(ctx) >= need;
     const player = ctx.session.player;
-    return Number(row.id) === 10000000 || !!(player && this.isOwned(getLookSave(player), 'frame', Number(row.id)));
+    return Number(row.id) === 10000000 || !!(player && this.isOwned(getLookSave(player), 'frame', Number(row.id), player.now()));
   }
 
   private tryUnlock(ctx: GameContext, kind: LookKind, row: LookRow, notify = true): void {
@@ -311,7 +346,7 @@ export class LookModule implements GameModule {
     const secs = Number(row.time ?? 0);
     if (secs > 0) {
       save.expire[kind] = save.expire[kind] ?? {};
-      const now = Math.floor(Date.now() / 1000);
+      const now = player.now();
       const base = Math.max(now, save.expire[kind][String(id)] ?? now);
       save.expire[kind][String(id)] = base + secs;
     } else if (!(save.owned[kind] ?? []).includes(id)) {
@@ -327,10 +362,10 @@ export class LookModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const save = getLookSave(player);
-    const now = Math.floor(Date.now() / 1000);
+    const now = player.now();
     const list = this.rows(ctx, kind).map((row) => {
       const id = Number(row.id);
-      const owned = this.isOwned(save, kind, id);
+      const owned = this.isOwned(save, kind, id, now);
       const exp = save.expire[kind]?.[String(id)] ?? 0;
       switch (kind) {
         case 'head':
@@ -365,7 +400,7 @@ export class LookModule implements GameModule {
     const money = Math.max(getRes(view, RES_ATTR.money), Number(getRechargeSave(view).total_yuan ?? 0));
     const unlocks = this.rows(ctx, 'frame').filter(row => {
       const need = this.frameRechargeNeed(row);
-      return need !== null && money >= need && !this.isOwned(save, 'frame', Number(row.id));
+      return need !== null && money >= need && !this.isOwned(save, 'frame', Number(row.id), view.now());
     });
     if (unlocks.length > 0) {
       try {
@@ -397,7 +432,7 @@ export class LookModule implements GameModule {
     const arr = this.rows(ctx, 'frame').flatMap(row => {
       const id = Number(row.id), need = this.frameRechargeNeed(row);
       const permanent = id === 10000000 || save.owned.frame.includes(id);
-      if ((!permanent && !this.isOwned(save, 'frame', id)) || (need !== null && money < need)) return [];
+      if ((!permanent && !this.isOwned(save, 'frame', id, view.now())) || (need !== null && money < need)) return [];
       return [{id, time: permanent ? 0 : expOf(save, 'frame', id), state: 0}];
     });
     const worn = arr.some(row => row.id === save.cur.frame) ? save.cur.frame : 10000000;
@@ -443,7 +478,7 @@ export class LookModule implements GameModule {
     const arr = this.rows(ctx, 'bubble').flatMap(row => {
       const id = Number(row.id);
       const permanent = id === 20000001 || save.owned.bubble.includes(id);
-      if (!permanent && !this.isOwned(save, 'bubble', id)) return [];
+      if (!permanent && !this.isOwned(save, 'bubble', id, view.now())) return [];
       return [{id, time: permanent ? 0 : expOf(save, 'bubble', id)}];
     });
     ctx.session.send(NProto.R12251, {
@@ -473,12 +508,12 @@ export class LookModule implements GameModule {
         const need = this.frameRechargeNeed(row);
         return fail(need === null ? '尚未解锁该头像框' : '累计充值满 ' + need + ' 元才能使用该头像框（当前 ' + this.rechargeTotal(projected) + ' 元）');
       }
-    } else if (!(kind === 'bubble' && id === 20000001) && !this.isOwned(save, kind, id)) return fail('尚未解锁');
+    } else if (!(kind === 'bubble' && id === 20000001) && !this.isOwned(save, kind, id, view.now())) return fail('尚未解锁');
     try {
       player.commitMutation(() => {
         ensureLooks(player);
         const actual = getLookSave(player);
-        if (kind === 'head' || kind === 'figure' || (kind === 'frame' && !this.isOwned(actual, kind, id))) this.tryUnlock(ctx, kind, row, false);
+        if (kind === 'head' || kind === 'figure' || (kind === 'frame' && !this.isOwned(actual, kind, id, player.now()))) this.tryUnlock(ctx, kind, row, false);
         actual.cur[kind] = id;
         player.markDirty('look');
       });
@@ -527,6 +562,7 @@ export class LookModule implements GameModule {
   onEnter(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    if (!settleLookExpiry(ctx, false)) return;
     ensureLooks(player); // 老存档补默认头像（否则主界面头像点不动）
     pushLooks(ctx.session);
   }

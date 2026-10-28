@@ -1,3 +1,4 @@
+import {effectiveCurrentLooks} from '../services/lookExpiry.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
 import { methodBalance } from '../services/heroMethodState.ts';
 import { dgnEffectiveHero } from '../services/dgnState.ts';
@@ -167,11 +168,7 @@ export const LOOK_KEY = { head: 1, headBorder: 2, figure: 3, title: 4, vip: 5, b
  * 值来自 `look` 模块的存档（换装面板写入）。
  */
 export function buildLooks(player: Player): { key: number; val: number; str: string }[] {
-  // 保证初始赠送的头像框/气泡已在（首次进场时 look 存档可能还没建）
-  const look = player.get<{ cur?: Record<string, number> }>('look', () => ({
-    cur: { title: 0, frame: 10000000, head: 100001, figure: 0, bubble: 20000001 },
-  }));
-  const cur = look.cur ?? {};
+  const cur = effectiveCurrentLooks(player);
   return [
     { key: LOOK_KEY.head, val: Number(cur.head ?? 0), str: '' },
     { key: LOOK_KEY.headBorder, val: Number(cur.frame ?? 0), str: '' },
