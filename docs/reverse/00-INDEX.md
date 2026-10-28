@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [tax-activity-premerge-audit.md](tax-activity-premerge-audit.md) | 征收活动19021/23迁入前静态审查、真实首周/缺排期、事务和排行风险及新对话验收清单 |
 | [hangup-stage-award-audit.md](hangup-stage-award-audit.md) | 阶段横幅14109真实通关/普通奖金分开、旧档防双发、事务/整批边界及原按钮/冷恢复 |
 | [dsh-incoming-modules-audit.md](dsh-incoming-modules-audit.md) | 协作者四模块规则核对、半周年待设计关闭、朔月原子抽奖/兑换、真实皮肤SKU/贴图及冷验收 |
 | [tax-balance-boundary.md](tax-balance-boundary.md) | 征收uint32余额/int32奖励边界、原按钮溢出拒绝/精确满额/完整SQL及真实冷恢复 |
