@@ -182,8 +182,8 @@ export class LookModule implements GameModule {
     // 原 changeBorderHeadBtn 发12223，客户端回包处理器也将它标为唯一使用中。
     // 与12222共用已验证的条件、原子解锁/穿戴及提交后资料同步。
     reg.on(NProto.S12223, (ctx) => this.onWear(ctx, 'frame', NProto.R12223));
-    // 气泡入口另行核验，保留现有语义。
-    reg.on(NProto.S12253, (ctx) => this.onUnlock(ctx, 'bubble', NProto.R12253));
+    // 原气泡更换按钮同样发xx3；穿戴只使用已有有效气泡，不授予或续期。
+    reg.on(NProto.S12253, (ctx) => this.onWear(ctx, 'bubble', NProto.R12253));
   }
 
   private rows(ctx: GameContext, kind: LookKind): LookRow[] {
@@ -448,16 +448,19 @@ export class LookModule implements GameModule {
   pushBubble(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getLookSave(player);
-    const now = Math.floor(Date.now() / 1000);
+    const view = previewPlayer(player);
+    ensureLooks(view);
+    const save = getLookSave(view);
+    // 原生把存在的条目视为已拥有，time直接减服务器当前epoch，0表示永久。
+    const arr = this.rows(ctx, 'bubble').flatMap(row => {
+      const id = Number(row.id);
+      const permanent = id === 20000001 || save.owned.bubble.includes(id);
+      if (!permanent && !this.isOwned(save, 'bubble', id)) return [];
+      return [{id, time: permanent ? 0 : expOf(save, 'bubble', id)}];
+    });
     ctx.session.send(NProto.R12251, {
-      wear_id: save.cur.bubble ?? 0,
-      arr: this.rows(ctx, 'bubble').map((row) => {
-        const id = Number(row.id);
-        const owned = this.isOwned(save, 'bubble', id);
-        const exp = expOf(save, 'bubble', id);
-        return { id, time: owned && exp > now ? exp - now : 0 };
-      }),
+      wear_id: arr.some(row => row.id === save.cur.bubble) ? save.cur.bubble : 20000001,
+      arr,
     });
   }
 
@@ -479,7 +482,7 @@ export class LookModule implements GameModule {
       if (!(this.condMet(projected, row.cond1) > 0 && this.condMet(projected, row.cond2) > 0)) return fail('未满足解锁条件');
     } else if (kind === 'frame') {
       if (!this.frameAllowed(projected, row)) return fail('累计充值满 ' + this.frameRechargeNeed(row) + ' 元才能使用该头像框（当前 ' + this.rechargeTotal(projected) + ' 元）');
-    } else if (!this.isOwned(save, kind, id)) return fail('尚未解锁');
+    } else if (!(kind === 'bubble' && id === 20000001) && !this.isOwned(save, kind, id)) return fail('尚未解锁');
     try {
       player.commitMutation(() => {
         ensureLooks(player);
@@ -501,52 +504,6 @@ export class LookModule implements GameModule {
     ctx.world.invalidateRank();
     ctx.world.notifyRoleProfileChanged(player.rid);
     ctx.world.log.info('外观更换 rid=' + player.rid + ' ' + kind + '=' + id);
-  }
-
-  /** 解锁（时限类外观） */
-  private onUnlock(ctx: GameContext, kind: LookKind, reply: number): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const id = Number(ctx.data.id) || 0;
-    const row = this.rows(ctx, kind).find((r) => Number(r.id) === id);
-    if (!row) {
-      ctx.session.send(reply, { res: 0, msg: '外观不存在', id });
-      return;
-    }
-    /**
-     * ★★★ **头像框必须先满足「累计充值N元」才能解锁**（2026-10 修）。
-     *
-     * 用户报：「头像框充值金额不足为什么还可以戴着呢？应该是显示灰色的才对呀」。
-     * 根因：`tryUnlock` 只看 `cond1/cond2`，而头像框配置**没有这两个字段**
-     * → 条件恒满足 → **点任意框都无条件发放**（`S12223` 走的就是这条）。
-     */
-    if (kind === 'frame' && !this.frameAllowed(ctx, row)) {
-      const need = this.frameRechargeNeed(row);
-      ctx.session.send(reply, {
-        res: 0,
-        msg: `累计充值满 ${need} 元才能激活该头像框（当前 ${this.rechargeTotal(ctx)} 元）`,
-        id,
-      });
-      return;
-    }
-    this.tryUnlock(ctx, kind, row);
-    ctx.session.send(reply, { res: 1, msg: '', id });
-    ctx.world.log.info(`外观解锁 rid=${player.rid} ${kind}=${id}`);
-    this.pushAll(ctx);
-  }
-
-  /** 12252 是"解锁气泡"（协议表里只有 R 没有 S，客户端用来同步） */
-  private onUnlockBubble(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const id = Number(ctx.data.id) || 0;
-    const row = this.rows(ctx, 'bubble').find((r) => Number(r.id) === id);
-    if (row) this.tryUnlock(ctx, 'bubble', row);
-    const save = getLookSave(player);
-    const now = Math.floor(Date.now() / 1000);
-    const exp = expOf(save, 'bubble', id);
-    ctx.session.send(NProto.R12252, { id, time: exp > now ? exp - now : 0 });
-    this.pushBubble(ctx);
   }
 
   /** 全部页签刷新（穿戴后保持各页签一致） */
