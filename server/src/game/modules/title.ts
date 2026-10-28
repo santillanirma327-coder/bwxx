@@ -64,7 +64,7 @@ export function getTitleSave(player: Player): TitleSave {
 export function buildTitleList(player: Player, data: GameData): {id: number; time: number; state: number}[] {
   const owned = player.read<TitleSave>('title')?.owned ?? {};
   const worn = Number(player.read<{cur?: Record<string, number>}>('look')?.cur?.title ?? 0);
-  const now = Math.floor(Date.now() / 1000);
+  const now = player.now?.() ?? Math.floor(Date.now() / 1000);
   return data.records<TitleRow>('designation_data', '1').flatMap(row => {
     const id = Number(row.id), rec = owned[String(id)];
     if (!rec || (!rec.permanent && !(rec.expire > now))) return [];
@@ -75,7 +75,7 @@ export function buildTitleList(player: Player, data: GameData): {id: number; tim
 /** 授予称号（secs>0 为限时，否则永久） */
 export function grantTitle(player: Player, id: number, secs = 0): void {
   const save = getTitleSave(player);
-  const now = Math.floor(Date.now() / 1000);
+  const now = player.now?.() ?? Math.floor(Date.now() / 1000);
   const cur = save.owned[String(id)];
   if (secs > 0) {
     const base = Math.max(now, cur?.expire ?? now);
@@ -91,10 +91,10 @@ export function grantTitle(player: Player, id: number, secs = 0): void {
 export function titleAttrBonus(player: Player, data: GameData): Map<number, number> {
   const out = new Map<number, number>();
   const save = getTitleSave(player);
-  const now = Math.floor(Date.now() / 1000);
+  const now = player.now?.() ?? Math.floor(Date.now() / 1000);
   const rows = data.records<TitleRow>('designation_data', '1');
   for (const [idStr, rec] of Object.entries(save.owned)) {
-    if (!rec.permanent && rec.expire <= now) continue; // 已过期
+    if (!rec.permanent && !(rec.expire > now)) continue; // 已过期
     const row = rows.find((r) => Number(r.id) === Number(idStr));
     if (!row || !row.attr || typeof row.attr !== 'object') continue;
     for (const [k, v] of Object.entries(row.attr)) {
@@ -186,7 +186,7 @@ export class TitleModule implements GameModule {
     if (!Number.isSafeInteger(id) || id < 0 || (id === 0 && reply !== NProto.R12212)) return fail('称号不存在');
     if (id !== 0 && !this.rows(ctx).some(row => Number(row.id) === id)) return fail('称号不存在');
     const save = player.read<TitleSave>('title');
-    const now = Math.floor(Date.now() / 1000);
+    const now = player.now?.() ?? Math.floor(Date.now() / 1000);
     if (id !== 0) {
       const rec = save?.owned?.[String(id)];
       if (!rec || (!rec.permanent && !(rec.expire > now))) {

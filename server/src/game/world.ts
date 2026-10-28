@@ -23,6 +23,7 @@ import type { Session } from './session.ts';
 import type { GameModule } from './types.ts';
 import { Player } from './player.ts';
 import { settleAnimalSoul } from './modules/animalSoul.ts';
+import { settleLookExpiry } from './modules/look.ts';
 import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
 import { previewPlayer } from './services/previewPlayer.ts';
@@ -238,6 +239,7 @@ export class World {
     for (const s of this.sessions.values()) {
       if (s.player) {
         getDungeonSave(s.player, this.now()); settleOnlineGift(s.player, this.now());
+        if (this.modules.some(m => m.name === 'look')) settleLookExpiry({session: s, world: this, cmd: 0, data: {}, reply() {}});
         if (this.modules.some(m => m.name === 'animalSoul')) settleAnimalSoul({ session: s, world: this, cmd: 20700, data: {}, reply() {} });
       }
       s.player?.flush();
