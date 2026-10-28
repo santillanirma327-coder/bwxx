@@ -63,6 +63,17 @@ export interface HangupSave {
   exp_paid_id?: number;
   /** Most recent accepted challenge; persisted with its result and progression. */
   last_record_id?: number;
+  /**
+   * ★ 2026-10-28 **合流 DSH 分支时新增**：**已领取到哪一档「阶段奖励」**
+   * （`S14109` / `R14109`，见 `onClaimExtAward`）。
+   *
+   * 语义 = `main_guard_data#bossAwardData` 里 `show_sign == 1` 那些档的 `stage_id`，
+   * "已领到哪个 stage_id"。`0` = 一档都没领 ✓
+   *
+   * ⚠️ 与 `reward_ids`（`S14104` 的普通里程碑，按 id 逐个记）**不是一回事**：
+   * 阶段奖励是**按 stage_id 顺序推进的单条记录**（客户端只认"领到哪了"）。
+   */
+  his_ext_id?: number;
 }
 
 export function getHangup(player: Player): HangupSave {
@@ -125,6 +136,14 @@ export class HangupModule implements GameModule {
     reg.on(NProto.S14104, (ctx) => this.onClaimMilestone(ctx));
     reg.on(NProto.S14105, (ctx) => this.onFastBattle(ctx));
     reg.on(NProto.S14108, (ctx) => this.onSwitchChapter(ctx));
+    /**
+     * ★ 2026-10-28 **合流 DSH 分支**：`S14109` —— **领取「阶段奖励」**。
+     *
+     * 本仓库原来没有这个协议 ⇒ 客户端那个「阶段奖励」横幅**点了没反应** ✗
+     * （`R14109 {res,msg,id}`，档位来自 `main_guard_data#bossAwardData` 里
+     *  `show_sign == 1` 的行，见 `onClaimExtAward` 的注释）
+     */
+    reg.on(NProto.S14109, (ctx) => this.onClaimExtAward(ctx));
     reg.on(NProto.S14120, (ctx) => this.pushGrowTask(ctx.session));
     reg.on(NProto.S14122, (ctx) => ctx.session.send(NProto.R14122, { res: 0, msg: '没有可领取的成长任务奖励', id: Number(ctx.data.id) || 0 }));
   }
@@ -208,7 +227,11 @@ export class HangupModule implements GameModule {
       pass_all: allCleared(save) ? 1 : 0,
       is_activity_open: 0,
       reward_all: 0,
-      his_ext_id: 0,
+      /**
+       * ★ 2026-10-28 合流：原来写死 `0` ⇒ 客户端那个「阶段奖励」横幅
+       * 永远显示"从第 1 档开始"，领完也不推进 ✗ ⇒ 改成读存档真值 ✓
+       */
+      his_ext_id: Number(save.his_ext_id ?? 0),
       show_new_task: 0,
     });
   }
@@ -551,6 +574,70 @@ export class HangupModule implements GameModule {
     // Repeated activation must never rewind progression and re-enable clear rewards.
     ctx.session.send(NProto.R14108, { res: 1, msg: '', chapter_id: chapterId, next_id: save.cur_id });
     this.pushHangup(ctx);
+  }
+
+  /**
+   * ★★★ 2026-10-28 **合流 DSH 分支**：`S14109 {}` → `R14109 {res,msg,id}`
+   * —— **领取「阶段奖励」**（挂机界面那个按 `stage_id` 推进的横幅）。
+   *
+   * ## 本仓库原来没有它
+   * 客户端点那个横幅走 `send14109`，服务端没注册 ⇒ 网关回默认包（`res` 默认 **1**）
+   * ⇒ 客户端**以为领到了**，但什么都没发、横幅也不推进 ✗
+   * （这是本项目一个已知的坑：`codec.ts` 的 `defaultForField` 对 `res`/`code` 返回 1）
+   *
+   * ## 规则（全部来自配置，不是编的）
+   * - 候选档 = `main_guard_data#bossAwardData` 里 **`show_sign == 1`** 的行
+   *   （实测 80 行里只有 11 行，`stage_id` 覆盖 1~600；样例 `stage_id=20`「十连招募」）。
+   *   `show_sign != 1` 的是普通里程碑，走 `S14104` 指定领取 ✓
+   * - 按 `stage_id` **升序**取"比我已领的档更高"的**第一条**（`his_ext_id` 记已领到哪）
+   * - 达标判据：`cur_id >= stage_id`（`cur_id` = 当前待挑战关卡，与 `onClaimMilestone` 同口径用 `>=`）
+   * - 发 `reward` + `reward_2`（`stage_id=20` 的 `reward_2` 就是那 10 张招募券）
+   *
+   * ## 回包
+   * - 成功：`res=1, msg='', id=新档位`
+   * - 没有更高档：`res=0, msg='没有可领取的奖励', id=his_ext_id`（保持原值）
+   * - 未达标：`res=0, msg='通关第 N 关后可领取', id=his_ext_id`
+   */
+  private onClaimExtAward(ctx: GameContext): void {
+    const player = ctx.session.player;
+    if (!player) return;
+    const data = ctx.world.deps.data;
+    const save = getHangup(player);
+    const his = Number(save.his_ext_id ?? 0);
+    const fail = (msg: string): void => {
+      ctx.session.send(NProto.R14109, { res: 0, msg, id: his });
+    };
+    /** 候选档 = `show_sign == 1`，按 `stage_id` 升序 */
+    const exts = data
+      .records<Record<string, unknown>>('main_guard_data', 'bossAwardData')
+      .filter((r) => Number(r.show_sign ?? 0) === 1)
+      .map((r) => ({ sid: Number(r.stage_id ?? 0), row: r }))
+      .filter((x) => x.sid > 0)
+      .sort((a, b) => a.sid - b.sid);
+    if (exts.length === 0) return fail('没有可领取的奖励');
+    /** 下一档 = 第一条比"已领档位"更高的 */
+    const nxt = exts.find((x) => x.sid > his);
+    if (!nxt) return fail('没有可领取的奖励');
+    /** 达标校验：`cur_id` 是"当前正在打的关"，所以用 `>=`（与 `onClaimMilestone` 同口径） */
+    if (Number(save.cur_id ?? 1) < nxt.sid) return fail(`通关 ${nxt.sid} 关后可领取`);
+
+    let granted = 0;
+    for (const key of ['reward', 'reward_2'] as const) {
+      const desc = nxt.row[key];
+      if (!desc || (typeof desc === 'object' && Object.keys(desc as object).length === 0)) continue;
+      const got = grantByDesc(player, desc);
+      granted += got.items.length + got.assets.length;
+    }
+    save.his_ext_id = nxt.sid;
+    player.markDirty('hangup');
+    markSystemDirty(player, 'hangup');
+    ctx.session.send(NProto.R14109, { res: 1, msg: '', id: nxt.sid });
+    /** 重推基础信息：`his_ext_id` 变了，客户端靠它更新那个"阶段奖励"横幅 */
+    this.pushHangup(ctx);
+    pushRoleData(ctx.session);
+    ctx.world.log.info(
+      `挂机阶段奖励 rid=${player.rid} 领 stage_id=${nxt.sid}（${String(nxt.row.show_name ?? '')}）共 ${granted} 项`
+    );
   }
 }
 
