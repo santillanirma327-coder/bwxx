@@ -1,3 +1,6 @@
+import {VIP_MAX, vipLevelReadOnly} from '../services/vipAttributes.ts';
+import {syncVipAttributes} from '../services/vipAttributeSync.ts';
+import {previewPlayer} from '../services/previewPlayer.ts';
 /**
  * 充值 + VIP + 特权商城 —— 协议 123xx / 124xx / 310xx。
  *
@@ -117,7 +120,7 @@
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
-import { costByDesc, grantByDesc, pushGainPopup } from '../services/rewards.ts';
+import { costByDesc, grantByDesc, pushGainPopup, parseDescriptors } from '../services/rewards.ts';
 import { addRes, costRes, getRes, ResType } from '../services/wallet.ts';
 /**
  * ★ 累计充值要写到 `money` / `every_day_charge` 这两个**资源属性**上
@@ -153,7 +156,6 @@ import { pushRoleData } from './role.ts';
 import { clearedEndlessFloors } from '../services/progress.ts';
 
 /** VIP 等级上限（`vip_data#1` 共 14 档，0~13） */
-const VIP_MAX = 13;
 /** 累计充值金额（元）→ VIP 等级的阈值表（`charge_data` 没有，按官方"充 1 元 = 1 点 VIP 经验"的常见做法） */
 const VIP_EXP_PER_YUAN = 1;
 
@@ -235,22 +237,7 @@ export interface RechargeSave {
   gift_bought: number[];
   /** 特权商城：gift_id -> 到期时间戳（秒） */
   privilege: Record<string, number>;
-  /**
-   * ★★ **VIP 任务等级**（0~13，独立于充值额算出的 `vip_level`）。
-   *
-   * ## 为什么要单独一个字段
-   *
-   * 用户反馈：「头上是大将军(V13)，下面却是屯长(V1)的任务」+「4 个都完成了进度条还是 0/4，
-   * 也没有提示升级到 VIP1」。
-   *
-   * 原来 `onVipInfo` 把 `vip_lv` 直接取 `vipLevelOf(save)`（**按累计充值额算**）：
-   * - 充值多的号 → `vip_lv` 直接 13 → 任务列表取 `vip_data#1[13]` 的 4 个**高阶**任务，
-   *   而 `task_taken` 里全是低阶任务 → 进度条 **0/4**、一个都点不了
-   * - 而且**服务端从来没有"集齐 4 个任务 → 升下一级"的逻辑**
-   *
-   * 所以分开：`vip_level` 仍是充值 VIP（外面那圈 VIP/官职），
-   * 这个字段是**任务进度等级**（VIP 面板里的"当前进度 x/4"和升级）。
-   */
+  /** Legacy mirror of row.vip_lev, maintained for saved progress; never an independent attribute authority. */
   vip_ach_lev?: number;
   /**
    * 特权商城**购买次数**（`privilege_data#1.limit` 限购用）。
@@ -399,7 +386,7 @@ export function vipLevelOf(save: RechargeSave): number {
  * 客户端 `office/14.png` 也不存在 → 必须夹住（历史脏数据里出现过 15）。
  */
 export function vipLevel(player: Player): number {
-  return Math.max(0, Math.min(VIP_MAX, Number(player.row.vip_lev ?? 0)));
+  return vipLevelReadOnly(player);
 }
 
 /**
@@ -415,6 +402,7 @@ export function setVipLevel(player: Player, lev: number): boolean {
   const next = Math.max(0, Math.min(VIP_MAX, Math.trunc(Number(lev) || 0)));
   if (next <= Number(player.row.vip_lev ?? 0)) return false;
   player.updateRole({ vip_lev: next });
+  player.afterCommit(() => markSystemDirty(player, 'vipAttributes'));
   return true;
 }
 
@@ -432,6 +420,7 @@ export function setVipLevel(player: Player, lev: number): boolean {
 export function forceVipLevel(player: Player, lev: number): number {
   const next = Math.max(0, Math.min(VIP_MAX, Math.trunc(Number(lev) || 0)));
   player.updateRole({ vip_lev: next });
+  player.afterCommit(() => markSystemDirty(player, 'vipAttributes'));
   return next;
 }
 
@@ -572,6 +561,7 @@ export class RechargeModule implements GameModule {
         } else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
+    registerSystemPush('vipAttributes', session => syncVipAttributes(session, {force: true}));
     registerSystemPush('recharge', (session) => this.pushInfo(qctx(session)));
     reg.on(NProto.S12301, (ctx) => this.pushInfo(ctx));
     reg.on(NProto.S12302, (ctx) => this.onCharge(ctx));
@@ -622,7 +612,7 @@ export class RechargeModule implements GameModule {
   onEnter(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    try { player.commitMutation(() => rollRechargeDay(ctx)); this.pushInfo(ctx); }
+    try { player.commitMutation(() => rollRechargeDay(ctx)); this.pushInfo(ctx); syncVipAttributes(ctx.session); }
     catch (error) { ctx.world.log.error(`充值每日状态保存失败: ${String(error)}`); }
   }
 
@@ -1054,7 +1044,7 @@ export class RechargeModule implements GameModule {
   /**
    * `S12401 {}` → `R12401 {vip_lv, task_list[{task_id,progress,status}], buy_list}`
    *
-   * ## `status` 语义（客户端据此画按钮/红点）
+   * ## `status` 语义（只回未领取项；原端以缺失任务计已领取/激活进度）
    *
    * `0` = 进行中（灰色，显示 `progress/target`）
    * `1` = **可领取**（玩家自己点 —— 服务端**不代领**）
@@ -1103,10 +1093,11 @@ export class RechargeModule implements GameModule {
     const taskRows = data.records<Record<string, unknown>>('vip_data', '3');
     const taskList = ids
       .map((tid) => {
+        // Original VipCtrl counts a missing configured task as taken; explicit status2 leaves num at0.
+        if (save.task_taken.includes(tid)) return null;
         const row = taskRows.find((r) => Number(r.task_id ?? 0) === tid);
         if (!row) return null;
         const target = Math.max(1, Number(row.value ?? 1));
-        const taken = save.task_taken.includes(tid);
         /**
          * ★ 真实进度（算不出来则 0）。
          *   注意传的是 **`row.value`**（计数目标）与 **`row.target`**（条件阈值），
@@ -1120,11 +1111,8 @@ export class RechargeModule implements GameModule {
           Number(row.target ?? 0)
         );
         const progress = Math.min(target, Math.max(0, value ?? 0));
-        /**
-         * ★ 状态由**进度**决定，不是由"有没有领过"决定：
-         *   进度够了才可领（1），领过才是 2。
-         */
-        const status = taken ? 2 : progress >= target ? 1 : 0;
+        /** 未领任务按真实进度给0/1；已领取项已在上方省略。 */
+        const status = progress >= target ? 1 : 0;
         return { task_id: tid, progress, status };
       })
       .filter((x): x is { task_id: number; progress: number; status: number } => x !== null);
@@ -1157,126 +1145,75 @@ export class RechargeModule implements GameModule {
   private onVipActivate(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const data = ctx.world.deps.data;
-    const save = getRechargeSave(player);
-    const want = Math.max(0, Math.trunc(Number(ctx.data.vip_lev ?? 0)));
-    const cur = vipLevel(player);
-    /**
-     * ⚠️ `R12405` 的协议字段是 `{res, msg, vip_lev}`（`recv.json` 实测）——
-     *    `vip_lev` **必须回当前等级**，缺字段时编码器会因 undefined 出错 → 整条包发不出去
-     *    （客户端就停在"点了没反应"）。
-     */
-    const fail = (msg: string): void => {
-      ctx.session.send(NProto.R12405, { res: 0, msg, vip_lev: vipLevel(player) });
-    };
+    const want = Number(ctx.data.vip_lev), cur = vipLevel(player);
+    const fail = (msg: string): void => ctx.session.send(NProto.R12405, {res: 0, msg, vip_lev: vipLevel(player)});
     if (cur >= VIP_MAX) return fail('已经是最高 VIP 等级');
-    if (want !== cur + 1) return fail(`只能激活 VIP${cur + 1}`);
-    /** 本档 4 个任务必须全部领取（与客户端显示 `activationBtn` 的条件一致） */
-    const needIds = vipTaskIdsOf(data, cur);
-    if (needIds.length === 0) return fail('当前等级没有可激活的任务');
-    const left = needIds.filter((id) => !save.task_taken.includes(id));
-    if (left.length > 0) return fail(`还有 ${left.length} 个任务未领取，领完才能激活 VIP${cur + 1}`);
-    setVipLevel(player, cur + 1);
-    syncAchLev(player, save);
-    player.markDirty('recharge');
-    markSystemDirty(player, 'recharge');
-    this.pushVipAttr(ctx);
-    ctx.session.send(NProto.R12405, { res: 1, msg: '', vip_lev: vipLevel(player) });
-    /** 客户端收到 res=1 会自己重发 `S12401` 刷新面板（`35741`），这里顺手也推一份 */
+    if (!Number.isSafeInteger(want) || want !== cur + 1) return fail(`只能激活 VIP${cur + 1}`);
+    const save = getRechargeSave(previewPlayer(player)), needIds = vipTaskIdsOf(ctx.world.deps.data, cur);
+    if (!needIds.length) return fail('当前等级没有可激活的任务');
+    const left = needIds.filter(id => !save.task_taken.includes(id));
+    if (left.length) return fail(`还有 ${left.length} 个任务未领取，领完才能激活 VIP${cur + 1}`);
+    try {
+      player.commitMutation(() => {
+        setVipLevel(player, want);
+        syncAchLev(player, getRechargeSave(player));
+        player.markDirty('recharge');
+        player.afterCommit(() => markSystemDirty(player, 'recharge'));
+      });
+    } catch (error) {
+      ctx.world.log.error(`VIP激活保存失败 rid=${player.rid}: ${String(error)}`);
+      return fail('官职保存失败，请重试');
+    }
+    ctx.session.send(NProto.R12405, {res: 1, msg: '', vip_lev: vipLevel(player)});
     this.onVipInfo(ctx);
-    ctx.world.log.info(`VIP 激活 rid=${player.rid} VIP${cur} → VIP${cur + 1}`);
+    ctx.world.log.info(`VIP 激活 rid=${player.rid} VIP${cur} → VIP${want}`);
   }
 
-  /**
-   * `S12403 {task_id}` → `R12403 {res, msg, task_id}` —— 领 VIP 任务奖励。
-   *
-   * ★ 必须**校验进度达标**，不能只看"有没有领过"：
-   *   否则玩家进度没到也能领（用户要求"让玩家自己点，不要你随便操作"，
-   *   但"能点"的前提是**真的做到了**）。
-   */
+  /** Validate on a detached reader, then commit the reward, claim and optional level in one transaction. */
   private onVipTaskTake(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const data = ctx.world.deps.data;
-    const save = getRechargeSave(player);
-    const taskId = Number(ctx.data.task_id ?? 0);
-    const row = data
-      .records<Record<string, unknown>>('vip_data', '3')
-      .find((r) => Number(r.task_id ?? 0) === taskId);
-    if (!row) {
-      ctx.session.send(NProto.R12403, { res: 0, msg: '任务不存在', task_id: taskId });
-      return;
-    }
-    if (save.task_taken.includes(taskId)) {
-      ctx.session.send(NProto.R12403, { res: 0, msg: '该任务奖励已领取', task_id: taskId });
-      return;
-    }
-    /** ★ 进度校验 */
+    const taskId = Number(ctx.data.task_id), data = ctx.world.deps.data;
+    const fail = (msg: string): void => ctx.session.send(NProto.R12403, {
+      res: 0, msg, task_id: Number.isSafeInteger(taskId) && taskId >= 0 ? taskId : 0});
+    const row = data.records<Record<string, unknown>>('vip_data', '3').find(r => Number(r.task_id) === taskId);
+    if (!Number.isSafeInteger(taskId) || !row) return fail('任务不存在');
+    const probe = previewPlayer(player), saved = getRechargeSave(probe), current = vipLevel(player);
+    if (saved.task_taken.includes(taskId)) return fail('该任务奖励已领取');
+    const needIds = vipTaskIdsOf(data, current);
+    if (!needIds.includes(taskId)) return fail('该任务不属于当前官职档位');
     const target = Math.max(1, Number(row.value ?? 1));
-    const value = this.vipTaskValue(
-      ctx,
-      player,
-      Number(row.type ?? 0),
-      Number(row.trigger_type ?? 0),
-      Number(row.target ?? 0)
-    );
-    if ((value ?? 0) < target) {
-      ctx.session.send(NProto.R12403, {
-        res: 0,
-        msg: `任务未完成（${Math.min(target, Math.max(0, value ?? 0))}/${target}）`,
-        task_id: taskId,
-      });
-      return;
-    }
-    save.task_taken.push(taskId);
-    player.markDirty('recharge');
-    markSystemDirty(player, 'recharge');
-    if (row.award) grantByDesc(player, row.award);
-
-    /**
-     * ★★ **集齐本级 4 个任务 → 升到下一级**。
-     *
-     * 用户报：「都完成了上面进度条还是 0，四个完成应该会有提示让你升级到 VIP1 啊」。
-     *
-     * 规则（`vip_data#1.task_list` + `task_num`）：
-     * 本级 `task_list` 里的任务**全部**进过 `task_taken` 就 **`row.vip_lev += 1`**，
-     * 上限 `vip_data#1` 的最大 `lev`（0~13，即 13 = 大将军）。
-     *
-     * ★★ 关键：升的是**权威等级 `row.vip_lev`**（不是那个内部镜像 `vip_ach_lev`）。
-     *    升级后必须 `pushRoleData` 把 `R12011.vip_lev` 推下去，
-     *    否则大圈还是旧值 → 又变成"上面一个数、下面另一个数"（就是这个 bug 的成因）。
-     */
-    let levelUp = false;
-    const curLev = vipLevel(player);
-    const needIds = vipTaskIdsOf(data, curLev);
-    const allDone = needIds.length > 0 && needIds.every((id) => save.task_taken.includes(id));
-    const maxLev = vipMaxLev(data);
-    if (allDone && curLev < maxLev) {
-      if (setVipLevel(player, curLev + 1)) {
-        levelUp = true;
-        syncAchLev(player, save);
+    const value = this.vipTaskValue(ctx, probe, Number(row.type ?? 0), Number(row.trigger_type ?? 0), Number(row.target ?? 0));
+    if ((value ?? 0) < target) return fail(`任务未完成（${Math.min(target, Math.max(0, value ?? 0))}/${target}）`);
+    try {
+      player.commitMutation(() => {
+        // All original52 VIP task rewards are gold. Guard their full sum against the native uint32 balance.
+        const descriptors = parseDescriptors(row.award);
+        if (!descriptors.length || descriptors.some(d => d.type !== 'gain' || d.label !== 'gold' || !Number.isSafeInteger(Number(d.num)) || Number(d.num) <= 0))
+          throw Error('VIP任务奖励配置无效');
+        const gain = descriptors.reduce((sum, d) => sum + Number(d.num), 0);
+        const balance = Number(player.read<{res?: Record<string, number>}>('wallet')?.res?.[String(RES_ATTR.gold)] ?? 0);
+        if (!Number.isSafeInteger(balance) || balance < 0 || !Number.isSafeInteger(balance + gain) || balance + gain > 0xffffffff)
+          throw Error('元宝超出上限');
+        const save = getRechargeSave(player);
+        save.task_taken.push(taskId);
         player.markDirty('recharge');
-        /** ★ 升级后刷新角色数据（大圈徽章 / `vip_data#2` 特权 / 副本购买上限 全跟着变） */
-        pushRoleData(ctx.session);
-        this.pushVipAttr(ctx);
-        ctx.world.log.info(
-          `VIP 任务升级 rid=${player.rid} VIP ${curLev} → ${curLev + 1}（本级 ${needIds.length} 个任务已全部领取）`
-        );
-      }
+        grantByDesc(player, row.award);
+        if (needIds.every(id => save.task_taken.includes(id)) && current < vipMaxLev(data)) {
+          setVipLevel(player, current + 1);
+          syncAchLev(player, save);
+        }
+        player.afterCommit(() => markSystemDirty(player, 'recharge'));
+      });
+    } catch (error) {
+      ctx.world.log.error(`VIP任务保存失败 rid=${player.rid}: ${String(error)}`);
+      return fail(error instanceof Error && error.message === '元宝超出上限' ? error.message : '官职奖励保存失败，请重试');
     }
-    void levelUp;
-
-    /**
-     * 回包带上 `vip_lv`（= 新的任务等级）。
-     * `R12403` 协议里**没有** `vip_lv` 字段，所以只发 `{res, msg, task_id}`，
-     * 升级信息靠紧接着重推的 `R12401` 传达（客户端读 `vip_lv` 刷新面板）。
-     */
-    ctx.session.send(NProto.R12403, { res: 1, msg: '', task_id: taskId });
-    /** 领完重推面板（状态 1 → 2；升级时 `vip_lv` 也跟着变） */
+    ctx.session.send(NProto.R12403, {res: 1, msg: '', task_id: taskId});
     this.onVipInfo(ctx);
   }
 
-  /** VIP 等级带来的全体属性由 `heroAttrs()` 汇总时读取（见 `vipAttrBonus`），这里只标记存档 */
+  /** Attributes use vipAttrFlat; setVipLevel queues the committed hero/profile refresh. */
   private pushVipAttr(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;

@@ -1,3 +1,4 @@
+import {vipAttrFlat} from '../services/vipAttributes.ts';
 import {titleAttrFlat} from '../services/titleAttributes.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
 import { animalSoulHeroIds, animalSoulId } from '../services/animalSoulState.ts';
@@ -411,7 +412,8 @@ export class HeroModule implements GameModule {
             player ? horseHandbookOf(data, player).flat : {},
             runeHandbookOf(data, player).flat,
             soulBookFlat(data, player),
-            titleAttrFlat(player, data)
+            titleAttrFlat(player, data),
+            vipAttrFlat(player, data)
           )
         : undefined;
     const extraFcBonus =

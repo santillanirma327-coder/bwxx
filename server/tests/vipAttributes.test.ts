@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {test,type TestContext} from 'node:test';
+import {Db} from '../src/db/db.ts';
+import {Repo} from '../src/db/repo.ts';
+import {Player} from '../src/game/player.ts';
+import {GameData} from '../src/data/configLoader.ts';
+import {HeroModule,createHero,getHeroes} from '../src/game/modules/hero.ts';
+import {computeFightCapacity} from '../src/game/modules/role.ts';
+import {vipAchAttr} from '../src/game/services/progress.ts';
+import {vipLevel} from '../src/game/modules/recharge.ts';
+import {ourUnits} from '../src/game/services/battle.ts';
+import {WORLD_DEPS} from '../tools/testEnv.ts';
+const data=new GameData('data/config');
+function fixture(t:TestContext,star=1){const db=new Db(':memory:'),repo=new Repo(db);t.after(()=>db.close());const a=repo.findOrCreateAccount({account:'vip-attr',zoneId:1}),p=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'官职属性',lev:200,career:1,sex:1,realm:1,gold:0}));p.set('hero',{heroes:[105010,205010,305010].map((id,i)=>createHero(id,i+1,40,star)),next_id:4,max_num:100,buy_count:0});p.set('formation',{pos:{1:1,2:2}});p.flush(true);const deps:any=WORLD_DEPS(data),world:any={deps},ctx:any={world,session:{world,player:p,send(){}}};const snap=(player=p)=>({proto:getHeroes(player).heroes.map(h=>new HeroModule().heroToProto(h,data,player)),fc:computeFightCapacity(player,data),units:ourUnits(ctx,player)});return{db,repo,p,snap};}
+const attrs=(h:any)=>new Map<number,number>(h.attr_list.map((a:any)=>[a.key,a.value]));
+test('VIP attributes use the same authoritative row as role and VIP panel, independent of stale charge and mirror values',t=>{const f=fixture(t);f.p.updateRole({vip_lev:3});f.p.set('recharge',{total_yuan:99999,vip_ach_lev:13});assert.equal(vipLevel(f.p),3);assert.equal(vipAchAttr(f.p,data).get(11),3000);assert.equal(vipAchAttr(f.p,data).get(13),300);assert.equal(vipAchAttr(f.p,data).has(86),false);});
+test('cold row-only VIP ownership supplies the current tier once without needing a loaded recharge module',t=>{const f=fixture(t);f.p.updateRole({vip_lev:13});const cold=new Player(f.repo,f.repo.getRole(f.p.rid)!);assert.equal(cold.peek('recharge'),undefined);assert.equal(vipAchAttr(cold,data).get(11),45000);assert.equal(vipAchAttr(cold,data).get(86),1000);assert.equal(cold.read('recharge'),undefined);});
+test('VIP fixed buffs reach active and bench panels, role power and battle with no second copy',t=>{const f=fixture(t),before=f.snap();f.p.updateRole({vip_lev:2});const after=f.snap();for(let i=0;i<3;i++){assert.equal(attrs(after.proto[i]).get(11)!-attrs(before.proto[i]).get(11)!,1800);assert.equal(attrs(after.proto[i]).get(13)!-attrs(before.proto[i]).get(13)!,180);assert.equal(Number(after.proto[i].fc)-Number(before.proto[i].fc),450);}for(let i=0;i<2;i++){assert.equal(after.units[i].hp_max,attrs(after.proto[i]).get(11));assert.equal(after.units[i].atk,attrs(after.proto[i]).get(13));}assert.equal(after.fc-before.fc,900);assert.equal(after.fc,after.proto.slice(0,2).reduce((s,h)=>s+Number(h.fc),0));});
+test('VIP flats share the existing star and talent percentages with hero details and combat',t=>{const f=fixture(t,6),before=f.snap();f.p.updateRole({vip_lev:3});const after=f.snap();for(let i=0;i<2;i++){assert.equal(after.units[i].hp_max-before.units[i].hp_max,3900);assert.equal(after.units[i].atk-before.units[i].atk,[390,420][i]);assert.equal(after.units[i].hp_max,attrs(after.proto[i]).get(11));assert.equal(after.units[i].atk,attrs(after.proto[i]).get(13));}});
+test('high-tier VIP PvP attack and immunity enter both panels and actual combat maps, without summing lower tiers',t=>{const f=fixture(t);f.p.updateRole({vip_lev:13});const after=f.snap();for(let i=0;i<2;i++)for(const id of[86,87]){assert.equal(attrs(after.proto[i]).get(id),1000);assert.equal(after.units[i].combatAttrs!.get(id),1000);}});
+test('VIP attribute reads never create defaults, mark dirty, persist or use a legacy mirror to grant a row-zero role',t=>{const f=fixture(t);f.p.set('pending',{v:1});f.p.set('recharge',{total_yuan:910,vip_ach_lev:13});const state=()=>structuredClone({sql:f.db.all('SELECT * FROM role_module ORDER BY module'),dirty:f.p.dirtyCount,modules:f.p.read('recharge')});const before=structuredClone(state());assert.equal(vipAchAttr(f.p,data).size,0);assert.deepEqual(state(),before);});
+test('legacy row-only readers use the same capped level without a get or peek API',()=>{assert.equal(vipAchAttr({row:{vip_lev:15}} as any,data).get(11),45000);assert.equal(vipAchAttr({row:{vip_lev:-1}} as any,data).size,0);});
