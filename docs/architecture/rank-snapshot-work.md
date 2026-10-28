@@ -1,6 +1,6 @@
 # 排行快照重建与隔离克隆优化
 
-2026-10-29，负责人 Codex，分支 `codex/rank-snapshot-work-20261029`，起点 `026f6d5`。最终自动与原生验收通过，待合并发布。
+2026-10-29，负责人 Codex，分支 `codex/rank-snapshot-work-20261029`，起点 `026f6d5`。业务 `11fc8e3`、主线合并 `847a2fa` 已推送并核对远端引用。合并相关90/0（`project-optimization/rank-work-merged.log`）、文档329/0。
 
 ## 问题与实现
 
