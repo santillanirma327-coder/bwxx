@@ -21,3 +21,5 @@
 复现命令（server目录）：`node --test tests/hangupStageAward.test.ts tests/hangupEconomy.test.ts tests/quickActivity.test.ts tests/incomingDshAudit.test.ts`，全套`node --test tests/*.test.ts`；原生`node tools/hangupStageBrowserAcceptance.cjs`，成功后真正停止并重启相同DB再`--cold`。HTTP_PORT=29780、WS_PORT=29781、BROWSER_ORIGIN=http://127.0.0.1:29780、DB_FILE=data/runtime-verification/hangup-stage-award-audit/game02.db、GAME_WEB_ROOT=../client、GAME_OVERRIDE_ROOT=data/runtime-verification/hangup-stage-award-audit/client02、ACCEPTANCE_OUTPUT=data/runtime-verification/hangup-stage-award-audit、WORLD_LEVEL=108；先相同环境prepareAcceptanceClient.mjs --offline，启动后不带offline验证HTTP资产。不能对已领奖库重新跑普通流程，也不能将普通重登当冷证据。原始截图/日志/账号/数据库留本机。
 
 最终含补充四项的完整2635/0/0跳过72.42秒（full02.log），专项20/0、相关63/0。业务代码自fix02后未变，原生正常/真实冷两轮使用同一最终实现。
+
+发布：30750f2合入883c3ac，合并后相关63/0。来源只迁入14109，注册597/无重复；其余协作者13模块107协议仍待独立审查。
