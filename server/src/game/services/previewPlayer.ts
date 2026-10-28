@@ -27,6 +27,10 @@ export function previewPlayer(player: Player, overrides?: Record<string, unknown
   view.markDirty = () => {};
   view.afterCommit = () => {};
   view.flush = () => { throw Error('Attribute previews cannot save'); };
+  // Inherited saveAll would dirty the source cache before reaching flush;
+  // inherited updateRole writes directly to the authoritative repository.
+  view.saveAll = view.flush;
+  view.updateRole = () => { throw Error('Attribute previews cannot update roles'); };
   view.commitMutation = () => { throw Error('Attribute previews cannot transact'); };
   return view;
 }

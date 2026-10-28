@@ -8,6 +8,8 @@
 
 已覆盖的防伪例子包括：阶段奖励要求真实通关；征收面板为只读投影、领取服务端核对余额和VIP；称号/皮肤/养成需要真实拥有状态；玩家资料查询不应保存查询对象默认值。实现和原生验收见[阶段奖励](../reverse/hangup-stage-award-audit.md)、[征收保护](../reverse/tax-query-isolation.md)和[HTTP性能及全量验证](../reverse/http-static-performance.md)。
 
+玩家查询投影的持久化入口还需隔离：预览现已显式拒绝 `updateRole` 和 `saveAll`，防止继承方法绕过只读约束，详见[预览写入边界](preview-write-boundaries.md)。这不改变真实Player的合法存档路径。
+
 通用检查原则：请求中的玩家ID、拥有列表、奖励、战力、战斗结果、价格、货币和时间戳均视为不可信。处理器应从当前Session及Repo重取权威对象，依据服务端配置重新计算，并在一次数据库事务中写入所有相关资产，成功提交后再发成功包或推送。
 
 ## 尚未达到的安全边界
