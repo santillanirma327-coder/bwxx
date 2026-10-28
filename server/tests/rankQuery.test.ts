@@ -82,3 +82,35 @@ test('missing own campaign score stays empty and other ordinary board descriptio
  const r=f.call(3);assert.equal(r.self_rank,0);assert.equal(r.self_val1,0);assert.equal(r.desc,'');assert.ok(r.list.length>0);
  for(const type of [2,4,5,7,21,22,23,24,25,999])assert.equal(f.call(type).desc,'');
 });
+
+test('a rank rebuild reads each online source once and the next query still refreshes it',t=>{
+ const f=fixture(t),read=f.target.read.bind(f.target);let reads=0;
+ f.target.read=((key:string)=>{if(key==='hero')reads++;return read(key)}) as typeof f.target.read;
+ const first=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.equal(reads,1,'new cache must not compute the same live source twice');
+ // No markDirty/version hint: a caller holding a save reference still gets fresh projections.
+ read<any>('hero').heroes[0].lev=80;f.target.row.name='直接改名';
+ const next=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.equal(reads,2);assert.ok(next.fc>first.fc);assert.equal(next.player.name,'直接改名');
+ assert.equal(first.player.read<any>('hero').heroes[0].lev,40);assert.equal(first.player.name,'榜真人');
+});
+
+test('rank invalidation computes pending and online players once while returned snapshots stay isolated',t=>{
+ const f=fixture(t);f.world.onlineByRid.delete(f.target.rid);f.target.read<any>('hero').heroes[0].lev=80;f.world.retainUnsavedPlayer(f.target);
+ const read=f.target.read.bind(f.target);let reads=0;f.target.read=((key:string)=>{if(key==='hero')reads++;return read(key)}) as typeof f.target.read;
+ const before=f.state();reads=0;
+ const first=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;assert.equal(reads,1);
+ first.player.row.name='返回对象污染';first.player.read<any>('hero').heroes[0].lev=1;
+ f.world.invalidateRank();const second=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.equal(reads,2);assert.equal(second.player.name,'榜真人');assert.equal(second.player.read<any>('hero').heroes[0].lev,80);assert.deepEqual(f.state(),before);
+});
+
+test('rank source clock expiry remains immediately visible on a non-rebuilding next query',t=>{
+ const f=fixture(t);let now=2_000_000_000;f.world.now=()=>now;
+ f.target.set('title',{owned:{3000001:{permanent:false,expire:now+1}}});
+ // The rank clock is inherited from the authoritative source player.
+ Object.defineProperty(f.target,'now',{value:()=>now});
+ const first=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ now++;const next=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.ok(next.fc<first.fc);assert.equal(next.fc,computeFightCapacity(previewPlayer(f.target),data));
+});
