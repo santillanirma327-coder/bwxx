@@ -6,7 +6,8 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const docs = ['README.md', 'server/README.md', 'docs/开发与验证.md', 'docs/继续开发提示词.md',
   'docs/仓库整理与交付.md', 'docs/reverse/00-INDEX.md'];
-const required = ['server/src/main.ts', 'server/config.json', 'server/package.json',
+const required = ['server/src/main.ts', 'server/src/start.mjs', 'server/config.json', 'server/package.json',
+  'server/tools/performanceBench.mjs', 'server/tools/runOptimizationAcceptance.cjs',
   'server/data/config', 'server/data/local-gameplay', 'server/data/placeholders',
   'server/data/protocol/recv.json', 'server/data/protocol/send.json',
   'server/data/acceptance-client/js/main.min_e2686cb9.js',
@@ -14,7 +15,8 @@ const required = ['server/src/main.ts', 'server/config.json', 'server/package.js
   'client/index.html', 'client/manifest.json', 'resources-merged/assets',
   'resources-merged/config', 'reference/third-party/main.beautified.js',
   'reference/third-party/8827wan_main.beautified.js', 'reference/third-party/protocol_8827wan.json',
-  'docs/项目评估与实施计划.md', 'docs/文档清理清单.csv'];
+  'docs/项目评估与实施计划.md', 'docs/文档清理清单.csv',
+  'docs/architecture/server-authoritative.md', 'docs/reverse/http-static-performance.md'];
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

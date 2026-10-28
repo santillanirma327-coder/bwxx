@@ -6,6 +6,7 @@
 
 | 路径 | 职责 |
 |---|---|
+| `src/start.mjs` | 启用Node.js 24 TypeScript编译缓存并导入服务入口 |
 | `src/main.ts` | 读取配置、初始化数据库/配置表/模块、启动 HTTP 与 WS |
 | `src/core/config.ts` | 配置文件与环境变量，路径相对 `server/` 解析 |
 | `src/db/` | 内置 SQLite、角色模块持久化及事务 |
@@ -13,7 +14,8 @@
 | `src/data/` | 客户端原配置加载 |
 | `src/game/modules/` | 各玩法协议处理器 |
 | `src/game/services/` | 战斗、属性、经济、奖励、状态同步等共享逻辑 |
-| `src/http/httpServer.ts` | 列表、登录、GM、H5 托管及资源兜底 |
+| `src/http/httpServer.ts`、`src/http/staticClient.ts` | API路由和异步流式H5托管 |
+| `src/net/byteQueue.ts` | 分段网络接收缓冲，避免TCP碎片拼接时重复复制；容量限制由协议层负责 |
 | `tests/`、`tools/` | 单元/集成、联网与原生客户端验收 |
 
 ## Windows启动与测试
@@ -22,9 +24,10 @@
 cd server
 npm.cmd ci
 node tools/checkEnvironment.cjs --browser
-node src/main.ts
+node src/start.mjs
 # 另开终端，在server目录
 node --test tests/*.test.ts
+node tools/performanceBench.mjs
 ```
 
 配置依赖 `../client`、`../resources-merged` 和 `data/` 中的运行资料，不能只复制 `src/` 启动。HTTP 9000/WS9001 是默认本地服，批量验收需使用 [隔离流程](../docs/开发与验证.md)。
@@ -38,4 +41,4 @@ node --test tests/*.test.ts
 - `defaultReply` 当前为 `false`，不能用安全默认成功包掩盖未实现玩法。
 - 战斗入场快照、结算 HP 与客户端播放账本分离，不能为了显示而改结算数据。
 
-具体 wire 结构及消费规则查 [逆向资料索引](../docs/reverse/00-INDEX.md)，当前缺口与验收边界查 [唯一流水](../docs/项目评估与实施计划.md)。
+具体 wire 结构及消费规则查 [逆向资料索引](../docs/reverse/00-INDEX.md)，当前缺口与验收边界查 [唯一流水](../docs/项目评估与实施计划.md)。服务端权威模型与账号认证/GM/真实充值边界见[架构审查](../docs/architecture/server-authoritative.md)。性能基准使用临时数据库，不访问`data/save/`。

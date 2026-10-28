@@ -9,6 +9,7 @@ import type { WebSocketConnection } from './wsServer.ts';
 import { WebSocketServer } from './wsServer.ts';
 import { ByteReader, FRAME_HEADER_SIZE, decode, encodeFrame, makeDefaultResponse } from './codec.ts';
 import { createLogger } from '../core/log.ts';
+import { ByteQueue } from './byteQueue.ts';
 
 export interface GatewayContext {
   cmd: number;
@@ -48,7 +49,7 @@ export function createRegistry(): HandlerRegistry {
 
 interface ConnState {
   conn: WebSocketConnection;
-  buffer: Buffer;
+  buffer: ByteQueue;
   lastActive: number;
   framesThisSecond: number;
   secondStart: number;
@@ -104,7 +105,7 @@ export class Gateway extends EventEmitter {
   private onConnection(conn: WebSocketConnection): void {
     this.states.set(conn.id, {
       conn,
-      buffer: Buffer.alloc(0),
+      buffer: new ByteQueue(),
       lastActive: Date.now(),
       framesThisSecond: 0,
       secondStart: Date.now(),
@@ -143,10 +144,11 @@ export class Gateway extends EventEmitter {
     }
     st.framesThisSecond++;
 
-    st.buffer = st.buffer.length === 0 ? chunk : Buffer.concat([st.buffer, chunk]);
+    st.buffer.append(chunk);
 
     while (st.buffer.length >= FRAME_HEADER_SIZE) {
-      const total = st.buffer.readUInt32LE(0);
+      const header = st.buffer.peek(FRAME_HEADER_SIZE);
+      const total = header.readUInt32LE(0);
       if (total < 2) {
         this.log.warn(`非法帧长度 ${total}，断开 ${conn.id}`);
         conn.close(1002, 'bad frame length');
@@ -154,10 +156,9 @@ export class Gateway extends EventEmitter {
       }
       const bodyLen = total - 2;
       if (st.buffer.length < FRAME_HEADER_SIZE + bodyLen) return; // 半包，等下一片
-      const cmd = st.buffer.readUInt16LE(4);
-      const body = st.buffer.subarray(FRAME_HEADER_SIZE, FRAME_HEADER_SIZE + bodyLen);
-      st.buffer = st.buffer.subarray(FRAME_HEADER_SIZE + bodyLen);
-      if (st.buffer.length === 0) st.buffer = Buffer.alloc(0);
+      const cmd = header.readUInt16LE(4);
+      st.buffer.discard(FRAME_HEADER_SIZE);
+      const body = st.buffer.read(bodyLen);
 
       if (this.opts.config.maxFramesPerSecond > 0 && st.framesThisSecond > this.opts.config.maxFramesPerSecond) {
         this.log.warn(`连接 ${conn.id} 发包过快 (${st.framesThisSecond}/s)，丢弃该帧`);

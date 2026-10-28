@@ -4,6 +4,8 @@
 
 | 文件 | 内容 |
 |---|---|
+| [服务端权威架构审查](../architecture/server-authoritative.md) | 可信状态原则、账号认证/GM/真实充值缺口及当前规模的单体部署建议 |
+| [HTTP与运行性能审查](http-static-performance.md) | 文件流、gzip缓存、SQL复用、启动基准、完整回归和真实冷登录 |
 | [tax-activity-premerge-audit.md](tax-activity-premerge-audit.md) | 征收活动19021/23迁入前静态审查、真实首周/缺排期、事务和排行风险及新对话验收清单 |
 | [hangup-stage-award-audit.md](hangup-stage-award-audit.md) | 阶段横幅14109真实通关/普通奖金分开、旧档防双发、事务/整批边界及原按钮/冷恢复 |
 | [dsh-incoming-modules-audit.md](dsh-incoming-modules-audit.md) | 协作者四模块规则核对、半周年待设计关闭、朔月原子抽奖/兑换、真实皮肤SKU/贴图及冷验收 |

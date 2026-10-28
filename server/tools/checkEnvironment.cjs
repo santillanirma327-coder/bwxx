@@ -9,9 +9,10 @@ async function main() {
   const git = spawnSync('git', ['--version'], { encoding: 'utf8' });
   if (git.status !== 0) failures.push('Install Git for Windows and add it to PATH.');
   try { require('node:sqlite'); } catch { failures.push('Node.js built-in SQLite is unavailable.'); }
-  for (const rel of ['src/main.ts', 'data/config/_index.json', 'data/protocol/send.json', '../client/index.html', '../resources-merged/assets']) {
+  for (const rel of ['src/start.mjs', 'src/main.ts', 'data/config/_index.json', 'data/protocol/send.json', '../client/index.html', '../resources-merged/assets']) {
     if (!fs.existsSync(path.resolve(serverRoot, rel))) failures.push('Missing project file: ' + rel);
   }
+  if (typeof require('node:module').enableCompileCache !== 'function') failures.push('Node TypeScript compile cache is unavailable.');
   const browser = process.argv.includes('--browser');
   if (browser && !failures.length) {
     try { const instance = await chromium.launch({ headless: true }); await instance.close(); }

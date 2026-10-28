@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { createLogger } from '../core/log.ts';
 
 const SCHEMA = `
@@ -180,6 +180,10 @@ CREATE INDEX IF NOT EXISTS idx_guild_name ON guild(name);
 export class Db {
   readonly raw: DatabaseSync;
   private log = createLogger('db');
+  // Cache compiled statements, never rows: every call still observes the current transaction.
+  // Bound dynamic UPDATE/query shapes so long-lived servers cannot accumulate unlimited SQL.
+  private statements = new Map<string, StatementSync>();
+  private readonly statementLimit = 256;
 
   constructor(file: string) {
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -242,16 +246,31 @@ export class Db {
   }
 
   get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T | undefined {
-    return this.raw.prepare(sql).get(...(params as never[])) as T | undefined;
+    return this.statement(sql).get(...(params as never[])) as T | undefined;
   }
 
   all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[] {
-    return this.raw.prepare(sql).all(...(params as never[])) as T[];
+    return this.statement(sql).all(...(params as never[])) as T[];
   }
 
   run(sql: string, ...params: unknown[]): { changes: number; lastInsertRowid: number } {
-    const r = this.raw.prepare(sql).run(...(params as never[]));
+    const r = this.statement(sql).run(...(params as never[]));
     return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
+  }
+
+  private statement(sql: string): StatementSync {
+    const cached = this.statements.get(sql);
+    if (cached) {
+      this.statements.delete(sql);
+      this.statements.set(sql, cached);
+      return cached;
+    }
+    const statement = this.raw.prepare(sql);
+    if (this.statements.size >= this.statementLimit) {
+      this.statements.delete(this.statements.keys().next().value!);
+    }
+    this.statements.set(sql, statement);
+    return statement;
   }
 
   /** 自增 id（避免依赖 AUTOINCREMENT 的跨表唯一性） */
@@ -283,6 +302,7 @@ export class Db {
   }
 
   close(): void {
+    this.statements.clear();
     try {
       this.raw.close();
     } catch {

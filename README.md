@@ -1,5 +1,11 @@
 # 霸王雄心 BWXX Unified
 
+HTTP 静态资源服务已改为异步文件检查和流式传输，并支持有界 gzip 缓存；SQL、启动缓存、客户端依赖下载、网络接收缓冲也已优化。真实性能数据见[性能审查](docs/reverse/http-static-performance.md)，服务端权威边界见[架构审查](docs/architecture/server-authoritative.md)。旧代码和存档已备份到仓库外。
+
+2026-10-29 当前优化批次：完整 **2656 项通过、0 失败、0 跳过**。后续按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
+
+以下为此前各批次的历史验证记录，测试数量对应当时版本：
+
 挂机阶段横幅奖励已接通真实14109：先通关、奖金与普通奖励分开、旧档已发奖金自动跳过，失败回滚且不会重领。完整2635项和真实战斗/原按钮/同库冷恢复通过，见[阶段奖励审查](docs/reverse/hangup-stage-award-audit.md)。
 
 协作者首批四模块已独立审查合入：朔月观星原子抽奖/兑换、真实六款128元皮肤充值和膜拜只读已验；半周年规则尚未设计，入口保持关闭。完整2615项及原生/真实冷恢复通过，见[集成审查记录](docs/reverse/dsh-incoming-modules-audit.md)。
@@ -98,12 +104,12 @@ main已接入兵符基础生命周期：合成、穿戴/转移、魂玉镶嵌/�
 ```powershell
 git clone https://gitee.com/zhang99034/bwxx.git
 cd bwxx/server
-node src/main.ts
+node src/start.mjs
 ```
 
 浏览器打开 `http://127.0.0.1:9000/sgh5/formal/mling/mini/index.html`。HTTP 默认 9000，WebSocket 默认 9001；数据库首次启动自动创建于 `server/data/save/game.db`。也可在仓库根目录运行 `server/start.cmd`。
 
-`server/config.json` 是可运行的本地配置；环境变量优先。对外部署前通过 `GM_KEY` 设置自己的管理口令，仓库中的默认口令仅用于本机开发。真实凭据不得写入提交或远端 URL。
+`server/config.json` 是可运行的本地配置；环境变量优先。`GM_KEY` 只保护 HTTP 管理接口，不保护游戏内 GM 协议，也不提供玩家账号认证。仓库默认口令仅用于本机开发；对外部署前还须完成[身份与授权边界](docs/architecture/server-authoritative.md)中的事项。真实凭据不得写入提交或远端 URL。
 
 ## 环境检查与自动回归
 

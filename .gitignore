@@ -23,6 +23,7 @@ Thumbs.db
 /server/data/acceptance-network-*/
 /server/logs/
 /server/coverage/
+/server/data/cache/
 /server/dist/
 /server/data/*.png
 /server/data/*.jpg
