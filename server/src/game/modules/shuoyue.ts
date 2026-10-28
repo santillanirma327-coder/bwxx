@@ -1,133 +1,19 @@
 /**
- * ★★★ 「朔月观星」（`Sygx` / `MidAutumnActivityCtrl` 的 `_sygxInfo`）—— 面板 + 抽卡 + 观星商城。
- *
- * 用户截图右上角那个「观星商城」入口就是本模块的 `19432` / `19433`。
- *
- * ============================================================================
- * 一、协议号段是怎么定位的（★ 交付项 1）
- * ============================================================================
- *
- * ⚠️ 客户端全文**没有**「朔月观星 / 观星商城」这两个字符串（`main.min_e2686cb9.js` 里 0 命中；
- * 名字只出现在**配置**里：`8e5cdc0e.json`(=hero_sbk_draw_data) / `f339cd38.json`(=activity_data) /
- * `592d0b73.json`(=client_data) / `e91e40a0.json`(=item_data，观星积分 desc) / `27bf01bb.json`(=任务表)）。
- * 所以只能靠**配置表名 + 拼音缩写 `sygx`** 反查（这个项目里 UI 类名/变量名大量用拼音缩写：
- * `SygxAwardInfoUi` / `SygxShopMainUi` / `SygxShopUi`，`main.min:4650999/4649031/4651012`）：
- *
- *   1. `:3448459` 的 `getKitRecruitShopList(t, e)`：`e == 2` ⇒ `gConfData("hero_sbk_draw_data_json","6")`
- *      并且把 `actId` 取成 **`MidAutumnActivityCtrl.gInst()._sygxInfo.uId`**（`:3448509`）
- *      ⇒ **`_sygxInfo` 就是朔月观星的本期信息**，`[6]` 就是观星商城。
- *   2. `:994000/995138` 的 `MidAutumnActivityCtrl.on19430` 里赋值 `this._sygxInfo = i`（字段
- *      `activity_id/start_time/end_time/left_free_times/next_free_time/status/unique_id/entrance/
- *      remain_gold_draw_num/all_gold_draw_num`）⇒ **`19430` = 朔月观星面板**。
- *   3. 同一段里 `sd19431/on19431`（`{times}`，回包 `left_free_times/next_free_time/item_list/
- *      remain_gold_draw_num`）⇒ **`19431` = 观星（抽卡）**；
- *      `sd19432/on19432` → `scmd19432Handler`（回包 `end_time/status/buy_list[{shop_id,num}]`）与
- *      `sd19433/on19433`（`{shop_id,num}`）⇒ **`19432`/`19433` = 观星商城**。
- *   4. 交叉验证：`server/src/protocol/consts.ts:828-831 / 1881-1884` 有 `R19430..R19433`、
- *      `S19430..S19433`；`server/data/protocol/{send,recv}.json` 字段齐全（见 §二）。
- *   5. 触发点：进页签时客户端自己发 —— `:3213892` 的活动页签分发里
- *      `5701 == t ? MidAutumnActivityCtrl.gInst().sd19430(t)`（**5701 = activity_data 里朔月观星的 activity_id**），
- *      以及 `SygxKitUI.onShow` 的 `2 == this.recType && this.m_curCtrl.sd19430(this.type)`（`:4538129`）。
- *
- * ⚠️ 本模块**不实现** `19055/19056/19058/19059`（那是**东汉秘宝**的抽卡与商城，
- *   和数据表 `activity_east_han_data` 配对，`getKitRecruitShopList(e==1)` `:3448459`；
- *   朔月观星只是复用了同一个 UI 组件，事件名 `SCMD_19055` 是共享的常量名，不是号段）。
- *
- * ============================================================================
- * 二、本次实现的协议（逐字段来自 `server/data/protocol/{send,recv}.json`）
- * ============================================================================
- *
- * | 方向 | 命令 | 字段 | 客户端消费点 |
- * |---|---|---|---|
- * | C→S | `S19430 {activity_id}` | — | `sd19430` `:996010`（页签分发 `:3213892`：`5701==t`） |
- * | S→C | `R19430` | `activity_id,start_time,end_time,left_free_times,next_free_time,remain_gold_draw_num,all_gold_draw_num,status,unique_id,entrance` | `on19430` `:995138` → `_sygxInfo`（`uId`=`unique_id` 是商城查配置的 key） |
- * | C→S | `S19431 {times}` | `times` = 1 / 10 | `sd19431` `:995567`（免费/付费按钮都走它） |
- * | S→C | `R19431` | `res,msg,times,left_free_times,next_free_time,item_list[{base_id}],remain_gold_draw_num` | `on19431` `:995717`（`res!=1` 弹 `msg`；否则回写 `lFTimes/nFTime/rgNum`） |
- * | C→S | `S19432 {}` 空包 | — | `sd19432` `:996010`（打开观星商城时发） |
- * | S→C | `R19432` | `end_time,status,buy_list[{shop_id,num}]` | `scmd19432Handler` `:3453108`（存起来给商城界面算"已购/剩余"） |
- * | C→S | `S19433 {shop_id,num}` | 兑换 | `sd19433` `:996100`（商城 `clickBuy`） |
- * | S→C | `R19433` | `res,msg,shop_id,num` | `scmd19433Handler` `:3453215`（把 `num` 写回 `buy_list` 并 `EVT8` 刷界面） |
- *
- * ★ `R19431.item_list` = **产出清单**（`{base_id}` 数组，无数量）。
- *
- * ============================================================================
- * 三、配置表 `hero_sbk_draw_data`（客户端 `apk_src/.../config/8e5cdc0e.json`，
- *     服务端 `server/data/config/config/hero_sbk_draw_data.json`，逐字节一致）
- * ============================================================================
- *
- * `[1]`（**1 行**）：`unique_id=1998001, normal_group=100101, single_gold_loss(元宝220),
- *   multi_gold_loss(元宝2000), single_item_loss(观星盘1000530×1), multi_item_loss(×10),
- *   desc, show_item="2000148,2000149,2000150"`
- *   - `activity_data[2]["1998001"]` = `{activity_id:5701, type:57, name:"朔月观星",
- *     start_time:1600876800, end_time:2059401600}` ⇒ **`unique_id` = 活动实例 id（常驻到 2035）**，
- *     `activity_id = 5701`（客户端页签分发用的就是 5701）。
- *   - `desc` 逐条 → 实现：
- *     1. 「参与朔月观星可以获得将星」
- *     2. 「每天最多可使用元宝进行 **20 次**观星，使用观星盘进行观星不限次数」
- *        ⇒ 元宝路径每日上限 **20**（这一条 desc 是本模块 `dailyGold()` 的**唯一**出处，
- *        配置里**没有**对应的常量表 —— 和点将台不同，朔月观星没有 `[6]` 常量段）。
- *     3. 「每次 **10 连**观星**必定**获得**紫色或以上**将星」⇒ 十连保底（`[2].type<=2`）。
- *     4. 「每次参与朔月观星获得 **1 点观星积分**，观星积分可在观星商城购买指定将星」
- *        ⇒ 每抽 1 次额外发 `观星积分`(item 86, `item_data.get_data["86"]` = {name:"观星积分",
- *        group:17(资源伪道具/走钱包), type:55}) ×1；商城的 `price` 也**正是** `base_id:86`（§四）。
- *
- * `[2]`（**3 行**类别表）：`group=100101`，`type/weight/dec` =
- *   `3/4000/蓝色将星`、`2/4000/紫色将星`、`1/2000/橙色将星`（合计 **10000** ⇒ 同样是万分之一）。
- *   ⚠️ 与点将台/天工原石不同，这里客户端**没有**把 `weight/100` 打印成百分比的代码，
- *   但客户端 `getSbk...`（`:3448459` 附近）读 `[2]` 的方式一致；且 `[5].prob` 的档内合计
- *   （type3=40%、type2=40%、type1=19.98%）与 `weight/100`（40/40/20）**逐档吻合**
- *   ⇒ `[2].weight` 是类别概率这一点**有硬证据**（不是猜的）。合计 99.98% 是表里两位小数四舍五入。
- *
- * `[5]`（**92 行**物品池）：`id, unique_id(=1998001), type, item_id, prob("2.5%"), is_up`
- *   - `type=3`（蓝）：16 行 × 2.5% = 40.000%
- *   - `type=2`（紫）：16 行 × 2.5% = 40.000%
- *   - `type=1`（橙）：60 行 × 0.333% = 19.980%
- *   ⇒ `[5].prob` 在这里是**类别内绝对概率**（档内合计 = 该类别的 weight/100），
- *     抽卡实现与 `dianjiang.ts` 相同的两级加权（类别内相对权重不变 ⇒ 同分布）。
- *   - `is_up`：**92 行全是 0**（逐行数过；客户端 `getProbabilityListByIsUp` `:3448804`
- *     按 `is_up==1` 过滤，`recType==2` 时读的正是本表）⇒ **本模块不做 UP**（数据里没有）。
- *
- * `[6]`（**93 行观星商城**）：`id, unique_id(=1998001), price, purchase_times, value, award, level`
- *   - `price` = `{0:{type:"loss",label:"item",base_id:86,bind:1,num:30}}` ⇒ **花观星积分**（86），
- *     三档价位：`num=30`（第 2~61 行：紫/橙将星）、`num=6`（第 62~77 行）、`num=2`（第 78~93 行：蓝将星）。
- *   - `award` = `{0:{type:"gain",label:"item",base_id:3105xxx,bind:1,num:1}}` ⇒ 换到的将星
- *     （`item_data` 里 `3103010`="将星·程昱"(color2)、`3105010`="将星·司马懿"(color4)，`group=37`）。
- *   - `purchase_times` **93 行全是 0**，`value` 也全是 0，`level` 全是 1。
- *     ⇒ 客户端只用 `id`/`price`/`award`（`getKitRecruitShopList`/`getKitRecruitShopConfig`）
- *       ⇒ **`purchase_times = 0` 的含义查不清**，本模块按「0 = 不限购」实现（标「待确认」）；
- *       `value` / `level` **未使用**（标「待确认」）。
- *
- * ============================================================================
- * 四、跨天 / 存档 / 依赖
- * ============================================================================
- * ```ts
- * player.get('shuoyue') = { day, goldDrawNum, totalDrawNum, buyList: {'2': 3} }
- * ```
- * - 跨天：`services/time.ts: todayStr()`（**绝不用 `toISOString()`**，UTC 口径本项目踩过 6 次）；
- *   `next_free_time` = 本地**次日 0 点**。
- * - 免费次数：`R19430` 有 `left_free_times`，客户端据此亮 `sygxRed`（`i.lFTimes > 0`，`:995138`）
- *   与免费按钮，但**配置里没有"每天免费几次"的键** ⇒ 私服口径 `FREE_DAILY_TIMES = 0`
- *   （改成 1 即开免费单抽；`[1].desc` 只字未提免费，所以给 0 更贴合原意）。
- * - 只用 `services/*`（`rewards.ts` / `time.ts`），**不 import 任何其它模块**（防成环）。
- * - 发奖 `grantByDesc` + `pushGainPopup`；扣费 `canAfford` 先判再 `costByDesc`
- *   （元宝 `base_id=2` 与观星积分 `base_id=86` 都是 `group=17` 资源伪道具 ⇒ 走钱包，
- *   不能 `removeItem`，理由见 `services/rewards.ts:92-105`）。
- *
- * ============================================================================
- * 五、★ 本次**没做**的东西
- * ============================================================================
- * - `19055/19056/19058/19059`（东汉秘宝）—— 不属于本活动，**不注册**。
- * - `19425/19426`（中秋活动的"奖励档位"）、`19145/19146`（活动列表/红点）—— **未实现**
- *   （和 `dianjiang.ts` 一样只管自己这段；`sd19430` 是客户端页签点击自己发的）。
- * - `[6].purchase_times / value / level` 的真实语义 —— **待确认**（见 §三）。
- * - 跨服/合服、活动期次轮换 —— 本活动配置只有 1 期（`unique_id` 唯一），**未做**。
+ * 朔月观星：19430/19431 面板及抽奖，19432/19433 积分商城。
+ * 原生 Deseno 第20页、activity_data#2 的5701/1998001、hero_sbk_draw_data#1/2/5/6。
+ * 每日元宝20次、观星盘不限次、十连紫色以上保底、每抽1积分均来自配置说明。
+ * 配置没有免费次数规则；活动窗口/95级入口与上海游戏日使用 world.now。
+ * 查询使用独立投影，抽奖/兑换与扣费、次数、奖励同事务提交，失败不发成功包。
+ * purchase_times=0按不限购保留原迁入口径；期次轮换及其他活动不在此模块范围。
+ * 原生证据与仍待审内容见 docs/reverse/dsh-incoming-modules-audit.md。
  */
 
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
-import { canAfford, costByDesc, grantByDesc, pushGainPopup } from '../services/rewards.ts';
-import { todayStr } from '../services/time.ts';
+import { canAfford, costByDesc, grantByDesc, pushGainPopup, parseDescriptors } from '../services/rewards.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
+import {labelToAttr,resourceLabelOfItem} from '../services/attrs.ts';
 
 /** 配置表名：客户端 `gConfData("hero_sbk_draw_data_json", "1"|"2"|"5"|"6")`（`:3448156`/`:3448459` 起） */
 const TABLE = 'hero_sbk_draw_data';
@@ -156,15 +42,15 @@ const SCORE_PER_DRAW = 1;
 /** 每日元宝观星上限 —— 出处：`[1].desc` 第 2 条「每天最多可使用元宝进行 20 次观星」（配置无键） */
 const DAILY_GOLD = 20;
 
-/** 每天免费单抽次数 —— **私服口径**（配置无键；见文件头 §四） */
+/** 配置说明没有免费规则，不自行开放每日免费抽奖。 */
 const FREE_DAILY_TIMES: number = 0;
 
 interface SySave {
-  /** 本地自然日（`services/time.ts: todayStr()`） */
+  /** 上海游戏自然日，使用注入的游戏时钟。 */
   day: string;
   /** 今日已用元宝观星次数（上限 DAILY_GOLD） */
   goldDrawNum: number;
-  /** 今日观星总次数（免费/观星盘/元宝都算，仅用于日志与回归） */
+  /** 今日观星总次数（观星盘/元宝都算）。 */
   totalDrawNum: number;
   /** 观星商城已购次数：`shop_id` -> 次数（`R19432.buy_list` 的来源） */
   buyList: Record<string, number>;
@@ -195,15 +81,18 @@ function rowsOf(ctx: GameContext, table: string, sheetKey: string): Record<strin
   return Object.keys(s).map((k) => s[k]!).filter(Boolean);
 }
 
-function newSave(): SySave {
-  return { day: todayStr(), goldDrawNum: 0, totalDrawNum: 0, buyList: {} };
+function dayKey(now: number): string {
+  return new Date((now + 28800) * 1000).toISOString().slice(0, 10);
+}
+function newSave(now: number): SySave {
+  return { day: dayKey(now), goldDrawNum: 0, totalDrawNum: 0, buyList: {} };
 }
 
 /** 取存档 + 跨天重置（元宝次数按自然日清；商城购买记录**不清**） */
-export function getShuoyue(player: Player): SySave {
-  const s = player.get<SySave>('shuoyue', newSave);
-  if (s.day !== todayStr()) {
-    s.day = todayStr();
+export function getShuoyue(player: Player, now = player.now()): SySave {
+  const s = player.get<SySave>('shuoyue', () => newSave(now));
+  if (s.day !== dayKey(now)) {
+    s.day = dayKey(now);
     s.goldDrawNum = 0;
     s.totalDrawNum = 0;
     if (!s.buyList || typeof s.buyList !== 'object') s.buyList = {};
@@ -264,6 +153,17 @@ function actRow(ctx: GameContext): Record<string, unknown> | undefined {
   return s[String(uid)] ?? rowsOf(ctx, ACT_TABLE, '2').find((r) => n(r.id) === uid);
 }
 
+/** The original Deseno page20 opens at role95; advertise the same real configured window used by mutations. */
+function activityOpen(ctx: GameContext): boolean {
+  const act = actRow(ctx), now = ctx.world.now();
+  return (ctx.session.player?.lev??0)>=95 && (ctx.data.activity_id===undefined||Number(ctx.data.activity_id)===ACTIVITY_ID)
+    && !!act && n(act.activity_id)===ACTIVITY_ID && now>=n(act.start_time) && now<n(act.end_time);
+}
+export function shuoyueListEntries(ctx: GameContext): Record<string,number>[] {
+  const act = actRow(ctx);if(!act||n(act.activity_id)!==ACTIVITY_ID)return [];
+  return [{activity_id:ACTIVITY_ID,start_time:n(act.start_time),end_time:n(act.end_time),close_time:n(act.end_time)+1,status:activityOpen(ctx)?1:2,entrance:n(act.entrance)}];
+}
+
 /** 消耗描述里的数量（`price = {0:{...,num:30}}`） */
 function lossNum(raw: unknown, fallback: number): number {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
@@ -276,34 +176,67 @@ function lossNum(raw: unknown, fallback: number): number {
 }
 
 /** 本地时区的次日 0 点（秒）—— 与 `todayStr()` 同一自然日体系 */
-function nextLocalMidnightSec(): number {
-  const d = new Date();
-  d.setHours(24, 0, 0, 0);
-  return Math.floor(d.getTime() / 1000);
+function nextLocalMidnightSec(now: number): number {
+  return (Math.floor((now + 28800) / 86400) + 1) * 86400 - 28800;
 }
 
 /**
  * 把「描述对象」里的数量整体 ×`mult`（`{0:{type:'loss',label:'item',base_id:86,num:30}}` -> num:30*mult）。
  * 用途：`canAfford`/`costByDesc`/`grantByDesc` 都没有倍数参数，商城一次买 N 个时自己乘。
  */
-function scaleDesc(raw: unknown, mult: number): Record<string, Record<string, unknown>> | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const o = raw as Record<string, Record<string, unknown>>;
+function scaleDesc(raw: unknown, mult: number, kind: 'gain'|'loss'): Record<string, Record<string, unknown>> | undefined {
+  const input = parseDescriptors(raw);
+  if (!input.length) return undefined;
   const out: Record<string, Record<string, unknown>> = {};
   let i = 0;
-  for (const k of Object.keys(o)) {
-    const d = o[k];
-    if (!d || typeof d !== 'object') continue;
+  for (const d of input) {
+    const amount = Number(d.num) * mult;
+    if (d.type !== kind || !Number.isSafeInteger(amount) || amount <= 0 || amount > 0x7fffffff) return undefined;
     out[String(i)] = {
       type: d.type,
       label: d.label,
       base_id: d.base_id,
       bind: d.bind,
-      num: Math.max(1, n(d.num, 1) * Math.max(1, mult)),
+      num: amount,
     };
     i++;
   }
   return i > 0 ? out : undefined;
+}
+
+function validDrawCost(raw: unknown, baseId: number): boolean {
+  const ds = parseDescriptors(raw);
+  return ds.length > 0 && ds.every(d => d.type === 'loss' && d.label === 'item' && Number(d.base_id) === baseId && Number.isSafeInteger(Number(d.num)) && Number(d.num) > 0);
+}
+function validPools(ctx: GameContext, times: number): boolean {
+  const cats = catRows(ctx);
+  if (!cats.length || !cats.some(c => Number(c.weight) > 0) || (times===10 && !cats.some(c => Number(c.weight) > 0 && Number(c.type) <= TYPE_PURPLE_OR_BETTER))) return false;
+  return cats.every(c => {
+    if (!Number.isSafeInteger(c.type) || Number(c.type) <= 0 || !Number.isFinite(c.weight) || Number(c.weight) < 0) return false;
+    if (Number(c.weight) === 0) return true;
+    const pool = itemRows(ctx, Number(c.type));
+    return pool.length > 0 && pool.some(i => i.prob > 0) && pool.every(i => Number.isSafeInteger(i.base_id) && i.prob >= 0 && !!ctx.world.deps.data.record('item_data','get_data',i.base_id));
+  });
+}
+function gainsFit(ctx: GameContext, player: Player, raw: unknown): boolean {
+  const ds = parseDescriptors(raw), totals = new Map<number,number>();
+  if (!ds.length) return false;
+  for (const d of ds) {
+    const id = Number(d.base_id), num = Number(d.num);
+    if (d.type !== 'gain' || d.label !== 'item' || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(num) || num <= 0 || !ctx.world.deps.data.record('item_data','get_data',id)) return false;
+    totals.set(id,(totals.get(id)??0)+num);
+  }
+  const bag = player.read<{next_id:number;items:{base_id:number;bind:number;num:number;exattr?:unknown[]}[]}>('bag');
+  let fresh = 0;
+  for (const [id,amount] of totals) {
+    if (!Number.isSafeInteger(amount) || amount > 0x7fffffff) return false;
+    const label = resourceLabelOfItem(id), attr = label ? labelToAttr(label) : undefined;
+    const stack = bag?.items.find(i => i.base_id === id && i.bind === 1 && !i.exattr?.length);
+    const current = attr !== undefined ? player.read<{res?:Record<string,unknown>}>('wallet')?.res?.[String(attr)]??0 : stack?.num??0;
+    if (typeof current !== 'number' || !Number.isSafeInteger(current) || current < 0 || current > 0xffffffff-amount) return false;
+    if (attr === undefined && !stack) fresh++;
+  }
+  return !fresh || (Number.isSafeInteger(bag?.next_id??1000) && (bag?.next_id??1000)>0 && (bag?.next_id??1000)<=0x7fffffff-fresh);
 }
 
 export class ShuoyueModule implements GameModule {
@@ -315,21 +248,21 @@ export class ShuoyueModule implements GameModule {
     reg.on(NProto.S19430, (ctx: GameContext) => {
       const player = ctx.session.player;
       if (!player) return;
-      ctx.reply(NProto.R19430, this.build19430(ctx, player));
+      ctx.reply(NProto.R19430, this.build19430(ctx, previewPlayer(player)));
     });
 
     /** `S19431 {times}` → `R19431` 观星（times = 1 / 10） */
     reg.on(NProto.S19431, (ctx: GameContext) => {
       const player = ctx.session.player;
       if (!player) return;
-      this.onDraw(ctx, player);
+      this.settle(ctx, player, NProto.R19431, staged => this.onDraw(staged, player));
     });
 
     /** `S19432 {}` → `R19432` 观星商城（打开商城时发） */
     reg.on(NProto.S19432, (ctx: GameContext) => {
       const player = ctx.session.player;
       if (!player) return;
-      ctx.reply(NProto.R19432, this.build19432(ctx, player));
+      ctx.reply(NProto.R19432, this.build19432(ctx, previewPlayer(player)));
     });
 
     /** `S19433 {shop_id,num}` → `R19433` 商城兑换 */
@@ -352,22 +285,56 @@ export class ShuoyueModule implements GameModule {
        * ```
        * ⇒ **逻辑对、回包丢**，属于"做了但玩家看不到"的典型。
        */
-      ctx.reply(NProto.R19433, this.onBuy(ctx, player));
+      this.settle(ctx, player, NProto.R19433, staged => staged.reply(NProto.R19433, this.onBuy(staged, player)));
     });
+  }
+
+  /** Queue direct replies/popups; rejected operations and failed SQL restore all defaults and pending saves. */
+  private settle(ctx: GameContext, player: Player, cmd: number, action: (staged: GameContext) => void): void {
+    const packets: {cmd: number; data: Record<string, unknown>}[] = [];
+    const session = Object.create(ctx.session);
+    session.send = (packetCmd: number, value: Record<string, unknown>) => packets.push({cmd: packetCmd, data: structuredClone(value)});
+    const staged = {...ctx, session, reply: session.send};
+    let rejection: Record<string, unknown> | undefined;
+    try {
+      player.commitMutation(() => {
+        action(staged);
+        const response = packets.findLast(p => p.cmd === cmd)?.data;
+        if (response?.res !== 1) {
+          rejection = response;
+          throw Error('Shuoyue operation rejected');
+        }
+      });
+    } catch (error) {
+      if (rejection) ctx.reply(cmd, rejection);
+      else {
+        ctx.world.log.error('朔月观星保存失败: ' + String(error));
+        const fields = cmd === NProto.R19431
+          ? {times: n(ctx.data.times), ...this.tail(ctx, previewPlayer(player))}
+          : {shop_id: n(ctx.data.shop_id), num: 0};
+        ctx.reply(cmd, {res: 0, msg: '操作保存失败，请重试', ...fields});
+      }
+      return;
+    }
+    for (const packet of packets) ctx.session.send(packet.cmd, packet.data);
+  }
+
+  private active(ctx: GameContext): boolean {
+    return activityOpen(ctx);
   }
 
   /* ------------------------------ 19430 ------------------------------ */
 
   private build19430(ctx: GameContext, player: Player): Record<string, unknown> {
-    const save = getShuoyue(player);
+    const save = getShuoyue(player, ctx.world.now());
     const act = actRow(ctx);
     return {
       /** 客户端页签分发用的就是 5701（`activity_data[2]["1998001"].activity_id`） */
       activity_id: n(act?.activity_id, ACTIVITY_ID) || ACTIVITY_ID,
       start_time: n(act?.start_time),
       end_time: n(act?.end_time),
-      left_free_times: save.day === todayStr() && FREE_DAILY_TIMES > 0 ? FREE_DAILY_TIMES : 0,
-      next_free_time: nextLocalMidnightSec(),
+      left_free_times: save.day === dayKey(ctx.world.now()) && FREE_DAILY_TIMES > 0 ? FREE_DAILY_TIMES : 0,
+      next_free_time: nextLocalMidnightSec(ctx.world.now()),
       remain_gold_draw_num: Math.max(0, DAILY_GOLD - Math.max(0, n(save.goldDrawNum))),
       /**
        * ★★★ **`all_gold_draw_num` = 每日元宝抽的**总数上限**，不是"已抽次数"** —— 2026-10-09 修
@@ -382,7 +349,7 @@ export class ShuoyueModule implements GameModule {
        */
       all_gold_draw_num: DAILY_GOLD,
       /** 1 = 开启（客户端 `ComCt.activityStatus.open`） */
-      status: 1,
+      status: this.active(ctx) ? 1 : 0,
       unique_id: uniqueId(ctx),
       entrance: n(act?.entrance),
     };
@@ -392,6 +359,10 @@ export class ShuoyueModule implements GameModule {
 
   private onDraw(ctx: GameContext, player: Player): void {
     const times = n(ctx.data.times) === 10 ? 10 : n(ctx.data.times) === 1 ? 1 : 0;
+    if (!this.active(ctx)) {
+      ctx.reply(NProto.R19431, {res: 0, msg: '活动未开启', times, ...this.tail(ctx, player)});
+      return;
+    }
     /**
      * ★★★ **进函数就记一行日志**（2026-10-09 加，排查用户报的「朔月观星还是弄不了」）。
      *
@@ -406,7 +377,7 @@ export class ShuoyueModule implements GameModule {
      *   只有"发了但回包没到"才会卡住）。有了这行日志，下次一点就能立刻分清是哪种。
      */
     ctx.world.log.info(
-      `朔月观星: rid=${player.rid} 收到抽奖请求 times=${n(ctx.data.times)}（已用元宝次数=${n(getShuoyue(player).goldDrawNum)}）`
+      `朔月观星: rid=${player.rid} 收到抽奖请求 times=${n(ctx.data.times)}（已用元宝次数=${n(getShuoyue(player, ctx.world.now()).goldDrawNum)}）`
     );
     if (times === 0) {
       ctx.reply(NProto.R19431, { res: 0, msg: '参数错误', times: n(ctx.data.times), ...this.tail(ctx, player) });
@@ -417,9 +388,19 @@ export class ShuoyueModule implements GameModule {
       ctx.reply(NProto.R19431, { res: 0, msg: '活动未开启', times, ...this.tail(ctx, player) });
       return;
     }
-    const save = getShuoyue(player);
+    const save = getShuoyue(player, ctx.world.now());
     const itemLoss = row[times === 10 ? 'multi_item_loss' : 'single_item_loss'];
     const goldLoss = row[times === 10 ? 'multi_gold_loss' : 'single_gold_loss'];
+    if (!validDrawCost(itemLoss, ITEM_PAN) || !validDrawCost(goldLoss, ITEM_GOLD) || !validPools(ctx, times)) {
+      ctx.reply(NProto.R19431, {res: 0, msg: '观星配置无效', times, ...this.tail(ctx, player)});
+      return;
+    }
+    const picked = this.draw(ctx, times);
+    const awards = [...picked.map(base_id => ({type: 'gain', label: 'item', base_id, num: 1, bind: 1})), {type: 'gain', label: 'item', base_id: ITEM_SCORE, num: times, bind: 1}];
+    if (picked.length !== times || !gainsFit(ctx, player, awards) || !Number.isSafeInteger(save.totalDrawNum) || save.totalDrawNum<0 || save.totalDrawNum > Number.MAX_SAFE_INTEGER-times || !Number.isSafeInteger(save.goldDrawNum) || save.goldDrawNum<0 || save.goldDrawNum>DAILY_GOLD) {
+      ctx.reply(NProto.R19431, {res: 0, msg: '观星奖励配置无效或数量已达上限', times, ...this.tail(ctx, player)});
+      return;
+    }
     const itemNeed = lossNum(itemLoss, times);
     const goldNeed = lossNum(goldLoss, times === 10 ? 2000 : 220);
     /** 配置缺字段时**不能白送**（`parseDescriptors(undefined)` 会给空数组 ⇒ `canAfford` 恒 ok） */
@@ -428,7 +409,7 @@ export class ShuoyueModule implements GameModule {
 
     /** 优先级与客户端按钮一致：先扣观星盘，不够/没有才扣元宝（元宝受每日 20 次限制，desc 第 2 条） */
     if (hasItemLoss && canAfford(player, itemLoss).ok) {
-      costByDesc(player, itemLoss);
+      if (!costByDesc(player, itemLoss)) throw Error('观星盘扣除失败');
     } else {
       if (n(save.goldDrawNum) + times > DAILY_GOLD) {
         ctx.reply(NProto.R19431, {
@@ -453,12 +434,11 @@ export class ShuoyueModule implements GameModule {
         });
         return;
       }
-      costByDesc(player, goldLoss);
+      if (!costByDesc(player, goldLoss)) throw Error('观星元宝扣除失败');
       save.goldDrawNum = n(save.goldDrawNum) + times;
     }
     save.totalDrawNum = n(save.totalDrawNum) + times;
 
-    const picked = this.draw(ctx, times);
     player.markDirty('shuoyue');
 
     /** 产出 + 观星积分（desc 第 4 条：每次参与朔月观星获得 1 点观星积分） */
@@ -498,10 +478,10 @@ export class ShuoyueModule implements GameModule {
 
   /** `R19431` 的尾巴（客户端 `on19431` 只回写 `lFTimes/nFTime/rgNum` 这 3 个字段） */
   private tail(ctx: GameContext, player: Player): Record<string, unknown> {
-    const save = getShuoyue(player);
+    const save = getShuoyue(player, ctx.world.now());
     return {
-      left_free_times: save.day === todayStr() && FREE_DAILY_TIMES > 0 ? FREE_DAILY_TIMES : 0,
-      next_free_time: nextLocalMidnightSec(),
+      left_free_times: save.day === dayKey(ctx.world.now()) && FREE_DAILY_TIMES > 0 ? FREE_DAILY_TIMES : 0,
+      next_free_time: nextLocalMidnightSec(ctx.world.now()),
       /**
        * ⚠️ 这里**不能**再放 `item_list`（原来放了 `item_list: []`，
        * 而调用处是 `{ ..., item_list: 产出, ...this.tail() }` ⇒ **展开顺序会把真正的产出覆盖成空**）。
@@ -553,7 +533,7 @@ export class ShuoyueModule implements GameModule {
   /* ------------------------------ 19432 / 19433 ------------------------------ */
 
   private build19432(ctx: GameContext, player: Player): Record<string, unknown> {
-    const save = getShuoyue(player);
+    const save = getShuoyue(player, ctx.world.now());
     const act = actRow(ctx);
     const list: { shop_id: number; num: number }[] = [];
     for (const k of Object.keys(save.buyList ?? {})) {
@@ -562,7 +542,7 @@ export class ShuoyueModule implements GameModule {
     }
     return {
       end_time: n(act?.end_time),
-      status: 1,
+      status: this.active(ctx) ? 1 : 0,
       buy_list: list,
     };
   }
@@ -570,16 +550,19 @@ export class ShuoyueModule implements GameModule {
   private onBuy(ctx: GameContext, player: Player): Record<string, unknown> {
     const shopId = n(ctx.data.shop_id);
     const num = n(ctx.data.num);
-    if (shopId <= 0 || num <= 0) return { res: 0, msg: '参数错误', shop_id: shopId, num };
+    if (!this.active(ctx)) return {res: 0, msg: '活动未开启', shop_id: shopId, num: 0};
+    if (!Number.isSafeInteger(shopId) || !Number.isSafeInteger(num) || shopId <= 0 || num <= 0 || num > 0x7fffffff) return { res: 0, msg: '参数错误', shop_id: shopId, num };
     const row = shopRows(ctx).find((s) => s.id === shopId);
     if (!row) return { res: 0, msg: '商品不存在：' + shopId, shop_id: shopId, num };
-    const save = getShuoyue(player);
+    if(player.lev<row.level)return {res:0,msg:'未达到商品购买等级',shop_id:shopId,num:0};
+    const save = getShuoyue(player, ctx.world.now());
     /**
      * ⚠️ `purchase_times` 在 `[6]` 里**93 行全是 0**，含义查不清（见文件头 §三）
      * ⇒ 本模块按「0 = 不限购」实现；若 > 0 则当作总限购次数。
      */
     const limit = row.purchaseTimes;
     const bought = n(save.buyList[String(shopId)]);
+    if (!Number.isSafeInteger(bought) || bought < 0 || bought > 0x7fffffff-num) return {res: 0, msg: '购买数量已达上限', shop_id: shopId, num: 0};
     if (limit > 0 && bought + num > limit) {
       return { res: 0, msg: '超出购买上限（限购' + limit + '，已购' + bought + '）', shop_id: shopId, num };
     }
@@ -591,14 +574,15 @@ export class ShuoyueModule implements GameModule {
      */
     const unit = lossNum(row.price, 0);
     if (unit <= 0) return { res: 0, msg: '商品价格配置缺失', shop_id: shopId, num };
-    const priceDesc = scaleDesc(row.price, num);
+    const priceDesc = scaleDesc(row.price, num, 'loss');
+    const award = scaleDesc(row.award, num, 'gain');
+    if (!award || !gainsFit(ctx, player, award)) return {res: 0, msg: '商品奖励配置无效或数量已达上限', shop_id: shopId, num: 0};
     if (!priceDesc || !canAfford(player, priceDesc).ok) {
       return { res: 0, msg: '观星积分不足（需要' + unit * num + '）', shop_id: shopId, num };
     }
-    costByDesc(player, priceDesc);
+    if (!costByDesc(player, priceDesc)) throw Error('观星积分扣除失败');
 
     /** 奖励：`award` 是 gain 描述（`base_id` = 将星，num 都是 1）× num */
-    const award = scaleDesc(row.award, num);
     const got = award ? grantByDesc(player, award) : { items: [], assets: [] };
     pushGainPopup(ctx.session, got);
 

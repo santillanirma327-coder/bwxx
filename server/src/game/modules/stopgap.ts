@@ -34,7 +34,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
  *   （`{day, types[]}`，它自己跨天清空），不在本模块另存一份。
  */
 import { getWorshipSave } from './rank.ts';
-import { todayStr } from '../services/time.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 /** 统一的"暂未开放"文案（与其它模块风格一致） */
 const NOT_OPEN = '该功能暂未开放';
@@ -105,9 +105,10 @@ export class StopgapModule implements GameModule {
     reg.on(NProto.S15005, (ctx: GameContext) => {
       const player = ctx.session.player;
       if (!player) return;
-      const w = getWorshipSave(player);
+      const w = getWorshipSave(previewPlayer(player));
       /** 存档里的 `day` 是 `YYYY-MM-DD`；不是今天 ⇒ 当没膜拜过 */
-      const today = w.day === todayStr(ctx.world.now()) ? w.types : [];
+      const day = new Date((ctx.world.now() + 28800) * 1000).toISOString().slice(0, 10);
+      const today = w.day === day ? w.types : [];
       ctx.session.send(NProto.R15005, { type_list: today.map((ty) => ({ type: ty })) });
     });
 

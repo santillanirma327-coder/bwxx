@@ -25,6 +25,7 @@ import { eastHanTerm,eastHanOpen } from '../../services/eastHanTreasure.ts';
 import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRecruit.ts';
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
 import { artifactChooseTerm,artifactChooseOpen } from '../../services/artifactChoose.ts';
+import { shuoyueListEntries } from '../shuoyue.ts';
 
 /** 复活服活动常开: 结束时间 = 现在 + 30 天（Python `ACT_OPEN_SECONDS`） */
 export const ACT_OPEN_SECONDS = 30 * 86400;
@@ -242,7 +243,7 @@ export class ActivityCommonModule implements GameModule {
         const term=artifactChooseTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
           close_time:term.end+1,status:artifactChooseOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
-      })()],
+      })(), ...shuoyueListEntries(ctx)],
     });
   }
 
