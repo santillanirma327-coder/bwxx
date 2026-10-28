@@ -21,10 +21,12 @@
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
+import type { BagSave } from './initialSave.ts';
 import type { Session } from '../session.ts';
-import { grantByDesc, parseDescriptors, pushNotice } from '../services/rewards.ts';
+import { grantByDesc, parseDescriptors, pushNotice, pushGainPopup } from '../services/rewards.ts';
 import { addRes, costRes, getRes } from '../services/wallet.ts';
-import { RES_ATTR, resourceLabelOfItem } from '../services/attrs.ts';
+import { RES_ATTR, resourceLabelOfItem, labelToAttr } from '../services/attrs.ts';
 import { grantRoleExp, pushRoleData } from './role.ts';
 import { BagModule, StorageType } from './bag.ts';
 import { makeBattleRecord } from '../services/battle.ts';
@@ -63,17 +65,10 @@ export interface HangupSave {
   exp_paid_id?: number;
   /** Most recent accepted challenge; persisted with its result and progression. */
   last_record_id?: number;
-  /**
-   * ★ 2026-10-28 **合流 DSH 分支时新增**：**已领取到哪一档「阶段奖励」**
-   * （`S14109` / `R14109`，见 `onClaimExtAward`）。
-   *
-   * 语义 = `main_guard_data#bossAwardData` 里 `show_sign == 1` 那些档的 `stage_id`，
-   * "已领到哪个 stage_id"。`0` = 一档都没领 ✓
-   *
-   * ⚠️ 与 `reward_ids`（`S14104` 的普通里程碑，按 id 逐个记）**不是一回事**：
-   * 阶段奖励是**按 stage_id 顺序推进的单条记录**（客户端只认"领到哪了"）。
-   */
+  /** Last settled banner stage, separate from ordinary milestone reward_ids. */
   his_ext_id?: number;
+  /** Frozen old ordinary claims: before split delivery, those also paid reward_2. An empty array means migrated. */
+  ext_legacy_ids?: number[];
 }
 
 export function getHangup(player: Player): HangupSave {
@@ -123,6 +118,52 @@ interface StageRow {
   pm_hero_exp?: number;
   pm_coin?: number;
   pm_info?: number;
+}
+
+type MilestoneRow = Record<string, unknown>;
+function bannerRows(ctx: GameContext): MilestoneRow[] {
+  return ctx.world.deps.data.records<MilestoneRow>('main_guard_data', 'bossAwardData')
+    .filter(row => row.show_sign === 1 && Number.isSafeInteger(row.stage_id) && Number(row.stage_id) > 0 && Number(row.stage_id) <= MAX_STAGE)
+    .sort((a, b) => Number(a.stage_id) - Number(b.stage_id));
+}
+function freezeLegacyBanners(save: HangupSave, rows: MilestoneRow[]): void {
+  save.ext_legacy_ids ??= rows.filter(row => save.reward_ids.includes(Number(row.stage_id))).map(row => Number(row.stage_id));
+}
+function bannerMarker(save: HangupSave, rows: MilestoneRow[]): number {
+  let marker = Number.isSafeInteger(save.his_ext_id) && Number(save.his_ext_id) >= 0 ? Number(save.his_ext_id) : 0;
+  const legacy = save.ext_legacy_ids ?? save.reward_ids;
+  for (const row of rows) {
+    const stage = Number(row.stage_id);
+    if (stage <= marker) continue;
+    if (!legacy.includes(stage)) break;
+    marker = stage;
+  }
+  return marker;
+}
+/** These configuration rewards use real item descriptors; validate the complete batch before touching defaults. */
+function milestoneAwardFits(ctx: GameContext, player: Player, raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const entries = Array.isArray(raw) ? raw : 'type' in raw ? [raw] : Object.values(raw);
+  const descriptors = parseDescriptors(raw), totals = new Map<number, number>();
+  if (!descriptors.length || descriptors.length !== entries.length) return false;
+  for (const d of descriptors) {
+    const id = Number(d.base_id), num = Number(d.num);
+    if (d.type !== 'gain' || d.label !== 'item' || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(num) || num <= 0 ||
+        (typeof d.num !== 'number' && typeof d.num !== 'string') || Number(d.bind ?? 1) !== 1 || !ctx.world.deps.data.record('item_data', 'get_data', id)) return false;
+    totals.set(id, (totals.get(id) ?? 0) + num);
+  }
+  const bag = player.read<BagSave>('bag');
+  let fresh = 0;
+  for (const [id, amount] of totals) {
+    if (!Number.isSafeInteger(amount) || amount > 0x7fffffff) return false;
+    const label = resourceLabelOfItem(id), attr = label ? labelToAttr(label) : undefined;
+    const stack = bag?.items.find(item => item.base_id === id && item.bind === 1 && !(Array.isArray(item.exattr) && item.exattr.length > 0));
+    const balance = attr !== undefined ? player.read<{res?: Record<string, unknown>}>('wallet')?.res?.[attr] ?? 0 : stack?.num ?? 0;
+    if (typeof balance !== 'number' || !Number.isSafeInteger(balance) || balance < 0 || balance > 0xffffffff - amount) return false;
+    if (attr === undefined && !stack) fresh++;
+  }
+  const nextId = bag?.next_id ?? 1000;
+  return !fresh || (Number.isSafeInteger(nextId) && nextId > 0 && nextId <= 0x7fffffff - fresh);
 }
 
 export class HangupModule implements GameModule {
@@ -198,8 +239,7 @@ export class HangupModule implements GameModule {
      * ## 配置
      *
      * `main_guard_data#bossAwardData`（**80 行**）：`stage_id` = 通关关卡门槛
-     * （1/5/10/15/20/25/30/40…），`reward` + `reward_2` 是奖励
-     * （`reward_2` 多为高级档额外奖励）。用户截图那个「通关20关可领取」就是 `stage_id=20`。
+     * （1/5/10/15/20/25/30/40…）。普通列表展示并领取reward，show_sign横幅单独领取reward_2。
      */
     session.send(NProto.R14101, {
       cur_id: save.cur_id,
@@ -227,11 +267,7 @@ export class HangupModule implements GameModule {
       pass_all: allCleared(save) ? 1 : 0,
       is_activity_open: 0,
       reward_all: 0,
-      /**
-       * ★ 2026-10-28 合流：原来写死 `0` ⇒ 客户端那个「阶段奖励」横幅
-       * 永远显示"从第 1 档开始"，领完也不推进 ✗ ⇒ 改成读存档真值 ✓
-       */
-      his_ext_id: Number(save.his_ext_id ?? 0),
+      his_ext_id: bannerMarker(save, bannerRows(ctx)),
       show_new_task: 0,
     });
   }
@@ -402,42 +438,44 @@ export class HangupModule implements GameModule {
     ctx.session.send(NProto.R14106, { type: 1, res: minutes * 60, list: rewards });
   }
 
-  /** S14104 requests a cleared boss milestone; R14104 confirms the durable reward and marker. */
+  /** Ordinary boss list displays reward; reward_2 belongs to the separate14109 banner. */
   private onClaimMilestone(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
     const data = ctx.world.deps.data;
-    const save = getHangup(player);
-    const id = Number(ctx.data.id) || 0;
+    const save = getHangup(previewPlayer(player));
+    const id = Number(ctx.data.id);
     const fail = (msg: string): void =>
       ctx.session.send(NProto.R14104, { res: 0, msg, id, reward_all: save.reward_ids.length });
 
     const row = data
       .records<Record<string, unknown>>('main_guard_data', 'bossAwardData')
       .find((r) => Number(r.stage_id ?? 0) === id);
-    if (!row) return fail('该奖励不存在');
+    if (!Number.isSafeInteger(id) || !row || !parseDescriptors(row.reward).length) return fail('该奖励不存在');
+    if (!milestoneAwardFits(ctx, player, row.reward)) return fail('奖励配置无效或数量已达上限');
     // cur_id is the next stage to challenge, not the last cleared stage.
     if (save.cur_id <= id) return fail(`通关 ${id} 关后才能领取`);
     /** ③ 去重 */
     if (save.reward_ids.includes(id)) return fail('该奖励已领取');
 
     let items = 0;
+    let settled: HangupSave;
     try {
       player.commitMutation(() => {
-        for (const key of ['reward', 'reward_2'] as const) {
-          const got = row[key] ? grantByDesc(player, row[key]) : { items: [], assets: [] };
-          items += got.items.length + got.assets.length;
-        }
-        save.reward_ids.push(id);
+        settled = getHangup(player);
+        freezeLegacyBanners(settled, bannerRows(ctx));
+        const got = grantByDesc(player, row.reward);
+        items = got.items.length + got.assets.length;
+        settled.reward_ids.push(id);
         player.markDirty('hangup');
       });
     } catch (error) {
       ctx.world.log.error(`保存主线里程碑失败: ${String(error)}`);
-      ctx.session.send(NProto.R14104, { res: 0, msg: '奖励保存失败，请稍后重试', id, reward_all: getHangup(player).reward_ids.length });
+      ctx.session.send(NProto.R14104, { res: 0, msg: '奖励保存失败，请稍后重试', id, reward_all: save.reward_ids.length });
       return;
     }
     markSystemDirty(player, 'hangup');
-    ctx.session.send(NProto.R14104, { res: 1, msg: '', id, reward_all: save.reward_ids.length });
+    ctx.session.send(NProto.R14104, { res: 1, msg: '', id, reward_all: settled!.reward_ids.length });
     this.pushHangup(ctx);
     pushRoleData(ctx.session);
     ctx.world.log.info(
@@ -576,69 +614,44 @@ export class HangupModule implements GameModule {
     this.pushHangup(ctx);
   }
 
-  /**
-   * ★★★ 2026-10-28 **合流 DSH 分支**：`S14109 {}` → `R14109 {res,msg,id}`
-   * —— **领取「阶段奖励」**（挂机界面那个按 `stage_id` 推进的横幅）。
-   *
-   * ## 本仓库原来没有它
-   * 客户端点那个横幅走 `send14109`，服务端没注册 ⇒ 网关回默认包（`res` 默认 **1**）
-   * ⇒ 客户端**以为领到了**，但什么都没发、横幅也不推进 ✗
-   * （这是本项目一个已知的坑：`codec.ts` 的 `defaultForField` 对 `res`/`code` 返回 1）
-   *
-   * ## 规则（全部来自配置，不是编的）
-   * - 候选档 = `main_guard_data#bossAwardData` 里 **`show_sign == 1`** 的行
-   *   （实测 80 行里只有 11 行，`stage_id` 覆盖 1~600；样例 `stage_id=20`「十连招募」）。
-   *   `show_sign != 1` 的是普通里程碑，走 `S14104` 指定领取 ✓
-   * - 按 `stage_id` **升序**取"比我已领的档更高"的**第一条**（`his_ext_id` 记已领到哪）
-   * - 达标判据：`cur_id >= stage_id`（`cur_id` = 当前待挑战关卡，与 `onClaimMilestone` 同口径用 `>=`）
-   * - 发 `reward` + `reward_2`（`stage_id=20` 的 `reward_2` 就是那 10 张招募券）
-   *
-   * ## 回包
-   * - 成功：`res=1, msg='', id=新档位`
-   * - 没有更高档：`res=0, msg='没有可领取的奖励', id=his_ext_id`（保持原值）
-   * - 未达标：`res=0, msg='通关第 N 关后可领取', id=his_ext_id`
-   */
+  /** Banner rewards follow the native sorted show_sign list, using cleared stages and an atomic paid marker. */
   private onClaimExtAward(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const data = ctx.world.deps.data;
-    const save = getHangup(player);
-    const his = Number(save.his_ext_id ?? 0);
-    const fail = (msg: string): void => {
-      ctx.session.send(NProto.R14109, { res: 0, msg, id: his });
-    };
-    /** 候选档 = `show_sign == 1`，按 `stage_id` 升序 */
-    const exts = data
-      .records<Record<string, unknown>>('main_guard_data', 'bossAwardData')
-      .filter((r) => Number(r.show_sign ?? 0) === 1)
-      .map((r) => ({ sid: Number(r.stage_id ?? 0), row: r }))
-      .filter((x) => x.sid > 0)
-      .sort((a, b) => a.sid - b.sid);
-    if (exts.length === 0) return fail('没有可领取的奖励');
-    /** 下一档 = 第一条比"已领档位"更高的 */
-    const nxt = exts.find((x) => x.sid > his);
-    if (!nxt) return fail('没有可领取的奖励');
-    /** 达标校验：`cur_id` 是"当前正在打的关"，所以用 `>=`（与 `onClaimMilestone` 同口径） */
-    if (Number(save.cur_id ?? 1) < nxt.sid) return fail(`通关 ${nxt.sid} 关后可领取`);
-
-    let granted = 0;
-    for (const key of ['reward', 'reward_2'] as const) {
-      const desc = nxt.row[key];
-      if (!desc || (typeof desc === 'object' && Object.keys(desc as object).length === 0)) continue;
-      const got = grantByDesc(player, desc);
-      granted += got.items.length + got.assets.length;
+    const save = getHangup(previewPlayer(player)), rows = bannerRows(ctx);
+    const previous = bannerMarker(save, rows);
+    const fail = (msg: string) => ctx.session.send(NProto.R14109, {res: 0, msg, id: previous});
+    const raw = save.his_ext_id ?? 0;
+    if (!Number.isSafeInteger(raw) || raw < 0 || (raw !== 0 && !rows.some(row => Number(row.stage_id) === raw)))
+      return fail('阶段奖励存档异常');
+    const next = rows.find(row => Number(row.stage_id) > previous);
+    if (!next) return fail('没有可领取的奖励');
+    const stage = Number(next.stage_id);
+    // Mainline cur_id is the next uncleared stage; the native client subtracts one too.
+    if (!Number.isSafeInteger(save.cur_id) || save.cur_id <= stage) return fail('通关 '+stage+' 关后可领取');
+    if (!milestoneAwardFits(ctx, player, next.reward_2)) return fail('奖励配置无效或数量已达上限');
+    let marker = previous, got: ReturnType<typeof grantByDesc>;
+    try {
+      player.commitMutation(() => {
+        const current = getHangup(player);
+        freezeLegacyBanners(current, rows);
+        got = grantByDesc(player, next.reward_2);
+        current.his_ext_id = stage;
+        // A sparse old ordinary claim can have paid a later banner already.
+        current.his_ext_id = marker = bannerMarker(current, rows);
+        player.markDirty('hangup');
+      });
+    } catch (error) {
+      ctx.world.log.error('挂机阶段奖励保存失败: '+String(error));
+      return fail('奖励保存失败，请稍后重试');
     }
-    save.his_ext_id = nxt.sid;
-    player.markDirty('hangup');
     markSystemDirty(player, 'hangup');
-    ctx.session.send(NProto.R14109, { res: 1, msg: '', id: nxt.sid });
-    /** 重推基础信息：`his_ext_id` 变了，客户端靠它更新那个"阶段奖励"横幅 */
+    ctx.session.send(NProto.R14109, {res: 1, msg: '', id: marker});
+    pushGainPopup(ctx.session, got!);
     this.pushHangup(ctx);
     pushRoleData(ctx.session);
-    ctx.world.log.info(
-      `挂机阶段奖励 rid=${player.rid} 领 stage_id=${nxt.sid}（${String(nxt.row.show_name ?? '')}）共 ${granted} 项`
-    );
   }
+
 }
 
 /** 求某章节的第一关（stageData 里 chapter 字段匹配的最小 stageId） */
