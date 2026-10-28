@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [vip-preview-refresh.md](vip-preview-refresh.md) | VIP自动升级全图文刷新、手动档位/同级重拉保留、最高档边界及原生/冷恢复 |
 | [vip-attributes.md](vip-attributes.md) | VIP权威属性/面板战斗一致、任务升级原子事务、原已领/激活清单语义及鼠标/战斗/冷恢复 |
 | [title-attributes.md](title-attributes.md) | 称号真实属性映射、面板/战力/战斗一致、未穿戴自然到期同步及原生战斗/冷恢复 |
 | [rank-title-settlement.md](rank-title-settlement.md) | 真实榜单称号资格、限时续发、跨角色唯一资格原子转移、旧行刷新及真实战斗/冷恢复 |
