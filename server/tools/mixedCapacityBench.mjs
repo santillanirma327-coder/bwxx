@@ -1,5 +1,5 @@
 // Starts ONLY its own isolated server/database; never connects to a supplied production URL.
-// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile]
+// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { CapacityClient } from './capacityClient.mjs';
+import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence } from './capacityFixture.mjs';
+import { withLoginKeepAlive } from './capacityLoginGroup.mjs';
 
 const here = fileURLToPath(import.meta.url), root = path.resolve(path.dirname(here), '..');
 const args = process.argv.slice(2);
@@ -38,7 +40,7 @@ function sourceIdentity() {
   walk(path.join(root, 'src'));
   walk(path.join(root, 'data/config'));
   walk(path.join(root, 'data/protocol'));
-  for (const relative of ['config.json', 'tools/mixedCapacityBench.mjs', 'tools/capacityClient.mjs']) {
+  for (const relative of ['config.json', 'tools/mixedCapacityBench.mjs', 'tools/capacityClient.mjs', 'tools/capacityFixture.mjs', 'tools/capacityLoginGroup.mjs']) {
     files[relative] = createHash('sha256').update(fs.readFileSync(path.join(root, relative))).digest('hex');
   }
   const manifest = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
@@ -87,6 +89,8 @@ if (args.includes('--worker')) {
 } else {
   const levels = option('--levels', '50,100,300').split(',').map(Number);
   const seconds = Number(option('--seconds', '30'));
+  const fixture = option('--fixture', 'starter');
+  assert.ok(['starter', 'cultivated'].includes(fixture), 'fixture must be starter or cultivated');
   assert.ok(levels.length && levels.every((n, i) => Number.isInteger(n) && n > 0 && n <= 1000 && (!i || n > levels[i - 1])));
   assert.ok(Number.isFinite(seconds) && seconds >= 3 && seconds <= 600);
   const output = path.join(root, 'data/runtime-verification/mixed-capacity', `run-${Date.now()}`);
@@ -101,7 +105,7 @@ if (args.includes('--worker')) {
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sources: sourceIdentity(),
     output, levels, seconds, workload: 'closed-loop: heartbeat each 2s; hangup/tax each 6s; rank each 12s; real battle each 10s; gzip JS each 1s',
-    config: { logLevel: config.logLevel, maxFramesPerSecond: config.maxFramesPerSecond, starter: config.starter },
+    config: { logLevel: config.logLevel, maxFramesPerSecond: config.maxFramesPerSecond, starter: config.starter }, fixture: { kind: fixture },
     stages: [], failures: [], serverErrors: [], passed: false };
   let child, port, wsPort, requestId = 0, clients = [], phase = new Map();
   const observe = (cmd, ms, ok) => {
@@ -192,6 +196,9 @@ if (args.includes('--worker')) {
           } catch (error) { reject(error); }
         });
       });
+      // Socket inactivity is not an overall deadline (DNS/queue/trickle bodies).
+      const deadline = setTimeout(() => req.destroy(new Error('HTTP absolute deadline exceeded')), 30000);
+      req.once('close', () => clearTimeout(deadline));
       req.setTimeout(30000, () => req.destroy(new Error('HTTP timeout'))); req.once('error', reject);
     });
   }
@@ -209,15 +216,18 @@ if (args.includes('--worker')) {
   }
   try {
     console.log(`CAPACITY_OUTPUT ${output}`);
+    if (fixture === 'cultivated') report.fixture = await seedCultivatedFixture(output, levels.at(-1), config);
     await start();
     for (const count of levels) {
       phase = new Map();
       await control('startMetrics');
       const loginStart = performance.now();
-      await mapLimit(Array.from({ length: count - clients.length }), 10, async () => {
+      await withLoginKeepAlive(clients, () => mapLimit(Array.from({ length: count - clients.length }), 10, async () => {
         const client = new CapacityClient(`ws://127.0.0.1:${wsPort}`, clients.length + 1, protocol, observe);
-        clients.push(client); await client.login();
-      });
+        clients.push(client); await client.login(fixture === 'cultivated');
+        if (fixture === 'cultivated') assertCultivatedLogin(client);
+        client.loginReady = true;
+      }));
       const login = { ms: round(performance.now() - loginStart), requests: summaries(), server: await control('metrics', `login-${count}`) };
       assert.equal((await httpRequest('/health')).body.online, count);
       phase = new Map();
@@ -273,14 +283,17 @@ if (args.includes('--worker')) {
       const battles = db.prepare('SELECT count(*) AS n FROM battle_record').get().n;
       assert.equal(battles, expected.reduce((n, c) => n + c.battles, 0));
       report.persistence = { integrity: 'ok', roles: clients.length, checkedStages: expected.length, battles, bytes: fs.statSync(dbFile).size };
+      if (fixture === 'cultivated') report.persistence.fixture = verifyCultivatedPersistence(db, expected);
     } finally { db.close(); }
     await start();
     clients = []; phase = new Map();
-    await mapLimit(expected, 10, async previous => {
+    await withLoginKeepAlive(clients, () => mapLimit(expected, 10, async previous => {
       const client = new CapacityClient(`ws://127.0.0.1:${wsPort}`, previous.index, protocol, observe);
       clients.push(client); await client.login(true);
+      if (fixture === 'cultivated') assertCultivatedLogin(client);
       assert.equal(client.rid, previous.rid); assert.equal(client.stage, previous.stage);
-    });
+      client.loginReady = true;
+    }));
     assert.equal((await httpRequest('/health')).body.online, expected.length);
     report.coldRestart = { verified: clients.length, requests: summaries() };
     await Promise.all(clients.map(client => client.close()));

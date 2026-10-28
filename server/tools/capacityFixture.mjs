@@ -1,0 +1,56 @@
+// Synthetic load fixtures; never import into the production startup path.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export async function seedCultivatedFixture(output, count, config) {
+  const dbFile = path.join(output, 'game.db');
+  assert.ok(Number.isInteger(count) && count > 0 && count <= 1000);
+  assert.ok(fs.existsSync(output) && fs.readdirSync(output).length === 0, 'fixture requires an empty isolated output directory');
+  const [{ Db }, { Repo }, { GameData }, { buildInitialSave }] = await Promise.all([
+    import('../src/db/db.ts'), import('../src/db/repo.ts'), import('../src/data/configLoader.ts'),
+    import('../src/game/modules/initialSave.ts'),
+  ]);
+  const data = new GameData('data/config');
+  const ids = [105010, 205010, 305010, 405010, 105020, 205020];
+  for (const id of ids) assert.ok(data.record('hero_data', 'heroBase', id), 'missing configured fixture hero');
+  const historyIds = Object.keys(data.sheet('dungeon_data', 'baseConfig')).map(Number).filter(Number.isSafeInteger).sort((a, b) => a - b).slice(0, 1000);
+  assert.equal(historyIds.length, 1000, 'fixture requires 1000 real configured dungeon ids');
+  const starter = { ...config.starter, level: 220, heroes: Array.from({ length: 88 }, (_, i) => ({ base_id: ids[i % ids.length], lev: 150, star: 10 })) };
+  const db = new Db(dbFile), repo = new Repo(db);
+  try {
+    db.tx(() => {
+      for (let i = 1; i <= count; i++) {
+        const account = repo.findOrCreateAccount({ account: 'capacity_' + i, zoneId: config.zoneId ?? 1 });
+        const name = '高养成' + String(i).padStart(4, '0');
+        const initial = buildInitialSave({ config: { ...config, starter }, data }, { name, career: 1, sex: 1 });
+        const role = repo.createRole({ accountId: account.id, zoneId: config.zoneId ?? 1, name, career: 1, sex: 1, realm: 1, lev: initial.lev, gold: initial.gold });
+        for (const hero of initial.modules.hero.heroes) hero.stage = 6;
+        initial.modules.formation.pos = Object.fromEntries(Array.from({ length: 6 }, (_, n) => [n + 1, n + 1]));
+        initial.modules.dungeon = { his: Object.fromEntries(historyIds.map(id => [id, { dungeon_id: id, count: 1, first_time: 1700000000, is_pass_award: 1 }])),
+          todayPass: {}, day: '', buyCount: {}, firstAward: [], endlessAward: [], trial: { best: 0, start: 1, next: 1, status: 1, passed: [] } };
+        for (const [key, value] of Object.entries(initial.modules)) repo.saveModule(role.rid, key, value);
+      }
+    });
+    return { kind: 'cultivated', synthetic: true, roles: count, heroCount: 88, deployed: 6, heroLevel: 150, heroStar: 10, heroStage: 6, roleLevel: 220, historyCount: historyIds.length,
+      description: 'All roles are seeded before the first start; not a simulation of earning upgrades. Actual login, battle and persistence use unchanged server handlers.' };
+  } finally { db.close(); }
+}
+
+export function assertCultivatedLogin(client) {
+  const heroes = client.latest.get(20000)?.list;
+  assert.equal(heroes?.length, 88, 'cultivated roster must arrive through the real protocol');
+  assert.ok(heroes.every(h => Number(h.lev) === 150 && Number(h.star) === 10), 'cultivated levels must survive real login');
+}
+
+export function verifyCultivatedPersistence(db, roles) {
+  const get = db.prepare('SELECT data FROM role_module WHERE rid=? AND module=?');
+  for (const { rid } of roles) {
+    const heroes = JSON.parse(get.get(rid, 'hero').data).heroes;
+    assert.equal(heroes.length, 88);
+    assert.ok(heroes.every(h => h.lev === 150 && h.star === 10 && h.stage === 6));
+    assert.deepEqual(JSON.parse(get.get(rid, 'formation').data).pos, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 });
+    assert.equal(Object.keys(JSON.parse(get.get(rid, 'dungeon').data).his).length, 1000);
+  }
+  return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000 };
+}

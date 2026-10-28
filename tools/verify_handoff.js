@@ -7,10 +7,10 @@ const root = path.resolve(__dirname, '..');
 const docs = ['README.md', 'server/README.md', 'docs/开发与验证.md', 'docs/继续开发提示词.md',
   'docs/仓库整理与交付.md', 'docs/reverse/00-INDEX.md',
   'docs/architecture/server-authoritative.md', 'docs/architecture/gateway-resource-boundaries.md',
-  'docs/architecture/mixed-capacity-validation.md', 'docs/architecture/fight-capacity-projection.md', 'docs/architecture/rank-snapshot-work.md', 'docs/architecture/preview-write-boundaries.md', 'docs/architecture/empty-attribute-projections.md', 'docs/architecture/rank-module-batch.md', 'docs/architecture/preview-row-copy.md', 'docs/architecture/sustained-capacity-validation.md'];
+  'docs/architecture/mixed-capacity-validation.md', 'docs/architecture/fight-capacity-projection.md', 'docs/architecture/rank-snapshot-work.md', 'docs/architecture/preview-write-boundaries.md', 'docs/architecture/empty-attribute-projections.md', 'docs/architecture/rank-module-batch.md', 'docs/architecture/preview-row-copy.md', 'docs/architecture/sustained-capacity-validation.md', 'docs/architecture/cultivated-capacity-validation.md'];
 const required = ['server/src/main.ts', 'server/src/start.mjs', 'server/config.json', 'server/package.json',
   'server/tools/performanceBench.mjs', 'server/tools/runOptimizationAcceptance.cjs',
-  'server/tools/mixedCapacityBench.mjs', 'server/tools/capacityClient.mjs',
+  'server/tools/mixedCapacityBench.mjs', 'server/tools/capacityClient.mjs', 'server/tools/capacityFixture.mjs', 'server/tools/capacityLoginGroup.mjs',
   'server/data/config', 'server/data/local-gameplay', 'server/data/placeholders',
   'server/data/protocol/recv.json', 'server/data/protocol/send.json',
   'server/data/acceptance-client/js/main.min_e2686cb9.js',
