@@ -4,6 +4,7 @@ import { NProto } from '../../protocol/consts.ts';
 import { canAfford,costByDesc,parseDescriptors,pushGainPopup } from '../services/rewards.ts';
 import { addByLabel } from '../services/wallet.ts';
 import { vipLevel } from './recharge.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 interface TaxUse { at:number; used:number }
 export interface TaxSave { buckets:Record<string,TaxUse> }
@@ -26,7 +27,7 @@ function configs(ctx:GameContext):TaxConfig[]{
     [1,2,3].includes(row.type)&&Number.isSafeInteger(row.add_times)&&row.add_times>=0&&row.add_times<=127);
 }
 function status(ctx:GameContext,row:TaxConfig):{at:number;next:number;left:number;used:number}{
-  const saved=taxSave(ctx.session.player!).buckets[row.type],current=bucket(ctx.world.now(),row);
+  const saved=ctx.session.player!.read<TaxSave>('tax')?.buckets?.[row.type],current=bucket(ctx.world.now(),row);
   const at=Math.max(current.at,saved?.at??0),used=saved&&saved.at>=current.at?saved.used:0;
   return {at,next:bucket(at,row).next,left:Math.max(0,row.add_times-used),used};
 }
@@ -64,7 +65,7 @@ export class TaxModule implements GameModule {
     if(!Number.isSafeInteger(coin)||coin<=0)return reply(0,'征收奖励配置无效');
     if(type===1&&parseDescriptors(row.loss).length)return reply(0,'免费征收配置无效');
     if(type!==1&&!parseDescriptors(row.loss).some(d=>d.type==='loss'&&Number(d.num)>0))return reply(0,'征收费用配置缺失');
-    if(!canAfford(p,row.loss).ok)return reply(0,'征收所需资源不足');
+    if(!canAfford(previewPlayer(p),row.loss).ok)return reply(0,'征收所需资源不足');
     try{
       p.commitMutation(()=>{
         if(!costByDesc(p,row.loss)||!addByLabel(p,'coin',coin))throw Error('征收资源结算失败');
