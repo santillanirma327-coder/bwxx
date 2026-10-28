@@ -27,6 +27,7 @@ import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSyn
 /** ★ 头像框「累计充值N元获得」的自动解锁要读累计充值（与充值面板同源） */
 import { getRes } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 import { getRechargeSave } from './recharge.ts';
 
 /** 五类外观 */
@@ -297,7 +298,7 @@ export class LookModule implements GameModule {
     return this.rechargeTotal(ctx) >= this.frameRechargeNeed(row);
   }
 
-  private tryUnlock(ctx: GameContext, kind: LookKind, row: LookRow): void {
+  private tryUnlock(ctx: GameContext, kind: LookKind, row: LookRow, notify = true): void {
     const player = ctx.session.player;
     if (!player) return;
     const save = getLookSave(player);
@@ -313,7 +314,7 @@ export class LookModule implements GameModule {
       save.owned[kind].push(id);
     }
     player.markDirty('look');
-    markSystemDirty(player, 'look');
+    if (notify) player.afterCommit(() => markSystemDirty(player, 'look'));
   }
 
   /** 通用下发：`arr` 结构由 kind 决定 */
@@ -466,66 +467,46 @@ export class LookModule implements GameModule {
     });
   }
 
-  /** 更换（穿戴） */
+  /** Validate a detached projection, then persist unlock and wear before acknowledging success. */
   private onWear(ctx: GameContext, kind: LookKind, reply: number): void {
     const player = ctx.session.player;
     if (!player) return;
     const id = Number(ctx.data.id) || 0;
-    const save = getLookSave(player);
-    const row = this.rows(ctx, kind).find((r) => Number(r.id) === id);
-    if (!row) {
-      ctx.session.send(reply, { res: 0, msg: '外观不存在', id });
-      return;
-    }
-    // 头像/展示形象：条件满足即可用（不要求"先解锁"）；其余需要已拥有
+    const fail = (msg: string): void => ctx.session.send(reply, { res: 0, msg, id });
+    const row = this.rows(ctx, kind).find(r => Number(r.id) === id);
+    if (!row) return fail('外观不存在');
+    const view = previewPlayer(player), session = Object.create(ctx.session);
+    session.player = view;
+    session.send = (cmd: number, value: Record<string, unknown>) => ctx.session.send(cmd, value);
+    const projected = { ...ctx, session };
+    ensureLooks(view);
+    const save = getLookSave(view);
     if (kind === 'head' || kind === 'figure') {
-      const ok = this.condMet(ctx, row.cond1) > 0 && this.condMet(ctx, row.cond2) > 0;
-      if (!ok) {
-        ctx.session.send(reply, { res: 0, msg: '未满足解锁条件', id });
-        return;
-      }
-      this.tryUnlock(ctx, kind, row);
-    } else if (kind === 'frame' && !this.frameAllowed(ctx, row)) {
-      /**
-       * ★★★ **头像框：累计充值不够就不能戴**（2026-10 修）。
-       *
-       * 用户报：「头像框充值金额不足为什么还可以戴着呢？应该是显示灰色的才对呀」。
-       * 门槛从 `desc` 解析（`show` 不是门槛，见 `frameRechargeNeed`）。
-       */
-      const need = this.frameRechargeNeed(row);
-      ctx.session.send(reply, {
-        res: 0,
-        msg: `累计充值满 ${need} 元才能使用该头像框（当前 ${this.rechargeTotal(ctx)} 元）`,
-        id,
+      if (!(this.condMet(projected, row.cond1) > 0 && this.condMet(projected, row.cond2) > 0)) return fail('未满足解锁条件');
+    } else if (kind === 'frame') {
+      if (!this.frameAllowed(projected, row)) return fail('累计充值满 ' + this.frameRechargeNeed(row) + ' 元才能使用该头像框（当前 ' + this.rechargeTotal(projected) + ' 元）');
+    } else if (!this.isOwned(save, kind, id)) return fail('尚未解锁');
+    try {
+      player.commitMutation(() => {
+        ensureLooks(player);
+        const actual = getLookSave(player);
+        if (kind === 'head' || kind === 'figure' || (kind === 'frame' && !this.isOwned(actual, kind, id))) this.tryUnlock(ctx, kind, row, false);
+        actual.cur[kind] = id;
+        player.markDirty('look');
       });
-      return;
-    } else if (!this.isOwned(save, kind, id)) {
-      /**
-       * ★★ **门槛已满足但还没解锁 → 顺手解锁**（2026-10）。
-       *
-       * 原来这里是直接拒绝「尚未解锁」。但**头像框的解锁来源就是累计充值**
-       * （`autoUnlockFrames`）—— 如果玩家没触发过那条路径（或历史上因为
-       * "无条件发放"的 bug 导致 `owned` 状态混乱），
-       * 就会出现"充值够了、框也亮了，但点【更换】说尚未解锁"的死结。
-       *
-       * 所以：**`frame` 且门槛已满足 → 先 `tryUnlock` 再继续穿戴**。
-       */
-      if (kind === 'frame') {
-        this.tryUnlock(ctx, kind, row);
-      } else {
-        ctx.session.send(reply, { res: 0, msg: '尚未解锁', id });
-        return;
-      }
+    } catch (error) {
+      ctx.world.log.error('外观穿戴保存失败 rid=' + player.rid + ': ' + String(error));
+      return fail('外观保存失败，请重试');
     }
-    save.cur[kind] = id;
-    player.markDirty('look');
-    markSystemDirty(player, 'look');
     ctx.session.send(reply, { res: 1, msg: '', id });
-    ctx.world.log.info(`外观更换 rid=${player.rid} ${kind}=${id}`);
-    // 只刷新当前页签（别推全部 447 条，会被网关限流丢帧）
-    this.pushKind(ctx, kind);
-    pushLooks(ctx.session); // ★ 让 12011 的 looks 同步给客户端（头像/称号等展示位）
-    pushRoleData(ctx.session);
+    // Derived response defaults belong only to this detached read, never a second unsaved mutation.
+    session.player = previewPlayer(player);
+    this.pushKind(projected, kind);
+    pushLooks(session);
+    pushRoleData(session);
+    ctx.world.invalidateRank();
+    ctx.world.notifyRoleProfileChanged(player.rid);
+    ctx.world.log.info('外观更换 rid=' + player.rid + ' ' + kind + '=' + id);
   }
 
   /** 解锁（时限类外观） */
