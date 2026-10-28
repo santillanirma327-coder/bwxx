@@ -1,6 +1,6 @@
 # 玩家预览的持久化入口隔离
 
-2026-10-29，负责人 Codex，分支 `codex/preview-write-boundaries-20261029`，起点 `f55a114`。最终自动与原生验收通过，待合并发布。
+2026-10-29，负责人 Codex，分支 `codex/preview-write-boundaries-20261029`，起点 `f55a114`。业务 `6549325`、主线合并 `d23cdfc` 已推送并核对远端。合并相关70/0（`project-optimization/preview-write-merged.log`），文档334/0。
 
 ## 发现与修复
 
