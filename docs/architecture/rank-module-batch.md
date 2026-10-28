@@ -1,6 +1,6 @@
 # 排行投影模块批量读取
 
-2026-10-29，负责人 Codex，分支 `codex/rank-module-batch-20261029`，起点 `ebbb539`。本批验证及发布进度见下文和项目流水。
+2026-10-29，负责人 Codex，分支 `codex/rank-module-batch-20261029`，起点 `ebbb539`。业务 `dc1f6aa`、主线合并 `a86ab1c` 已推送并核对远端。
 
 ## 问题与实现
 
@@ -46,4 +46,4 @@ node tools/runOptimizationAcceptance.cjs --rank
 
 原生正常三项及实际停服同库冷恢复三项通过，证据 `rank-query/optimization-1793210950042`，正常 `rank-query-browser-1793210950906`、冷 `rank-query-browser-1793210969112`。原榜单按钮和头像12064、真实20004升级40→41、即时/冷战力26121一致；页面错误、原包派发错误、资源错误全部0。升级后榜单和冷资料截图已实际查看，19510/19511已无监听。汇总 `project-optimization/rank-batch-native.log`。
 
-文档/资源链接345项通过，差异检查通过；工作分支提交与主线合并在本批验证完成后执行，发布结果见项目流水。
+合并后相关81通过、0失败、0跳过（`project-optimization/rank-batch-merged.log`）；文档/资源链接345项通过，差异检查通过。工作分支与main均已推送，远端已核实 `a86ab1cd9d7794b2f33eadd5c83934d2a0c89f42`。
