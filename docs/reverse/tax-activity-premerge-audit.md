@@ -7,7 +7,7 @@
 - 主线TaxModule只注册30701/30702，保留已发布的上海0/9/19次数、VIP奖励、uint32余额/int32弹窗边界和查询隔离。当前不存在19021/19023的业务处理；不能把默认网关回复当活动可用。
 - activity_data#1的id3为“税金征收(开服前7天)”，id301为“税金征收”；activity_data#2共2044行，无activity_id=3或301的排期。全配置目录检索只找到该元数据及activity_tax_data的首周活动配置，尚无循环活动301的任务/活动期证据。
 - server/config.json的openTime=0；实际配置加载支持OPEN_TIME覆盖，10012直接下发该字段。原NetMgr.getTheServerDay使用floor((now-open_time)/86400)+1。当前未配置有效开服锚点，不能据0假设当前仍在开服首周，也不能改正式开服时间来迁就验收。
-- activity_tax_data#1仅activity_id3：delay86400、rank_id8、mail_id1103，task_id_list为100001..100009。#2九项门槛为1/5/10/20/30/40/50/60/70次，奖励含张飞碎片、宝石袋及武将经验；#3九档排行奖。delay确切关闭/领奖/结算口径仍须补依据，不能把一天delay当作七日循环规则。
+- activity_tax_data#1仅activity_id3：delay86400、rank_id8、mail_id1103，task_id_list为100001..100009。#2九项门槛为1/5/10/20/30/40/50/60/70次，奖励含张飞碎片、幸运藏宝图及武将经验；#3九档排行奖。delay确切关闭/领奖/结算口径仍须补依据，不能把一天delay当作七日循环规则。
 - 原DesenoActivityCtrl.send19021(activity_id)打开TaxesActivityUi；19022只有服务端主动推送，无客户端上行。task_list是已领task_id集合，tax_times是累计次数；原面板领取按钮走19023，排名按钮走15001 type8，奖励预览读取#3，界面结束时间读19021.end_time。
 - 原始源码定位：reference/third-party/main.beautified.js的7903/7913（请求）、76889..76943（配置及累计/已领）、156197..156229（任务格）、156346..156380（活动面板/排名）、135352（开服日）。当前资源可能随后续补丁调整行号，按函数名再定位。
 
