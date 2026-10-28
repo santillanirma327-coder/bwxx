@@ -2,7 +2,7 @@
 
 HTTP 静态资源服务已改为异步文件检查和流式传输，并支持有界 gzip 缓存；SQL、启动缓存、客户端依赖下载、网络接收缓冲也已优化。真实性能数据见[性能审查](docs/reverse/http-static-performance.md)，服务端权威边界见[架构审查](docs/architecture/server-authoritative.md)。旧代码和存档已备份到仓库外。
 
-2026-10-29 当前回归：完整 **2669 项通过、0 失败、0 跳过**。性能与[网关资源边界](docs/architecture/gateway-resource-boundaries.md)批次已发布；新增[50/100/300真实角色混合负载验证](docs/architecture/mixed-capacity-validation.md)，已减少挂机章节重复扫描，300人短测与同库重启通过，但重负载仍有数秒尾延迟，继续优化排行榜投影。按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
+2026-10-29 当前回归：完整 **2677 项通过、0 失败、0 跳过**。性能与[网关资源边界](docs/architecture/gateway-resource-boundaries.md)批次已发布；新增[50/100/300真实角色混合负载验证](docs/architecture/mixed-capacity-validation.md)，已减少挂机章节重复扫描，300人短测与同库重启通过，但重负载仍有数秒尾延迟，已进一步减少[单次战力投影重复工作](docs/architecture/fight-capacity-projection.md)，继续优化排行榜尾延迟。按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
 
 以下为此前各批次的历史验证记录，测试数量对应当时版本：
 

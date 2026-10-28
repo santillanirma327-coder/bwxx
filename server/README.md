@@ -28,6 +28,7 @@ node src/start.mjs
 # 另开终端，在server目录
 node --test tests/*.test.ts
 node tools/performanceBench.mjs
+node tools/runOptimizationAcceptance.cjs --rank
 npm.cmd run bench:capacity -- --levels 50,100,300 --seconds 30 --profile
 ```
 
