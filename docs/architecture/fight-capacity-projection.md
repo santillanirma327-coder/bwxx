@@ -1,6 +1,6 @@
 # 战力投影重复计算优化
 
-2026-10-29，负责人 Codex，分支 `codex/fight-capacity-projection-20261029`，起点 `1f23034`。自动回归与原生正常/实际冷恢复已通过，待合并发布。
+2026-10-29，负责人 Codex，分支 `codex/fight-capacity-projection-20261029`，起点 `1f23034`。业务 `bd642b7`、主线合并 `068bbf1` 已推送并核对远端；合并相关100/0（`project-optimization/fc-merged.log`）、文档323/0。
 
 ## 范围与不变量
 
