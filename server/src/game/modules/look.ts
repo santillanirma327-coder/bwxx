@@ -171,7 +171,7 @@ export class LookModule implements GameModule {
     registerSystemPush('look', (session) => this.pushAll(qctx(session)));
     // ★ 称号（12211/12212/12213）由 `title.ts` 负责，这里不要重复注册，否则抢同一段协议
     // 面板数据
-    reg.on(NProto.S12221, (ctx) => this.pushFrame(ctx));
+    reg.on(NProto.S12221, (ctx) => this.onFrameInfo(ctx));
     reg.on(NProto.S12231, (ctx) => this.pushHead(ctx));
     reg.on(NProto.S12241, (ctx) => this.pushFigure(ctx));
     reg.on(NProto.S12251, (ctx) => this.pushBubble(ctx));
@@ -253,9 +253,8 @@ export class LookModule implements GameModule {
     return exp > Math.floor(Date.now() / 1000);
   }
 
-  /** 尝试解锁（时限类写入 expire） */
   /**
-   * ★★★ **这个外观当前"够不够条件解锁"**（`S12222` 穿戴 / `S12223` 解锁 都要用）。
+   * 原头像框穿戴12222/12223与充值资格初始化共用的原配置门槛。
    *
    * ## 为什么必须加这个（用户实测 bug）
    *
@@ -273,14 +272,14 @@ export class LookModule implements GameModule {
    * | 10000004 | 成王封侯 | **100** | **600 元** |
    * | 10000007 | 四海君王 | **1000** | **8000 元** |
    *
-   * 所以和自动解锁（`autoUnlockFrames`）用**同一套解析**：从 `desc` 抓 `累计充值(\d+)元`。
-   * 解析不出数字的（如 `初出茅庐` 的"初始赠送"）视为**无门槛**（返回 0）。
+   * 从 `desc` 抓 `累计充值(\d+)元`，与原充值自动解锁用同一口径。
+   * 无充值条件的活动框必须已经拥有，不能把“没有价格”当成免费授予。
    *
-   * @returns 需要的最小累计充值额；`0` 表示无门槛
+   * @returns 需要的最小累计充值额；null表示该框不由充值解锁
    */
-  private frameRechargeNeed(row: LookRow): number {
+  private frameRechargeNeed(row: LookRow): number | null {
     const m = /累计充值(\d+)元/.exec(String(row.desc ?? ''));
-    return m ? Number(m[1]) : 0;
+    return m ? Number(m[1]) : null;
   }
 
   /** 当前累计充值（`money` 与 `total_yuan` 取大，与自动解锁保持一致） */
@@ -298,7 +297,10 @@ export class LookModule implements GameModule {
    * - 其余外观：仍走 `cond1/cond2`（由调用方判断）
    */
   private frameAllowed(ctx: GameContext, row: LookRow): boolean {
-    return this.rechargeTotal(ctx) >= this.frameRechargeNeed(row);
+    const need = this.frameRechargeNeed(row);
+    if (need !== null) return this.rechargeTotal(ctx) >= need;
+    const player = ctx.session.player;
+    return Number(row.id) === 10000000 || !!(player && this.isOwned(getLookSave(player), 'frame', Number(row.id)));
   }
 
   private tryUnlock(ctx: GameContext, kind: LookKind, row: LookRow, notify = true): void {
@@ -353,68 +355,54 @@ export class LookModule implements GameModule {
     ctx.session.send(NProto.R12211, {arr: buildTitleList(player, ctx.world.deps.data)});
   }
 
+  /** 充值资格可自动授予，但必须先持久化，再发送拥有清单。 */
+  private onFrameInfo(ctx: GameContext): void {
+    const player = ctx.session.player;
+    if (!player) return;
+    const view = previewPlayer(player);
+    ensureLooks(view);
+    const save = getLookSave(view);
+    const money = Math.max(getRes(view, RES_ATTR.money), Number(getRechargeSave(view).total_yuan ?? 0));
+    const unlocks = this.rows(ctx, 'frame').filter(row => {
+      const need = this.frameRechargeNeed(row);
+      return need !== null && money >= need && !this.isOwned(save, 'frame', Number(row.id));
+    });
+    if (unlocks.length > 0) {
+      try {
+        player.commitMutation(() => {
+          ensureLooks(player);
+          const actual = getLookSave(player);
+          for (const row of unlocks) {
+            const id = Number(row.id);
+            if (!actual.owned.frame.includes(id)) actual.owned.frame.push(id);
+          }
+          player.markDirty('look');
+        });
+      } catch (error) {
+        ctx.world.log.error('头像框资格保存失败 rid=' + player.rid + ': ' + String(error));
+        return;
+      }
+    }
+    this.pushFrame(ctx);
+  }
+
+  /** 原生通过“是否有此行”判断拥有，time为绝对到期时间；被动刷新不授予。 */
   pushFrame(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getLookSave(player);
-    const now = Math.floor(Date.now() / 1000);
-    /**
-     * ★★ **头像框的解锁条件是「累计充值N元」—— 补上自动解锁。**
-     *
-     * `image_frame_data#1` 的 25 行里，前 13 个（`10000000`~`10000012`）的
-     * `desc` 写的是「激活条件：累计充值N元获得」：
-     * `0 / 10 / 100 / 300 / 600 / 1000 / 3000 / 8000 / 15000 / 30000 / 50000 / 100000 / 200000`
-     *
-     * 而 `image_frame_data` 的规则是 `hasCond: false`（没有 `cond1/cond2` 字段），
-     * 所以**服务端原来从来没做这个自动解锁** —— 玩家充了钱，头像框还是锁的，
-     * 只能靠活动发放（`tryUnlock`）。
-     *
-     * 阈值直接从 `desc` 里解析，**不硬编码**（改配置就跟着变）。
-     */
-    const money = Math.max(getRes(player, RES_ATTR.money), Number(getRechargeSave(player).total_yuan ?? 0));
-    let unlocked = false;
-    for (const row of this.rows(ctx, 'frame')) {
-      const id = Number(row.id);
-      if (this.isOwned(save, 'frame', id)) continue;
-      /** 只处理「累计充值N元获得」这一类 */
-      const m = /累计充值(\d+)元/.exec(String(row.desc ?? ''));
-      if (!m) continue;
-      const need = Number(m[1]);
-      if (need >= 0 && money >= need) {
-        (save.owned.frame ??= []).push(id);
-        unlocked = true;
-      }
-    }
-    if (unlocked) {
-      player.markDirty('look');
-      markSystemDirty(player, 'look');
-    }
-    /**
-     * ★★ **`state` 是"当前是否使用中"，不是"是否拥有"。**
-     *
-     * 用户反馈：头像框列表里**好几个同时显示「使用中」**。
-     *
-     * 客户端自己的处理器把语义写得很明确（`scmd12222Handler` / `scmd12223Handler`）：
-     * ```js
-     * for (…arr…) { var s = e.arr[i]; s.id == t.id ? s.state = 1 : s.state = 0 }
-     * ```
-     * 戴上/解锁后会把**其它所有项的 `state` 清 0** —— 即 `state` 全程只有一个 `1`。
-     *
-     * 原来这里给 `owned ? 1 : 0` → 所有已拥有的头像框都标"使用中"。
-     * 正确做法：**只有 `cur.frame` 那一项是 1**。
-     *
-     * （`R12221` 协议里**没有 `cur_id`** —— 和头像 `12231`/形象 `12241` 不同，
-     *   所以"哪个在用"只能靠 `state` 表达，这一点别想当然。）
-     */
-    const curFrame = Number(save.cur.frame ?? 0);
-    ctx.session.send(NProto.R12221, {
-      arr: this.rows(ctx, 'frame').map((row) => {
-        const id = Number(row.id);
-        const owned = this.isOwned(save, 'frame', id);
-        const exp = expOf(save, 'frame', id);
-        return { id, time: owned && exp > now ? exp - now : 0, state: id === curFrame ? 1 : 0 };
-      }),
+    const view = previewPlayer(player);
+    ensureLooks(view);
+    const save = getLookSave(view);
+    const money = Math.max(getRes(view, RES_ATTR.money), Number(getRechargeSave(view).total_yuan ?? 0));
+    const arr = this.rows(ctx, 'frame').flatMap(row => {
+      const id = Number(row.id), need = this.frameRechargeNeed(row);
+      const permanent = id === 10000000 || save.owned.frame.includes(id);
+      if ((!permanent && !this.isOwned(save, 'frame', id)) || (need !== null && money < need)) return [];
+      return [{id, time: permanent ? 0 : expOf(save, 'frame', id), state: 0}];
     });
+    const worn = arr.some(row => row.id === save.cur.frame) ? save.cur.frame : 10000000;
+    for (const row of arr) row.state = row.id === worn ? 1 : 0;
+    ctx.session.send(NProto.R12221, {arr});
   }
 
   pushHead(ctx: GameContext): void {
@@ -481,7 +469,10 @@ export class LookModule implements GameModule {
     if (kind === 'head' || kind === 'figure') {
       if (!(this.condMet(projected, row.cond1) > 0 && this.condMet(projected, row.cond2) > 0)) return fail('未满足解锁条件');
     } else if (kind === 'frame') {
-      if (!this.frameAllowed(projected, row)) return fail('累计充值满 ' + this.frameRechargeNeed(row) + ' 元才能使用该头像框（当前 ' + this.rechargeTotal(projected) + ' 元）');
+      if (!this.frameAllowed(projected, row)) {
+        const need = this.frameRechargeNeed(row);
+        return fail(need === null ? '尚未解锁该头像框' : '累计充值满 ' + need + ' 元才能使用该头像框（当前 ' + this.rechargeTotal(projected) + ' 元）');
+      }
     } else if (!(kind === 'bubble' && id === 20000001) && !this.isOwned(save, kind, id)) return fail('尚未解锁');
     try {
       player.commitMutation(() => {
