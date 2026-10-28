@@ -1,6 +1,6 @@
 # 空称号与空神兵属性投影
 
-2026-10-29，负责人 Codex，分支 `codex/empty-attribute-projections-20261029`，起点 `d57d5cb`。自动回归与原生验收已完成，待合并发布。
+2026-10-29，负责人 Codex，分支 `codex/empty-attribute-projections-20261029`，起点 `d57d5cb`。业务 `d20ff07`、主线合并 `2a0fce8` 已推送并核对远端。合并相关80/0（`project-optimization/empty-attrs-merged.log`），文档340/0。
 
 ## 采样证据与范围
 
