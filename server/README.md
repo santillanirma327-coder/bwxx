@@ -6,6 +6,8 @@
 
 ## 架构
 
+战力计算通过 `dgnEffectiveHeroes` 在单次同步调用内复用龙脉阵容视图；不跨请求缓存成长、配置或时效属性。单英雄接口保留，借用装备结果各自独立，验证与测量见[龙脉阵容复用](../docs/architecture/dragon-projection-reuse.md)。
+
 | 路径 | 职责 |
 |---|---|
 | `src/start.mjs` | 启用Node.js 24 TypeScript编译缓存并导入服务入口 |

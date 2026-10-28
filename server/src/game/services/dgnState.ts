@@ -29,10 +29,10 @@ export function dgnView(data:GameData,p:Pick<Player,'read'>){
     // Empty rows clear native heroDt; passively removed heroes have no cooldown.
     return {index:i+1,hero_id:valid?h.id:0,cd:valid?0:h?0:s?.hero_id?0:Number(s?.cd??0),put_lev:valid?Number(s?.put_lev??h.lev):0};
   });
-  const n=dgnConst(data,'envoy_num'),linked=storedLinkedIds(p);
+  const n=dgnConst(data,'envoy_num'),linked=storedLinkedIds(p),envoyIds=new Set<number>();
   const envoys=save.status===2?slots.slice(0,n).filter(s=>s.hero_id).map(s=>({index:s.index,hero_id:s.hero_id})):
     heroes.filter(h=>!seen.has(h.id)&&Number.isSafeInteger(h.id)&&h.id>0&&!linked.has(h.id)&&data.record<any>('hero_data','heroBase',h.base_id)?.realm!==5)
-      .slice().sort((a,b)=>b.lev-a.lev||a.id-b.id).filter((h,i,all)=>all.findIndex(v=>v.id===h.id)===i)
+      .sort((a,b)=>b.lev-a.lev||a.id-b.id).filter(h=>{if(envoyIds.has(h.id))return false;envoyIds.add(h.id);return true;})
       .slice(0,n).map((h,i)=>({index:i+1,hero_id:h.id}));
   const level=save.status===2?save.level:envoys.length===n?Math.min(...envoys.map(e=>byId.get(e.hero_id)!.lev)):0;
   return {save,slots,envoys,level,count};
@@ -72,11 +72,23 @@ export function denyDgnAction(ctx:GameContext,id:number,ordinaryOnly=false):bool
     lev:raw?.lev??0,stage:raw?.stage??0,new_lev:0,attr_list:[],base_id:0});return true;
 }
 export function dgnEffectiveHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number;method_attrs:Record<string,number>;attic_attrs:Record<string,number>} {
-  return {...animalSoulEffective(data,p,braveSoulEffective(data,dragonGrowthHero(data,p,hero))),method_attrs:heroMethodFlat(data,p),attic_attrs:atticAttributes(data,p,Number(data.record<any>('hero_data','heroBase',hero.base_id)?.career??0),Object.values(p.read?.<any>('formation')?.pos??{}).includes(hero.id))};
+  return effectiveHero(data,p,hero,()=>dgnView(data,p));
 }
-function dragonGrowthHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity):HeroEntity&{dragon_weapon_lev?:number} {
+
+/** Reuse the roster view only inside one synchronous calculation, never across requests. */
+export function dgnEffectiveHeroes(data:GameData,p:Pick<Player,'read'>,heroes:readonly HeroEntity[]):ReturnType<typeof dgnEffectiveHero>[] {
+  let view:ReturnType<typeof dgnView>|undefined;
+  const readView=()=>view??=dgnView(data,p);
+  return heroes.map(hero=>effectiveHero(data,p,hero,readView));
+}
+
+function effectiveHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity,readView:()=>ReturnType<typeof dgnView>):ReturnType<typeof dgnEffectiveHero> {
+  return {...animalSoulEffective(data,p,braveSoulEffective(data,dragonGrowthHero(data,p,hero,readView))),method_attrs:heroMethodFlat(data,p),attic_attrs:atticAttributes(data,p,Number(data.record<any>('hero_data','heroBase',hero.base_id)?.career??0),Object.values(p.read?.<any>('formation')?.pos??{}).includes(hero.id))};
+}
+
+function dragonGrowthHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity,readView:()=>ReturnType<typeof dgnView>):HeroEntity&{dragon_weapon_lev?:number} {
   if(data.record<any>('hero_data','heroBase',hero.base_id)?.realm===5)return heroLinkEffective(data,p,hero);
-  const view=dgnView(data,p),slot=view.slots.find(s=>s.hero_id===hero.id);
+  const view=readView(),slot=view.slots.find(s=>s.hero_id===hero.id);
   if(!slot||view.level<=0)return hero;
   const rows=data.records<any>('hero_data','lev_limit').filter(r=>Number(r.star)===hero.star&&Number(r.wake_lev??0)===hero.wake_lev);
   const qualityCap=Math.max(0,...rows.map(r=>Number(r.star_lev_limit)||0));
@@ -84,7 +96,7 @@ function dragonGrowthHero(data:GameData,p:Pick<Player,'read'>,hero:HeroEntity):H
   const cap=view.save.status===2&&hero.star>=highestStar?Number(data.record<any>('hero_data','star',highestStar)?.lev_limit):qualityCap;
   const lev=cap>0?Math.min(view.level,cap):hero.lev;
   const out={...hero,lev:Math.max(hero.lev,lev)};
-  return view.save.status===2&&slot.index<=dgnConst(data,'envoy_num')?out:applyDgnSharing(data,p,out);
+  return view.save.status===2&&slot.index<=dgnConst(data,'envoy_num')?out:applyDgnSharing(data,p,out,view);
 }
 /** Reject corrupt economic state rather than rewriting or discarding it. */
 export function validateDgn(data:GameData,p:Pick<Player,'read'>,save:DgnSave):void {

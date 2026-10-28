@@ -3,7 +3,7 @@ import {titleAttrFlat} from '../services/titleAttributes.ts';
 import {effectiveCurrentLooks} from '../services/lookExpiry.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
 import { methodBalance } from '../services/heroMethodState.ts';
-import { dgnEffectiveHero } from '../services/dgnState.ts';
+import { dgnEffectiveHeroes } from '../services/dgnState.ts';
 /**
  * 角色系统（协议段 120xx）。
  *
@@ -397,7 +397,7 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
   const halo = currentHalo(player, data, positions);
   // Reuse effective deployed heroes within this synchronous calculation only. The full
   // saved roster remains available to dragon-vein and linked-hero donor projections.
-  const heroes = save.heroes.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h));
+  const heroes = dgnEffectiveHeroes(data, player, save.heroes.filter(h => onField.has(h.id)));
   const teamAura = teamTalentAuraOf(data, heroes);
   /** ★ 军团技能的百分比加成也一起放大（用户面板实证：每位 40 级 = 20%） */
   const gs = guildSkillPer(player, data);
