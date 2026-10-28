@@ -39,3 +39,5 @@ node tools/taxQueryBrowserAcceptance.cjs --cold
 ```
 
 协作检查：remote.origin.fetch覆盖refs/heads/*全部分支，发布前两次远端引用快照无变化，main仍2a52ca0，无协作者新增或变更分支；历史分支保留，未经审查不混入本批。下一批核征收奖励协议上限：12011.coin为uint32、17021.num为int32，而原claim只校验本次奖励safeInteger，未检查现有铜钱加奖励能否完整表达。先证明失败/精确上限/付费不扣及冷原界面行为，保留真实VIP加成与时段。
+
+发布：业务72a466b，合入b8c1821，合并后3文件相关24/0（merged.log，0.66秒）。发布前再次fetch主线仍2a52ca0，无协作者新提交。
