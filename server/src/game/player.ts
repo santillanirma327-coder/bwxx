@@ -89,6 +89,28 @@ export class Player {
     else action();
   }
 
+  /** Atomic ownership transfers across real players; install caches only after every SQL write commits. */
+  static commitModuleBatch(repo: Repo, changes: readonly {player: Player; modules: Record<string, unknown>; includePending?: boolean}[]): void {
+    if (!changes.length) return;
+    const seen = new Set<number>();
+    const plans = changes.map(({player, modules, includePending}) => {
+      if (!(player instanceof Player) || !Object.hasOwn(player, 'cache') || player.repo !== repo || player.mutationEffects || seen.has(player.rid))
+        throw Error('批量玩家存档必须使用同库独立真实角色，且不能嵌套结算');
+      seen.add(player.rid);
+      const values = new Map<string, unknown>();
+      if (includePending) for (const key of player.dirty) if (player.cache.has(key)) values.set(key, structuredClone(player.cache.get(key)));
+      for (const [key, value] of Object.entries(modules)) values.set(key, structuredClone(value));
+      return {player, values};
+    });
+    repo.transaction(() => {
+      for (const {player, values} of plans) for (const [key, value] of values) repo.saveModule(player.rid, key, value);
+    });
+    for (const {player, values} of plans) for (const [key, value] of values) {
+      player.cache.set(key, value);
+      player.dirty.delete(key);
+    }
+  }
+
   /** Commit synchronous resource changes and their claim marker together, restoring memory on failure. */
   commitMutation<T>(action: () => T): T {
     if (this.mutationEffects) throw new Error('不允许嵌套玩家结算事务');
