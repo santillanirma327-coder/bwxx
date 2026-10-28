@@ -1068,16 +1068,10 @@ export class RechargeModule implements GameModule {
    * 3. **本版**：两者统一成 `row.vip_lev` ⇒ 大圈、面板、副本购买上限、`vip_data#2` 特权全部同一个数 ✓
    */
   private onVipInfo(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const save = getRechargeSave(player);
-    /**
-     * ★ 权威等级（= `row.vip_lev`）。充值没升级时也把它同步进 `vip_ach_lev`，
-     *   保证老存档首次打开面板就自动迁移（用户那个号 `vip_ach_lev` 还停在 3）。
-     */
-    const lv = vipLevel(player);
-    syncAchLev(player, save);
+    if (!ctx.session.player) return;
+    // All legacy defaults and derived task reads stay detached, including cold SQL-backed progress.
+    const player = previewPlayer(ctx.session.player), data = ctx.world.deps.data;
+    const save = getRechargeSave(player), lv = vipLevel(player);
     /**
      * ★★★ **面板档位 = 权威等级本身**（`vip_data#1[lev]`）。
      *
