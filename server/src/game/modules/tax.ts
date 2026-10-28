@@ -62,7 +62,10 @@ export class TaxModule implements GameModule {
     const bonus=ctx.world.deps.data.records<{type:string;lev:number;value:number}>('vip_data','2')
       .filter(r=>r.type==='goldpointing_pro'&&r.lev<=vipLevel(p)).sort((a,b)=>b.lev-a.lev)[0]?.value??0;
     const coin=Math.floor(ds.reduce((n,d)=>n+Number(d.num),0)*(10000+bonus)/10000);
-    if(!Number.isSafeInteger(coin)||coin<=0)return reply(0,'征收奖励配置无效');
+    if(!Number.isSafeInteger(coin)||coin<=0||coin>0x7fffffff)return reply(0,'征收奖励配置无效');
+    const balance=p.read<{res?:Record<string,unknown>}>('wallet')?.res?.['-2']??0;
+    if(typeof balance!=='number'||!Number.isSafeInteger(balance)||balance<0||balance>0xffffffff-coin)
+      return reply(0,'铜钱余额异常或超过上限，无法征收');
     if(type===1&&parseDescriptors(row.loss).length)return reply(0,'免费征收配置无效');
     if(type!==1&&!parseDescriptors(row.loss).some(d=>d.type==='loss'&&Number(d.num)>0))return reply(0,'征收费用配置缺失');
     if(!canAfford(previewPlayer(p),row.loss).ok)return reply(0,'征收所需资源不足');
