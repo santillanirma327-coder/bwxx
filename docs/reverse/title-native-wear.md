@@ -2,6 +2,8 @@
 
 2026-10-28，负责人Codex，分支`codex/title-native-wear-20261028`，起点`400746a`。
 
+业务`34a53c9`，合入`bd3e043`；合并后称号/外观/好友/资料/排行/改名相关202项通过、0失败，见`merged.log`。
+
 原客户端`ChangeLookUi.changeTitleBtn`发送12213；`SettingModel.scmd12213Handler`将目标设为唯一使用中。服务端此前将它实现为`grantTitle`：任意配置ID均能授予，重复穿戴会续期，但不写`look.cur.title`。12211又下发全部称号，客户端按“列表有此行”判断拥有，未拥有称号被误当作永久解锁。
 
 ## 实现范围

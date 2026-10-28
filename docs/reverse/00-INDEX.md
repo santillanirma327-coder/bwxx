@@ -4,6 +4,8 @@
 
 | 文件 | 内容 |
 |---|---|
+| [title-native-wear.md](title-native-wear.md) | 原称号按钮只穿戴真实已有有效称号、禁止续期/伪解锁、同源清单及重启恢复 |
+| [look-frame-native.md](look-frame-native.md) | 原生头像框12223更换按钮、持久穿戴/好友更新和真实鼠标/重启验收 |
 | [look-wear-atomic.md](look-wear-atomic.md) | 原生头像/头像框/形象事务存档、失败回滚、原视图空形象防护与冷恢复 |
 | [friend-rename-refresh.md](friend-rename-refresh.md) | 改名提交后原好友新名/性别主动刷新、失败隔离与双原生冷恢复 |
 | [role-rename-atomic.md](role-rename-atomic.md) | 命名/改名同事务落盘、女性0、写后失败回滚与原生收费/冷恢复 |
