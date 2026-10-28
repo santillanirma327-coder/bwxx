@@ -1,3 +1,4 @@
+import {titleAttrFlat} from '../services/titleAttributes.ts';
 import {effectiveCurrentLooks} from '../services/lookExpiry.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
 import { methodBalance } from '../services/heroMethodState.ts';
@@ -420,7 +421,8 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
           /** ★ 战马图鉴（全队）—— 与 `hero.ts: heroToProto` 同一口径 */
           horseHandbookOf(data, player).flat,
           runeHandbookOf(data, player).flat,
-          soulBookFlat(data, player)
+          soulBookFlat(data, player),
+          titleAttrFlat(player, data)
         ),
         /** ★ 兵法固定战力（`tactics_data.power` + 图鉴 `power`）+ 战马图鉴 `power` */
         extraFcBonus:

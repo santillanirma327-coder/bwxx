@@ -1,3 +1,4 @@
+import {syncTitleAttributes} from '../services/titleAttributeSync.ts';
 /**
  * 称号（`designation_data`，117 条）—— 协议 12211/12212/12213。
  *
@@ -21,7 +22,7 @@
  *   - 其余来源（跨服榜/活动/战令/礼包）等对应玩法做出来再接
  *
  * ★ 称号属性：`attr` 是属性表（如 `{"111":"200","112":"2000"}` = 攻击+200/生命+2000），
- *   由 `titleAttrBonus()` 汇总，供战斗/战力计算使用（见 `applyTitleAttrs`）。
+ *   由只读 `titleAttrBonus()` 映射后走全队extraFlat，面板/战力/战斗共用。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import type { GameData } from '../../data/configLoader.ts';
@@ -87,31 +88,13 @@ export function grantTitle(player: Player, id: number, secs = 0): void {
   markSystemDirty(player, 'title');
 }
 
-/** 称号属性汇总（属性 id -> 值），供战斗/战力使用 */
-export function titleAttrBonus(player: Player, data: GameData): Map<number, number> {
-  const out = new Map<number, number>();
-  const save = getTitleSave(player);
-  const now = player.now?.() ?? Math.floor(Date.now() / 1000);
-  const rows = data.records<TitleRow>('designation_data', '1');
-  for (const [idStr, rec] of Object.entries(save.owned)) {
-    if (!rec.permanent && !(rec.expire > now)) continue; // 已过期
-    const row = rows.find((r) => Number(r.id) === Number(idStr));
-    if (!row || !row.attr || typeof row.attr !== 'object') continue;
-    for (const [k, v] of Object.entries(row.attr)) {
-      const attrId = Number(k);
-      const val = Number(v);
-      if (!Number.isFinite(attrId) || !Number.isFinite(val)) continue;
-      out.set(attrId, (out.get(attrId) ?? 0) + val);
-    }
-  }
-  return out;
-}
+export {titleAttrBonus} from '../services/titleAttributes.ts';
 
 export class TitleModule implements GameModule {
   readonly name = 'title';
 
   register(reg: ModuleRegistrar): void {
-    registerSystemPush('title', (session) => this.sendList(qctx(session)));
+    registerSystemPush('title', (session) => {this.sendList(qctx(session)); syncTitleAttributes(session, {force: true, list: false});});
     reg.on(NProto.S12211, (ctx) => this.pushList(ctx));
     reg.on(NProto.S12212, (ctx) => this.onWear(ctx, NProto.R12212));
     reg.on(NProto.S12213, (ctx) => this.onWear(ctx, NProto.R12213));
@@ -186,5 +169,6 @@ export class TitleModule implements GameModule {
 
   onEnter(ctx: GameContext): void {
     this.pushList(ctx);
+    syncTitleAttributes(ctx.session);
   }
 }
