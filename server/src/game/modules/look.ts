@@ -2,10 +2,10 @@
  * 个人空间 / 换装（协议段 122xx）—— 点头像弹出的那个面板：
  *   头像 / 头像框 / 展示形象 / 称号 / 聊天气泡
  *
- * 每类两个操作：`xx1` = 面板数据，`xx2` = 更换（穿戴），`xx3` = 解锁
+ * 面板数据通常是 `xx1`；具体穿戴操作须按原客户端按钮核对。
  *
  *   12211/12212/12213   称号      title
- *   12221/12222/12223   头像框    image_frame_data（25 条）
+ *   12221/12222/12223   头像框    image_frame_data（25 条），原更换按钮发12223
  *   12231/12232         头像      image_data（132 条）
  *   12241/12242         展示形象  figure_data（130 条）
  *   12251/12252/12253   聊天气泡  bubble_data（43 条）
@@ -178,8 +178,10 @@ export class LookModule implements GameModule {
     reg.on(NProto.S12222, (ctx) => this.onWear(ctx, 'frame', NProto.R12222));
     reg.on(NProto.S12232, (ctx) => this.onWear(ctx, 'head', NProto.R12232));
     reg.on(NProto.S12242, (ctx) => this.onWear(ctx, 'figure', NProto.R12242));
-    // 解锁
-    reg.on(NProto.S12223, (ctx) => this.onUnlock(ctx, 'frame', NProto.R12223));
+    // 原 changeBorderHeadBtn 发12223，客户端回包处理器也将它标为唯一使用中。
+    // 与12222共用已验证的条件、原子解锁/穿戴及提交后资料同步。
+    reg.on(NProto.S12223, (ctx) => this.onWear(ctx, 'frame', NProto.R12223));
+    // 气泡入口另行核验，保留现有语义。
     reg.on(NProto.S12253, (ctx) => this.onUnlock(ctx, 'bubble', NProto.R12253));
   }
 
