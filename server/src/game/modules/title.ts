@@ -6,8 +6,9 @@
  *   查不到就不显示 → 玩家一个都没有时就是「暂无称号」。
  *
  * 所以 `arr` 就是"**我拥有哪些称号**"的清单，元素 `{id, time, state}`：
- *   time  = 剩余有效秒数（`designation_data.time` > 0 的是限时称号，到期自动消失）
- *   state = 1 已拥有 / 0 未拥有
+ *   time  = 绝对到期秒时间戳，0为永久；未拥有和已过期的条目不下发
+ *   state = 1 正在使用 / 0 已拥有但未使用
+ * 原更换按钮发送12213，客户端也据此设置唯一使用中，不能当成授予请求。
  *
  * ★ 称号不是"条件解锁"的，配置里的 `type` 是**来源系统编号**
  *   （20=过关斩将榜 21=守卫荆州榜 24=擂台榜 43=战力榜 …，110 条 type 为空的是活动称号），
@@ -24,13 +25,15 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
-import { computeFightCapacity } from './role.ts';
+import { computeFightCapacity, pushLooks, pushRoleData } from './role.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
+import { ensureLooks, getLookSave } from './look.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 export interface TitleEntry {
-  /** 剩余秒数；0 = 永久 */
+  /** 绝对到期时间戳；0 = 永久 */
   time: number;
-  /** 1=拥有 */
+  /** 1=正在使用 */
   state: number;
 }
 
@@ -55,6 +58,18 @@ const TITLE_TYPE = { fcRank: 43, arenaRank: 24, endlessRank: 20 } as const;
 
 export function getTitleSave(player: Player): TitleSave {
   return player.get<TitleSave>('title', () => ({ owned: {} }));
+}
+
+/** 客户端按条目存在判定拥有，time是绝对到期时间，state仅标记当前穿戴。 */
+export function buildTitleList(player: Player, data: GameData): {id: number; time: number; state: number}[] {
+  const owned = player.read<TitleSave>('title')?.owned ?? {};
+  const worn = Number(player.read<{cur?: Record<string, number>}>('look')?.cur?.title ?? 0);
+  const now = Math.floor(Date.now() / 1000);
+  return data.records<TitleRow>('designation_data', '1').flatMap(row => {
+    const id = Number(row.id), rec = owned[String(id)];
+    if (!rec || (!rec.permanent && !(rec.expire > now))) return [];
+    return [{id, time: rec.permanent ? 0 : rec.expire, state: worn === id ? 1 : 0}];
+  });
 }
 
 /** 授予称号（secs>0 为限时，否则永久） */
@@ -98,8 +113,8 @@ export class TitleModule implements GameModule {
   register(reg: ModuleRegistrar): void {
     registerSystemPush('title', (session) => this.pushList(qctx(session)));
     reg.on(NProto.S12211, (ctx) => this.pushList(ctx));
-    reg.on(NProto.S12212, (ctx) => this.onWear(ctx));
-    reg.on(NProto.S12213, (ctx) => this.onUnlock(ctx));
+    reg.on(NProto.S12212, (ctx) => this.onWear(ctx, NProto.R12212));
+    reg.on(NProto.S12213, (ctx) => this.onWear(ctx, NProto.R12213));
   }
 
   private rows(ctx: GameContext): TitleRow[] {
@@ -152,71 +167,52 @@ export class TitleModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     this.refresh(player, ctx.world.deps.data, ctx);
-    const save = getTitleSave(player);
-    const now = Math.floor(Date.now() / 1000);
-    /** 当前佩戴的称号（look 的 title 槽），只有它打「使用中」标记 */
-    const look = player.get<{ cur?: Record<string, number> }>('look', () => ({ cur: {} }));
-    const worn = Number(look.cur?.title ?? 0);
-    const arr = this.rows(ctx).map((row) => {
-      const id = Number(row.id);
-      const rec = save.owned[String(id)];
-      const alive = !!(rec && (rec.permanent || rec.expire > now));
-      if (!alive) return { id, time: 0, state: 0 };
-      /**
-       * ★ `state` 是"**使用中**"标记，不是"已拥有"！
-       *   客户端 `ChangeTitleItem`：`setUsingStatus(1 == t.state)` —— 打 1 才显示「使用中」，
-       *   所以只有当前佩戴的那个能给 1，拥有但没戴的必须是 0（否则整列都标"使用中"）。
-       * ★ `time` 是**绝对到期时间戳**（不是剩余秒数）：
-       *   客户端算 `getTimeFormat2(t.time - NetMgr.getTime())`，发剩余秒会被当成 1970 年的时间戳。
-       */
-      return {
-        id,
-        time: rec.permanent ? 0 : rec.expire,
-        state: worn === id ? 1 : 0,
-      };
-    });
-    ctx.session.send(NProto.R12211, { arr });
+    this.sendList(ctx);
   }
 
-  /** 12212 = 佩戴称号（写进 look 的 title 槽，客户端从 12011.looks 读） */
-  private onWear(ctx: GameContext): void {
+  /** 原生列表用“是否有此行”判定拥有；只下发有效且配置存在的称号。 */
+  private sendList(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const id = Number(ctx.data.id) || 0;
-    const save = getTitleSave(player);
+    ctx.session.send(NProto.R12211, {arr: buildTitleList(player, ctx.world.deps.data)});
+  }
+
+  /** 原生12213穿戴；保留12212已有兼容路径及id0清除，不在穿戴请求中授予或续期。 */
+  private onWear(ctx: GameContext, reply: number): void {
+    const player = ctx.session.player;
+    if (!player) return;
+    const id = Number(ctx.data.id);
+    const fail = (msg: string): void => ctx.session.send(reply, {res: 0, msg, id: Number.isInteger(id) ? id : 0});
+    if (!Number.isSafeInteger(id) || id < 0 || (id === 0 && reply !== NProto.R12212)) return fail('称号不存在');
+    if (id !== 0 && !this.rows(ctx).some(row => Number(row.id) === id)) return fail('称号不存在');
+    const save = player.read<TitleSave>('title');
     const now = Math.floor(Date.now() / 1000);
     if (id !== 0) {
-      const rec = save.owned[String(id)];
-      if (!rec || (!rec.permanent && rec.expire <= now)) {
-        ctx.session.send(NProto.R12212, { res: 0, msg: '尚未拥有该称号', id });
-        return;
+      const rec = save?.owned?.[String(id)];
+      if (!rec || (!rec.permanent && !(rec.expire > now))) {
+        return fail('尚未拥有该称号');
       }
     }
-    const look = player.get<{ cur: Record<string, number> }>('look', () => ({
-      cur: { title: 0, frame: 10000000, head: 100001, figure: 0, bubble: 20000001 },
-    }));
-    look.cur.title = id;
-    player.markDirty('look');
-    ctx.session.send(NProto.R12212, { res: 1, msg: '', id });
-    ctx.world.log.info(`称号佩戴 rid=${player.rid} title=${id}`);
-    const row = this.rows(ctx).find((r) => Number(r.id) === id);
-    ctx.world.log.info(`  属性: ${row?.attr_txt ?? '(无)'}`);
-    this.pushList(ctx);
-  }
-
-  /** 12213 = 解锁（活动/礼包发放时用，这里做兜底：已拥有则幂等成功） */
-  private onUnlock(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const id = Number(ctx.data.id) || 0;
-    const row = this.rows(ctx).find((r) => Number(r.id) === id);
-    if (!row) {
-      ctx.session.send(NProto.R12213, { res: 0, msg: '称号不存在', id });
-      return;
+    try {
+      player.commitMutation(() => {
+        ensureLooks(player);
+        getLookSave(player).cur.title = id;
+        player.markDirty('look');
+      });
+    } catch (error) {
+      ctx.world.log.error(`称号穿戴保存失败 rid=${player.rid}: ${String(error)}`);
+      return fail('称号保存失败，请重试');
     }
-    grantTitle(player, id, Number(row.time ?? 0));
-    ctx.session.send(NProto.R12213, { res: 1, msg: '', id });
-    this.pushList(ctx);
+    ctx.session.send(reply, { res: 1, msg: '', id });
+    const session = Object.create(ctx.session);
+    session.player = previewPlayer(player);
+    session.send = (cmd: number, value: Record<string, unknown>) => ctx.session.send(cmd, value);
+    this.sendList({...ctx, session});
+    pushLooks(session);
+    pushRoleData(session);
+    ctx.world.invalidateRank();
+    ctx.world.notifyRoleProfileChanged(player.rid);
+    ctx.world.log.info(`称号佩戴 rid=${player.rid} title=${id}`);
   }
 
   onEnter(ctx: GameContext): void {
