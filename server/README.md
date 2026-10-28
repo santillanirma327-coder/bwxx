@@ -28,9 +28,12 @@ node src/start.mjs
 # 另开终端，在server目录
 node --test tests/*.test.ts
 node tools/performanceBench.mjs
+npm.cmd run bench:capacity -- --levels 50,100,300 --seconds 30 --profile
 ```
 
 配置依赖 `../client`、`../resources-merged` 和 `data/` 中的运行资料，不能只复制 `src/` 启动。HTTP 9000/WS9001 是默认本地服，批量验收需使用 [隔离流程](../docs/开发与验证.md)。
+
+容量工具自行新建数据库、服务进程和动态端口，结束后真正停服并用同库重启核对全部角色。[已测负载与局限](../docs/architecture/mixed-capacity-validation.md)：300角色短测没有请求失败，但仍有数秒尾延迟，不能据此视为生产容量保证。
 
 ## 不应回退的协议约定
 
