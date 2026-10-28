@@ -121,6 +121,22 @@ import { HorseFragmentModule } from './horseFragment.ts';
 import { BagSellingModule } from './bagSelling.ts';
 import { GiftSelectionModule } from './giftSelection.ts';
 import { CraftingModule } from './crafting.ts';
+/**
+ * ★★★ 2026-10-28 **反向迁移：从 DSH 分支（我们那条线）搬过来的模块**。
+ *
+ * 背景：两边独立开发，协议覆盖 `我们 626 / 他 585 / 交集 507`
+ * ⇒ 我们有 **119 个协议本仓库没有**（`warlords` 25 / `kfLol` 20 / 活动段 65 / `sevenGoal` 4 …）。
+ * 这些是本仓库原本**完全没有**的功能，逐个搬进来 ✓
+ *
+ * 移植原则（与之前 DSH→本仓库那批一致）：
+ *   ① 优先**零改动**搬入（本仓库的 `types/player/rewards/time` 接口与 DSH 分支一致）
+ *   ② 每个模块配回归用例，跑通再提交
+ *   ③ 与本仓库已有同名的模块（如 `tax`）**不覆盖**，另行合并
+ */
+import { HalfGiftModule } from './halfGift.ts';
+import { StopgapModule } from './stopgap.ts';
+import { ShuoyueModule } from './shuoyue.ts';
+import { DsoSkinModule } from './activity/dsoSkin.ts';
 
 /**
  * 模块注册顺序 = 进场时 onEnter 的下发顺序，请保持登录/角色在前的顺序。
@@ -215,5 +231,10 @@ export function createModules(): GameModule[] {
   new HorseFragmentModule(),
   new JinnangCraftingModule(),
   new HeroFragmentResolveModule(),
+  /** ★ 2026-10-28 反向迁移自 DSH 分支（本仓库原本没有） */
+  new HalfGiftModule(),
+  new StopgapModule(),
+  new ShuoyueModule(),
+  new DsoSkinModule(),
   ];
 }
