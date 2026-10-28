@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import type { Player } from '../src/game/player.ts';
+import { test, type TestContext } from 'node:test';
+import { Player } from '../src/game/player.ts';
+import { Db } from '../src/db/db.ts';
+import { Repo } from '../src/db/repo.ts';
 import { previewPlayer } from '../src/game/services/previewPlayer.ts';
 
 function source(values = new Map<string, unknown>()) {
@@ -55,4 +57,45 @@ test('preview flush, transaction and notifications remain blocked or suppressed'
   const f = source(), p = previewPlayer(f.player); let effects = 0;
   assert.throws(() => p.flush(), /cannot save/); assert.throws(() => p.commitMutation(() => { effects++; }), /cannot transact/);
   p.afterCommit(() => { effects++; }); p.markDirty('module'); assert.equal(effects, 0);
+});
+
+function realSource(t: TestContext) {
+  const db = new Db(':memory:'), repo = new Repo(db); t.after(() => db.close());
+  const a = repo.findOrCreateAccount({ account: 'preview-boundary', zoneId: 1 });
+  const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: '真实角色', lev: 10, career: 1, sex: 1, realm: 1, gold: 0 }));
+  p.set('saved', { n: 1 }); p.flush(true); p.set('pending', { n: 2 });
+  const state = () => structuredClone({ row: p.row, dirty: p.dirtyCount, saved: p.read('saved'), pending: p.read('pending'),
+    roles: db.all('SELECT * FROM role'), modules: db.all('SELECT * FROM role_module ORDER BY module') });
+  return { p, repo, db, state };
+}
+
+test('preview updateRole rejects before changing authoritative SQL or either row', t => {
+  const f = realSource(t), before = f.state(), view = previewPlayer(f.p), row = structuredClone(view.row);
+  assert.throws(() => view.updateRole({ name: '预览改名', vip_lev: 13 }), /previews cannot/);
+  assert.deepEqual(f.state(), before); assert.deepEqual(view.row, row);
+});
+
+test('preview saveAll rejects before marking the source clean modules dirty', t => {
+  const f = realSource(t), before = f.state(), view = previewPlayer(f.p);
+  assert.equal(before.dirty, 1);
+  assert.throws(() => view.saveAll(), /previews cannot save/);
+  assert.deepEqual(f.state(), before);
+});
+
+test('nested and overridden previews also reject inherited write and batch transfer routes', t => {
+  const f = realSource(t), before = f.state(), parent = previewPlayer(f.p, { pending: { n: 100 } }), child = previewPlayer(parent);
+  for (const view of [parent, child]) {
+    assert.throws(() => view.updateRole({ gold: 12345 }), /previews cannot/);
+    assert.throws(() => view.saveAll(), /previews cannot save/);
+    assert.throws(() => Player.commitModuleBatch(f.repo, [{ player: view, modules: { saved: { n: 999 } }, includePending: true }]), /真实角色/);
+  }
+  assert.deepEqual(f.state(), before); assert.deepEqual(parent.read('pending'), { n: 100 });
+});
+
+test('real players retain normal authoritative row updates and pending save behavior', t => {
+  const f = realSource(t);
+  f.p.updateRole({ name: '正式改名', vip_lev: 3 });
+  assert.equal(f.repo.getRole(f.p.rid)!.name, '正式改名'); assert.equal(f.p.row.vip_lev, 3);
+  assert.equal(f.p.saveAll(), true); assert.equal(f.p.dirtyCount, 0);
+  assert.deepEqual(new Player(f.repo, f.repo.getRole(f.p.rid)!).read('pending'), { n: 2 });
 });
