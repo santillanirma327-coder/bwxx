@@ -36,3 +36,6 @@
 已新增 `tools/mixedCapacityBench.mjs` 按50/100/300个真实角色逐级执行，混合心跳、只读面板、服务端战斗和gzip资源；数据库完整性及300角色真正重启核验通过。**300阶段仍有数秒尾延迟，尚未达到流畅运行结论**。具体负载、指标、证据见[混合容量验证](mixed-capacity-validation.md)、[战力投影优化](fight-capacity-projection.md)、[排行快照优化](rank-snapshot-work.md)、[空属性投影](empty-attribute-projections.md)、[排行模块批读](rank-module-batch.md)及[预览主表复制](preview-row-copy.md)。另已完成[100/300人各两分钟阶段](sustained-capacity-validation.md)，300人仍有数秒延迟。后续应继续长期、高等级大存档和真实网络验证，不以短测零失败替代容量结论。
 
 下一业务仍先按[项目流水](../项目评估与实施计划.md)审查征收活动迁入；身份认证/GM授权的产品方案作为对外运行前安全事项跟进，不把未设计的登录流程伪装成已完成。
+
+
+高养成容量补测已实施：88武将/六人阵容/1000条关卡历史，300人混合阶段出现排行/心跳/战报超时；100人排行p95约19.7秒。现有新角色结论不能外推到高养成账号，详见[高养成负载](cultivated-capacity-validation.md)。下一步优先减少关卡历史与英雄存档重复深克隆，保持服务端权威、查询隔离和即时状态；不是通过增大超时声明达标。
