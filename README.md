@@ -2,6 +2,7 @@
 
 基于 1.01.92 原生 H5 客户端的本地兼容服务端，使用 TypeScript、Node.js 内置 SQLite 和 WebSocket。长期目标是优先补齐 8827 已有内容并逐步达到相近可玩性；当前仍在修复和验证，不能视为全游戏完成。
 
+榜单称号已按真实战力、擂台和普通斩将榜结算，唯一称号随榜首原子转移，旧界面行同步撤回；完整2503项及真实战斗/重启验收通过，见[称号结算记录](docs/reverse/rank-title-settlement.md)。
 私聊10402已校验真实同区目标与双方持久黑名单，离线/自聊不再写入伪成功消息；双原生收发、屏蔽解除与冷登录见[私聊边界记录](docs/reverse/private-chat-boundaries.md)。
 首次陌生人来信也会生成可直接回复的原生联系人，并显示真实头像；只读外观与原生验收见[陌生私聊记录](docs/reverse/private-inbox.md)。
 公共聊天也带真实头像、军团、城市和统一VIP；实时消息、冷历史与持久分享保留发布时资料，见[公共聊天资料验收](docs/reverse/public-chat-profile.md)。

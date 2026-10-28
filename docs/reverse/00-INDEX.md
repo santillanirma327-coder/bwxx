@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [rank-title-settlement.md](rank-title-settlement.md) | 真实榜单称号资格、限时续发、跨角色唯一资格原子转移、旧行刷新及真实战斗/冷恢复 |
 | [look-expiry-sync.md](look-expiry-sync.md) | 当前称号/框/气泡到期只读投影、在线原子清理/重试与好友推送、真实等待及旧发布快照冷恢复 |
 | [frame-info-ownership.md](frame-info-ownership.md) | 框充值资格原子初始化、真实拥有/限时清单、活动来源保护与原生灰态/冷恢复 |
 | [bubble-native-wear.md](bubble-native-wear.md) | 气泡只穿戴真实已有有效项、绝对到期/只读清单及原生更换/重启/真实聊天显示 |
