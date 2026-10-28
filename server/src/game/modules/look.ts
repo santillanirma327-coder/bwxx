@@ -29,6 +29,7 @@ import { getRes } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { getRechargeSave } from './recharge.ts';
+import { buildTitleList } from './title.ts';
 
 /** 五类外观 */
 export const LOOK_KIND = { title: 'title', frame: 'frame', head: 'head', figure: 'figure', bubble: 'bubble' } as const;
@@ -349,16 +350,7 @@ export class LookModule implements GameModule {
   pushTitle(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getLookSave(player);
-    const now = Math.floor(Date.now() / 1000);
-    ctx.session.send(NProto.R12211, {
-      arr: this.rows(ctx, 'title').map((row) => {
-        const id = Number(row.id);
-        const owned = this.isOwned(save, 'title', id);
-        const exp = expOf(save, 'title', id);
-        return { id, time: owned && exp > now ? exp - now : 0, state: owned ? 1 : 0 };
-      }),
-    });
+    ctx.session.send(NProto.R12211, {arr: buildTitleList(player, ctx.world.deps.data)});
   }
 
   pushFrame(ctx: GameContext): void {
