@@ -2,6 +2,8 @@
 
 2026-10-28，负责人Codex，分支`codex/frame-info-ownership-20261028`，起点`4a8909d`。
 
+业务`55ab9f9`，合入`6b1a6cc`；合并后框资格/气泡/称号/外观/好友/资料/排行/改名219项通过、0失败，见merged.log。
+
 原生`ChangeHeadBorderItem`和详情按`getHeadBorderDataById`能否查到一行判断拥有；12221此前返回全部25个配置，使未达充值/未获活动框都被当成已拥有，显示“更换”。同时自动解锁只标脏未落盘，查询创建look/wallet/recharge默认模块；不带充值描述的活动框又被当成0元免费使用。
 
 ## 实现范围
