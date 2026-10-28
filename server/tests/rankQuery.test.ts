@@ -126,3 +126,26 @@ test('rank projections group missing growth modules in one fresh query per onlin
  assert.ok(second.fc>first.fc,'module created after the previous request must be visible immediately');
  assert.equal(batches,2);assert.equal(singles,0);
 });
+
+test('large cultivated roster and legacy dungeon history stay detached through cached and rebuilt rankings',t=>{
+ const f=fixture(t),ids=[105010,205010,305010,405010,105020,205020];
+ const heroes=Array.from({length:88},(_,i)=>({...createHero(ids[i%ids.length],i+1,150,10),stage:6}));
+ f.target.set('hero',{heroes,next_id:89,max_num:100,buy_count:0});
+ f.target.set('formation',{pos:Object.fromEntries(heroes.slice(0,6).map(h=>[h.id,h.id]))});
+ f.target.set('dungeon',{his:Object.fromEntries(Array.from({length:1000},(_,i)=>[1010001+i,
+   {dungeon_id:1010001+i,count:1,first_time:1700000000,is_pass_award:1}])),todayPass:{},day:'2026-10-28',
+   buyCount:{},firstAward:[],endlessAward:[1000]});
+ f.target.row.vip_lev=5;f.target.flush(true);f.world.invalidateRank();
+ const before=f.state(),expected=computeFightCapacity(previewPlayer(f.target),data);
+ const first=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.equal(first.fc,expected);assert.equal(first.trialBest,1000);assert.deepEqual(f.state(),before);
+ first.player.read<any>('hero').heroes[0].lev=1;first.player.read<any>('dungeon').his[1010001].count=0;
+ assert.equal(f.target.read<any>('dungeon').trial,undefined,'read-only legacy migration must stay inside preview');
+ heroes[0].lev=160;f.target.row.name='大存档即时身份';
+ const pending=f.state(),second=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;
+ assert.ok(second.fc>expected);assert.equal(second.fc,computeFightCapacity(previewPlayer(f.target),data));
+ assert.equal(second.player.name,'大存档即时身份');assert.equal(second.player.read<any>('dungeon').his[1010001].count,1);
+ assert.deepEqual(f.state(),pending);
+ f.world.invalidateRank();assert.equal(f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!.fc,second.fc);
+ assert.deepEqual(f.state(),pending);
+});
