@@ -1,6 +1,6 @@
 # 英雄预览存档复制
 
-2026-10-29，负责人 Codex，分支 `codex/hero-preview-copy-20261029`，起点 `f245cdf`。本批把已验证的普通数据图复制路径扩展到 `previewPlayer.read('hero')`；不改变英雄养成、装备、属性公式、阵容、协议和持久化。发布状态见项目流水顶部。
+2026-10-29，负责人 Codex，分支 `codex/hero-preview-copy-20261029`，起点 `f245cdf`。本批把已验证的普通数据图复制路径扩展到 `previewPlayer.read('hero')`；不改变英雄养成、装备、属性公式、阵容、协议和持久化。业务 `1e7cc90`、主线合并 `0c6d70d` 已推送并核实远端。
 
 ## 实现与边界
 
@@ -40,4 +40,4 @@ gzip主JS p95：50人5006.73→4846.04ms，100人16819.59→15501.62ms。本阶�
 
 ## 完整验证
 
-完整2732通过、0失败、0跳过，74.667秒，`project-optimization/hero-copy-full.log`。原生正常三项/真正停服同库冷三项通过，`rank-query/optimization-1793215148367`；正常子目录 `1793215149245`、冷 `1793215167521`。真实40→41升级和即时/冷26121战力一致，页面/原包/资源错误全部0，冷头像详情图实际查看，19510/19511监听退出。汇总 `project-optimization/hero-copy-native.log`。文档资源379/0及差异检查通过，合并复验和发布结果见项目流水。
+完整2732通过、0失败、0跳过，74.667秒，`project-optimization/hero-copy-full.log`。原生正常三项/真正停服同库冷三项通过，`rank-query/optimization-1793215148367`；正常子目录 `1793215149245`、冷 `1793215167521`。真实40→41升级和即时/冷26121战力一致，页面/原包/资源错误全部0，冷头像详情图实际查看，19510/19511监听退出。汇总 `project-optimization/hero-copy-native.log`。文档资源379/0及差异检查通过，合并专项55/0，日志 `project-optimization/hero-copy-merged.log`；工作分支和main均已推送，远端核实 `0c6d70d0bff5705a76793253400320fca71c87a8`。
