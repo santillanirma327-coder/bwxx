@@ -1,5 +1,7 @@
 # 霸王雄心 BWXX Unified
 
+VIP“新”标签已在原富文本完成布局后定位，翻页和冷登录不再遮住百分比；全部13档双向检查及完整2573项通过，见[标签布局记录](docs/reverse/vip-new-badge-layout.md)。
+
 基于 1.01.92 原生 H5 客户端的本地兼容服务端，使用 TypeScript、Node.js 内置 SQLite 和 WebSocket。长期目标是优先补齐 8827 已有内容并逐步达到相近可玩性；当前仍在修复和验证，不能视为全游戏完成。
 
 VIP面板查询已隔离默认模块和旧镜像写入，真实冷进度正确读取，原领奖升级保持原子保存；完整2565项及原生/冷重启通过，见[VIP只读记录](docs/reverse/vip-info-isolation.md)。

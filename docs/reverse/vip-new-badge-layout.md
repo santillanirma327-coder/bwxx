@@ -36,3 +36,5 @@ node tools/vipNewBadgeBrowserAcceptance.cjs --cold
 ```
 
 协作：本批提交和合并前重新fetch，当前远端main5226e30；关注协作者新增远端提交及重叠文件，保留既有历史分支，不以分支未合入就自动全量合并。下一批审查征收30701是否因status/taxSave产生真实默认，及拒绝30702是否会提交pending或遗留默认；先用真实协议和SQL复现，不改有效征收时段/资格/VIP加成。
+
+发布：业务6c0f5b4、合入b172f77，合并后相关58/0（merged.log，1.12秒）。发布前再次fetch确认远端无新增主线提交；本地与远端发布后引用另核。
