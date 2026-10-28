@@ -395,13 +395,21 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
 
   const save = getHeroes(player);
   const halo = currentHalo(player, data, positions);
-  const teamAura = teamTalentAuraOf(data, save.heroes.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
+  // Reuse effective deployed heroes within this synchronous calculation only. The full
+  // saved roster remains available to dragon-vein and linked-hero donor projections.
+  const heroes = save.heroes.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h));
+  const teamAura = teamTalentAuraOf(data, heroes);
   /** ★ 军团技能的百分比加成也一起放大（用户面板实证：每位 40 级 = 20%） */
   const gs = guildSkillPer(player, data);
+  // Initialize lazily in the original first-hero order, including missing-module defaults.
+  // Keep maps separate so mergeFlat retains its exact floating-point addition order.
+  let artifact: ReturnType<typeof artifactAttrOf> | undefined;
+  let guildActive: ReturnType<typeof guildActiveLevelAttr> | undefined;
+  let horseBook: ReturnType<typeof horseHandbookOf> | undefined;
+  let runeBook: ReturnType<typeof runeHandbookOf> | undefined;
+  let soulBook: ReturnType<typeof soulBookFlat> | undefined;
   let total = 0;
-  for (const rawHero of save.heroes) {
-    const hero = dgnEffectiveHero(data, player, rawHero);
-    if (!onField.has(hero.id)) continue;
+  for (const hero of heroes) {
     const base = data.record<Record<string, unknown>>('hero_data', 'heroBase', hero.base_id);
     /** ★ 上阵武将带 halo 百分比；口径必须与 `heroToProto` 完全一致，否则两个界面会打架 */
     /** ★ 神器（上阵每级属性 + 羁绊图鉴）是全队加成 —— 灌给每个上阵武将 */
@@ -416,13 +424,14 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
             ? { hpPer: gs.hpPer, dmgPer: gs.dmgPer, dmgReducePer: 0 }
             : null,
         extraFlat: mergeFlat(
-          artifactAttrOf(data, player),
-          guildActiveLevelAttr(player, data),
+          artifact ??= artifactAttrOf(data, player),
+          guildActive ??= guildActiveLevelAttr(player, data),
           tacticsAttrOf(player, data, hero.id),
           /** ★ 战马图鉴（全队）—— 与 `hero.ts: heroToProto` 同一口径 */
-          horseHandbookOf(data, player).flat,
-          runeHandbookOf(data, player).flat,
-          soulBookFlat(data, player),
+          (horseBook ??= horseHandbookOf(data, player)).flat,
+          (runeBook ??= runeHandbookOf(data, player)).flat,
+          soulBook ??= soulBookFlat(data, player),
+          // Time-sensitive title reads keep the existing player-clock behavior.
           titleAttrFlat(player, data),
           vipAttrFlat(player, data)
         ),
@@ -430,7 +439,7 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
         extraFcBonus:
           tacticsFcBonusOf(player, data, hero.id) +
           tacticsBookFcOf(player, data, hero.id) +
-          horseHandbookOf(data, player).fcBonus + runeHandbookOf(data, player).fcBonus,
+          horseBook!.fcBonus + runeBook!.fcBonus,
       },
       base
     );
