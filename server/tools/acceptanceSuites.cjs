@@ -17,6 +17,7 @@ const suites = {
   '--tax-state': { ports: [19790, 19791], directory: 'tax-state-validation', tool: 'taxStateBrowserAcceptance.cjs' },
   '--guild-active': { ports: [19800, 19801], directory: 'guild-active-reward', tool: 'guildActiveBrowserAcceptance.cjs' },
   '--guild-skills': { ports: [19810, 19811], directory: 'guild-skills-atomic', tool: 'guildSkillsBrowserAcceptance.cjs' },
+  '--guild-fete': { ports: [19820, 19821], directory: 'guild-fete-durability', tool: 'guildFeteBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

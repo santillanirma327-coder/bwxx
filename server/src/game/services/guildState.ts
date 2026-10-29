@@ -474,7 +474,7 @@ export interface GuildRecord {  id: number;
    * - `fate_num` = **今日祭祀进度**（累加各档的 `contribution`）
    * - `raward_list[].num` = 宝箱门槛（客户端自己用 `fate_num >= num` 算状态）
    */
-  fete?: FeteState;
+  fete?: FeteState | null;
   /**
    * 军团活跃（2026-10-04）：配置 guild_active_data#1（7 条任务：value/limit/clear）
    * 与 #2（51 档活跃等级：exp 门槛 + attr{11 生命,13 攻击} + 贡献/铜钱奖励）。
@@ -523,6 +523,7 @@ interface RepoLike {
     active?: unknown;
     active_claimed?: unknown;
     skill_reset?: number;
+    fete?: unknown;
   }[];
   saveGuild(g: unknown): void;
   deleteGuild(id: number): void;
@@ -574,6 +575,7 @@ export function loadGuilds(ctx: GameContext): void {
         // never become a fresh claim map when the server restarts.
         activeClaimed: !r.active_claimed ? undefined : safeParse<GuildRecord['activeClaimed']>(r.active_claimed, null),
         skillReset: r.skill_reset === undefined ? 0 : r.skill_reset,
+        fete: !r.fete ? undefined : safeParse<GuildRecord['fete']>(r.fete, null),
       });
       if (id >= nextGuildId) nextGuildId = id + 1;
     }
