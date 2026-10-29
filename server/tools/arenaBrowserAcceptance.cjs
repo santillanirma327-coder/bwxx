@@ -8,7 +8,7 @@ async function main() {
   const origin = process.env.BROWSER_ORIGIN || 'http://127.0.0.1:19000';
   const account = process.env.BROWSER_ACCOUNT || `arena_${Date.now()}`;
   const reenter = process.argv.includes('--reenter-only');
-  const output = path.resolve(__dirname, '../data/runtime-verification', account);
+  const output = path.resolve(process.env.ACCEPTANCE_OUTPUT || path.resolve(__dirname, '../data/runtime-verification'), account);
   const prefix = reenter ? 'restart-' : '';
   await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: true,
@@ -20,7 +20,7 @@ async function main() {
   page.on('response', res => { if (res.status() >= 400) report.failedRequests.push(res.url()); });
   const state = () => page.evaluate(() => ({
     name: RoleCtrl.gInst().getRoleInfo().name, gold: RoleCtrl.gInst().getRoleInfo().gold,
-    point: ArenaCtrl.gInst().m_selfInfo.point, free: ArenaCtrl.gInst().m_freeCount,
+    point: ArenaCtrl.gInst().m_selfInfo.point, pos: ArenaCtrl.gInst().m_selfInfo.queue, free: ArenaCtrl.gInst().m_freeCount,
     total: ArenaCtrl.gInst().m_selfInfo.chanllageCount,
     records: ArenaCtrl.gInst().m_recordsData.map(r => ({ id: r.record_id.m_lowInt, result: r.result })),
   }));
@@ -38,7 +38,7 @@ async function main() {
     await page.mouse.click(10, 10);
     await page.evaluate(() => {
       globalThis.__arenaPackets = [];
-      for (const cmd of [14002, 14009, 14013, 14014, 14201, 14202, 14206]) {
+      for (const cmd of [14002, 14009, 14013, 14014, 14201, 14202, 14206, 15001]) {
         NetMgr.gInst().addEventListener(String(cmd), e => {
           __arenaPackets.push({ cmd, data: structuredClone(e.netData) });
         }, globalThis, false, 2147483647);
@@ -46,6 +46,14 @@ async function main() {
       NetMgr.gInst().sendMsg(14201);
     });
     await page.waitForFunction(() => __arenaPackets.some(p => p.cmd === 14201));
+    await page.evaluate(() => NetMgr.gInst().sendMsg(15001, {type: 7, page: 1, num: 20}));
+    await page.waitForFunction(() => __arenaPackets.some(p => p.cmd === 15001 && p.data.type === 7));
+    const standing = await page.evaluate(() => ({
+      panel: ArenaCtrl.gInst().m_selfInfo.queue,
+      rank: __arenaPackets.find(p => p.cmd === 15001 && p.data.type === 7).data.self_rank,
+    }));
+    assert.equal(standing.panel, standing.rank, 'Native arena and15001 must agree on self rank');
+    assert.equal(standing.panel, 1, 'Isolated singleton arena role ranks first');
   }
   try {
     await page.goto(origin + '/index.html');

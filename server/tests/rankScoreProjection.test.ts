@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import {test, type TestContext} from 'node:test';
+import {Db} from '../src/db/db.ts';
+import {Repo} from '../src/db/repo.ts';
+import {World} from '../src/game/world.ts';
+import {Player} from '../src/game/player.ts';
+import {GameData} from '../src/data/configLoader.ts';
+import {ArenaModule, getArenaSave} from '../src/game/modules/arena.ts';
+import {createHero} from '../src/game/modules/hero.ts';
+import {RankModule} from '../src/game/modules/rank.ts';
+import {computeFightCapacity} from '../src/game/modules/role.ts';
+import {previewPlayer} from '../src/game/services/previewPlayer.ts';
+import {WORLD_DEPS} from '../tools/testEnv.ts';
+
+const data = new GameData('data/config');
+function fixture(t: TestContext) {
+  const db = new Db(':memory:'), repo = new Repo(db), world = new World({...WORLD_DEPS(data), repo} as never);
+  t.after(() => {world.stop(); db.close();});
+  const add = (name: string, zoneId = 1) => {
+    const account = repo.findOrCreateAccount({account: name, zoneId});
+    const player = world.createPlayer(repo.createRole({accountId: account.id, zoneId, name, lev: 200, career: 1, sex: 1, realm: 1, gold: 0}));
+    player.set('hero', {heroes: [createHero(105010, 1, 40, 10)], next_id: 2, max_num: 100, buy_count: 0});
+    player.set('formation', {pos: {1: 1}});
+    player.flush(true);
+    return player;
+  };
+  const own = add('竞技场查询'), target = add('竞技场对手'), foreign = add('竞技场外区', 2);
+  world.onlineByRid.set(own.rid, {player: own} as never);
+  world.onlineByRid.set(target.rid, {player: target} as never);
+  const state = () => structuredClone({roles: db.all('SELECT * FROM role ORDER BY rid'),
+    modules: db.all('SELECT * FROM role_module ORDER BY rid,module'),
+    players: [own, target, foreign].map(player => ({dirty: player.dirtyCount, arena: player.peek('arena')}))});
+  return {db, repo, world, own, target, foreign, add, state};
+}
+
+test('arena projection returns only its declared score, matches full ranking and leaves defaults/pending saves untouched', t => {
+  const f = fixture(t);
+  getArenaSave(f.target).point = 1200;
+  const before = f.state(), full = f.world.rankEntries();
+  const entries = f.world.rankEntries('arena');
+  assert.deepEqual(entries.map(e => [e.player.rid, e.arenaPoint]), full.map(e => [e.player.rid, e.arenaPoint]));
+  for (const entry of entries) assert.deepEqual(Object.keys(entry).sort(), ['arenaPoint', 'player']);
+  assert.deepEqual(f.state(), before);
+  assert.ok(f.world.rankEntries().every(e => typeof e.fc === 'number' && typeof e.stage === 'number'));
+});
+
+test('arena score never reads unrelated cultivation or history modules, even with large saves', t => {
+  const f = fixture(t);
+  f.target.set('dungeon', {his: Object.fromEntries(Array.from({length: 1000}, (_, i) => [1010001 + i, {count: 1}]))});
+  const read = f.target.read.bind(f.target), batch = f.target.readMany.bind(f.target);
+  f.target.read = ((key: string) => {assert.equal(key, 'arena'); return read(key);}) as Player['read'];
+  f.target.readMany = keys => {assert.deepEqual(keys, ['arena']); return batch(keys);};
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1000);
+});
+
+test('a missing online arena module is not negatively cached across score queries', t => {
+  const f = fixture(t);
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1000);
+  assert.equal(f.target.peek('arena'), undefined);
+  f.repo.saveModule(f.target.rid, 'arena', {point: 1500, free_count: 3, buy_count: 0, seed: 1, logs: []});
+  const before = f.state();
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1500);
+  // Reading an existing SQL module may populate the real read cache. It must
+  // neither create defaults nor alter the persisted value or dirty markers.
+  before.players[1].arena = f.repo.loadModule(f.target.rid, 'arena', null);
+  assert.deepEqual(f.state(), before);
+});
+
+test('arena projection sees direct online and retained failed-save changes without a dirty marker or cache expiry', t => {
+  const f = fixture(t);
+  getArenaSave(f.target).point = 1100;
+  const first = f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)!;
+  getArenaSave(f.target).point = 1300;
+  f.target.row.name = '即时擂台名';
+  const before = f.state(), second = f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(second.arenaPoint, 1300); assert.equal(second.player.name, '即时擂台名');
+  assert.equal(first.arenaPoint, 1100); assert.equal(first.player.name, '竞技场对手');
+  assert.deepEqual(f.state(), before);
+  f.world.onlineByRid.delete(f.target.rid); f.world.retainUnsavedPlayer(f.target);
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1300);
+  getArenaSave(f.target).point = 1500;
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1500);
+});
+
+test('arena snapshots deeply isolate rows, nested logs, other modules and subsequent online/offline readers', t => {
+  const f = fixture(t);
+  f.world.onlineByRid.delete(f.target.rid);
+  f.target.set('arena', {...getArenaSave(f.target), logs: [{s_looks: [{key: 1, val: 5, str: ''}]}]});
+  f.target.flush(true);
+  const before = f.state();
+  for (const player of [f.own, f.target]) {
+    const entry = f.world.rankEntries('arena').find(e => e.player.rid === player.rid)!;
+    entry.player.row.name = '污染';
+    entry.player.read<any>('hero').heroes[0].lev = 1;
+    getArenaSave(entry.player).point = 9999;
+    if (player === f.target) getArenaSave(entry.player).logs[0].s_looks[0].val = 999;
+    assert.throws(() => entry.player.flush(), /cannot save/);
+    const next = f.world.rankEntries('arena').find(e => e.player.rid === player.rid)!;
+    assert.equal(next.player.name, player.name); assert.equal(next.arenaPoint, 1000);
+    assert.equal(next.player.read<any>('hero').heroes[0].lev, 40);
+    if (player === f.target) assert.equal(getArenaSave(next.player).logs[0].s_looks[0].val, 5);
+  }
+  assert.deepEqual(f.state(), before);
+});
+
+test('arena offline snapshot retains the thirty-second boundary and invalidation independently of the full snapshot', t => {
+  const f = fixture(t);
+  f.world.onlineByRid.delete(f.target.rid);
+  t.mock.method(Date, 'now', () => 1800000000000);
+  let scans = 0;
+  const all = f.repo.allRoles.bind(f.repo);
+  f.repo.allRoles = (...args) => {scans++; return all(...args);};
+  f.world.rankEntries();
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1000);
+  f.repo.saveModule(f.target.rid, 'arena', {...getArenaSave(f.target), point: 1400});
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1000);
+  assert.equal(scans, 2);
+  t.mock.method(Date, 'now', () => 1800000030000);
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1400);
+  f.repo.saveModule(f.target.rid, 'arena', {...getArenaSave(f.target), point: 1600});
+  f.world.invalidateRank();
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1600);
+  assert.equal(f.world.rankEntries().find(e => e.player.rid === f.target.rid)?.arenaPoint, 1600);
+});
+
+test('arena projection rejects mismatched online/pending identities and isolates unreadable roles', t => {
+  const f = fixture(t);
+  getArenaSave(f.foreign).point = 9999;
+  f.world.onlineByRid.set(f.target.rid, {player: f.foreign} as never);
+  const before = f.state();
+  const entries = f.world.rankEntries('arena');
+  assert.deepEqual(entries.map(e => e.player.rid), [f.own.rid, f.target.rid]);
+  assert.equal(entries.find(e => e.player.rid === f.target.rid)?.arenaPoint, 1000);
+  assert.deepEqual(f.state(), before);
+  f.world.onlineByRid.set(f.target.rid, {player: f.target} as never);
+  f.target.read = () => {throw Error('unreadable role');};
+  f.target.readMany = () => {throw Error('unreadable role');};
+  assert.deepEqual(f.world.rankEntries('arena').map(e => e.player.rid), [f.own.rid]);
+  f.world.invalidateRank();
+  assert.deepEqual(f.world.rankEntries('arena').map(e => e.player.rid), [f.own.rid]);
+});
+
+test('arena snapshot invalidation includes new logins, uses saved logout scores and survives a fresh world', t => {
+  const f = fixture(t);
+  f.world.rankEntries('arena'); f.world.rankEntries();
+  const newcomer = f.add('竞技场新登录');
+  getArenaSave(newcomer).point = 1700;
+  const session = {player: newcomer};
+  f.world.addOnline(session as never);
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === newcomer.rid)?.arenaPoint, 1700);
+  newcomer.flush(true);
+  f.world.removeOnline(session as never);
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === newcomer.rid)?.arenaPoint, 1700);
+  const cold = new World(f.world.deps);
+  t.after(() => cold.stop());
+  assert.equal(cold.rankEntries('arena').find(e => e.player.rid === newcomer.rid)?.arenaPoint, 1700);
+  assert.equal(cold.rankEntries().find(e => e.player.rid === newcomer.rid)?.arenaPoint, 1700);
+});
+
+test('arena panel requests the narrow projection and preserves stable ties, online score updates and absent self position', t => {
+  const f = fixture(t), packets: any[] = [];
+  const session = {player: f.own, world: f.world, send: (cmd: number, value: unknown) => packets.push({cmd, value})};
+  // Keep real opponents out of this panel fixture; ranking still includes all same-zone roles.
+  getArenaSave(f.own).opponent_ids = [];
+  const rank = f.world.rankEntries.bind(f.world), scopes: unknown[] = [];
+  f.world.rankEntries = ((scope?: 'arena') => {scopes.push(scope); return scope ? rank(scope) : rank();}) as World['rankEntries'];
+  const panel = () => {
+    new ArenaModule().pushInfo({session, world: f.world} as never);
+    return packets.findLast(p => p.cmd === 14201).value;
+  };
+  assert.equal(panel().pos, 1);
+  getArenaSave(f.target).point = 1200;
+  assert.equal(panel().pos, 2);
+  assert.deepEqual(scopes, ['arena', 'arena']);
+  f.world.rankEntries = (() => []) as World['rankEntries'];
+  assert.equal(panel().pos, 0);
+});
+
+test('power projection omits history and unrelated rank modules while preserving exact power and immediate growth', t => {
+  const f = fixture(t), forbidden = ['dungeon', 'hangup', 'arena', 'rgman'];
+  const full = f.world.rankEntries().find(e => e.player.rid === f.target.rid)!;
+  const read = f.target.read.bind(f.target), batch = f.target.readMany.bind(f.target);
+  f.target.read = ((key: string) => {assert.ok(!forbidden.includes(key), key); return read(key);}) as Player['read'];
+  f.target.readMany = keys => {assert.ok(!keys.some(key => forbidden.includes(key))); return batch(keys);};
+  const first = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  assert.deepEqual(Object.keys(first).sort(), ['fc', 'player']);
+  assert.equal(first.fc, full.fc);
+  read<any>('hero').heroes[0].lev = 80;
+  const next = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  assert.ok(next.fc > first.fc);
+  assert.equal(next.fc, computeFightCapacity(previewPlayer(f.target), data));
+  next.player.read<any>('hero').heroes[0].lev = 1;
+  assert.equal(read<any>('hero').heroes[0].lev, 80);
+  assert.equal(first.player.read<any>('hero').heroes[0].lev, 40);
+});
+
+test('power offline scores keep thirty-second snapshots and all projection scopes invalidate together', t => {
+  const f = fixture(t);
+  f.world.onlineByRid.delete(f.target.rid);
+  t.mock.method(Date, 'now', () => 1800000000000);
+  const first = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  f.target.read<any>('hero').heroes[0].lev = 80; f.target.markDirty('hero'); f.target.flush(true);
+  first.player.row.name = '隔离'; first.player.read<any>('hero').heroes[0].lev = 1;
+  const cached = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(cached.fc, first.fc); assert.equal(cached.player.name, '竞技场对手');
+  assert.equal(cached.player.read<any>('hero').heroes[0].lev, 40);
+  t.mock.method(Date, 'now', () => 1800000030000);
+  const fresh = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  assert.ok(fresh.fc > first.fc);
+  f.world.rankEntries(); f.world.rankEntries('arena');
+  f.target.read<any>('hero').heroes[0].lev = 100; getArenaSave(f.target).point = 1800;
+  f.world.retainUnsavedPlayer(f.target);
+  const expected = computeFightCapacity(previewPlayer(f.target), data);
+  assert.equal(f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)?.fc, expected);
+  assert.equal(f.world.rankEntries().find(e => e.player.rid === f.target.rid)?.fc, expected);
+  assert.equal(f.world.rankEntries('arena').find(e => e.player.rid === f.target.rid)?.arenaPoint, 1800);
+});
+
+test('real15001 power/arena packets match full projections across pages and leave authoritative state untouched', t => {
+  const f = fixture(t), handlers = new Map<number, Function>(), packets: any[] = [];
+  getArenaSave(f.target).point = 1400;
+  f.target.read<any>('hero').heroes[0].lev = 80;
+  new RankModule().register({on: (cmd, handler) => handlers.set(cmd, handler)});
+  const session = {player: f.own, send: (cmd: number, value: unknown) => packets.push({cmd, value})};
+  const call = (type: number, page: number) => {
+    handlers.get(15001)!({world: f.world, session, cmd: 15001, data: {type, page, num: 1}});
+    return packets.findLast(p => p.cmd === 15001).value;
+  };
+  const rank = f.world.rankEntries.bind(f.world), before = f.state();
+  for (const type of [2, 7]) for (const page of [1, 2, 99]) {
+    const actual = call(type, page);
+    f.world.rankEntries = (() => rank()) as World['rankEntries'];
+    assert.deepEqual(actual, call(type, page));
+    f.world.rankEntries = rank;
+  }
+  assert.deepEqual(f.state(), before);
+});
+
+test('power projection independently skips unreadable roles and ignores foreign online identities', t => {
+  const f = fixture(t);
+  f.world.onlineByRid.set(f.target.rid, {player: f.foreign} as never);
+  assert.equal(f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)?.player.name, '竞技场对手');
+  f.world.onlineByRid.set(f.target.rid, {player: f.target} as never);
+  f.target.read = () => {throw Error('unreadable cultivation');};
+  f.target.readMany = () => {throw Error('unreadable cultivation');};
+  assert.deepEqual(f.world.rankEntries('fc').map(e => e.player.rid), [f.own.rid]);
+  f.world.invalidateRank();
+  assert.deepEqual(f.world.rankEntries('fc').map(e => e.player.rid), [f.own.rid]);
+});

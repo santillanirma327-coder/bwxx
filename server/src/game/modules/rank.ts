@@ -103,6 +103,12 @@ export interface RankEntry {
   ggzj: number;
 }
 
+interface ScoredRankEntry {
+  e: Pick<RankEntry, 'player'>;
+  val1: number;
+  desc: string;
+}
+
 export class RankModule implements GameModule {
   readonly name = 'rank';
 
@@ -129,8 +135,8 @@ export class RankModule implements GameModule {
     }
     const populated = [18,20].includes(type) ? this.crossRows(ctx,type).length>0
       : type===RANK_TYPE.guild ? this.guildRows(ctx).length>0
-      : ctx.world.rankEntries().some(e=>e.player.row.zone_id===player.row.zone_id&&
-        this.valueOf(type,e)!==null&&(![4,5].includes(type)||this.valueOf(type,e)!.val1>0));
+      : this.scoredEntries(ctx,type).some(s=>s.e.player.row.zone_id===player.row.zone_id&&
+        (![4,5].includes(type)||s.val1>0));
     if(!populated){ctx.session.send(NProto.R15006,{res:0,msg:'该排行榜暂无上榜数据',type});return;}
     const view = previewPlayer(player), save = getWorshipSave(view);
     const day = worshipDay(ctx);
@@ -203,6 +209,16 @@ export class RankModule implements GameModule {
     }
   }
 
+  /** Only compute the score consumed by these boards; other boards retain the full contract. */
+  private scoredEntries(ctx: GameContext, type: number): ScoredRankEntry[] {
+    if (type === RANK_TYPE.fc) return ctx.world.rankEntries('fc').map(e => ({e, val1: e.fc, desc: ''}));
+    if (type === RANK_TYPE.arena) return ctx.world.rankEntries('arena').map(e => ({e, val1: e.arenaPoint, desc: `${e.arenaPoint}分`}));
+    return ctx.world.rankEntries().flatMap(e => {
+      const value = this.valueOf(type, e);
+      return value ? [{e, ...value}] : [];
+    });
+  }
+
   private onQuery(ctx: GameContext): void {
     const type = Number(ctx.data.type) || RANK_TYPE.fc;
     const page = Math.max(1, Math.floor(Number(ctx.data.page) || 1));
@@ -214,18 +230,11 @@ export class RankModule implements GameModule {
     if([18,20].includes(type)){this.onCrossQuery(ctx,type,page,num);return;}
 
     /** 全体玩家（含离线）摘要：world 缓存 + 在线刷新 */
-    const entries = ctx.world.rankEntries();
     /** 层数榜：一层都没过的不进榜（否则前三全是「0层」） */
     const isLadder =
       type === RANK_TYPE.runningMan || type === RANK_TYPE.endlessTrial || type === RANK_TYPE.ggzj || type >= 21 && type <= 24;
-    const scored: { e: RankEntry; val1: number; desc: string }[] = [];
-    for (const e of entries) {
-      if (player && e.player.row.zone_id !== player.row.zone_id) continue;
-      const v = this.valueOf(type, e);
-      if (!v) continue;
-      if (isLadder && v.val1 <= 0) continue;
-      scored.push({ e, val1: v.val1, desc: v.desc });
-    }
+    const scored = this.scoredEntries(ctx, type).filter(({e, val1}) =>
+      (!player || e.player.row.zone_id === player.row.zone_id) && (!isLadder || val1 > 0));
     scored.sort((a, b) => b.val1 - a.val1 || a.e.player.rid - b.e.player.rid);
 
     const start = (page - 1) * num;

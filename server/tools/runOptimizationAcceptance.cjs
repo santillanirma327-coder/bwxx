@@ -9,11 +9,14 @@ const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 
 const serverRoot = path.resolve(__dirname, '..');
-assert.ok(process.argv.slice(2).every(arg => arg === '--rank'), 'Only --rank is supported');
+assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena'].includes(arg)), 'Only --rank or --arena is supported');
 const rank = process.argv.includes('--rank');
-const ports = rank ? [19510, 19511] : [29780, 29781];
-const browserTool = rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
-const base = path.join(serverRoot, 'data/runtime-verification', rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${Date.now()}`);
+const arena = process.argv.includes('--arena');
+assert.ok(!(rank && arena), 'Choose one acceptance suite');
+const stamp = Date.now();
+const ports = arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
+const browserTool = arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
+const base = path.join(serverRoot, 'data/runtime-verification', arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
 fs.mkdirSync(base, { recursive: true });
 const env = {
   ...process.env,
@@ -25,6 +28,7 @@ const env = {
   GAME_OVERRIDE_ROOT: path.join(base, 'client'),
   ACCEPTANCE_OUTPUT: base,
   ...(rank ? { WORLD_LEVEL: '108' } : {}),
+  ...(arena ? { BROWSER_ACCOUNT: `arena-rank-${stamp}` } : {}),
 };
 
 function run(file, args = []) {
@@ -98,7 +102,7 @@ async function main() {
     await run(browserTool);
     await stop();
     await start();
-    await run(browserTool, ['--cold']);
+    await run(browserTool, [arena ? '--reenter-only' : '--cold']);
     await stop();
     console.log(`NATIVE_OK ${base}`);
   } finally {

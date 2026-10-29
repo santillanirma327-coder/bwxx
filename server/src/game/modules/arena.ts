@@ -221,7 +221,7 @@ export class ArenaModule implements GameModule {
     const data = ctx.world.deps.data;
     const targets = data
       .sheet<Record<string, unknown>>('arena_data', 'targetreward');
-    const standings = (ctx.world.rankEntries?.() ?? []).filter(entry => entry.player.row.zone_id === player.row.zone_id)
+    const standings = (ctx.world.rankEntries?.('arena') ?? []).filter(entry => entry.player.row.zone_id === player.row.zone_id)
       .sort((a, b) => b.arenaPoint - a.arenaPoint || a.player.rid - b.player.rid);
     ctx.session.send(NProto.R14201, {
       point: save.point,
