@@ -7,3 +7,5 @@
 新runner实际执行--cycles：原生正常2/实际同库冷2通过，页面/资源错误0。证据cycles-and-rewards-audit/optimization-1793285726598，正常cycle-browser-1793285727741、冷cycle-browser-1793285738636；acceptance-suite-config/native.log为NATIVE_OK，19770/19771监听退出。运行时、客户端、配置及协议相对基线Git差异为空，沿用上一批完整2856项结果，不把只改工具说成新增完整回归。工具语法与diff检查通过。
 
 本次是维护性整理，不声称游戏性能提高。继续审查未合入活动；未据候选源码注释所称“另一对话拍板”替用户在本会话批准新规则。
+
+发布核验：业务0c3e941、合并8375f31，运行时Git差异为空；上一批征收分支2f4f677与main文档9f377ab均ls-remote核实。入口文档及本批分支随推送核实。
