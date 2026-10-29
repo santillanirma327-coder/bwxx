@@ -522,6 +522,7 @@ interface RepoLike {
     boss: unknown;
     active?: unknown;
     active_claimed?: unknown;
+    skill_reset?: number;
   }[];
   saveGuild(g: unknown): void;
   deleteGuild(id: number): void;
@@ -572,6 +573,7 @@ export function loadGuilds(ctx: GameContext): void {
         // An absent legacy column has no claims. A nonempty, broken JSON value must
         // never become a fresh claim map when the server restarts.
         activeClaimed: !r.active_claimed ? undefined : safeParse<GuildRecord['activeClaimed']>(r.active_claimed, null),
+        skillReset: r.skill_reset === undefined ? 0 : r.skill_reset,
       });
       if (id >= nextGuildId) nextGuildId = id + 1;
     }

@@ -112,7 +112,7 @@ import type { Player } from '../player.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { addRes, getRes, ResType } from '../services/wallet.ts';
 /** ★ 军团副本/BOSS 的奖励走 `grantByDesc`（配置里的 `award` 是描述式结构） */
-import { grantByDesc, pushGainPopup, costByDesc, parseDescriptors } from '../services/rewards.ts';
+import { grantByDesc, pushGainPopup, costByDesc, canAfford, parseDescriptors } from '../services/rewards.ts';
 /** ★ 军团祭祀要加玩家贡献（`RES_ATTR.contribution = -49`） */
 import { RES_ATTR, labelToAttr } from '../services/attrs.ts';
 /** ★ 军团副本的「布阵」实际保存在玩家的基础阵型里（客户端走 `S14010`） */
@@ -835,6 +835,10 @@ export class GuildModule implements GameModule {
     }
     const type = Number(ctx.data.type ?? 0);
     const lev = Number(ctx.data.lev ?? 0);
+    if (!Number.isSafeInteger(type) || type < 1 || type > 24 || !Number.isSafeInteger(lev) || lev < 1 || lev > SKILL_MAX_LEV ||
+        !this.validSkillState(g)) {
+      ctx.session.send(NProto.R18013, { res: 0, msg: '技能参数或存档异常', type: 0, lev: 0 }); return;
+    }
     /**
      * ★ 当前等级要读**两种键**（`"1"` 与 `"1:1"`，见 `guildSkillPer` 的说明）：
      *   否则复合键会让这里一直以为"当前 0 级"，可以反复升级。
@@ -860,8 +864,8 @@ export class GuildModule implements GameModule {
       .records<Record<string, unknown>>('guild_skill_data', '2')
       .find((r) => Number(r.pos ?? -1) === type && Number(r.lev ?? -1) === lev);
     const loss = row?.loss;
-    if (loss !== undefined && loss !== '' && !this.payGuildCost(ctx, player, loss)) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '贡献或铜钱不足', type, lev: cur });
+    if (!row || !this.validSkillCost(loss)) {
+      ctx.session.send(NProto.R18013, { res: 0, msg: '技能消耗配置异常', type, lev: cur });
       return;
     }
     /**
@@ -909,12 +913,22 @@ export class GuildModule implements GameModule {
       return;
     }
     /** 记活跃值（上限只影响活跃奖励，不影响升级） */
-    const active = addActive(ctx, g, 2, 1);
+    if (!canAfford(player, loss).ok) {
+      ctx.session.send(NProto.R18013, { res: 0, msg: '贡献或铜钱不足', type, lev: cur }); return;
+    }
+    let active: ReturnType<typeof addActive>;
+    try { active = this.commitGuildMutation(ctx, player, g, () => {
+      if (!this.payGuildCost(ctx, player, loss)) throw Error('技能消耗支付失败');
+      g.skills[String(type)] = lev;
+      const txCtx = { ...ctx, session: { ...ctx.session, send: (cmd: number, data: any) => player.afterCommit(() => ctx.session.send(cmd, data)) } } as GameContext;
+      return addActive(txCtx, g, 2, 1);
+    }); } catch (error) {
+      ctx.world.log.error(`军团技能保存失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R18013, { res: 0, msg: '保存失败，请重试', type, lev: cur }); return;
+    }
     if (!active.ok) {
       ctx.world.log.info('军团活跃：升级军团技能今日已满（升级本身不受限） rid=' + player.rid);
     }
-    g.skills[String(type)] = lev;
-    persistGuild(ctx, g);
     ctx.session.send(NProto.R18013, { res: 1, msg: '', type, lev });
     ctx.world.log.info(
       '军团技能升级 rid=' + player.rid + ' 位' + type + ' → ' + lev + ' 级，活跃 +' + active.value +
@@ -1198,7 +1212,8 @@ export class GuildModule implements GameModule {
     const g = guildOf(player);
     if (!g) return reply(0, '你还没有加入军团');
     const career = Number(ctx.data.career ?? 0);
-    if (career < 1 || career > 4) return reply(0, '页签不存在');
+    if (!Number.isSafeInteger(career) || career < 1 || career > 4) return reply(0, '页签不存在');
+    if (!this.validSkillState(g)) return reply(0, '技能存档异常，请联系管理员');
     /** ① 找本页签「等级最小且顺序最前」的那一格 */
     let nextPos = 1;
     let minLev = Number.MAX_SAFE_INTEGER;
@@ -1216,13 +1231,18 @@ export class GuildModule implements GameModule {
       .records<Record<string, unknown>>('guild_skill_data', '2')
       .find((r) => Number(r.pos ?? -1) === nextPos && Number(r.lev ?? -1) === newLev);
     const loss = row?.loss;
-    if (loss !== undefined && loss !== '' && !this.payGuildCost(ctx, player, loss)) {
-      return reply(0, '铜钱或军团贡献不足');
-    }
+    if (!row || !this.validSkillCost(loss)) return reply(0, '技能消耗配置异常');
+    if (!canAfford(player, loss).ok) return reply(0, '铜钱或军团贡献不足');
     /** ③ 落盘 + 活跃（`guild_active_data#1[2]` 的 limit 只影响活跃奖励，不拦升级） */
-    g.skills[career + ':' + nextPos] = newLev;
-    const active = addActive(ctx, g, 2, 1);
-    persistGuild(ctx, g);
+    let active: ReturnType<typeof addActive>;
+    try { active = this.commitGuildMutation(ctx, player, g, () => {
+      if (!this.payGuildCost(ctx, player, loss)) throw Error('技能消耗支付失败');
+      g.skills[career + ':' + nextPos] = newLev;
+      const txCtx = { ...ctx, session: { ...ctx.session, send: (cmd: number, data: any) => player.afterCommit(() => ctx.session.send(cmd, data)) } } as GameContext;
+      return addActive(txCtx, g, 2, 1);
+    }); } catch (error) {
+      ctx.world.log.error(`军团技能保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '保存失败，请重试');
+    }
     ctx.world.log.info('军团技能升级 rid=' + player.rid + ' 页签' + career + ' 第' + nextPos +
       ' 格 → ' + newLev + ' 级' + (active.ok ? '（活跃 +' + active.value + '）' : '（活跃今日已满）'));
     reply(1, '');
@@ -1244,8 +1264,10 @@ export class GuildModule implements GameModule {
     const g = guildOf(player);
     if (!g) return reply(0, '你还没有加入军团');
     const career = Number(ctx.data.career ?? 0);
-    if (career < 1 || career > 4) return reply(0, '页签不存在');
-    const used = Number(g.skillReset ?? 0);
+    if (!Number.isSafeInteger(career) || career < 1 || career > 4) return reply(0, '页签不存在');
+    if (!this.validSkillState(g)) return reply(0, '技能存档异常，请联系管理员');
+    const used = g.skillReset === undefined ? 0 : g.skillReset;
+    if (!Number.isSafeInteger(used) || used < 0) return reply(0, '技能重置存档异常，请联系管理员');
     if (used >= SKILL_RESET_MAX) return reply(0, '重置次数已用完');
     const rows = ctx.world.deps.data.records<Record<string, unknown>>('guild_skill_data', '2');
     let coin = 0;
@@ -1257,22 +1279,27 @@ export class GuildModule implements GameModule {
       any = true;
       for (let l = 1; l <= lv; l++) {
         const r = rows.find((x) => Number(x.pos ?? -1) === pos && Number(x.lev ?? -1) === l);
-        const loss = (r?.loss ?? {}) as Record<string, { label?: unknown; num?: unknown }>;
-        for (const v of Object.values(loss)) {
-          const label = String(v?.label ?? '');
-          const num = Number(v?.num ?? 0) || 0;
+        if (!r || !this.validSkillCost(r.loss)) return reply(0, '技能返还配置异常');
+        for (const v of parseDescriptors(r.loss)) {
+          const label = v.label;
+          const num = v.num!;
           if (label === 'coin') coin += num;
           else if (label === 'contribution') contrib += num;
         }
       }
-      delete g.skills[career + ':' + pos];
     }
     if (!any) return reply(0, '该页签还没有升级过');
-    g.skillReset = used + 1;
-    persistGuild(ctx, g);
-    /** 返还（走统一发放入口：贡献进钱包、铜钱进资源） */
-    if (coin > 0) addRes(player, ResType.coin, coin);
-    if (contrib > 0) this.addContribution(player, contrib);
+    if (![coin, contrib, coin + getRes(player, ResType.coin), contrib + getRes(player, ResType.contribution)]
+        .every(n => Number.isSafeInteger(n) && n >= 0)) return reply(0, '技能返还资源超出范围');
+    try { this.commitGuildMutation(ctx, player, g, () => {
+      for (let pos = 1; pos <= 6; pos++) delete g.skills[career + ':' + pos];
+      g.skillReset = used + 1;
+      /** 返还（走统一发放入口：贡献进钱包、铜钱进资源） */
+      if (coin > 0) addRes(player, ResType.coin, coin);
+      if (contrib > 0) this.addContribution(player, contrib);
+    }); } catch (error) {
+      ctx.world.log.error(`军团技能重置保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '保存失败，请重试');
+    }
     const got = { items: [], assets: [] as { type: string; label: string; num: number }[] };
     if (coin > 0) got.assets.push({ type: 'gain', label: 'coin', num: coin });
     if (contrib > 0) got.assets.push({ type: 'gain', label: 'contribution', num: contrib });
@@ -2460,25 +2487,22 @@ export class GuildModule implements GameModule {
     return val > 0 ? val : dflt;
   }
 
-  /** 支付军团升级消耗（`{type:'loss', label, num}`，label 可能是 contribution/coin） */
+  private validSkillState(g: GuildRecord): boolean {
+    return !!g.skills && typeof g.skills === 'object' && !Array.isArray(g.skills) &&
+      Object.values(g.skills).every(n => Number.isSafeInteger(n) && n >= 0 && n <= SKILL_MAX_LEV);
+  }
+
+  private validSkillCost(raw: unknown): boolean {
+    if (raw === '') return true; // Explicit configured free steps remain valid.
+    const descs = parseDescriptors(raw);
+    const entries = raw && typeof raw === 'object' ? ('type' in raw ? [raw] : Object.values(raw)) : [];
+    return descs.length > 0 && descs.length === entries.length && descs.every(d =>
+      d.type === 'loss' && ['coin', 'contribution'].includes(d.label) && Number.isSafeInteger(d.num) && d.num! > 0);
+  }
+
+  /** Validate the whole combined cost before deducting either currency. Caller owns the transaction. */
   private payGuildCost(ctx: GameContext, player: Player, raw: unknown): boolean {
     void ctx;
-    let ok = true;
-    const list = Array.isArray(raw) ? raw : Object.values((raw ?? {}) as Record<string, unknown>);
-    for (const d of list) {
-      const o = d as Record<string, unknown>;
-      if (o.type !== 'loss') continue;
-      const num = Math.trunc(Number(o.num ?? 0));
-      if (num <= 0) continue;
-      const label = String(o.label ?? '');
-      const attr = label === 'contribution' ? -49 : label === 'coin' ? -2 : null;
-      if (attr === null) continue;
-      if (getRes(player, attr) < num) {
-        ok = false;
-      } else {
-        addRes(player, attr, -num);
-      }
-    }
-    return ok;
+    return this.validSkillCost(raw) && costByDesc(player, raw);
   }
 }
