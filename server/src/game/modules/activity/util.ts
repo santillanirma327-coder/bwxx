@@ -16,7 +16,7 @@ import type { GameData } from '../../../data/configLoader.ts';
 import { addItem, countItem, removeItem } from '../../services/item.ts';
 import { resourceLabelOfItem, RES_ITEM_BASE_ID } from '../../services/attrs.ts';
 import { addByLabel, getByLabel } from '../../services/wallet.ts';
-import { addHero, createHero, getHeroes, HeroModule, type HeroEntity } from '../hero.ts';
+import { addHero, createHero, getHeroes, HeroModule, type HeroEntity, heroCapacity} from '../hero.ts';
 import { heroAttrs, heroFightCapacity } from '../../services/fighting.ts';
 import { pushGainPopup, costByDesc } from '../../services/rewards.ts';
 
@@ -247,7 +247,7 @@ export function grantPairsCtx(ctx: GameContext, player: Player, pairs: readonly 
       && ctx.world.deps.data.record('hero_data', 'heroBase', bid) !== undefined;
     if (isHero) {
       const heroes = getHeroes(player);
-      if (heroes.heroes.length + num > heroes.max_num) throw new Error('武将背包空间不足');
+      if (heroes.heroes.length + num > heroCapacity(player)) throw new Error('武将背包空间不足');
       for (let i = 0; i < num; i++) {
         if (!addHero(player, bid, 1, 5)) throw new Error('武将奖励生成失败');
         acc.heroes += 1;

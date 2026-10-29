@@ -22,8 +22,19 @@ export function schemeState(data:GameData,p:Player):SchemeSave{
 }
 export interface OwnedSilk{entry:EquipEntry|ItemStack;hero?:HeroEntity;pos:number}
 /** Scan real ownership, including otherwise unrelated equipment references, before moving anything. */
+/**
+ * ★ 2026-10-29：兜底的 `max_num` 从 **0 改成 100** ——
+ * 与 `hero.ts` 的 `getHeroes()` 工厂保持一致。
+ *
+ * 原因：本函数的 `roster` 会被 `schemeEquipPlan` **写回存档**（`p.set('hero', …)`），
+ * 兜底值 0 会让"完全没有武将存档"的边界情况下把上限写成 0
+ * （`heroCapacity` 的 `max(buy_count, max_num - 100)` 虽然能兜住，
+ *  但存一个和工厂不一致的值没必要）✓
+ *
+ * ⚠️ 上限的**权威算法**是 `hero.ts` 的 `heroCapacity(player)`，不是这个字段 ✓
+ */
 export function schemeInventory(data:GameData,p:Player):{roster:HeroSave;bag:BagSave;owned:Map<number,OwnedSilk>}{
- const roster=p.read<HeroSave>('hero')??{heroes:[],next_id:1,max_num:0,buy_count:0},bag=p.read<BagSave>('bag')??{next_id:1000,items:[]};
+ const roster=p.read<HeroSave>('hero')??{heroes:[],next_id:1,max_num:100,buy_count:0},bag=p.read<BagSave>('bag')??{next_id:1000,items:[]};
  if(!Array.isArray(roster.heroes)||!Array.isArray(bag.items))throw new SchemeError('锦囊物品存档异常');
  const owned=new Map<number,OwnedSilk>(),bagIds=new Set<number>(),other=new Set<number>(),heroIds=new Set<number>();
  const validEntry=(e:EquipEntry|ItemStack)=>{schemeInt(e.id);schemeInt(e.base_id);if(e.bind!==undefined&&e.bind!==0&&e.bind!==1||e.lev!==undefined&&(!Number.isSafeInteger(e.lev)||e.lev<0||e.lev>0x7fffffff)||e.exattr!==undefined&&(!Array.isArray(e.exattr)||e.exattr.length>100))throw new SchemeError('锦囊实例属性异常');for(const a of (e.exattr??[])as any[]){if(!a||typeof a!=='object'||!Number.isSafeInteger(a.type)||a.type<1||a.type>0x7fffffff||!Number.isSafeInteger(a.value)||Math.abs(a.value)>0x7fffffff||a.target!==undefined&&(!Number.isSafeInteger(a.target)||Math.abs(a.target)>0x7fffffff)||a.desc!==undefined&&(typeof a.desc!=='string'||a.desc.length>4096))throw new SchemeError('锦囊附加属性异常');}};

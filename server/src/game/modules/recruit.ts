@@ -5,7 +5,7 @@ import type { Player } from '../player.ts';
 import { countItem, removeItem } from '../services/item.ts';
 import { getWallet, getRes, costRes, addRes, ResType } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
-import { addHero, HeroModule, getHeroes } from './hero.ts';
+import { addHero, HeroModule, getHeroes, heroCapacity} from './hero.ts';
 import { broadcastSystem } from './chat.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { bumpVipTask } from './recharge.ts';
@@ -99,7 +99,7 @@ export class RecruitModule implements GameModule {
     if (type === 4 && getRes(view, RES_ATTR.money) < 100) return fail('累计充值100元方可招募');
     if (type === 4 && getRes(view, RES_ATTR.call_score) < 1000) return fail('招募积分不足');
     const heroes = getHeroes(view);
-    if (heroes.heroes.length + times > heroes.max_num) return fail('武将背包剩余空间不足');
+    if (heroes.heroes.length + times > heroCapacity(view)) return fail('武将背包剩余空间不足');
     const pool = this.pool(ctx, tab.minStar);
     if (!pool.length) return fail('卡池为空');
     const save = getSave(view);
