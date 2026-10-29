@@ -1,12 +1,12 @@
-import type {GameData} from '../../data/configLoader.ts';
-import type {Player} from '../player.ts';
-import {createDgnProjection} from './dgnState.ts';
-import {artifactAttrOf} from '../modules/artifact.ts';
-import {guildActiveLevelAttr, guildSkillPer} from '../modules/guild.ts';
-import {horseHandbookOf} from '../modules/horse.ts';
-import {runeHandbookOf} from './fighting.ts';
-import {soulBookFlat} from './soulBookState.ts';
-import {currentHalo} from '../modules/hero.ts';
+import type { GameData } from '../../data/configLoader.ts';
+import type { Player } from '../player.ts';
+import { createDgnProjection } from './dgnState.ts';
+import { artifactAttrOf } from './artifactState.ts';
+import { guildActiveLevelAttr, guildSkillPer } from './guildState.ts';
+import { horseHandbookOf } from '../modules/horse.ts';
+import { runeHandbookOf } from './fighting.ts';
+import { soulBookFlat } from './soulBookState.ts';
+import { currentHalo } from './heroState.ts';
 
 /** Lazy shared invariants of one synchronous20000 response. Per-hero expiry stays outside. */
 export function createHeroRosterProjection(data: GameData, player: Player) {

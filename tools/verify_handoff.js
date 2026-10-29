@@ -29,6 +29,10 @@ docs.push('docs/architecture/idle-login-access-20261029.md');
 required.push('server/src/game/services/heroRosterProjection.ts', 'server/src/game/services/accessPolicy.ts',
   'server/tools/accountTicket.ts', 'server/tools/idleBrowserAcceptance.cjs', 'server/tools/accessBrowserAcceptance.cjs',
   'tools/patch_user_activity_client.js', 'tools/patch_login_ticket_client.js');
+docs.push('docs/architecture/module-responsibilities-20261029.md', 'docs/architecture/continuous-development-20261029.md');
+required.push('server/tools/moduleBrowserAcceptance.cjs',
+  ...['artifactState', 'battleUnitConfig', 'battleUnits', 'dungeonRules', 'guildState', 'heroProjection',
+    'heroState', 'rechargeState', 'runeRules', 'siegeState', 'welfareState'].map(name => `server/src/game/services/${name}.ts`));
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
