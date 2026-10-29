@@ -1,4 +1,20 @@
-import {heroLinkEffective} from '../services/heroLinkState.ts';
+import {
+  runeRow,
+  soulRow,
+  bookRow,
+  chipRow,
+  soulCombRow,
+  slotRealms,
+  lvOneNum,
+  heroName,
+  wearerOf,
+  soulListOf,
+  checkHeroWearable,
+  checkWearable,
+  type ChipRow,
+  SOUL_POS_MAX,
+} from '../services/runeRules.ts';
+
 /**
  * ★★★ **魂石 / 兵符**（`hero_rune_data`，协议段 **`17060~17063` + `20901~20913`**）—— 2026-10-05 重写。
  *
@@ -109,51 +125,8 @@ import { labelToAttr } from '../services/attrs.ts';
 
 /** 魂石页签（realm）—— 客户端 `HHyHbUi` 的 `ComTabBarUi(["橙色魂石","红色魂石"])` + `gHyHbDt` 的 `r=[1,2,3,4]` */
 const SOUL_REALMS = [1, 2, 3, 4];
-/** 每个兵符的魂石槽数上限（实测 `pos_realm_cond` 最长 9 段，客户端按段数画圈） */
-const SOUL_POS_MAX = 9;
 /** 魂石在 `item_data` 里的 `group`（客户端 `BackpackConst.EItmGp.gp38`） */
 const ITEM_GROUP_SOUL = 38;
-
-/** 兵符配置行（`hero_rune_data#2`） */
-interface RuneRow {
-  rune_id?: unknown;
-  quality?: unknown;
-  name?: unknown;
-  pos_realm_cond?: unknown;
-  fight?: unknown;
-  attr?: unknown;
-  skill?: unknown;
-}
-/** 魂石配置行（`hero_rune_data#5`） */
-interface SoulRow {
-  soul_id?: unknown;
-  group?: unknown;
-  level?: unknown;
-  name?: unknown;
-  quality?: unknown;
-  attr?: unknown;
-  realm?: unknown;
-  power?: unknown;
-}
-/** 图鉴配置行（`hero_rune_data#4`） */
-interface BookRow {
-  handbook_name?: unknown;
-  rune_id_list?: unknown;
-  attr?: unknown;
-  power?: unknown;
-}
-/** `comb_data#11`（兵符碎片） */
-interface ChipRow {
-  rune_chip?: unknown;
-  comb_num?: unknown;
-  return?: unknown;
-}
-/** `comb_data#12`（魂石升星链） */
-interface SoulCombRow {
-  comb_soul_id?: unknown;
-  comb_num?: unknown;
-  return?: unknown;
-}
 
 export { getRuneSave, RUNE_SAVE_KEY } from '../services/runeState.ts';
 
@@ -209,83 +182,9 @@ export class RuneModule implements GameModule {
     ctx.session.player?.afterCommit(() => ctx.world.log.info(message));
   }
 
-  /* ==================================================================== */
-  /* 配置小工具                                                            */
-  /* ==================================================================== */
-
-  private runeRow(data: GameData, runeId: number): RuneRow | undefined {
-    return data.record<RuneRow>('hero_rune_data', '2', runeId);
-  }
-  private soulRow(data: GameData, soulId: number): SoulRow | undefined {
-    return data.record<SoulRow>('hero_rune_data', '5', soulId);
-  }
-  private bookRow(data: GameData, bookId: number): BookRow | undefined {
-    return data.record<BookRow>('hero_rune_data', '4', bookId);
-  }
-  /** `comb_data#11` 按 **`rune_id`** 为键 */
-  private chipRow(data: GameData, runeId: number): ChipRow | undefined {
-    return data.record<ChipRow>('comb_data', '11', runeId);
-  }
-  /** `comb_data#12` 按 **目标魂石 `soul_id`** 为键 */
-  private soulCombRow(data: GameData, soulId: number): SoulCombRow | undefined {
-    return data.record<SoulCombRow>('comb_data', '12', soulId);
-  }
-
-  /** `pos_realm_cond` → 每槽要求阵营（`0` = 不限）；长度 = **魂石槽数** */
-  private slotRealms(data: GameData, runeId: number): number[] {
-    const raw = String(this.runeRow(data, runeId)?.pos_realm_cond ?? '');
-    if (!raw) return [];
-    return raw
-      .split(',')
-      .map((s) => Number(s.trim()) || 0)
-      .slice(0, SOUL_POS_MAX);
-  }
-
-  /**
-   * 一颗魂石的**一级当量** —— 与客户端 `HeroCtrl.gLvOneNum(t)`（`:24425-24428`）同一公式：
-   * ```js
-   * gLvOneNum(t) = level==1 ? 1
-   *              : level==2 ? comb_num(t)
-   *              :            comb_num(t) * gLvOneNum(comb_soul_id(t))
-   * ```
-   * 后两式其实一样（level 1 的下级当量为 1），所以统一写成：
-   * `level == 1 ? 1 : comb_num(comb_soul_id 的当量) × comb_num`。
-   *
-   * 这解释了「8 级魂石 = 2^7 = 128 个 1 级魂石」——`comb_data#12` 全表 `comb_num` 都是 2。
-   */
-  private lvOneNum(data: GameData, soulId: number, depth = 0): number {
-    if (depth > 12) return 1; // 防配置环
-    const soul = this.soulRow(data, soulId);
-    if (!soul) return 1;
-    if (Number(soul.level ?? 0) <= 1) return 1;
-    const comb = this.soulCombRow(data, soulId);
-    const mat = Number(comb?.comb_soul_id ?? 0) || 0;
-    const need = Math.max(1, Number(comb?.comb_num ?? 0) || 1);
-    if (mat <= 0) return 1;
-    return need * this.lvOneNum(data, mat, depth + 1);
-  }
-
-  /** 武将名（客户端 `R20911/20912` 的 `hero_name`） */
-  private heroName(data: GameData, hero: HeroEntity): string {
-    const base = data.record<{ name?: unknown }>('hero_data', 'heroBase', hero.base_id);
-    return String(base?.name ?? '');
-  }
-
-  /** 兵符 `rune_id` 现在穿在哪个武将身上（0 = 没穿） */
-  private wearerOf(player: Player, runeId: number): HeroEntity | undefined {
-    if (runeId <= 0) return undefined;
-    return getHeroes(player).heroes.find((h) => Number(h.rune_id ?? 0) === runeId);
-  }
-
-  /** 该武将的魂石列表（保证是数组） */
-  private soulListOf(hero: HeroEntity): { pos: number; soul_base_id: number }[] {
-    if (!Array.isArray(hero.soul_list)) hero.soul_list = [];
-    return hero.soul_list as { pos: number; soul_base_id: number }[];
-  }
-
   /** 把武将身上的魂石**全部退回背包**（换兵符 / 卸兵符时用） */
   private returnSouls(player: Player, hero: HeroEntity): number {
-    const list = this.soulListOf(hero);
+    const list = soulListOf(hero);
     let n = 0;
     for (const st of list) {
       const bid = Number(st?.soul_base_id ?? 0) || 0;
@@ -331,7 +230,7 @@ export class RuneModule implements GameModule {
     if (!player) return;
     const save = getRuneSave(player);
     const rune_list = save.runes.map((rid) => {
-      const w = this.wearerOf(player, rid);
+      const w = wearerOf(player, rid);
       return { base_id: rid, hero_id: w ? w.id : 0 };
     });
     ctx.session.send(NProto.R20901, { rune_list });
@@ -363,7 +262,7 @@ export class RuneModule implements GameModule {
     const runeId = Number(ctx.data.rune_id ?? 0) || 0;
     const fail = (msg: string): void => ctx.session.send(NProto.R17060, { res: 0, msg, rune_id: runeId });
 
-    const row = this.runeRow(data, runeId);
+    const row = runeRow(data, runeId);
     if (!row) return fail('没有这个兵符');
     const save = getRuneSave(player);
     /** `14201`：「已拥有的兵符不可再次进行合成」 */
@@ -374,7 +273,7 @@ export class RuneModule implements GameModule {
     ) || 175;
     if (Number(player.row.lev ?? 0) < openLev) return fail(`角色 ${openLev} 级开启`);
 
-    const chip = this.chipRow(data, runeId);
+    const chip = chipRow(data, runeId);
     const chipId = Number(chip?.rune_chip ?? 0) || 0;
     const need = Math.max(1, Number(chip?.comb_num ?? 0) || 0);
     if (chipId <= 0) return fail('该兵符没有碎片合成配置');
@@ -395,37 +294,6 @@ export class RuneModule implements GameModule {
     this.afterChange(ctx);
   }
 
-  /* ==================================================================== */
-  /* 20903 / 20904 / 20906 / 20908 / 20909 —— 兵符穿戴                      */
-  /* ==================================================================== */
-
-  /** Native rune tab: role open_lev, gIsSBf(max_star > 9), then gBfLock. */
-  private checkHeroWearable(ctx: GameContext, hero: HeroEntity): { ok: true } | { ok: false; msg: string } {
-    const data = ctx.world.deps.data;
-    const openLevel = Number(data.record<{ val?: number }>('hero_rune_data', '1', 'open_lev')?.val ?? 175);
-    if (ctx.session.player!.lev < openLevel) return { ok: false, msg: `主角达到 ${openLevel} 级开启兵符` };
-    const base = data.record<{ max_star?: number }>('hero_data', 'heroBase', hero.base_id);
-    if (Number(base?.max_star ?? 0) <= 9) return { ok: false, msg: '该武将不支持穿戴兵符' };
-    const starLimit = Number(data.record<{ val?: number }>('hero_rune_data', '1', 'hero_star_limit')?.val ?? 10);
-    if (Number(heroLinkEffective(data,ctx.session.player!,hero).star ?? 0) < starLimit) return { ok: false, msg: `需要 ${starLimit} 星武将才能穿戴兵符` };
-    return { ok: true };
-  }
-
-  /** 穿戴公共门槛 + 兵符配置和已合成校验。 */
-  private checkWearable(
-    ctx: GameContext,
-    hero: HeroEntity,
-    runeId: number
-  ): { ok: true } | { ok: false; msg: string } {
-    const data = ctx.world.deps.data;
-    const player = ctx.session.player!;
-    const eligible = this.checkHeroWearable(ctx, hero);
-    if (!eligible.ok) return eligible;
-    if (!this.runeRow(data, runeId)) return { ok: false, msg: '没有这个兵符' };
-    if (!getRuneSave(player).runes.includes(runeId)) return { ok: false, msg: '还没有合成这个兵符' };
-    return { ok: true };
-  }
-
   /**
    * `S20903 {rune_id,hero_id}` → `R20903 {res,msg,rune_id,hero_id}` —— **穿戴兵符**。
    *
@@ -444,12 +312,12 @@ export class RuneModule implements GameModule {
 
     const hero = findHero(player, heroId);
     if (!hero) return reply(0, '武将不存在');
-    const chk = this.checkWearable(ctx, hero, runeId);
+    const chk = checkWearable(ctx, hero, runeId);
     if (!chk.ok) return reply(0, chk.msg);
     if (Number(hero.rune_id ?? 0) === runeId) return reply(1, ''); // 幂等
 
     /** 同一个兵符不能同时穿在两个人身上 */
-    const other = this.wearerOf(player, runeId);
+    const other = wearerOf(player, runeId);
     if (other && other.id !== hero.id) {
       this.returnSouls(player, other);
       other.rune_id = 0;
@@ -485,14 +353,14 @@ export class RuneModule implements GameModule {
     if (!src || !tar) return reply(0, '武将不存在');
     const runeId = Number(src.rune_id ?? 0) || 0;
     if (runeId <= 0) return reply(0, '该武将没有穿戴兵符');
-    const chk = this.checkWearable(ctx, tar, runeId);
+    const chk = checkWearable(ctx, tar, runeId);
     if (!chk.ok) return reply(0, chk.msg);
 
     /** 目标身上原来的兵符与魂石退回背包 */
     if (Number(tar.rune_id ?? 0) > 0 && Number(tar.rune_id) !== runeId) this.returnSouls(player, tar);
     else if (Number(tar.rune_id ?? 0) === runeId) return reply(1, ''); // 幂等
     tar.rune_id = runeId;
-    tar.soul_list = this.soulListOf(src).map((s) => ({ pos: Number(s.pos ?? 0), soul_base_id: Number(s.soul_base_id ?? 0) }));
+    tar.soul_list = soulListOf(src).map((s) => ({ pos: Number(s.pos ?? 0), soul_base_id: Number(s.soul_base_id ?? 0) }));
     src.rune_id = 0;
     src.soul_list = [];
     player.markDirty('hero');
@@ -562,7 +430,7 @@ export class RuneModule implements GameModule {
     if (!hero) return reply(0, '武将不存在');
 
     const save = getRuneSave(player);
-    const eligible = this.checkHeroWearable(ctx, hero);
+    const eligible = checkHeroWearable(ctx, hero);
     if (!eligible.ok) return reply(0, eligible.msg);
     let changed = false;
     /** ① 挑兵符 */
@@ -575,12 +443,12 @@ export class RuneModule implements GameModule {
       const best = save.runes
         .filter((rid) => !busy.has(rid))
         .map((rid) => {
-          const r = this.runeRow(data, rid);
+          const r = runeRow(data, rid);
           return { rid, q: Number(r?.quality ?? 0) || 0, fight: Number(r?.fight ?? 0) || 0 };
         })
         .sort((a, b) => b.q - a.q || b.fight - a.fight)[0];
       if (best) {
-        const chk = this.checkWearable(ctx, hero, best.rid);
+        const chk = checkWearable(ctx, hero, best.rid);
         if (chk.ok) {
           hero.rune_id = best.rid;
           changed = true;
@@ -591,10 +459,10 @@ export class RuneModule implements GameModule {
     if (runeId <= 0) return reply(0, '没有可穿戴的兵符');
 
     /** ② 逐槽挑魂石（只用背包里的） */
-    const realms = this.slotRealms(data, runeId);
-    const list = this.soulListOf(hero);
+    const realms = slotRealms(data, runeId);
+    const list = soulListOf(hero);
     const usedGroups = new Set(
-      list.map((s) => Number(this.soulRow(data, Number(s.soul_base_id ?? 0))?.group ?? 0) || 0)
+      list.map((s) => Number(soulRow(data, Number(s.soul_base_id ?? 0))?.group ?? 0) || 0)
     );
     const bag = getBag(player).items ?? [];
     /** 背包里所有魂石（按 base_id 汇总数量） */
@@ -602,7 +470,7 @@ export class RuneModule implements GameModule {
     for (const it of bag) {
       const bid = Number(it?.base_id ?? 0) || 0;
       if (bid <= 0) continue;
-      const row = this.soulRow(data, bid);
+      const row = soulRow(data, bid);
       if (!row) continue;
       bagSouls.set(bid, (bagSouls.get(bid) ?? 0) + (Number(it.num ?? 0) || 0));
     }
@@ -613,7 +481,7 @@ export class RuneModule implements GameModule {
       let bestPower = -1;
       for (const [bid, cnt] of bagSouls) {
         if (cnt <= 0) continue;
-        const row = this.soulRow(data, bid)!;
+        const row = soulRow(data, bid)!;
         if (req !== 0 && Number(row.realm ?? 0) !== req) continue;
         if (usedGroups.has(Number(row.group ?? 0) || 0)) continue;
         const power = Number(row.power ?? 0) || 0;
@@ -625,7 +493,7 @@ export class RuneModule implements GameModule {
       if (pick <= 0) continue;
       removeItem(player, pick, 1);
       bagSouls.set(pick, (bagSouls.get(pick) ?? 1) - 1);
-      usedGroups.add(Number(this.soulRow(data, pick)?.group ?? 0) || 0);
+      usedGroups.add(Number(soulRow(data, pick)?.group ?? 0) || 0);
       list.push({ pos, soul_base_id: pick });
       changed = true;
     }
@@ -669,23 +537,23 @@ export class RuneModule implements GameModule {
     if (!hero) return reply(0, '武将不存在');
     const runeId = Number(hero.rune_id ?? 0) || 0;
     if (runeId <= 0) return reply(0, '请先穿戴兵符');
-    const eligible = this.checkHeroWearable(ctx, hero);
+    const eligible = checkHeroWearable(ctx, hero);
     if (!eligible.ok) return reply(0, eligible.msg);
-    const realms = this.slotRealms(data, runeId);
+    const realms = slotRealms(data, runeId);
     if (pos < 1 || pos > realms.length) return reply(0, '魂石槽不存在');
 
     /** 实例 id → base_id 兜底 */
     const inst = findItemById(player, itemId);
     const soulId = inst ? Number(inst.base_id ?? 0) || 0 : itemId;
-    const soul = this.soulRow(data, soulId);
+    const soul = soulRow(data, soulId);
     if (!soul) return reply(0, '没有这颗魂石');
     const req = realms[pos - 1] ?? 0;
     if (req !== 0 && Number(soul.realm ?? 0) !== req) return reply(0, '该槽位只能镶嵌对应阵营的魂石');
-    const list = this.soulListOf(hero);
+    const list = soulListOf(hero);
     const group = Number(soul.group ?? 0) || 0;
     for (const s of list) {
       if (Number(s.pos ?? 0) === pos) continue;
-      if (Number(this.soulRow(data, Number(s.soul_base_id ?? 0))?.group ?? 0) === group) {
+      if (Number(soulRow(data, Number(s.soul_base_id ?? 0))?.group ?? 0) === group) {
         return reply(0, '同一兵符中同名魂石只能镶嵌 1 个');
       }
     }
@@ -714,7 +582,7 @@ export class RuneModule implements GameModule {
       ctx.session.send(NProto.R20907, { res, msg, hero_id: heroId, pos });
     const hero = findHero(player, heroId);
     if (!hero) return reply(0, '武将不存在');
-    const list = this.soulListOf(hero);
+    const list = soulListOf(hero);
     const cur = list.find((s) => Number(s.pos ?? 0) === pos);
     if (!cur) return reply(1, ''); // 幂等：本来就没镶嵌
     const bid = Number(cur.soul_base_id ?? 0) || 0;
@@ -746,14 +614,14 @@ export class RuneModule implements GameModule {
       return;
     }
     const runeId = Number(hero.rune_id ?? 0) || 0;
-    const realms = this.slotRealms(data, runeId);
+    const realms = slotRealms(data, runeId);
     if (!Number.isInteger(pos) || pos < 1 || pos > realms.length) {
       ctx.session.send(NProto.R20912, { soul_list: [] });
       return;
     }
     const req = realms[pos - 1] ?? 0;
     const fit = (soulId: number): boolean => {
-      const row = this.soulRow(data, soulId);
+      const row = soulRow(data, soulId);
       if (!row) return false;
       const realm = Number(row.realm ?? 0) || 0;
       return req === 0 || realm === req;
@@ -762,7 +630,7 @@ export class RuneModule implements GameModule {
     /** 别人身上的合法槽位（可抢），不把无兵符的孤立旧存档当已穿戴。 */
     for (const h of getHeroes(player).heroes) {
       if (h.id === hero.id) continue;
-      const slots = this.slotRealms(data, Number(h.rune_id ?? 0));
+      const slots = slotRealms(data, Number(h.rune_id ?? 0));
       for (const s of Array.isArray(h.soul_list) ? h.soul_list : []) {
         const sourcePos = Number(s.pos ?? 0);
         if (!Number.isInteger(sourcePos) || sourcePos < 1 || sourcePos > slots.length) continue;
@@ -771,7 +639,7 @@ export class RuneModule implements GameModule {
         soul_list.push({
           base_id: bid,
           hero_id: h.id,
-          hero_name: this.heroName(data, h),
+          hero_name: heroName(data, h),
           pos: Number(s.pos ?? 0) || 0,
         });
       }
@@ -798,26 +666,26 @@ export class RuneModule implements GameModule {
     const tar = findHero(player, tarId);
     if (!src || !tar) return reply(0, '武将不存在');
     if (srcId === tarId) return reply(0, '不能抢占同一武将的魂石');
-    const eligible = this.checkHeroWearable(ctx, tar);
+    const eligible = checkHeroWearable(ctx, tar);
     if (!eligible.ok) return reply(0, eligible.msg);
-    const srcList = this.soulListOf(src);
+    const srcList = soulListOf(src);
     const from = srcList.find((s) => Number(s.pos ?? 0) === srcPos);
     if (!from) return reply(0, '源槽位没有魂石');
     const soulId = Number(from.soul_base_id ?? 0) || 0;
-    const soul = this.soulRow(data, soulId);
+    const soul = soulRow(data, soulId);
     if (!soul) return reply(0, '魂石配置不存在');
 
     const tarRune = Number(tar.rune_id ?? 0) || 0;
     if (tarRune <= 0) return reply(0, '请先给目标武将穿戴兵符');
-    const realms = this.slotRealms(data, tarRune);
+    const realms = slotRealms(data, tarRune);
     if (tarPos < 1 || tarPos > realms.length) return reply(0, '魂石槽不存在');
     const req = realms[tarPos - 1] ?? 0;
     if (req !== 0 && Number(soul.realm ?? 0) !== req) return reply(0, '该槽位只能镶嵌对应阵营的魂石');
-    const tarList = this.soulListOf(tar);
+    const tarList = soulListOf(tar);
     const group = Number(soul.group ?? 0) || 0;
     for (const s of tarList) {
       if (Number(s.pos ?? 0) === tarPos) continue;
-      if (Number(this.soulRow(data, Number(s.soul_base_id ?? 0))?.group ?? 0) === group) {
+      if (Number(soulRow(data, Number(s.soul_base_id ?? 0))?.group ?? 0) === group) {
         return reply(0, '同一兵符中同名魂石只能镶嵌 1 个');
       }
     }
@@ -856,7 +724,7 @@ export class RuneModule implements GameModule {
     const bookId = Number(ctx.data.base_id ?? 0) || 0;
     const reply = (res: number, msg: string): void =>
       ctx.session.send(NProto.R20910, { res, msg, base_id: bookId });
-    const book = this.bookRow(data, bookId);
+    const book = bookRow(data, bookId);
     if (!book) return reply(0, '没有这个图鉴');
     const save = getRuneSave(player);
     if (save.books.includes(bookId)) return reply(1, ''); // 幂等
@@ -888,11 +756,11 @@ export class RuneModule implements GameModule {
     const page = Number(ctx.data.page ?? 0) || 0;
     const save = getRuneSave(player);
     const rune_list = save.runes.map((rid) => {
-      const w = this.wearerOf(player, rid);
+      const w = wearerOf(player, rid);
       return {
         base_id: rid,
         hero_id: w ? w.id : 0,
-        hero_name: w ? this.heroName(data, w) : '',
+        hero_name: w ? heroName(data, w) : '',
         soul_list: w
           ? (Array.isArray(w.soul_list) ? w.soul_list : []).map((s) => ({ pos: Number(s.pos ?? 0) || 0, soul_base_id: Number(s.soul_base_id ?? 0) || 0 }))
           : [],
@@ -945,52 +813,52 @@ export class RuneModule implements GameModule {
     const reply = (res: number, msg: string): void =>
       ctx.session.send(NProto.R17061, { res, msg, soul_id: soulId, hero_id: heroId, type, pos });
 
-    const target = this.soulRow(data, soulId);
+    const target = soulRow(data, soulId);
     if (!target) return reply(0, '没有这颗魂石');
-    const comb = this.soulCombRow(data, soulId);
+    const comb = soulCombRow(data, soulId);
     const matId = Number(comb?.comb_soul_id ?? 0) || 0;
     if (matId <= 0) return reply(0, '最高等级的魂石不能再合成');
     const targetLevel = Number(target.level ?? 0) || 0;
     const targetGroup = Number(target.group ?? 0) || 0;
-    const needValue = this.lvOneNum(data, soulId);
+    const needValue = lvOneNum(data, soulId);
 
     const hero = heroId > 0 ? findHero(player, heroId) : undefined;
     const runeId = hero ? Number(hero.rune_id ?? 0) || 0 : 0;
-    const realms = runeId > 0 ? this.slotRealms(data, runeId) : [];
+    const realms = runeId > 0 ? slotRealms(data, runeId) : [];
     const slotOk = !!hero && runeId > 0 && pos >= 1 && pos <= realms.length;
     if (slotOk) {
-      const eligible = this.checkHeroWearable(ctx, hero!);
+      const eligible = checkHeroWearable(ctx, hero!);
       if (!eligible.ok) return reply(0, eligible.msg);
       const req = realms[pos - 1] ?? 0;
       if (req !== 0 && Number(target.realm ?? 0) !== req) return reply(0, '该槽位只能镶嵌对应阵营的魂石');
-      if (this.soulListOf(hero!).some(s => Number(s.pos) !== pos &&
-        Number(this.soulRow(data, Number(s.soul_base_id))?.group) === targetGroup)) {
+      if (soulListOf(hero!).some(s => Number(s.pos) !== pos &&
+        Number(soulRow(data, Number(s.soul_base_id))?.group) === targetGroup)) {
         return reply(0, '同一兵符中同名魂石只能镶嵌 1 个');
       }
     }
 
     /** 按种类计数，避免按背包数量展开；旧槽未被选作材料时必须返还。 */
     const units: { soulId: number; value: number; fromSlot: boolean; count: number }[] = [];
-    const cur = slotOk && hero ? this.soulListOf(hero).find(s => Number(s.pos) === pos) : undefined;
+    const cur = slotOk && hero ? soulListOf(hero).find(s => Number(s.pos) === pos) : undefined;
     const curId = Number(cur?.soul_base_id ?? 0) || 0;
     if (curId > 0) {
-      const curRow = this.soulRow(data, curId);
+      const curRow = soulRow(data, curId);
       if (curRow && Number(curRow.group ?? 0) === targetGroup && Number(curRow.level ?? 0) < targetLevel) {
-        units.push({ soulId: curId, value: this.lvOneNum(data, curId), fromSlot: true, count: 1 });
+        units.push({ soulId: curId, value: lvOneNum(data, curId), fromSlot: true, count: 1 });
       }
     }
     const bagAvail = new Map<number, number>();
     for (const it of getBag(player).items ?? []) {
       const bid = Number(it?.base_id ?? 0) || 0;
       if (bid <= 0) continue;
-      const row = this.soulRow(data, bid);
+      const row = soulRow(data, bid);
       if (!row) continue;
       if (Number(row.group ?? 0) !== targetGroup) continue;
       if (Number(row.level ?? 0) >= targetLevel) continue;
       bagAvail.set(bid, (bagAvail.get(bid) ?? 0) + (Number(it.num ?? 0) || 0));
     }
     for (const [bid, cnt] of bagAvail) {
-      const value = this.lvOneNum(data, bid);
+      const value = lvOneNum(data, bid);
       if (Number.isSafeInteger(cnt) && cnt > 0 && Number.isSafeInteger(value) && value > 0) {
         units.push({ soulId: bid, value, fromSlot: false, count: cnt });
       }
@@ -1020,7 +888,7 @@ export class RuneModule implements GameModule {
     /** 扣料（先扣该槽位现有的那一颗，再扣背包） */
     for (const u of take) {
       if (u.fromSlot) {
-        if (hero) hero.soul_list = this.soulListOf(hero).filter((s) => Number(s.pos ?? 0) !== pos);
+        if (hero) hero.soul_list = soulListOf(hero).filter((s) => Number(s.pos ?? 0) !== pos);
       } else {
         if (!removeItem(player, u.soulId, u.count)) throw Error('魂石合成扣料失败');
       }
@@ -1028,7 +896,7 @@ export class RuneModule implements GameModule {
     /** 出料：镶进槽位（槽位非法 ⇒ 进背包） */
     if (slotOk && hero) {
       if (curId > 0 && !take.some(u => u.fromSlot)) addItem(player, curId, 1, 1);
-      const list = this.soulListOf(hero).filter((s) => Number(s.pos ?? 0) !== pos);
+      const list = soulListOf(hero).filter((s) => Number(s.pos ?? 0) !== pos);
       list.push({ pos, soul_base_id: soulId });
       hero.soul_list = list;
       player.markDirty('hero');
@@ -1092,7 +960,7 @@ export class RuneModule implements GameModule {
     /** ② 查返还表 + 兵符碎片要"已拥有该兵符" */
     let returns: Record<string, { base_id?: unknown; num?: unknown }> | undefined;
     if (isSoul) {
-      returns = (this.soulCombRow(data, baseId)?.return ?? undefined) as
+      returns = (soulCombRow(data, baseId)?.return ?? undefined) as
         | Record<string, { base_id?: unknown; num?: unknown }>
         | undefined;
     } else {

@@ -1,7 +1,19 @@
-import {vipAttrFlat} from '../services/vipAttributes.ts';
-import {titleAttrFlat} from '../services/titleAttributes.ts';
-import { soulBookFlat } from '../services/soulBookState.ts';
-import { animalSoulHeroIds, animalSoulId } from '../services/animalSoulState.ts';
+import { projectHero, emptyHero } from '../services/heroProjection.ts';
+// Domain helpers live in heroState; these re-exports preserve existing callers.
+import { type HeroEntity, type HeroSave, getHeroes, findHero, createHero, isOnFormation, toNum } from '../services/heroState.ts';
+export {
+  type EquipEntry,
+  type HeroEntity,
+  type HeroSave,
+  getHeroes,
+  findHero,
+  createHero,
+  isOnFormation,
+  currentHalo,
+} from '../services/heroState.ts';
+
+
+import { animalSoulHeroIds } from '../services/animalSoulState.ts';
 /**
  * 武将系统（协议段 200xx）。
  *
@@ -24,145 +36,38 @@ import type { Player } from '../player.ts';
 import type { Session } from '../session.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { RES_ATTR } from '../services/attrs.ts';
-import { attrMapToList, fightCapacity, haloBonus, heroAttrs, heroLevelLimit, teamTalentAuraOf, runeHandbookOf } from '../services/fighting.ts';
-import type { HaloBonus } from '../services/fighting.ts';
+import { heroLevelLimit } from '../services/fighting.ts';
+
 import { canAfford, costByDesc, grantByDesc, parseDescriptors } from '../services/rewards.ts';
-import { addRes, costRes, getByLabel, getRes } from '../services/wallet.ts';
-import { countItem, removeItem, addItem, findItemById, removeItemById, notifyBagChange, takeEquipItem, returnEquipItem } from '../services/item.ts';
+import { costRes, getByLabel, getRes } from '../services/wallet.ts';
+import { countItem, removeItem, findItemById, removeItemById, notifyBagChange, takeEquipItem, returnEquipItem } from '../services/item.ts';
 /** ★★ 系统状态自动同步（改了武将数据自动推 R20000） */
 import { registerSystemPush, markSystemDirty } from '../services/systemSync.ts';
-import { heroAcquisitionProgress, recordHeroAcquisition, recordGameplayAchievement, rememberHeroAwakening, rememberTacticsSlots } from '../services/achievementProgress.ts';
+import {
+  heroAcquisitionProgress,
+  recordHeroAcquisition,
+  recordGameplayAchievement,
+  rememberHeroAwakening,
+  rememberTacticsSlots,
+} from '../services/achievementProgress.ts';
 import { isHeroReplacing } from './general.ts';
 import { pushRoleData } from './role.ts';
-/** ★ 神器属性（全队绝对值加成，接进 `attrList`/fc）—— 见 `artifact.ts: artifactAttrOf` */
-import { artifactAttrOf } from './artifact.ts';
-import { guildSkillPer, guildActiveLevelAttr } from './guild.ts';
-/** ★ 战马图鉴加成（全队 attr + power）—— 与神器/兵法图鉴同一合并口径 */
-import { horseHandbookOf } from './horse.ts';
-import { mergeFlat } from '../services/fighting.ts';
-import {heroFightCapacityFromAttributes} from '../services/fighting.ts';
-import {createHeroRosterProjection} from '../services/heroRosterProjection.ts';
-import { tacticsAttrOf, tacticsFcBonusOf, tacticsBookFcOf, tacticsListOf } from './tactics.ts';
+import { createHeroRosterProjection } from '../services/heroRosterProjection.ts';
+
 /** 客户端错误码推送（R12199，MIGRATE-3.1）：失败回包保留 {res:0,msg} 不动，另推表内错误码弹文案 */
 import { sendError, sendLevelShort, sendItemShort, sendCurrencyShort } from './error.ts';
 import { ErrorCode } from '../../core/errorCode.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { rememberHeroHandbook } from '../services/heroHandbook.ts';
-import { denyDgnAction, dgnConst, dgnEffectiveHero, dgnMembership, dgnResidentIds } from '../services/dgnState.ts';
+import { denyDgnAction, dgnConst, dgnResidentIds } from '../services/dgnState.ts';
 import { dgnPanel } from '../services/dgnSharing.ts';
-import {heroLinkGuard} from '../services/heroLinkGuards.ts';
-import {heroLinkPeer,storedLinkedIds} from '../services/heroLinkState.ts';
+import { heroLinkGuard } from '../services/heroLinkGuards.ts';
+import { storedLinkedIds } from '../services/heroLinkState.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { heroConversionPlan, HeroConversionError } from '../services/heroConversion.ts';
 import { BagModule, StorageType, BAG_VOLUME } from './bag.ts';
 import { labelToAttr } from '../services/attrs.ts';
 import { setExattr, EquipAttrType } from '../services/item.ts';
-
-export interface EquipEntry {
-  id: number;
-  base_id: number;
-  pos: number;
-  bind?: number;
-  star?: number;
-  /**
-   * ★ 强化等级（**神兵 / 装备通用**，缺省 0 = 未强化）。
-   *
-   * 神兵的强化属性在 `hero_weapon_data#strengthen[lev].attr`：
-   * `+1 → 280/42/14/14`、`+25 → 12800/1920/640/640`、**`+100 → 224300/33645/11215/11215`**。
-   * 客户端同源（`m_heroWeaponStrengthenConfig = t.strengthen`，`main.beautified.js:81494`）。
-   */
-  lev?: number;
-  exattr?: { type: number; target: number; value: number; desc: string }[];
-}
-
-export interface HeroEntity {
-  id: number;
-  /** Reciprocal peer ID for native dimensional-hero links; absent in legacy unlinked saves. */
-  link_id?: number;
-  base_id: number;
-  lev: number;
-  star: number;
-  exp: number;
-  stage: number;
-  skin_id: number;
-  wake_lev: number;
-  lock_status: number;
-  replace_status: number;
-  arena_status: number;
-  field_list: { type: number }[];
-  eqm_list: EquipEntry[];
-  weapon_list: EquipEntry[];
-  jinnang_list: EquipEntry[];
-  seal_list: EquipEntry[];
-  jade_list: EquipEntry[];
-  horse_list: EquipEntry[];
-  dragon_eqm_list: EquipEntry[];
-  tactics_list: { pos: number; base_id: number }[];
-  soul_list: { pos: number; soul_base_id: number }[];
-  dragon_seal_list: { pos: number; dragon_seal_lev: number; dragon_destiny_lev: number }[];
-  /**
-   * 佩戴兵符（`hero_rune_data#2`）：attr进入公共武将属性，fight为额外固定战力。
-   * 魂石`soul_list`取#5的attr/power，按兵符合法槽位读取；图鉴另按玩家激活列表计算。
-   */
-  rune_id: number;
-  /**
-   * ★★ **英魂**（`20090/20091`）—— 2026-10-05 补。
-   *
-   * - `brave_soul_status`：`0` 未激活 / `1` 已激活（客户端 `heroGetSoulState` 读的就是它）；
-   * - `brave_soul_lev`：英魂等级，上限见 `HeroConst.SOULLEVMAX_SGC`（配置 `soul_str` 到 35 级）。
-   *
-   * 属性/战力来自 `hero_brave_soul_data#soul_str[{career, lev, star}]`
-   * （`career*1000 + soul_lev`，见客户端 `heroSoulUpCfg` @81770-81773）。
-   */
-  brave_soul_status: number;
-  brave_soul_lev: number;
-}
-
-export interface HeroSave {
-  next_id: number;
-  heroes: HeroEntity[];
-  max_num: number;
-  buy_count: number;
-}
-
-export function getHeroes(player: Player): HeroSave {
-  return player.get<HeroSave>('hero', () => ({ next_id: 1, heroes: [], max_num: 100, buy_count: 0 }));
-}
-
-export function findHero(player: Player, heroId: number): HeroEntity | undefined {
-  return getHeroes(player).heroes.find((h) => h.id === heroId);
-}
-
-export function createHero(baseId: number, id: number, lev = 1, star = 1): HeroEntity {
-  return {
-    id,
-    base_id: baseId,
-    lev,
-    star,
-    exp: 0,
-    stage: 0,
-    skin_id: 0,
-    wake_lev: 0,
-    lock_status: 0,
-    replace_status: 0,
-    arena_status: 0,
-    field_list: [],
-    eqm_list: [],
-    weapon_list: [],
-    jinnang_list: [],
-    seal_list: [],
-    jade_list: [],
-    horse_list: [],
-    dragon_eqm_list: [],
-    tactics_list: [],
-    soul_list: [],
-    dragon_seal_list: [],
-    rune_id: 0,
-    /** ★ 英魂未激活（`20090` 激活后才是 1） */
-    brave_soul_status: 0,
-    brave_soul_lev: 0,
-  };
-}
 
 /**
  * 新增一个武将。
@@ -364,172 +269,13 @@ export class HeroModule implements GameModule {
     if (!player) return;
     const hero = findHero(player, toNum(ctx.data.id ?? ctx.data.hero_id));
     if (!hero) {
-      ctx.session.send(NProto.R20001, this.emptyHero(toNum(ctx.data.id ?? ctx.data.hero_id)));
+      ctx.session.send(NProto.R20001, emptyHero(toNum(ctx.data.id ?? ctx.data.hero_id)));
       return;
     }
     ctx.session.send(NProto.R20001, this.heroToProto(hero, ctx.world.deps.data, player));
   }
+  heroToProto(hero: HeroEntity, data: GameData | null, player?: Player, projection?: ReturnType<typeof createHeroRosterProjection>): Record<string, unknown> { return projectHero(hero, data, player, projection); }
 
-  /** 单条武将 -> 协议对象（20000.list[] / 20001 共用结构）。data 为空时只出基础字段（属性/战力为 0） */
-  /**
-   * 武将 → `R20000` 的一条记录。
-   *
-   * ⚠️ `player` 是**可选**的（`emptyHero` 那条路径没有玩家），
-   *    但**有玩家时必须传** —— `field_list` 要靠它查 `formation.pos`。
-   */
-  heroToProto(hero: HeroEntity, data: GameData | null, player?: Player, projection?: ReturnType<typeof createHeroRosterProjection>): Record<string, unknown> {
-    const dragon = player && data ? projection?.dragon.membership(hero.id) ?? dgnMembership(data, player, hero.id) : {slot:0,kind:0};
-    const originalHero = hero;
-    const effectiveHero = player && data ? projection?.dragon.effective(hero) ?? dgnEffectiveHero(data, player, hero) : hero;
-    const dragonWeaponLevel = 'dragon_weapon_lev' in effectiveHero ? Number(effectiveHero.dragon_weapon_lev)||0 : 0;
-    hero = effectiveHero;
-    // 将军府右侧预览由 30302/30303.base_id 单独提供，列表与战斗始终使用已保存身份。
-    const shownBaseId = Number(hero.base_id);
-    const base = (data?.record<Record<string, unknown>>('hero_data', 'heroBase', shownBaseId) ?? {}) as Record<string, unknown>;
-    /**
-     * ★★ **国家队加成（halo）只加给「上阵」武将** —— 2026-10。
-     *
-     * 配置原文（`hero_data#halo[2].desc`）：「上阵同国家的 3 名武将，**全体上阵武将**
-     * 可获得强大的属性加成：」⇒ 只有出现在 `formation.pos` 里的武将吃这个百分比。
-     * 未上阵的武将（武将列表里那些）战力不受 halo 影响 ✓
-     * —— 这样 `20000.list[].fc` 里的每个武将都还是"它自己的战力"。
-     */
-    const onField = player ? isOnFormation(player, hero.id) : false;
-    /** ★ 用 `haloFor`（含军团技能 per），与其它界面口径一致 */
-    const halo = player && data && onField ? projection ? projection.halo() : this.haloFor(player, hero, data) : null;
-    const teamAura = player && data && onField
-      ? teamTalentAuraOf(data, getHeroes(player).heroes.filter(h => isOnFormation(player, h.id)).map(h => projection?.dragon.effective(h) ?? dgnEffectiveHero(data, player, h))) : undefined;
-    /**
-     * ★★ **与 `computeFightCapacity` 同口径**（2026-10-04 修）：
-     *   原来这里既没传 `extraFlat`（神器/军团活跃/兵法图鉴）、也没算固定战力，
-     *   导致 `R20000.list[].fc`（布阵界面总战力就用它）比主城战力偏低。
-     */
-    const extraFlat =
-      player && data
-        ? mergeFlat(
-            projection?.artifact() ?? artifactAttrOf(data, player),
-            projection?.guild() ?? guildActiveLevelAttr(player, data),
-            tacticsAttrOf(player, data, hero.id),
-            /** ★ 战马图鉴（全队）：已领取的 `hero_horse_handbook.attr` */
-            player ? (projection?.horse() ?? horseHandbookOf(data, player)).flat : {},
-            (projection?.rune() ?? runeHandbookOf(data, player)).flat,
-            projection?.soulBook() ?? soulBookFlat(data, player),
-            titleAttrFlat(player, data),
-            vipAttrFlat(player, data)
-          )
-        : undefined;
-    const extraFcBonus =
-      player && data
-        ? tacticsFcBonusOf(player, data, hero.id) +
-          tacticsBookFcOf(player, data, hero.id) +
-          /** ★ 战马图鉴固定战力 `power` */
-          (projection?.horse() ?? horseHandbookOf(data, player)).fcBonus + (projection?.rune() ?? runeHandbookOf(data, player)).fcBonus
-        : 0;
-    const attrList = data ? this.attrList(hero, base, data, halo, extraFlat, teamAura) : [];
-    return {
-      id: hero.id,
-      base_id: shownBaseId,
-      realm: Number(base.realm ?? 0),
-      career: Number(base.career ?? 0),
-      name: String(base.name ?? ''),
-      lev: hero.lev,
-      stage: hero.stage,
-      star: hero.star,
-      fc: data ? heroFightCapacityFromAttributes(data, { ...hero, halo, extraFlat, extraFcBonus, teamAura }, base, attrList) : 0,
-      /**
-       * ★★★ **`field_list` = "这个武将当前在哪些阵容里"**（2026-10 补）。
-       *
-       * ## 为什么必须有
-       *
-       * 服务端原来一直发 `field_list: []`（空数组，从没填过）——
-       * 客户端 `HeroCtrl.checkHeroSysDiff` **完全依赖它**判断"是否上阵"：
-       * ```js
-       * for (var t in this.heroScmdDt) {                    // heroScmdDt = R20000 的武将
-       *   var e = this.heroScmdDt[t];
-       *   var i = -1 != e.field_list.indexOf(EmbattleConst.embattleType.base);  // ★ base = 1
-       *   if (i) this.szHeroList.push(e);                   // 上阵的进 szHeroList
-       * }
-       * ```
-       * 而 **`szHeroList` 就是「个人空间 → 武将展示」6 个格子的数据源**
-       * （`RoleInformUi.updateInfo`：`HeroCtrl.gInst().mainSzHeroList`）——
-       * 空数组 ⇒ **6 个格子全部显示"暂无武将"**（用户实测，泛游那边显示的是上阵武将）。
-       *
-       * ## 现在怎么填
-       * `formation.pos` 是 `{位置: 武将实例id}`，凡是出现在里面的武将，
-       * 就带上 `{ type: 1 }`（`EmbattleConst.embattleType.base`）。
-       * ⚠️ **保持数组完整**：`hero.field_list` 里可能还有别的阵容类型（2~16），
-       *    这里只**增删 base**，不覆盖其他项。
-       */
-      field_list: player ? fieldListOf(player, hero.id) : hero.field_list,
-      lock_status: hero.lock_status,
-      replace_status: player && isHeroReplacing(player, hero.id) ? 1 : hero.replace_status,
-      arena_status: hero.arena_status,
-      attr_list: attrList,
-      eqm_list: originalHero.eqm_list,
-      // Native equipment slots clone this inline record. Linked weapons are display-only negative-ID loans.
-      weapon_list: player&&data&&base.realm===5&&heroLinkPeer(data,player,hero.id)?hero.weapon_list:originalHero.weapon_list,
-      jinnang_list: hero.jinnang_list,
-      seal_list: hero.seal_list,
-      skin_id: hero.skin_id,
-      wake_lev: hero.wake_lev,
-      jade_list: hero.jade_list,
-      horse_list: hero.horse_list,
-      dragon_vein_status: dragon.slot > 0 ? 1 : 0,
-      dragon_weapon_lev: dragonWeaponLevel,
-      dragon_eqm_list: hero.dragon_eqm_list,
-      dragon_slot: dragon.kind,
-      soul_id: player && data ? animalSoulId(data, player, hero.id) : 0,
-      tactics_list: player ? tacticsListOf(player, hero) : hero.tactics_list,
-      dragon_seal_list: hero.dragon_seal_list,
-      link_id: player&&data?heroLinkPeer(data,player,hero.id):0,
-      /** ★★ 英魂（`20090/20091`）：原来恒发 0 ⇒ 客户端永远显示"未激活"、英魂面板点不动 */
-      brave_soul_status: Number(hero.brave_soul_status ?? 0),
-      brave_soul_lev: Number(originalHero.brave_soul_lev ?? 0),
-      rune_id: hero.rune_id,
-      soul_list: hero.soul_list,
-    };
-  }
-
-  private emptyHero(id: number): Record<string, unknown> {
-    return this.heroToProto(createHero(0, id), null);
-  }
-
-  /**
-   * 武将属性 —— 客户端 `HeroCtrl.gHAttrSum` 的等价实现（见 `services/fighting.ts`）:
-   * `base + lev + careerstage + careerstar + 装备`，最后按 `halo` / `careerstar.hp|dmg`
-   * 做万分比放大。
-   *
-   * ★ `halo` 由调用方算好传进来（只有**上阵**的武将才有）。
-   */
-  private attrList(
-    hero: HeroEntity,
-    base: Record<string, unknown>,
-    data: GameData,
-    halo: HaloBonus | null = null,
-    /** ★ 神器等**全队绝对值**加成（见 `artifactAttrOf`） */
-    extraFlat?: Record<string, number>,
-    teamAura?: ReturnType<typeof teamTalentAuraOf>
-  ): { key: number; value: number }[] {
-    return attrMapToList(heroAttrs(data, { ...hero, halo, extraFlat, teamAura }, base));
-  }
-
-  private fightCapacity(attrList: { key: number; value: number }[]): number {
-    return fightCapacity(attrList);
-  }
-
-  /** 只有上阵武将吃 halo（国家队）加成，见 `heroToProto` 里的说明 */
-  private haloFor(player: Player, hero: HeroEntity, data: GameData): HaloBonus | null {
-    if (!isOnFormation(player, hero.id)) return null;
-    const base = currentHalo(player, data);
-    /** ★ 军团技能百分比（每位 40 级 = 20%，见 guildSkillPer）也一起放大 */
-    const gs = guildSkillPer(player, data);
-    if (gs.hpPer === 0 && gs.dmgPer === 0) return base;
-    return {
-      hpPer: (base?.hpPer ?? 0) + gs.hpPer,
-      dmgPer: (base?.dmgPer ?? 0) + gs.dmgPer,
-      dmgReducePer: base?.dmgReducePer ?? 0,
-    };
-  }
 
   /* ------------------------- 操作 ------------------------- */
 
@@ -1303,56 +1049,6 @@ export class HeroModule implements GameModule {
 }
 
 /**
- * `EmbattleConst.embattleType.base` —— **客户端阵容类型 1 = 主阵容"上阵"**。
- *
- * 客户端定义（`EmbattleConst`）：
- * ```js
- * base=1, type2=2, type3=3, type4=4, type5=5, arena=6, trial=7,
- * expedition=8, runningMan=9, guildDungeon=10, … warlords=13 …
- * ```
- * 目前服务端只维护主阵容（`formation.pos`），所以只填 `1`。
- */
-const EMBATTLE_TYPE_BASE = 1;
-
-/**
- * 算一个武将当前的 `field_list`（客户端用来判断"在哪些阵容里上阵"）。
- *
- * 见 `pushList` 里 `field_list` 的详细注释 —— **空数组会导致
- * 「个人空间 → 武将展示」6 个格子全显示"暂无武将"**。
- */
-function fieldListOf(player: Player, heroId: number): { type: number }[] {
-  const pos = player.get<{ pos?: Record<string, number> }>('formation', () => ({ pos: {} }))?.pos ?? {};
-  const inMain = Object.values(pos).some((v) => toNum(v) === heroId);
-  return inMain ? [{ type: EMBATTLE_TYPE_BASE }] : [];
-}
-
-/** 该武将是否在**主阵容**（`formation.pos`）里上阵 —— halo 只加给上阵武将 */
-export function isOnFormation(player: Player, heroId: number): boolean {
-  const pos = player.get<{ pos?: Record<string, number> }>('formation', () => ({ pos: {} }))?.pos ?? {};
-  return Object.values(pos).some((v) => toNum(v) === heroId);
-}
-
-/**
- * 当前主阵容上阵武将触发的 halo（国家队加成）—— 没有触发返回 `null`。
- *
- * ★ 传入的是**上阵武将的 `realm`**（`heroBase[baseId].realm`），因为客户端
- *   `getMatrixHaloType` 内部就是 `GlobalCtrl.getHeroCountry(baseId)` = `heroBase[baseId].realm`。
- * ★ 加成给**全体上阵武将**（同一份 `HaloBonus` 发给每个上阵武将）。
- */
-export function currentHalo(player: Player, data: GameData, formation?: Record<string, number>, extraHeroes: HeroEntity[] = []): HaloBonus | null {
-  const pos = formation ?? player.get<{ pos?: Record<string, number> }>('formation', () => ({ pos: {} }))?.pos ?? {};
-  const realms: number[] = [];
-  for (const heroId of Object.values(pos)) {
-    const h = extraHeroes.find(h => h.id === toNum(heroId)) ?? findHero(player, toNum(heroId));
-    if (!h) continue;
-    const base = data.record<Record<string, unknown>>('hero_data', 'heroBase', h.base_id);
-    if (!base) continue;
-    realms.push(Number(base.realm ?? 0));
-  }
-  return haloBonus(data, realms);
-}
-
-/**
  * 一次最多献祭几个武将（客户端 `quickAddResolve` 里同样是 8）。
  */
 const RESOLVE_MAX = 8;
@@ -1398,10 +1094,4 @@ function careerStageRow(data: GameData, hero: HeroEntity, base?: Record<string, 
     if (Number(row.career) === career && Number(row.stage) === hero.stage) return row;
   }
   return undefined;
-}
-
-function toNum(v: unknown): number {
-  if (typeof v === 'bigint') return Number(v);
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
 }
