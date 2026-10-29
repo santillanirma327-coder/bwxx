@@ -27,7 +27,7 @@ function fixture() {
   player.set('formation', { pos: { '6': 1 } });
   let now = seconds('2026-10-24T10:00:00+08:00');
   const world: any = { now: () => now, deps: { ...WORLD_DEPS(data), repo }, log: { info() {}, warn() {}, error() {} } };
-  const session: any = { player, world, send(cmd: number, value: any) {
+  const session: any = { player, world, remote: '127.0.0.1:1', send(cmd: number, value: any) {
     encodeFrame(cmd, schemas[cmd], value, { fillDefaults: true }); packets.push({ cmd, data: structuredClone(value) });
   } };
   new ActivityCommonModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
@@ -37,7 +37,7 @@ function fixture() {
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world, reply: session.send }); return packets.findLast(p => p.cmd === cmd)?.data; };
   getActivitySave(player); getBag(player); getWallet(player); player.flush(true);
   const state = (subject = player) => structuredClone({ activity: getActivitySave(subject), wallet: getWallet(subject), bag: getBag(subject) });
-  return { db, repo, data, player, call, packets, state, reload: () => state(new Player(repo, repo.getRole(player.rid)!)), setNow: (date: string) => now = seconds(date) };
+  return { db, repo, data, player, world, call, packets, state, reload: () => state(new Player(repo, repo.getRole(player.rid)!)), setNow: (date: string) => now = seconds(date) };
 }
 
 for (const [cmd, args] of [[19012, { lev: 15 }], [19103, { id: 100001 }], [31502, { id: 1 }], [19331, { task_id: 1 }]] as const) {
@@ -191,6 +191,23 @@ test('failed charge card transaction restores consumed stack, product rewards, q
     f.repo.transaction = transaction; f.call(17008, { id: card.id, quantity: 1 });
     assert.equal(countItem(f.player, 1002), 0); assert.equal(f.call(19101).days, 1); assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
+});
+
+test('disabling client simulated purchases preserves owned charge cards and earned first-charge rewards', () => {
+  const f = fixture(); try {
+    f.world.deps.config.simulatedChargeMode = 'disabled';
+    assert.equal(f.call(12302, {type: 0, reward_id: 2}).res, 0);
+    const card = addItem(f.player, 1002, 2); f.player.flush(true);
+    f.call(17008, {id: card.id, quantity: 2});
+    assert.equal(f.packets.find(p => p.cmd === 12302)?.data.res, 1);
+    assert.equal(countItem(f.player, 1002), 0); assert.equal(getRes(f.player, RES_ATTR.money), 60);
+    const total = f.player.read<any>('recharge').total_yuan;
+    assert.equal(f.call(12302, {type: 3, reward_id: 7}).res, 1);
+    assert.equal(f.player.read<any>('recharge').total_yuan, total);
+    assert.equal(getRes(f.player, RES_ATTR.money), 60);
+    assert.equal(f.call(12302, {type: 3, reward_id: 7}).res, 0);
+    assert.deepEqual(f.reload(), f.state());
+  } finally {f.db.close();}
 });
 
 test('daily eighteen-yuan reward resets at Shanghai midnight without retaining yesterday payment or duplicating today', () => {

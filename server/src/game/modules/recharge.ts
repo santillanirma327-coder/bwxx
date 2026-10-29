@@ -546,6 +546,10 @@ export class RechargeModule implements GameModule {
     const base = reg;
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
+      if (cmd === NProto.S12302 && ctx.world.deps.config.simulatedChargeMode === 'disabled' && !this.firstAwardRequest(ctx)) {
+        ctx.session.send(NProto.R12302, {res: 0, msg: '本服已关闭客户端模拟充值', reward_id: Number(ctx.data.reward_id ?? 0)});
+        return;
+      }
       if (![NProto.S12301, NProto.S12302].includes(cmd) || !player) return handler(ctx);
       const session = Object.create(ctx.session);
       session.send = (response: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(response, payload));
@@ -658,6 +662,12 @@ export class RechargeModule implements GameModule {
    * ★ 这是**私服**，没有真实支付渠道，所以「充值」= 直接按商品配置发放元宝，
    *   并累计 `total_yuan`（用于算 VIP 等级）。客户端面板上的每个商品按钮都会走这里。
    */
+  private firstAwardRequest(ctx: GameContext): boolean {
+    const row = ctx.world.deps.data.records<Record<string, unknown>>('charge_first_acc_data', '1')
+      .find(row => Number(row.type) === Number(ctx.data.type ?? 0));
+    return !!row && String(row.award_id ?? '').split(',').map(Number).includes(Number(ctx.data.reward_id));
+  }
+
   private onCharge(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;

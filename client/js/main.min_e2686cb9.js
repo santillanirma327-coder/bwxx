@@ -318,3 +318,18 @@ SwingGiftMainUi.prototype.childrenCreated=function(){created.apply(this,argument
   };
 })();
 /* BWXX_MINGZHAO_CHALLENGE_EVENT_END */
+/* BWXX_USER_ACTIVITY_V1 */
+;(function(){
+ if(typeof document==='undefined')return;
+ var last=0,timer=0;
+ function send(){timer=0;try{var n=NetMgr.gInst();if(!n.isSocketConnect()||!RoleCtrl.gInst().getRoleInfo())return;GProtoSendMsg[10016]=[];n.sendMsg(10016,{});last=Date.now();}catch(e){}}
+ function activity(e){if(!e.isTrusted)return;var wait=1000-(Date.now()-last);if(wait<=0){if(timer)clearTimeout(timer);send();}else if(!timer)timer=setTimeout(send,wait);}
+ ['pointerdown','pointermove','mousedown','touchstart','keydown','wheel'].forEach(function(name){document.addEventListener(name,activity,{capture:true,passive:true});});
+})();
+/* BWXX_LOGIN_TICKET_V1 */
+;(function(){
+ if(typeof location==='undefined')return;
+ try{var p=new URLSearchParams(location.hash.slice(1)),a=p.get('bwxx-account'),t=p.get('bwxx-ticket');if(a&&t){sessionStorage.setItem('bwxx-ticket:'+a,t);p.delete('bwxx-account');p.delete('bwxx-ticket');history.replaceState(null,'',location.pathname+location.search+(p.toString()?'#'+p.toString():''));}}catch(e){}
+ var send=NetMgr.prototype.sendMsg;
+ NetMgr.prototype.sendMsg=function(cmd,data){if(cmd===10000&&data){try{var token=sessionStorage.getItem('bwxx-ticket:'+data.account);if(token)data=Object.assign({},data,{ticket:token});}catch(e){}}return send.call(this,cmd,data);};
+})();

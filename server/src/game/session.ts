@@ -5,6 +5,7 @@ import type { AccountRow, RoleRow } from '../db/repo.ts';
 import type { Player } from './player.ts';
 import type { World } from './world.ts';
 import { settleOnlineGift } from './modules/olgift.ts';
+import type {TicketPrincipal} from './services/accessPolicy.ts';
 
 export const SessionState = {
   connected: 0,
@@ -20,9 +21,12 @@ export class Session {
   readonly openedAt = Date.now();
   state: SessionStateValue = SessionState.connected;
   account: AccountRow | null = null;
+  authPrincipal: Readonly<TicketPrincipal> | null = null;
   player: Player | null = null;
   clientVer = '';
   lastHeartbeat = Date.now();
+  lastUserActivityAt = Date.now();
+  private idleExpired = false;
   /** 重连标记: 10007 走的是重连分支 */
   reconnecting = false;
   /** Invalidates unfinished initial pushes after re-entry, switching or logout. */
@@ -75,6 +79,25 @@ export class Session {
 
   get isClosed(): boolean {
     return this.closed;
+  }
+
+  get acceptsCommands(): boolean { return !this.closed && !this.idleExpired; }
+
+  noteUserActivity(now = Date.now()): void {
+    if (this.acceptsCommands && this.player && this.state === SessionState.inGame)
+      this.lastUserActivityAt = now;
+  }
+
+  /** Real wall time only: neither heartbeats nor GM game-clock changes renew it. */
+  expireIfIdle(now = Date.now()): boolean {
+    const timeout = this.world.deps.config.idleTimeoutMs ?? 300000;
+    if (!this.acceptsCommands || !this.player || this.state !== SessionState.inGame || timeout <= 0 || now - this.lastUserActivityAt < timeout) return false;
+    this.idleExpired = true;
+    this.kick('长时间未操作，已自动下线，请重新登录', 1);
+    // Detach now so frames received during the native disconnect notice cannot
+    // spend resources. Failed saves remain in World's normal retry queue.
+    this.cleanup();
+    return true;
   }
 
   /** 登出清理: 落盘 + 从在线表移除 */

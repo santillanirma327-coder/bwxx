@@ -46,7 +46,7 @@ interface Plan {
 }
 
 /** Reconcile all unique holders atomically; timed awards are renewed only for the active/requesting players. */
-export function settleRankTitles(world: World, focus: readonly Player[], querySession?: Session): boolean {
+export function settleRankTitles(world: World, focus: readonly Player[], querySession?: Session, querySessions?: ReadonlySet<Session>): boolean {
   const plans = new Map<number, Plan>(), focused = new Map(focus.map(p => [p.rid, p]));
   try {
     const sources = qualification(world), now = world.now();
@@ -112,7 +112,7 @@ export function settleRankTitles(world: World, focus: readonly Player[], querySe
       const projected = Object.create(session);
       projected.player = previewPlayer(plan.player);
       projected.send = (cmd: number, value: Record<string, unknown>) => session.send(cmd, value);
-      syncTitleAttributes(session, {force: true, list: session !== querySession, notify: false});
+      syncTitleAttributes(session, {force: true, list: session !== querySession && !querySessions?.has(session), notify: false});
       if (plan.profileChanged) pushLooks(projected);
     } catch (error) {world.log.error(`称号已保存，但本人同步失败 rid=${plan.player.rid}: ${String(error)}`);}
   }

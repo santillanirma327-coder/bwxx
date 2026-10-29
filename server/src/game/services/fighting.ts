@@ -1278,7 +1278,12 @@ export function runeHandbookOf(data: GameData, player: Pick<Player,'get'>): { fl
  * 与 `computeFightCapacity`（主城总战力）保持同一口径。
  */
 export function heroFightCapacity(data: GameData, hero: HeroAttrInput, base: HeroBaseLike | undefined): number {
-  const byAttr = fightCapacity(attrMapToList(heroAttrs(data, hero, base)));
+  return heroFightCapacityFromAttributes(data, hero, base, attrMapToList(heroAttrs(data, hero, base)));
+}
+
+/** Reuse the exact attributes already calculated for the same native hero row. */
+export function heroFightCapacityFromAttributes(data: GameData, hero: HeroAttrInput, base: HeroBaseLike | undefined, attrs: ReturnType<typeof attrMapToList>): number {
+  const byAttr = fightCapacity(attrs);
   /** ★ 配置直给的固定战力（符文 / 玉石 / 锦囊 / 战马 / **英魂 `soul_str.power`** 都走这里） */
   const bonus = extraFcBonusOf(data, {
     ...(hero as Record<string, unknown>),

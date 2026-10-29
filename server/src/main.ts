@@ -46,6 +46,7 @@ const registry = createRegistry();
 const registrar: ModuleRegistrar = {
   on(cmd, handler) {
     registry.set(cmd, (gctx) => {
+      if (!(gctx.session as Session).acceptsCommands) return;
       const player = (gctx.session as Session).player;
       if (player) getDungeonSave(player, world.now());
       return handler({
@@ -79,6 +80,7 @@ gw = new Gateway({
       world.removeSession(session);
     }
   },
+  onSessionTick: (session, now) => (session as Session | undefined)?.expireIfIdle(now),
 });
 
 gw.listen(cfg.wsPort, '0.0.0.0', () => {

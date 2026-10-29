@@ -7,17 +7,20 @@ const path = require('node:path');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
+const {randomBytes} = require('node:crypto');
 
 const serverRoot = path.resolve(__dirname, '..');
-assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena', '--titles'].includes(arg)), 'Choose --rank, --arena or --titles');
+assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena', '--titles', '--idle', '--access'].includes(arg)), 'Choose --rank, --arena, --titles, --idle or --access');
 const rank = process.argv.includes('--rank');
 const arena = process.argv.includes('--arena');
 const titles = process.argv.includes('--titles');
-assert.ok([rank, arena, titles].filter(Boolean).length <= 1, 'Choose one acceptance suite');
+const idle = process.argv.includes('--idle');
+const access = process.argv.includes('--access');
+assert.ok([rank, arena, titles, idle, access].filter(Boolean).length <= 1, 'Choose one acceptance suite');
 const stamp = Date.now();
-const ports = titles ? [29690, 29691] : arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
-const browserTool = titles ? 'tools/rankTitleBrowserAcceptance.cjs' : arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
-const base = path.join(serverRoot, 'data/runtime-verification', titles ? 'rank-title-settlement' : arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
+const ports = access ? [19740, 19741] : idle ? [19730, 19731] : titles ? [29690, 29691] : arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
+const browserTool = access ? 'tools/accessBrowserAcceptance.cjs' : idle ? 'tools/idleBrowserAcceptance.cjs' : titles ? 'tools/rankTitleBrowserAcceptance.cjs' : arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
+const base = path.join(serverRoot, 'data/runtime-verification', access ? 'access-policy' : idle ? 'idle-session' : titles ? 'rank-title-settlement' : arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
 fs.mkdirSync(base, { recursive: true });
 const env = {
   ...process.env,
@@ -30,6 +33,8 @@ const env = {
   ACCEPTANCE_OUTPUT: base,
   ...(rank || titles ? { WORLD_LEVEL: '108' } : {}),
   ...(arena ? { BROWSER_ACCOUNT: `arena-rank-${stamp}` } : {}),
+  ...(idle ? { IDLE_TIMEOUT_MS: '6000' } : {}),
+  ...(access ? {AUTH_MODE: 'ticket', AUTH_SECRET: randomBytes(32).toString('hex'), GM_ACCESS_MODE: 'admin', GM_ACCOUNTS: 'access_admin', SIMULATED_CHARGE_MODE: 'disabled'} : {}),
 };
 
 function run(file, args = []) {

@@ -63,6 +63,7 @@ export interface GatewayOptions {
   /** 连接建立/关闭回调，用于绑定会话 */
   onConnection?: (conn: WebSocketConnection) => void;
   onClose?: (conn: WebSocketConnection) => void;
+  onSessionTick?: (session: unknown, now: number) => void;
 }
 
 export class Gateway extends EventEmitter {
@@ -289,6 +290,8 @@ export class Gateway extends EventEmitter {
       if (now - st.lastActive > this.opts.config.heartbeatTimeoutMs) {
         this.log.info(`连接 ${st.conn.id} 心跳超时，断开`);
         st.conn.close(1001, 'heartbeat timeout');
+      } else {
+        this.opts.onSessionTick?.(this.getSession(st.conn), now);
       }
     }
   }
@@ -300,7 +303,8 @@ function summarize(data: Record<string, unknown>): string {
   for (const [k, v] of Object.entries(data)) {
     if (v === null || v === undefined) continue;
     let s: string;
-    if (Array.isArray(v)) s = `[${v.length}]`;
+    if (/^(ticket|sign|password|token|secret)$/i.test(k)) s = '<redacted>';
+    else if (Array.isArray(v)) s = `[${v.length}]`;
     else if (typeof v === 'bigint') s = v.toString();
     else if (Buffer.isBuffer(v)) s = `<${v.length}B>`;
     else if (typeof v === 'object') s = '{..}';

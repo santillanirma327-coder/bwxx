@@ -98,6 +98,8 @@ export interface ServerConfig {
   logLevel: LogLevelName;
   /** 心跳超时（毫秒）：超过则断线 */
   heartbeatTimeoutMs: number;
+  /** 无用户操作自动下线（毫秒）；0禁用，心跳/自动轮询不续期。 */
+  idleTimeoutMs: number;
   /** 单连接每秒完整游戏协议帧上限（合包分别计数、拆包只计一次），0 表示不限 */
   maxFramesPerSecond: number;
   /** 未实现协议是否返回安全默认包 */
@@ -106,6 +108,11 @@ export interface ServerConfig {
   placeholderDir: string;
   /** GM 后台口令 */
   gmKey: string;
+  authMode: 'local' | 'ticket';
+  authSecret: string;
+  gmAccessMode: 'local' | 'admin' | 'disabled';
+  gmAccounts: string[];
+  simulatedChargeMode: 'local' | 'disabled';
   /** 新手初始存档（可在 config.json 里改） */
   starter: StarterConfig;
   /** ★ 新手保护（敌人数值收敛）配置，可在 config.json 的 `newbieProtection` 里覆盖 */
@@ -163,7 +170,16 @@ function loadFileConfig(): Partial<ServerConfig> {
 
 export function loadConfig(): ServerConfig {
   const file = loadFileConfig();
+  const authMode = env('AUTH_MODE', file.authMode ?? 'local') as ServerConfig['authMode'];
+  const authSecret = env('AUTH_SECRET', file.authSecret ?? '');
+  const gmAccessMode = env('GM_ACCESS_MODE', file.gmAccessMode ?? (authMode === 'ticket' ? 'admin' : 'local')) as ServerConfig['gmAccessMode'];
+  const simulatedChargeMode = env('SIMULATED_CHARGE_MODE', file.simulatedChargeMode ?? (authMode === 'ticket' ? 'disabled' : 'local')) as ServerConfig['simulatedChargeMode'];
+  if (!['local', 'ticket'].includes(authMode) || !['local', 'admin', 'disabled'].includes(gmAccessMode) || !['local', 'disabled'].includes(simulatedChargeMode)) throw Error('认证/GM/模拟充值模式无效');
+  if (authMode === 'ticket' && Buffer.byteLength(authSecret, 'utf8') < 32) throw Error('票据模式需要至少32字节AUTH_SECRET');
+  if (gmAccessMode === 'admin' && authMode !== 'ticket') throw Error('管理员GM模式需要启用票据认证');
   const cfg: ServerConfig = {
+    authMode, authSecret, gmAccessMode, simulatedChargeMode,
+    gmAccounts: env('GM_ACCOUNTS', (file.gmAccounts ?? []).join(',')).split(',').map(s => s.trim()).filter(Boolean),
     zoneId: envInt('ZONE_ID', file.zoneId ?? 1),
     zoneName: env('ZONE_NAME', file.zoneName ?? '霸王雄心一区'),
     platform: env('PLATFORM', file.platform ?? 'inside'),
@@ -180,6 +196,7 @@ export function loadConfig(): ServerConfig {
     logDir: path.resolve(SERVER_ROOT, env('LOG_DIR', file.logDir ?? 'logs')),
     logLevel: (env('LOG_LEVEL', file.logLevel ?? 'info') as LogLevelName) ?? 'info',
     heartbeatTimeoutMs: envInt('HEARTBEAT_TIMEOUT_MS', file.heartbeatTimeoutMs ?? 90000),
+    idleTimeoutMs: Math.max(0, envInt('IDLE_TIMEOUT_MS', file.idleTimeoutMs ?? 300000)),
     maxFramesPerSecond: envInt('MAX_FPS', file.maxFramesPerSecond ?? 60),
     defaultReply: (process.env.DEFAULT_REPLY ?? String(file.defaultReply ?? false)) !== 'false',
     placeholderDir: path.resolve(SERVER_ROOT, 'data/placeholders'),
