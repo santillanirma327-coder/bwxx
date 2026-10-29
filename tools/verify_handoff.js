@@ -40,6 +40,8 @@ required.push('server/tools/cycleRewardsBrowserAcceptance.cjs', 'server/src/game
 docs.push('docs/architecture/arena-week-migration-20261029.md');
 required.push('server/tools/arenaWeekBrowserAcceptance.cjs', 'server/src/game/services/arenaPeriod.ts');
 docs.push('docs/architecture/arena-authoritative-opponents-20261029.md');
+docs.push('docs/architecture/tax-state-validation-20261029.md');
+required.push('server/tools/taxStateBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

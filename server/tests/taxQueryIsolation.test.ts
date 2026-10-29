@@ -5,6 +5,10 @@ import {Repo} from '../src/db/repo.ts';
 import {Player} from '../src/game/player.ts';
 import {GameData} from '../src/data/configLoader.ts';
 import {TaxModule} from '../src/game/modules/tax.ts';
+import {ByteWriter,encode} from '../src/net/codec.ts';
+import {readFileSync} from 'node:fs';
+
+const taxSchema = JSON.parse(readFileSync('data/protocol/recv.json', 'utf8'));
 
 const data = new GameData('data/config');
 function fixture(t: TestContext) {
@@ -63,6 +67,36 @@ test('missing level rewards and malformed paid cost reject without changing real
 test('invalid and fractional types leave unrelated unsaved data untouched',t=>{
   const f=fixture(t);f.p.set('pending',{keep:7});const before=f.state();
   for(const type of [0,4,-1,1.5,NaN]){assert.equal(f.call(30702,{type}).res,0);assert.deepEqual(f.state(),before);}
+});
+
+test('damaged active quota counters reject free and paid claims without granting assets or saving pending work', t => {
+  const f = fixture(t), at = Date.parse('2026-10-28T09:00:00+08:00') / 1000;
+  f.p.set('wallet', { res: { '-2': 0, '-3': 1000 } });
+  for (const used of [-1, 0.5, 'bad', null, Number.NaN, Number.POSITIVE_INFINITY]) {
+    f.p.set('tax', { buckets: Object.fromEntries([1, 2, 3].map(type => [type, { at, used }])) });
+    f.p.set('pending', { keep: 17 });
+    const before = f.state();
+    for (const type of [1, 2, 3]) {
+      assert.equal(f.call(30702, { type }).res, 0, String(used));
+      assert.deepEqual(f.state(), before);
+      assert.deepEqual(f.packets.map(p => p.cmd), [30702]);
+    }
+  }
+});
+
+test('damaged quota timestamps and counters return encodable zero quotas without repairing persisted state', t => {
+  const f = fixture(t), at = Date.parse('2026-10-28T09:00:00+08:00') / 1000;
+  const bad = [{ at, used: 'bad' }, { at: 'bad', used: 0 }, { at: -1, used: 0 }, { at: at + 0.5, used: 0 }, null];
+  for (const saved of bad) {
+    f.p.set('tax', { buckets: { 1: saved } });
+    const before = f.state(), reply = f.call();
+    encode(taxSchema[30701], reply, new ByteWriter(), { fillDefaults: false });
+    assert.deepEqual(reply.tax_list.map((r: any) => r.left_times), [0, 1, 1]);
+    assert.equal(reply.left_refresh_time, Date.parse('2026-10-28T19:00:00+08:00') / 1000);
+    assert.deepEqual(f.state(), before);
+    assert.equal(f.call(30702, { type: 1 }).res, 0);
+    assert.deepEqual(f.state(), before);
+  }
 });
 test('first free claim persistence failure restores the pristine cache and pending data, then retries once',t=>{
   const f=fixture(t);f.p.set('pending',{keep:9});const before=f.state(),save=f.repo.saveModule.bind(f.repo);

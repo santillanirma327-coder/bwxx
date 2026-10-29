@@ -26,8 +26,11 @@ function configs(ctx:GameContext):TaxConfig[]{
   return ctx.world.deps.data.records<TaxConfig>('tax_data','1').filter(row=>
     [1,2,3].includes(row.type)&&Number.isSafeInteger(row.add_times)&&row.add_times>=0&&row.add_times<=127);
 }
-function status(ctx:GameContext,row:TaxConfig):{at:number;next:number;left:number;used:number}{
+function status(ctx:GameContext,row:TaxConfig):{at:number;next:number;left:number;used:number;invalid?:boolean}{
   const saved=ctx.session.player!.read<TaxSave>('tax')?.buckets?.[row.type],current=bucket(ctx.world.now(),row);
+  if(saved!==undefined&&(!saved||!Number.isSafeInteger(saved.at)||saved.at<0||saved.at>0xffffffff||
+    !Number.isSafeInteger(saved.used)||saved.used<0))
+    return {...current,left:0,used:0,invalid:true};
   const at=Math.max(current.at,saved?.at??0),used=saved&&saved.at>=current.at?saved.used:0;
   return {at,next:bucket(at,row).next,left:Math.max(0,row.add_times-used),used};
 }
@@ -51,7 +54,9 @@ export class TaxModule implements GameModule {
     const type=Number(ctx.data.type),row=configs(ctx).find(r=>r.type===type);
     const reply=(res:number,msg:string)=>ctx.session.send(NProto.R30702,{res,msg,type,left_times:row?status(ctx,row).left:0});
     if(!Number.isSafeInteger(type)||!row)return reply(0,'征收类型不存在');
-    const current=status(ctx,row);if(current.left<=0)return reply(0,'本时段征收次数已用完');
+    const current=status(ctx,row);
+    if(current.invalid)return reply(0,'征收次数存档无效，请联系管理员');
+    if(current.left<=0)return reply(0,'本时段征收次数已用完');
     const rewards=ctx.world.deps.data.records<{type:number;level_lower:number;level_upper:number;award:unknown}>('tax_data','2')
       .filter(r=>r.type===type&&p.lev>=r.level_lower&&p.lev<=r.level_upper);
     if(rewards.length!==1)return reply(0,'征收等级奖励配置缺失');
