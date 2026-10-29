@@ -976,7 +976,7 @@ export class GuildModule implements GameModule {
     const reply = (res: number, msg: string): void =>
       ctx.session.send(NProto.R18026, { res, msg });
     if (!g) return reply(0, '你还没有加入军团');
-    const st = activeOf(g);
+    const st = activeOf({ ...g, active: structuredClone(g.active) });
     const rows = ctx.world.deps.data
       .records<Record<string, unknown>>('guild_active_data', '2')
       .map((r) => ({ exp: Number(r.exp ?? 0), award: r.award }))
@@ -987,13 +987,38 @@ export class GuildModule implements GameModule {
       if (st.week >= r.exp) lev += 1;
       else break;
     }
-    g.activeClaimed = g.activeClaimed || {};
-    const claimed = Number(g.activeClaimed[String(player.rid)] ?? 0) || 0;
+    const markers = g.activeClaimed;
+    if ((markers !== undefined && (!markers || typeof markers !== 'object' || Array.isArray(markers))) ||
+        !Number.isSafeInteger(st.week) || st.week < 0) return reply(0, '军团活跃存档异常，请联系管理员');
+    const claimed = markers && Object.hasOwn(markers, String(player.rid)) ? markers[String(player.rid)] : 0;
+    if (!Number.isSafeInteger(claimed) || claimed < 0) return reply(0, '军团活跃领奖存档异常，请联系管理员');
     if (lev <= claimed) return reply(0, '暂无可领取的活跃奖励');
     const row = rows[lev - 1];
-    const got = row && row.award ? grantByDesc(player, row.award) : { items: [], assets: [] };
-    g.activeClaimed[String(player.rid)] = lev;
-    persistGuild(ctx, g);
+    let got: ReturnType<typeof grantByDesc>;
+    try {
+      got = this.commitGuildMutation(ctx, player, g, () => {
+        const award = row?.award, descs = parseDescriptors(award);
+        const entries = award && typeof award === 'object' ? ('type' in award ? [award] : Object.values(award)) : [];
+        if ((award !== '' && !descs.length) || descs.length !== entries.length || descs.some(d =>
+          d.type !== 'gain' || !Number.isSafeInteger(d.num) || d.num! <= 0 ||
+          (d.label === 'item' ? !Number.isSafeInteger(d.base_id) || d.base_id! <= 0 ||
+            !ctx.world.deps.data.record('item_data', 'get_data', d.base_id!) : (labelToAttr(d.label) ?? 0) >= 0))) {
+          throw Error('军团活跃奖励配置无效');
+        }
+        const granted = grantByDesc(player, award);
+        if (granted.items.length + granted.assets.length !== descs.length) throw Error('军团活跃奖励发放不完整');
+        // Verify accumulated balances too: repeated resource descriptors can overflow.
+        if (granted.assets.some(a => !Number.isSafeInteger(getRes(player, labelToAttr(a.label)!)) ||
+            getRes(player, labelToAttr(a.label)!) < 0)) throw Error('军团活跃奖励资源超出范围');
+        g.active = st;
+        g.activeClaimed ??= {};
+        g.activeClaimed[String(player.rid)] = lev;
+        return granted;
+      });
+    } catch (error) {
+      ctx.world.log.error(`军团活跃领奖保存失败 rid=${player.rid}: ${String(error)}`);
+      return reply(0, '奖励保存失败，请重试');
+    }
     if (got.items.length > 0 || got.assets.length > 0) pushGainPopup(ctx.session, got);
     reply(1, '');
     ctx.world.log.info(

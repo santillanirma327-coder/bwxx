@@ -15,6 +15,7 @@ const suites = {
   '--cycles': { ports: [19770, 19771], directory: 'cycles-and-rewards-audit', tool: 'cycleRewardsBrowserAcceptance.cjs' },
   '--arena-week': { ports: [19780, 19781], directory: 'arena-week-migration', tool: 'arenaWeekBrowserAcceptance.cjs' },
   '--tax-state': { ports: [19790, 19791], directory: 'tax-state-validation', tool: 'taxStateBrowserAcceptance.cjs' },
+  '--guild-active': { ports: [19800, 19801], directory: 'guild-active-reward', tool: 'guildActiveBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

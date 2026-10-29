@@ -172,7 +172,9 @@ CREATE TABLE IF NOT EXISTS guild (
   -- ★ 军团副本 / BOSS 状态也是变长结构，同样序列化成 JSON。
   --   少了这两列的话「副本进度」不会落库（重启就回到第一章、进度条永远 0%）。
   dungeon      TEXT    NOT NULL DEFAULT '',
-  boss         TEXT    NOT NULL DEFAULT ''
+  boss         TEXT    NOT NULL DEFAULT '',
+  active       TEXT    NOT NULL DEFAULT '',
+  active_claimed TEXT  NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_guild_name ON guild(name);
 `;
@@ -221,6 +223,8 @@ export class Db {
       guild: [
         'dungeon TEXT NOT NULL DEFAULT \'\'',
         'boss TEXT NOT NULL DEFAULT \'\'',
+        'active TEXT NOT NULL DEFAULT \'\'',
+        'active_claimed TEXT NOT NULL DEFAULT \'\'',
       ],
     };
     for (const [table, cols] of Object.entries(WANT)) {
