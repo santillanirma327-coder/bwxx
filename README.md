@@ -1,6 +1,8 @@
 # 霸王雄心 BWXX Unified
 
-2026-10-29阶段收束：已发布优化保留，最新候选因整体收益不足撤回。剩余问题、验证结论和新对话入口见[优化交接](docs/architecture/optimization-handoff-20261029.md)。这是阶段交付，尚非全面优化完成；用户要求转新对话继续。
+2026-10-29已接续代码优化：本批[战力与擂台按榜读取](docs/architecture/rank-score-projection.md)减少竞技场登录、战力榜和擂台榜的无关全服计算。两轮50/100高养成短测与100角色实际重启恢复通过，100人排行p95从基线11.97秒降至3.36–3.99秒；完整2757项、原生竞技场及排行榜正常/真实重启验收均通过，数百人流畅容量仍待验收。
+
+此前[阶段交接](docs/architecture/optimization-handoff-20261029.md)保留已发布成果、撤回候选与剩余四项工作；本次用户已在新对话要求继续开发，旧暂停仅适用于上一轮。
 
 HTTP 静态资源服务已改为异步文件检查和流式传输，并支持有界 gzip 缓存；SQL、启动缓存、客户端依赖下载、网络接收缓冲也已优化。真实性能数据见[性能审查](docs/reverse/http-static-performance.md)，服务端权威边界见[架构审查](docs/architecture/server-authoritative.md)。旧代码和存档已备份到仓库外。
 
@@ -12,7 +14,7 @@ HTTP 静态资源服务已改为异步文件检查和流式传输，并支持有
 
 最新[单次龙脉阵容复用](docs/architecture/dragon-projection-reuse.md)把六人战力的重复阵容扫描合为一次，驻留装备共享沿用本次视图。100高养成排行p95进一步降至10.25秒、最大阻塞5.68秒，存档与实际冷恢复通过；仍未达到流畅容量，50人内存峰值也有上升。
 
-2026-10-29 当前回归：完整 **2739 项通过、0 失败、0 跳过**。性能与[网关资源边界](docs/architecture/gateway-resource-boundaries.md)批次已发布；新增[50/100/300真实角色混合负载验证](docs/architecture/mixed-capacity-validation.md)，已减少挂机章节重复扫描，300人短测与同库重启通过，但重负载仍有数秒尾延迟，已进一步减少[单次战力投影重复工作](docs/architecture/fight-capacity-projection.md)，并减少[排行快照重建与无值克隆](docs/architecture/rank-snapshot-work.md)，新增[空称号与空神兵扫描优化](docs/architecture/empty-attribute-projections.md)，随后补充[排行模块批读](docs/architecture/rank-module-batch.md)，缺失模块14次单读合为1批读；300人CPU略降但排行p95为3.72秒、内存峰值上升；再经[预览主表复制优化](docs/architecture/preview-row-copy.md)，本轮排行p95为3.56秒，仍有数秒阻塞，不能称容量达标；[两分钟阶段验证](docs/architecture/sustained-capacity-validation.md)也已完成300人存档与冷恢复核对。另补齐[预览对象写入入口隔离](docs/architecture/preview-write-boundaries.md)，防止只读查询误写真实角色。按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
+2026-10-29 龙脉批次历史回归：完整 **2739 项通过、0 失败、0 跳过**。性能与[网关资源边界](docs/architecture/gateway-resource-boundaries.md)批次已发布；新增[50/100/300真实角色混合负载验证](docs/architecture/mixed-capacity-validation.md)，已减少挂机章节重复扫描，300人短测与同库重启通过，但重负载仍有数秒尾延迟，已进一步减少[单次战力投影重复工作](docs/architecture/fight-capacity-projection.md)，并减少[排行快照重建与无值克隆](docs/architecture/rank-snapshot-work.md)，新增[空称号与空神兵扫描优化](docs/architecture/empty-attribute-projections.md)，随后补充[排行模块批读](docs/architecture/rank-module-batch.md)，缺失模块14次单读合为1批读；300人CPU略降但排行p95为3.72秒、内存峰值上升；再经[预览主表复制优化](docs/architecture/preview-row-copy.md)，本轮排行p95为3.56秒，仍有数秒阻塞，不能称容量达标；[两分钟阶段验证](docs/architecture/sustained-capacity-validation.md)也已完成300人存档与冷恢复核对。另补齐[预览对象写入入口隔离](docs/architecture/preview-write-boundaries.md)，防止只读查询误写真实角色。按“服务端权威、客户端提交操作和展示结果、数百人以内单体部署”的方向持续开发；备份与恢复见[交付说明](docs/仓库整理与交付.md)，最新状态以[项目流水](docs/项目评估与实施计划.md)顶部为准。
 
 以下为此前各批次的历史验证记录，测试数量对应当时版本：
 
