@@ -32,6 +32,7 @@ import { countItem, removeItem } from '../services/item.ts';
 import { getHeroes, HeroModule } from './hero.ts';
 import { vipLevel } from './recharge.ts';
 import { arenaDay, arenaPeriod } from '../services/arenaPeriod.ts';
+import { settleArenaSeason, recordArenaSeason } from '../services/arenaSeason.ts';
 
 /** ISO周标识与实际周窗口共用北京时间周一边界。 */
 export function currentArenaWeek(now = Math.floor(Date.now() / 1000)): string {
@@ -120,6 +121,8 @@ export interface ArenaSave {
   log_read_st?: number;
   /** 本批真人身份固定，积分或战力变化不把同一order悄悄换成其他人。 */
   opponent_ids?: number[];
+  /** Actual committed outgoing challenge, independent of lifetime/weekly migrations. */
+  seasonParticipation?: { key: string; at: number };
 }
 
 interface ArenaOpponent {
@@ -373,6 +376,12 @@ export class ArenaModule implements GameModule {
     const order = Number(ctx.data.order);
     const rawId = Number(ctx.data.id);
     const id = Number.isSafeInteger(rawId) && rawId > 0 ? rawId : 0;
+    const now = ctx.world.now();
+    try { settleArenaSeason(ctx.world, now); }
+    catch (error) {
+      ctx.world.log.error(`擂台赛季处理失败，暂停挑战: ${String(error)}`);
+      ctx.session.send(NProto.R14202, { res: 0, msg: '赛季结算处理中，请稍后重试', order, id: BigInt(id) }); return;
+    }
     const save = this.state(ctx);
     const useTicket = save.free_count <= 0;
     if (useTicket && countItem(player, ARENA_TICKET) < 1) {
@@ -398,7 +407,7 @@ export class ArenaModule implements GameModule {
     /** ★ 本周累计次数（宝箱档位按它判定；跨周由 `arenaWeekCount` 清零） */
     next.weekCount = Math.min(32767, Number(next.weekCount ?? 0) + 1);
     next.log_read_st = 0;
-    const now = ctx.world.now();
+    next.seasonParticipation = { key: arenaPeriod(now).key, at: now };
     next.logs.unshift({
       result: win ? 1 : 2,
       s_role_id: player.rid,
@@ -442,6 +451,8 @@ export class ArenaModule implements GameModule {
           ctx.world.deps.repo.saveModule(foe.player.rid, 'arena', nextFoe);
         }
         player.set('arena', next);
+        recordArenaSeason(ctx.world, [{ rid: player.rid, save: next, challenged: true },
+          ...(nextFoe && foe.player ? [{ rid: foe.player.rid, save: nextFoe, challenged: false }] : [])], now);
         dailyTaskProgress(player, DAILY_TASK.arena, 1);
         bumpVipTask(player, 'arenaFight');
       });
