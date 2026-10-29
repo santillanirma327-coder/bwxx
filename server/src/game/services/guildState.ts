@@ -481,6 +481,8 @@ export interface GuildRecord {  id: number;
    * 面板「今日已获活跃 / 本周已获活跃 / 活跃等级」都读这里。
    */
   active?: ActiveState;
+  /** Per-member highest claimed tier; null preserves malformed storage and blocks claims. */
+  activeClaimed?: Record<string, number> | null;
   /** 今日捐献次数（按 `donateDay` 判断跨天重置） */
   donateUsed?: number;
   donateDay?: string;
@@ -518,6 +520,8 @@ interface RepoLike {
     /** ★ 军团副本 / BOSS 状态（JSON 字符串，可能为空） */
     dungeon: unknown;
     boss: unknown;
+    active?: unknown;
+    active_claimed?: unknown;
   }[];
   saveGuild(g: unknown): void;
   deleteGuild(id: number): void;
@@ -564,6 +568,10 @@ export function loadGuilds(ctx: GameContext): void {
          */
         dungeon: safeParse<NonNullable<GuildRecord['dungeon']> | undefined>(r.dungeon, undefined),
         boss: safeParse<NonNullable<GuildRecord['boss']> | undefined>(r.boss, undefined),
+        active: safeParse<GuildRecord['active']>(r.active, undefined),
+        // An absent legacy column has no claims. A nonempty, broken JSON value must
+        // never become a fresh claim map when the server restarts.
+        activeClaimed: !r.active_claimed ? undefined : safeParse<GuildRecord['activeClaimed']>(r.active_claimed, null),
       });
       if (id >= nextGuildId) nextGuildId = id + 1;
     }

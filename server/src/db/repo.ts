@@ -417,6 +417,8 @@ export class Repo {
     logs: string;
     dungeon: string;
     boss: string;
+    active: string;
+    active_claimed: string;
   }[] {
     return this.db.all('SELECT * FROM guild ORDER BY guild_id ASC');
   }
@@ -442,18 +444,21 @@ export class Repo {
     dungeon?: unknown;
     /** ★ 军团 BOSS 状态（`GbState`） */
     boss?: unknown;
+    active?: unknown;
+    activeClaimed?: unknown;
   }): void {
     this.db.run(
       `INSERT INTO guild(guild_id, name, lev, exp, board, banner, flag_id, join_type, join_lev,
-                         leader_id, create_time, members, applies, skills, logs, dungeon, boss)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         leader_id, create_time, members, applies, skills, logs, dungeon, boss, active, active_claimed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(guild_id) DO UPDATE SET
          name = excluded.name, lev = excluded.lev, exp = excluded.exp, board = excluded.board,
          banner = excluded.banner, flag_id = excluded.flag_id, join_type = excluded.join_type,
          join_lev = excluded.join_lev, leader_id = excluded.leader_id,
          members = excluded.members, applies = excluded.applies,
          skills = excluded.skills, logs = excluded.logs,
-         dungeon = excluded.dungeon, boss = excluded.boss`,
+         dungeon = excluded.dungeon, boss = excluded.boss,
+         active = excluded.active, active_claimed = excluded.active_claimed`,
       g.id,
       g.name,
       g.lev,
@@ -470,7 +475,9 @@ export class Repo {
       JSON.stringify(g.skills ?? {}),
       JSON.stringify(g.logs ?? []),
       g.dungeon === undefined || g.dungeon === null ? '' : JSON.stringify(g.dungeon),
-      g.boss === undefined || g.boss === null ? '' : JSON.stringify(g.boss)
+      g.boss === undefined || g.boss === null ? '' : JSON.stringify(g.boss),
+      g.active === undefined ? '' : JSON.stringify(g.active),
+      g.activeClaimed === undefined ? '' : JSON.stringify(g.activeClaimed)
     );
   }
 
