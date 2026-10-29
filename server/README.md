@@ -1,5 +1,7 @@
 # TypeScript 服务端
 
+最新旧档与集市修复：英雄容量口径统一VIP及已购买格子，矿场旧结构迁移和奖励拒重、六类货源修正已验。完整2825/0，原客户端正常/真实同库重启通过；新增 `node tools/runOptimizationAcceptance.cjs --legacy`，独立19760/19761。原作者提交与追加边界、缓存提案未合入原因见[验收](../docs/architecture/collaborator-fixes-audit-20261029.md)。
+
 2026-10-29九模块职责提取完成，旧导出和单份共享状态保留；完整2798项及模块/称号/竞技场原生与实际重启通过。新增 `node tools/runOptimizationAcceptance.cjs --modules` 使用独立19750/19751和新库；职责表及证据见[本批验收](../docs/architecture/module-responsibilities-20261029.md)，后续按[持续计划](../docs/architecture/continuous-development-20261029.md)审查协作者修复。
 
 最新已完成5分钟无操作下线、同轮进场称号结算合并与英雄列表职责提取，以及可选签名票据/GM授权/关闭模拟商品。完整2798项、四组原客户端和真实重启通过；100高养成批量登录15.40–15.50秒，长时间稳定性按用户要求暂缓。配置和发行登录链接命令见[本批验收](../docs/architecture/idle-login-access-20261029.md)；默认local登录保持兼容，启用ticket需设置可信服务端密钥，正式实例须部署重启后生效。
