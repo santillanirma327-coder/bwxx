@@ -1,5 +1,7 @@
 # TypeScript 服务端
 
+本轮已收束，运行时保持已发布的龙脉阵容复用版本；兵法/武阁复用候选不合入。新增通用复制兼容回归，后续优先处理全服排行重复计算。见[阶段交接](../docs/architecture/optimization-handoff-20261029.md)。
+
 完整启动、仓库工作方式和文档导航见 [根 README](../README.md)。本目录是唯一运行服务端；`reference/python-server` 仅为历史参考。
 
 大关卡和英雄存档的预览读取现使用兼容普通数据图的独立深复制；其他模块和特殊值继续走原生structuredClone。实现边界、负载及验证命令见[关卡预览复制](../docs/architecture/dungeon-preview-copy.md)和[英雄预览复制](../docs/architecture/hero-preview-copy.md)。不要取消隔离或添加无可靠失效的在线TTL缓存来掩盖排行阻塞。
