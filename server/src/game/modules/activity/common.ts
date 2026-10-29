@@ -26,9 +26,28 @@ import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRec
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
 import { artifactChooseTerm,artifactChooseOpen } from '../../services/artifactChoose.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
+import { periodEndTs } from '../../services/time.ts';
 
 /** 复活服活动常开: 结束时间 = 现在 + 30 天（Python `ACT_OPEN_SECONDS`） */
 export const ACT_OPEN_SECONDS = 30 * 86400;
+/**
+ * ★★★ 2026-10-29 **从 DSH 分支合流**：常开活动的 `start_time` / `end_time`
+ * **必须对齐到固定的整周期**，不能每次请求用 `now ± 固定时长` 现算 ✗
+ *
+ * ## 症状
+ * 用 `now + ACT_OPEN_SECONDS` 的话，每次刷新都得到"从现在起 30 天"，
+ * ⇒ 客户端那行**倒计时永远不动**（进度条也永远停在起点）✗
+ * 同理 `start_time: now - 86400` 会让开始时间跟着 `now` 漂移。
+ *
+ * ## 修法
+ * 用 `services/time.ts: periodEndTs(days, now)` 取**当前周期的结束时刻**（本地 0 点对齐），
+ * 它在同一周期内是**常量** ⇒ 倒计时正常走 ✓
+ */
+export const ACT_OPEN_DAYS = ACT_OPEN_SECONDS / 86400;
+/** 常开活动的"开始时间"：取**当前周期的起点**（`periodEndTs` 减一个周期） */
+function playStartTs(now: number): number {
+  return periodEndTs(ACT_OPEN_DAYS, now) - ACT_OPEN_SECONDS;
+}
 /** R19002 常开活动: 2=升级有礼(冲级)，驱动限时活动面板 tab1 */
 export const OPEN_ACTIVITY_IDS = [2] as const;
 
@@ -210,9 +229,9 @@ export class ActivityCommonModule implements GameModule {
     ctx.session.send(NProto.R19002, {
       activity_list: [...OPEN_ACTIVITY_IDS.map((aid) => ({
         activity_id: aid,
-        start_time: now - 86400,
-        end_time: now + ACT_OPEN_SECONDS,
-        close_time: now + ACT_OPEN_SECONDS + 86400,
+        start_time: playStartTs(now),
+        end_time: periodEndTs(ACT_OPEN_DAYS, now),
+        close_time: periodEndTs(ACT_OPEN_DAYS, now) + 86400,
         status: 1,
         entrance: 0,
       })), ...(() => {
@@ -256,7 +275,8 @@ export class ActivityCommonModule implements GameModule {
     const claimed = new Set(save.up_level);
     ctx.session.send(NProto.R19011, {
       open: 1,
-      end_time: ctx.world.now() + ACT_OPEN_SECONDS,
+      /** ★ 对齐整周期（不能每次请求现算，否则倒计时不动） */
+      end_time: periodEndTs(ACT_OPEN_DAYS, ctx.world.now()),
       list: upRows(ctx).map((r) => {
         const lev = Number(r.lev ?? 0);
         return {
@@ -326,8 +346,9 @@ export class ActivityCommonModule implements GameModule {
     const iso = weekday(now);
     return {
       status: 1,
-      start_time: now - 3 * 86400,
-      end_time: now + 86400,
+      /** ★ 周末礼包：周期 **1 天**（对齐本地 0 点），否则"今天"的判定和倒计时会漂 */
+      start_time: playStartTs(now),
+      end_time: periodEndTs(1, now),
       gift_list: WEEKEND_GIFTS.map(([gid, day, items]) => ({
         id: gid,
         day,
@@ -373,7 +394,8 @@ export class ActivityCommonModule implements GameModule {
     const total = cs.total;
     return {
       status: 1,
-      end_time: ctx.world.now() + ACT_OPEN_SECONDS,
+      /** ★ 对齐整周期（不能每次请求现算，否则倒计时不动） */
+      end_time: periodEndTs(ACT_OPEN_DAYS, ctx.world.now()),
       total,
       acc_list: ACC_CONSUME.map(([tid, cost, items]) => ({
         task_id: tid,
