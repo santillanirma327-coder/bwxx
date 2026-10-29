@@ -25,6 +25,10 @@ docs.push('docs/architecture/optimization-handoff-20261029.md');
 docs.push('docs/architecture/rank-score-projection.md');
 docs.push('docs/architecture/optimization-completion-20261029.md');
 required.push('server/src/game/services/rankSnapshots.ts', 'server/src/game/services/rankQueryBatch.ts');
+docs.push('docs/architecture/idle-login-access-20261029.md');
+required.push('server/src/game/services/heroRosterProjection.ts', 'server/src/game/services/accessPolicy.ts',
+  'server/tools/accountTicket.ts', 'server/tools/idleBrowserAcceptance.cjs', 'server/tools/accessBrowserAcceptance.cjs',
+  'tools/patch_user_activity_client.js', 'tools/patch_login_ticket_client.js');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

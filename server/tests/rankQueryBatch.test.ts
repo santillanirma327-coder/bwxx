@@ -6,6 +6,7 @@ import {World} from '../src/game/world.ts';
 import {GameData} from '../src/data/configLoader.ts';
 import {createHero} from '../src/game/modules/hero.ts';
 import {RankModule} from '../src/game/modules/rank.ts';
+import {TitleModule} from '../src/game/modules/title.ts';
 import {computeFightCapacity} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
@@ -138,4 +139,43 @@ test('natural title expiry is visible in the next batch without rank invalidatio
   await f.call();
   const next = f.packets.at(-1)!.value.list.find((row: any) => row.id === target.rid).val1;
   assert.ok(next < first); assert.equal(next, computeFightCapacity(previewPlayer(target), data));
+});
+
+test('concurrent title lists reconcile once and send one durable list per requesting session', async t => {
+  const f = fixture(t);
+  new TitleModule().register({on: (cmd, handler) => f.handlers.set(cmd, handler)});
+  const requests = f.sessions.map(session => f.handlers.get(12211)!({world: f.world, session, cmd: 12211, data: {}, deferReadQueries: true}));
+  await Promise.all(requests);
+  assert.deepEqual(f.projections, ['titles']);
+  for (let i = 0; i < 2; i++) {
+    const lists = f.packets.filter(p => p.who === i && p.cmd === 12211);
+    assert.equal(lists.length, 1); assert.ok(lists[0].value.arr.some((row: any) => row.id === 3000001));
+    assert.ok(f.repo.loadModule<any>(f.sessions[i].player.rid, 'title', null).owned['3000001']);
+  }
+});
+
+test('title-batch save failure rolls every focused grant back and publishes no successful list', async t => {
+  const f = fixture(t), before = f.db.all('SELECT * FROM role_module ORDER BY rid,module');
+  new TitleModule().register({on: (cmd, handler) => f.handlers.set(cmd, handler)});
+  const save = f.repo.saveModule.bind(f.repo); let writes = 0;
+  f.repo.saveModule = (...args) => {save(...args); if (++writes === 2) throw Error('batched title write-after');};
+  await Promise.all(f.sessions.map(session => f.handlers.get(12211)!({world: f.world, session, cmd: 12211, data: {}, deferReadQueries: true})));
+  assert.deepEqual(f.db.all('SELECT * FROM role_module ORDER BY rid,module'), before);
+  assert.equal(f.packets.filter(p => p.cmd === 12211).length, 0);
+  f.repo.saveModule = save;
+  await f.handlers.get(12211)!({world: f.world, session: f.sessions[0], cmd: 12211, data: {}, deferReadQueries: true});
+  assert.equal(f.packets.filter(p => p.cmd === 12211).length, 1);
+});
+
+test('concurrent network role entry shares title settlement and cancels an abandoned entry', async t => {
+  const f = fixture(t), titles = new TitleModule();
+  const enter = (session: any) => titles.onEnter({world: f.world, session, cmd: 10006, data: {}, deferReadQueries: true} as never);
+  const abandoned = enter(f.sessions[0]);
+  f.sessions[0].entryGeneration = 1;
+  await Promise.all([abandoned, ...f.sessions.map(enter)]);
+  assert.deepEqual(f.projections, ['titles']);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(f.packets.filter(p => p.who === i && p.cmd === 12211).length, 1);
+    assert.ok(f.repo.loadModule<any>(f.sessions[i].player.rid, 'title', null).owned['3000001']);
+  }
 });

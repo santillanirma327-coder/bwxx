@@ -15,6 +15,7 @@ import { SessionState } from '../session.ts';
 import { buildInitialSave } from './initialSave.ts';
 import { settleOnlineGift } from './olgift.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
+import {verifyLoginTicket, sessionTicketValid} from '../services/accessPolicy.ts';
 
 const NAME_MIN = 2;
 const NAME_MAX = 7;
@@ -23,6 +24,9 @@ export class LoginModule implements GameModule {
   readonly name = 'login';
 
   register(reg: ModuleRegistrar): void {
+    reg.on(NProto.S10016, ({session, world}) => {
+      if (session.player && world.getOnline(session.player.rid) === session) session.noteUserActivity();
+    });
     reg.on(NProto.S10010, (ctx) => ctx.reply(NProto.R10010, { now: ctx.world.now() }));
     reg.on(NProto.S10012, (ctx) =>
       ctx.reply(NProto.R10012, { now: ctx.world.now(), open_time: ctx.world.deps.config.openTime })
@@ -64,6 +68,11 @@ export class LoginModule implements GameModule {
     }
 
     const zoneId = Number(data.zoneid) || cfg.zoneId;
+    const principal = cfg.authMode === 'ticket' ? verifyLoginTicket(cfg.authSecret, str(data.ticket), account, zoneId) : null;
+    if (cfg.authMode === 'ticket' && (!principal || zoneId !== cfg.zoneId)) {
+      reply(NProto.R10000, {code: 0, msg: '登录票据无效或已过期，请获取新的登录链接', roles: [], version: cfg.clientVersion});
+      return;
+    }
     const acc = repo.findOrCreateAccount({
       account,
       zoneId,
@@ -93,6 +102,7 @@ export class LoginModule implements GameModule {
     repo.touchAccountLogin(acc.id);
     session.entryGeneration += 1;
     session.account = acc;
+    session.authPrincipal = principal;
     session.state = SessionState.logged;
     world.log.info(`登录成功 account=${account} uid=${acc.id} pf=${str(data.pf)} ver=${cliVer} 来自 ${session.remote}`);
 
@@ -114,7 +124,7 @@ export class LoginModule implements GameModule {
 
   private onRoleList(ctx: GameContext): void {
     const { session, world, reply } = ctx;
-    if (!session.account) {
+    if (!session.account || (world.deps.config.authMode === 'ticket' && !sessionTicketValid(session, world.deps.config))) {
       reply(NProto.R10002, { role_list: [] });
       return;
     }
@@ -143,7 +153,7 @@ export class LoginModule implements GameModule {
     const cfg = world.deps.config;
     const repo = world.deps.repo;
 
-    if (!session.account) {
+    if (!session.account || (world.deps.config.authMode === 'ticket' && !sessionTicketValid(session, world.deps.config))) {
       reply(NProto.R10004, { code: 0, msg: '登录已失效，请重新登录', id: 0n, name: '', pf: '', zone_id: cfg.zoneId, sex: 0, lev: 0, vip_lev: 0, gold: 0, time: 0 });
       return;
     }
@@ -233,7 +243,7 @@ export class LoginModule implements GameModule {
     const repo = world.deps.repo;
     const rcmd = reconnecting ? NProto.R10007 : NProto.R10006;
 
-    if (!session.account) {
+    if (!session.account || (cfg.authMode === 'ticket' && !sessionTicketValid(session, cfg))) {
       reply(rcmd, { code: 0, msg: '登录已失效，请重新登录', timestamp: nowSec(), world_lev: cfg.worldLevel });
       session.close();
       return;
@@ -270,6 +280,7 @@ export class LoginModule implements GameModule {
     session.player = session.player?.rid === rid ? session.player : world.createPlayer(row);
     getDungeonSave(session.player, world.now());
     session.state = SessionState.inGame;
+    session.lastUserActivityAt = Date.now();
     const enteringPlayer = session.player, generation = ++session.entryGeneration;
     world.addOnline(session);
     const loginAt = nowSec();

@@ -40,7 +40,8 @@ import { guildSkillPer, guildActiveLevelAttr } from './guild.ts';
 /** ★ 战马图鉴加成（全队 attr + power）—— 与神器/兵法图鉴同一合并口径 */
 import { horseHandbookOf } from './horse.ts';
 import { mergeFlat } from '../services/fighting.ts';
-import { heroFightCapacity } from '../services/fighting.ts';
+import {heroFightCapacityFromAttributes} from '../services/fighting.ts';
+import {createHeroRosterProjection} from '../services/heroRosterProjection.ts';
 import { tacticsAttrOf, tacticsFcBonusOf, tacticsBookFcOf, tacticsListOf } from './tactics.ts';
 /** 客户端错误码推送（R12199，MIGRATE-3.1）：失败回包保留 {res:0,msg} 不动，另推表内错误码弹文案 */
 import { sendError, sendLevelShort, sendItemShort, sendCurrencyShort } from './error.ts';
@@ -338,8 +339,9 @@ export class HeroModule implements GameModule {
     if (!player) return;
     const save = getHeroes(player);
     const data = session.world.deps.data;
+    const projection = createHeroRosterProjection(data, player);
     session.send(NProto.R20000, {
-      list: save.heroes.map((h) => this.heroToProto(h, data, player)),
+      list: save.heroes.map((h) => this.heroToProto(h, data, player, projection)),
       max_num: save.max_num,
       buy_count: save.buy_count,
     });
@@ -375,10 +377,10 @@ export class HeroModule implements GameModule {
    * ⚠️ `player` 是**可选**的（`emptyHero` 那条路径没有玩家），
    *    但**有玩家时必须传** —— `field_list` 要靠它查 `formation.pos`。
    */
-  heroToProto(hero: HeroEntity, data: GameData | null, player?: Player): Record<string, unknown> {
-    const dragon = player && data ? dgnMembership(data, player, hero.id) : {slot:0,kind:0};
+  heroToProto(hero: HeroEntity, data: GameData | null, player?: Player, projection?: ReturnType<typeof createHeroRosterProjection>): Record<string, unknown> {
+    const dragon = player && data ? projection?.dragon.membership(hero.id) ?? dgnMembership(data, player, hero.id) : {slot:0,kind:0};
     const originalHero = hero;
-    const effectiveHero = player && data ? dgnEffectiveHero(data, player, hero) : hero;
+    const effectiveHero = player && data ? projection?.dragon.effective(hero) ?? dgnEffectiveHero(data, player, hero) : hero;
     const dragonWeaponLevel = 'dragon_weapon_lev' in effectiveHero ? Number(effectiveHero.dragon_weapon_lev)||0 : 0;
     hero = effectiveHero;
     // 将军府右侧预览由 30302/30303.base_id 单独提供，列表与战斗始终使用已保存身份。
@@ -394,9 +396,9 @@ export class HeroModule implements GameModule {
      */
     const onField = player ? isOnFormation(player, hero.id) : false;
     /** ★ 用 `haloFor`（含军团技能 per），与其它界面口径一致 */
-    const halo = player && data && onField ? this.haloFor(player, hero, data) : null;
+    const halo = player && data && onField ? projection ? projection.halo() : this.haloFor(player, hero, data) : null;
     const teamAura = player && data && onField
-      ? teamTalentAuraOf(data, getHeroes(player).heroes.filter(h => isOnFormation(player, h.id)).map(h => dgnEffectiveHero(data, player, h))) : undefined;
+      ? teamTalentAuraOf(data, getHeroes(player).heroes.filter(h => isOnFormation(player, h.id)).map(h => projection?.dragon.effective(h) ?? dgnEffectiveHero(data, player, h))) : undefined;
     /**
      * ★★ **与 `computeFightCapacity` 同口径**（2026-10-04 修）：
      *   原来这里既没传 `extraFlat`（神器/军团活跃/兵法图鉴）、也没算固定战力，
@@ -405,13 +407,13 @@ export class HeroModule implements GameModule {
     const extraFlat =
       player && data
         ? mergeFlat(
-            artifactAttrOf(data, player),
-            guildActiveLevelAttr(player, data),
+            projection?.artifact() ?? artifactAttrOf(data, player),
+            projection?.guild() ?? guildActiveLevelAttr(player, data),
             tacticsAttrOf(player, data, hero.id),
             /** ★ 战马图鉴（全队）：已领取的 `hero_horse_handbook.attr` */
-            player ? horseHandbookOf(data, player).flat : {},
-            runeHandbookOf(data, player).flat,
-            soulBookFlat(data, player),
+            player ? (projection?.horse() ?? horseHandbookOf(data, player)).flat : {},
+            (projection?.rune() ?? runeHandbookOf(data, player)).flat,
+            projection?.soulBook() ?? soulBookFlat(data, player),
             titleAttrFlat(player, data),
             vipAttrFlat(player, data)
           )
@@ -421,7 +423,7 @@ export class HeroModule implements GameModule {
         ? tacticsFcBonusOf(player, data, hero.id) +
           tacticsBookFcOf(player, data, hero.id) +
           /** ★ 战马图鉴固定战力 `power` */
-          horseHandbookOf(data, player).fcBonus + runeHandbookOf(data, player).fcBonus
+          (projection?.horse() ?? horseHandbookOf(data, player)).fcBonus + (projection?.rune() ?? runeHandbookOf(data, player)).fcBonus
         : 0;
     const attrList = data ? this.attrList(hero, base, data, halo, extraFlat, teamAura) : [];
     return {
@@ -433,7 +435,7 @@ export class HeroModule implements GameModule {
       lev: hero.lev,
       stage: hero.stage,
       star: hero.star,
-      fc: data ? heroFightCapacity(data, { ...hero, halo, extraFlat, extraFcBonus, teamAura }, base) : 0,
+      fc: data ? heroFightCapacityFromAttributes(data, { ...hero, halo, extraFlat, extraFcBonus, teamAura }, base, attrList) : 0,
       /**
        * ★★★ **`field_list` = "这个武将当前在哪些阵容里"**（2026-10 补）。
        *

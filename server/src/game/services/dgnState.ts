@@ -55,9 +55,20 @@ export function dgnMaxLevel(data:GameData,p:Pick<Player,'read'>):number {
   return Math.min(cap,Math.max(dgnConst(data,'active_envoy_init_lev_limit'),...configured));
 }
 export function dgnMembership(data:GameData,p:Pick<Player,'read'>,id:number):{slot:number;kind:number}{
-  const view=dgnView(data,p),slot=view.slots.find(s=>s.hero_id===id)?.index??0;
+  return membershipOf(data,dgnView(data,p),id);
+}
+function membershipOf(data:GameData,view:ReturnType<typeof dgnView>,id:number):{slot:number;kind:number}{
+  const slot=view.slots.find(s=>s.hero_id===id)?.index??0;
   if(slot)return {slot,kind:view.save.status===2&&slot<=dgnConst(data,'envoy_num')?1:2};
   return {slot:0,kind:view.envoys.some(e=>e.hero_id===id)?1:0};
+}
+
+/** One synchronous roster response shares its dragon view, never effective hero results or clocks. */
+export function createDgnProjection(data:GameData,p:Pick<Player,'read'>) {
+  let view:ReturnType<typeof dgnView>|undefined;
+  const readView=()=>view??=dgnView(data,p);
+  return {membership:(id:number)=>membershipOf(data,readView(),id),
+    effective:(hero:HeroEntity)=>effectiveHero(data,p,hero,readView)};
 }
 export function dgnResidentIds(p:Pick<Player,'read'>):number[]{
   return Object.values(p.read?.<DgnSave>('dgn')?.slots??{}).map(s=>Number(s.hero_id)).filter(n=>Number.isSafeInteger(n)&&n>0);

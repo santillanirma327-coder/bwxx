@@ -33,6 +33,7 @@ import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSyn
 import { ensureLooks, getLookSave } from './look.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import {settleRankTitles, uniqueRankTitleAllowed} from '../services/rankTitles.ts';
+import {enqueueTitleQuery} from '../services/rankQueryBatch.ts';
 
 export interface TitleEntry {
   /** 绝对到期时间戳；0 = 永久 */
@@ -95,7 +96,7 @@ export class TitleModule implements GameModule {
 
   register(reg: ModuleRegistrar): void {
     registerSystemPush('title', (session) => {this.sendList(qctx(session)); syncTitleAttributes(session, {force: true, list: false});});
-    reg.on(NProto.S12211, (ctx) => this.pushList(ctx));
+    reg.on(NProto.S12211, (ctx) => ctx.deferReadQueries ? enqueueTitleQuery(ctx, context => this.sendList(context)) : this.pushList(ctx));
     reg.on(NProto.S12212, (ctx) => this.onWear(ctx, NProto.R12212));
     reg.on(NProto.S12213, (ctx) => this.onWear(ctx, NProto.R12213));
   }
@@ -167,7 +168,11 @@ export class TitleModule implements GameModule {
     ctx.world.log.info(`称号佩戴 rid=${player.rid} title=${id}`);
   }
 
-  onEnter(ctx: GameContext): void {
+  onEnter(ctx: GameContext): void | Promise<void> {
+    if (ctx.deferReadQueries) return enqueueTitleQuery(ctx, context => {
+      this.sendList(context);
+      syncTitleAttributes(context.session);
+    });
     this.pushList(ctx);
     syncTitleAttributes(ctx.session);
   }

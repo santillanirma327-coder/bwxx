@@ -44,6 +44,8 @@ import { generateEnemyUnits, shouldApplyNewbieProtection, newbieProtectionOf } f
 /** ★ 战令进阶（霸业之证）—— 攻城略地模块（MIGRATE-3.2） */
 import { SiegeModule } from './siege.ts';
 
+import {gmAllowed} from '../services/accessPolicy.ts';
+
 export class GmModule implements GameModule {
   readonly name = 'gm';
   register(reg: ModuleRegistrar): void {
@@ -54,6 +56,7 @@ export class GmModule implements GameModule {
 
   /** 10100: 返回可用指令列表（客户端 GM 面板搜索用） */
   private onSearch(ctx: GameContext): void {
+    if (!gmAllowed(ctx.session, ctx.world.deps.config)) {ctx.reply(NProto.R10100, {cmds: []}); return;}
     const data = ctx.world.deps.data;
     const table = data.has('gm_data') ? data.table<Record<string, Record<string, Record<string, unknown>>>>('gm_data') : null;
     const cmds: Record<string, unknown>[] = [];
@@ -77,6 +80,11 @@ export class GmModule implements GameModule {
     const session = ctx.session;
     const player = session.player;
     const raw = String(ctx.data.cmd ?? '').trim();
+    if (!gmAllowed(session, ctx.world.deps.config)) {
+      ctx.reply(NProto.R10110, {msg: '未获GM权限'});
+      ctx.reply(NProto.R10101, {result: '未获GM权限'});
+      return;
+    }
     ctx.world.log.info(`GM 指令来自 ${player ? player.name : session.remote}: ${raw}`);
 
     if (!player) {

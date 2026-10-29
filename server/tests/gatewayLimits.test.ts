@@ -3,8 +3,19 @@ import { test, type TestContext } from 'node:test';
 import { Duplex } from 'node:stream';
 import { Gateway, createRegistry } from '../src/net/gateway.ts';
 import { WebSocketConnection } from '../src/net/wsServer.ts';
+import {encodeFrame} from '../src/net/codec.ts';
 
 const MESSAGE_LIMIT = 16 * 1024 * 1024;
+
+test('protocol diagnostics redact authentication material before formatting logs', t => {
+  const f = fixture(t), logs: string[] = [];
+  const schema = ['account', 'ticket', 'sign', 'token'].map(name => ({name, type: 'string'}));
+  (f.gateway as any).opts.protocol.sendSchema = () => schema;
+  t.mock.method((f.gateway as any).log, 'debug', (message: string) => logs.push(message));
+  f.conn.emit('message', encodeFrame(123, schema as never, {account: 'alice', ticket: 'private-login-ticket', sign: 'private-signature', token: 'private-token'}));
+  assert.ok(logs.some(message => message.includes('account=alice') && message.includes('ticket=<redacted>')));
+  assert.equal(logs.some(message => message.includes('private-')), false);
+});
 class Socket extends Duplex {
   _read() {}
   _write(_data: Buffer, _encoding: string, done: () => void) { done(); }
