@@ -18,6 +18,7 @@ const suites = {
   '--guild-active': { ports: [19800, 19801], directory: 'guild-active-reward', tool: 'guildActiveBrowserAcceptance.cjs' },
   '--guild-skills': { ports: [19810, 19811], directory: 'guild-skills-atomic', tool: 'guildSkillsBrowserAcceptance.cjs' },
   '--guild-fete': { ports: [19820, 19821], directory: 'guild-fete-durability', tool: 'guildFeteBrowserAcceptance.cjs' },
+  '--arena-season': { ports: [19830, 19831], directory: 'arena-season-settlement', tool: 'arenaSeasonBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

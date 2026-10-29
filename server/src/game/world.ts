@@ -14,6 +14,7 @@ import { settleTrialRanking } from './services/trialRanking.ts';
 import { settleMingzhaoRanking } from './services/mingzhaoRanking.ts';
 import { settleSwordSeason } from './services/swordState.ts';
 import { settleDragonSeason } from './services/dragonArenaState.ts';
+import { settleArenaSeason } from './services/arenaSeason.ts';
 import { settleQuickActivity } from './services/quickActivity.ts';
 import type { GameData } from '../data/configLoader.ts';
 import type { Session } from './session.ts';
@@ -203,6 +204,10 @@ export class World {
     catch (error) { this.log.error(`剑门赛期启动结算失败，将重试: ${String(error)}`); }
     try { settleDragonSeason(this); }
     catch (error) { this.log.error('龙战赛期启动结算失败，将重试: '+String(error)); }
+    if (this.modules.some(m => m.name === 'arena')) {
+      try { settleArenaSeason(this); }
+      catch (error) { this.log.error(`擂台赛季启动结算失败，将重试: ${String(error)}`); }
+    }
     this.timer = setInterval(() => this.tick(), 10_000);
     this.log.info('世界心跳启动');
   }
@@ -224,6 +229,10 @@ export class World {
   }
 
   private tick(): void {
+    if (this.modules.some(m => m.name === 'arena')) {
+      try { settleArenaSeason(this); }
+      catch (error) { this.log.error(`擂台赛季结算失败，将重试: ${String(error)}`); }
+    }
     if (this.modules.some(m => m.name === 'title')) settleRankTitles(this,
       [...this.onlineByRid.values()].filter(s => !s.isClosed && !!s.player).map(s => s.player!));
     try { settleQuickActivity(this); }

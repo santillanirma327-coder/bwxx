@@ -45,6 +45,8 @@ required.push('server/tools/taxStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/acceptance-suite-config-20261029.md');
 required.push('server/tools/acceptanceSuites.cjs');
 docs.push('docs/reverse/activity-candidates-transaction-audit-20261029.md');
+docs.push('docs/architecture/arena-season-settlement-20261029.md');
+required.push('server/src/game/services/arenaSeason.ts', 'server/tools/arenaSeasonBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
