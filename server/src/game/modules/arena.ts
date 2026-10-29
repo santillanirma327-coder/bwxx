@@ -30,61 +30,35 @@ import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
 import { countItem, removeItem } from '../services/item.ts';
 import { getHeroes, HeroModule } from './hero.ts';
 import { vipLevel } from './recharge.ts';
-/**
- * ★★★ 2026-10-29 **从 DSH 分支合流：擂台（142xx）按「7 天一个赛季」走**。
- *
- * 客户端帮助文案（`main.beautified.js:38951`）明确写：
- * > 「2、每天有 **3** 次免费挑战机会… 3、每 **7天** 为一个赛季，每个赛季第7天…」
- *
- * 而本文件原来有三处与此不符 ✗
- * 1. `total_count` 是**终身累计**（每战 +1，永不清零）—— 客户端 `upChnlgeNums()`
- *    （`:3546`）把它显示成「**本周**挑战：N 次」，并把那 7 个宝箱档位
- *    （`arena_data#targetreward`：10/20/35/50/70/90/120 次）按它判可领取
- *    ⇒ 老玩家一进来 7 个宝箱全是"可领取"，领完**永远不再刷新** ✗
- * 2. `end_time: 0` —— 客户端 `:3408-3410` 算 `v = end_time - now` ⇒ 赛季剩余时间恒为 0，
- *    面板右下那行「剩余时间」显示 `00:00:00`（用户截图实测）✗
- * 3. 领取记录存在 `claimed_targets`（永不重置）—— 赛季制下应按**周**重置 ✓
- */
-import { periodEndTs } from '../services/time.ts';
+import { arenaDay, arenaPeriod } from '../services/arenaPeriod.ts';
 
-/** 一个赛季 = 7 天（客户端帮助文案 `:38951`） */
-const ARENA_SEASON_DAYS = 7;
-
-/**
- * **本周的标识**（`YYYY-Www`，**周一为每周首日**）。
- * `save.weekKey !== currentArenaWeek()` ⇒ 跨周，`weekCount` / `targetTaken` 清零。
- */
+/** ISO周标识与实际周窗口共用北京时间周一边界。 */
 export function currentArenaWeek(now = Math.floor(Date.now() / 1000)): string {
-  const d = new Date(now * 1000);
-  /** 退到本周一（`getDay()` 周日 = 0，当 7 处理） */
-  const dow = d.getDay() === 0 ? 7 : d.getDay();
-  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (dow - 1));
-  /** ISO 周数（近似口径：该年第一个周四所在周） */
-  const jan1 = new Date(monday.getFullYear(), 0, 1);
-  const week = Math.ceil(((monday.getTime() - jan1.getTime()) / 86400000 + jan1.getDay() + 1) / 7);
-  return `${monday.getFullYear()}-W${String(week).padStart(2, '0')}`;
+  return arenaPeriod(now).key;
 }
 
-/**
- * **本周累计挑战次数**（跨周自动清零并落存档）。
- *
- * 老存档没有 `weekCount` ⇒ 用历史值兜底（`total_count`），这样老玩家不会"进度归零" ✓
- */
+/** 首次迁移保留历史进度及已领标记；以后换周一起清零。 */
 export function arenaWeekCount(player: Player, save: ArenaSave, now = Math.floor(Date.now() / 1000)): number {
   const cur = currentArenaWeek(now);
+  let changed = false;
   if (save.weekKey !== cur) {
-    /** 首次迁移（无 weekKey）：继承历史累计，不清零 */
     if (save.weekKey === undefined) {
-      save.weekCount = Math.max(0, Number(save.weekCount ?? save.total_count ?? 0));
+      save.weekCount = save.weekCount ?? save.total_count ?? 0;
+      save.targetTaken = [...new Set([...(save.claimed_targets ?? []), ...(save.targetTaken ?? [])])];
     } else {
       save.weekCount = 0;
       save.targetTaken = [];
     }
     save.weekKey = cur;
-    player.markDirty('arena');
+    changed = true;
   }
-  save.targetTaken ??= [];
-  return Math.max(0, Number(save.weekCount ?? 0));
+  if (!Number.isInteger(save.weekCount) || save.weekCount! < 0 || save.weekCount! > 32767) {
+    save.weekCount = 0;
+    changed = true;
+  }
+  if (save.targetTaken === undefined) { save.targetTaken = []; changed = true; }
+  if (changed) player.markDirty('arena');
+  return save.weekCount!;
 }
 
 export interface ArenaLogEntry {
@@ -203,8 +177,7 @@ export class ArenaModule implements GameModule {
 
   private state(ctx: GameContext, player = ctx.session.player!): ArenaSave {
     const save = getArenaSave(player);
-    const date = new Date(ctx.world.now() * 1000);
-    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const day = arenaDay(ctx.world.now());
     if (save.total_count === undefined) {
       const attacks = save.logs.filter(log => log.result === 1 || log.result === 2).length;
       save.total_count = Math.max(attacks, save.buy_count + ARENA_FREE_COUNT - save.free_count, 0);
@@ -314,7 +287,7 @@ export class ArenaModule implements GameModule {
        * `CommonUtils.getTimeFormat(...)` 就是面板右下那行「剩余时间」。
        * 周期 = **7 天**（客户端帮助文案 `:38951`「每7天为一个赛季」）。
        */
-      end_time: periodEndTs(ARENA_SEASON_DAYS, ctx.world.now()),
+      end_time: arenaPeriod(ctx.world.now()).end,
       target_awards: Object.keys(targets).map(key => ({ num: Number(key),
         /** status：1 = 已领、2 = 可领、0 = 未达成（客户端 `ArenaConst.EAwardStatus`）*/
         status: save.targetTaken?.includes(Number(key)) ? 1 : week >= Number(key) ? 2 : 0 })),

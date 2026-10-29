@@ -242,6 +242,7 @@ test('arena settlement uses actual battle, rejects stale opponents and rolls bac
     const save = getArenaSave(f.player);
     assert.equal(save.free_count, before.free_count - 1);
     assert.equal(save.total_count, 1);
+    assert.equal(save.weekCount, 1);
     assert.equal(save.logs[0].result, battle.result === 1 ? 1 : 2);
     assert.equal(save.point, before.point + (battle.result === 1 ? 12 : -8));
     assert.equal(f.last(14206).s_point, save.point);

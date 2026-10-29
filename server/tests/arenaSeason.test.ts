@@ -173,3 +173,88 @@ test('a box cannot be claimed before the weekly count reaches it', () => {
     f.db.close();
   }
 });
+
+test('legacy migration preserves claimed boxes and only grants an unclaimed tier once after reload', () => {
+  const f = fixture({ total_count: 20, claimed_targets: [10], targetTaken: [10] });
+  try {
+    const info = f.call(14201);
+    assert.equal(info.target_awards.find((a: any) => a.num === 10).status, 1);
+    assert.equal(f.call(14205, { num: 10 }).res, 0);
+    assert.equal(f.call(14205, { num: 20 }).res, 1);
+    const loaded = new Player(f.repo, f.repo.getRole(f.player.rid)!);
+    assert.deepEqual(getArenaSave(loaded).targetTaken, [10, 20]);
+    assert.deepEqual(getArenaSave(loaded).claimed_targets, [10]);
+  } finally { f.db.close(); }
+});
+
+test('legacy claimed_targets without any new fields remains claimed during first migration', () => {
+  const f = fixture({ total_count: 20, claimed_targets: [10] });
+  try {
+    const info = f.call(14201);
+    assert.equal(info.target_awards.find((a: any) => a.num === 10).status, 1);
+    assert.equal(f.call(14205, { num: 10 }).res, 0);
+  } finally { f.db.close(); }
+});
+
+test('weekly countdown and reset share Monday Shanghai midnight across host time zones', () => {
+  const original = process.env.TZ;
+  try {
+    for (const zone of ['UTC', 'America/New_York', 'Asia/Shanghai']) {
+      process.env.TZ = zone;
+      const f = fixture({ total_count: 500, claimed_targets: [10] });
+      try {
+        let now = Date.parse('2026-10-29T23:59:59+08:00') / 1000;
+        f.world.now = () => now;
+        const end = Date.parse('2026-11-02T00:00:00+08:00') / 1000;
+        assert.equal(f.call(14201).end_time, end, zone);
+        now = Date.parse('2026-11-01T23:59:59+08:00') / 1000;
+        assert.equal(f.call(14201).total_count, 500);
+        assert.equal(f.call(14201).end_time, end);
+        now += 1;
+        const next = f.call(14201);
+        assert.equal(next.total_count, 0);
+        assert.equal(next.end_time, end + 7 * 86400);
+        assert.ok(next.target_awards.every((a: any) => a.status === 0));
+        assert.equal(f.call(14205, { num: 10 }).res, 0);
+      } finally { f.db.close(); }
+    }
+  } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
+});
+
+test('weekly labels use the ISO week year and remain stable across Shanghai New Year', () => {
+  const original = process.env.TZ;
+  try {
+    for (const zone of ['UTC', 'America/New_York', 'Asia/Shanghai']) {
+      process.env.TZ = zone;
+      for (const value of ['2026-12-31T23:59:59+08:00', '2027-01-01T00:00:00+08:00', '2027-01-03T23:59:59+08:00']) {
+        assert.equal(currentArenaWeek(Date.parse(value) / 1000), '2026-W53');
+      }
+      assert.equal(currentArenaWeek(Date.parse('2027-01-04T00:00:00+08:00') / 1000), '2027-W01');
+    }
+  } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
+});
+
+test('damaged weekly count cannot bypass all reward thresholds through NaN comparisons', () => {
+  const f = fixture({ weekCount: 'bad', weekKey: currentArenaWeek(NOW) });
+  try { assert.equal(f.call(14205, { num: 120 }).res, 0); }
+  finally { f.db.close(); }
+});
+
+test('daily free attempts reset at Shanghai midnight even on a UTC host without resetting the weekly boxes', () => {
+  const original = process.env.TZ;
+  process.env.TZ = 'UTC';
+  const f = fixture({ total_count: 20, claimed_targets: [10], free_count: 0, day: '2026-10-29' });
+  try {
+    let now = Date.parse('2026-10-29T23:59:59+08:00') / 1000;
+    f.world.now = () => now;
+    assert.equal(f.call(14201).free_count, 0);
+    now += 1;
+    const next = f.call(14201);
+    assert.equal(next.free_count, 3);
+    assert.equal(next.total_count, 20);
+    assert.equal(next.target_awards.find((a: any) => a.num === 10).status, 1);
+    getArenaSave(f.player).free_count = 1;
+    now += 8 * 3600;
+    assert.equal(f.call(14201).free_count, 1);
+  } finally { f.db.close(); if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
+});

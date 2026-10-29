@@ -37,6 +37,8 @@ docs.push('docs/architecture/collaborator-fixes-audit-20261029.md');
 required.push('server/tools/legacyFixesBrowserAcceptance.cjs');
 docs.push('docs/architecture/cycles-and-rewards-audit-20261029.md', 'docs/reverse/arena-season-premerge-audit.md');
 required.push('server/tools/cycleRewardsBrowserAcceptance.cjs', 'server/src/game/services/vip.ts');
+docs.push('docs/architecture/arena-week-migration-20261029.md');
+required.push('server/tools/arenaWeekBrowserAcceptance.cjs', 'server/src/game/services/arenaPeriod.ts');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
