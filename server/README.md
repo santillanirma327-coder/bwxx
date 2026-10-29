@@ -1,5 +1,7 @@
 # TypeScript 服务端
 
+2026-10-29九模块职责提取完成，旧导出和单份共享状态保留；完整2798项及模块/称号/竞技场原生与实际重启通过。新增 `node tools/runOptimizationAcceptance.cjs --modules` 使用独立19750/19751和新库；职责表及证据见[本批验收](../docs/architecture/module-responsibilities-20261029.md)，后续按[持续计划](../docs/architecture/continuous-development-20261029.md)审查协作者修复。
+
 最新已完成5分钟无操作下线、同轮进场称号结算合并与英雄列表职责提取，以及可选签名票据/GM授权/关闭模拟商品。完整2798项、四组原客户端和真实重启通过；100高养成批量登录15.40–15.50秒，长时间稳定性按用户要求暂缓。配置和发行登录链接命令见[本批验收](../docs/architecture/idle-login-access-20261029.md)；默认local登录保持兼容，启用ticket需设置可信服务端密钥，正式实例须部署重启后生效。
 
 完整启动、仓库工作方式和文档导航见 [根 README](../README.md)。本目录是唯一运行服务端；`reference/python-server` 仅为历史参考。
