@@ -419,6 +419,7 @@ export class Repo {
     boss: string;
     active: string;
     active_claimed: string;
+    skill_reset: number;
   }[] {
     return this.db.all('SELECT * FROM guild ORDER BY guild_id ASC');
   }
@@ -446,11 +447,12 @@ export class Repo {
     boss?: unknown;
     active?: unknown;
     activeClaimed?: unknown;
+    skillReset?: number;
   }): void {
     this.db.run(
       `INSERT INTO guild(guild_id, name, lev, exp, board, banner, flag_id, join_type, join_lev,
-                         leader_id, create_time, members, applies, skills, logs, dungeon, boss, active, active_claimed)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         leader_id, create_time, members, applies, skills, logs, dungeon, boss, active, active_claimed, skill_reset)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(guild_id) DO UPDATE SET
          name = excluded.name, lev = excluded.lev, exp = excluded.exp, board = excluded.board,
          banner = excluded.banner, flag_id = excluded.flag_id, join_type = excluded.join_type,
@@ -458,7 +460,8 @@ export class Repo {
          members = excluded.members, applies = excluded.applies,
          skills = excluded.skills, logs = excluded.logs,
          dungeon = excluded.dungeon, boss = excluded.boss,
-         active = excluded.active, active_claimed = excluded.active_claimed`,
+         active = excluded.active, active_claimed = excluded.active_claimed,
+         skill_reset = excluded.skill_reset`,
       g.id,
       g.name,
       g.lev,
@@ -477,7 +480,8 @@ export class Repo {
       g.dungeon === undefined || g.dungeon === null ? '' : JSON.stringify(g.dungeon),
       g.boss === undefined || g.boss === null ? '' : JSON.stringify(g.boss),
       g.active === undefined ? '' : JSON.stringify(g.active),
-      g.activeClaimed === undefined ? '' : JSON.stringify(g.activeClaimed)
+      g.activeClaimed === undefined ? '' : JSON.stringify(g.activeClaimed),
+      g.skillReset === undefined ? 0 : g.skillReset
     );
   }
 

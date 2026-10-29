@@ -174,7 +174,8 @@ CREATE TABLE IF NOT EXISTS guild (
   dungeon      TEXT    NOT NULL DEFAULT '',
   boss         TEXT    NOT NULL DEFAULT '',
   active       TEXT    NOT NULL DEFAULT '',
-  active_claimed TEXT  NOT NULL DEFAULT ''
+  active_claimed TEXT  NOT NULL DEFAULT '',
+  skill_reset  INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_guild_name ON guild(name);
 `;
@@ -225,6 +226,7 @@ export class Db {
         'boss TEXT NOT NULL DEFAULT \'\'',
         'active TEXT NOT NULL DEFAULT \'\'',
         'active_claimed TEXT NOT NULL DEFAULT \'\'',
+        'skill_reset INTEGER NOT NULL DEFAULT 0',
       ],
     };
     for (const [table, cols] of Object.entries(WANT)) {
