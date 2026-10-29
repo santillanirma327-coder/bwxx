@@ -12,15 +12,20 @@ const rules = [{source: 43, field: 'fc', count: 10, positive: false},
   {source: 24, field: 'arenaPoint', count: 1, positive: false},
   {source: 20, field: 'runningMan', count: 1, positive: true}] as const;
 
-function qualification(world: World) {
+function qualification(world: World, onlySource?: number) {
   const rows = world.deps.data.records<TitleRow>('designation_data', '1');
-  const entries = world.rankEntries().filter(e => e.player.row.zone_id === world.deps.config.zoneId);
-  return rules.flatMap(rule => {
+  const selected = rules.filter(rule => onlySource === undefined || rule.source === onlySource);
+  const entries = onlySource === undefined ? world.rankEntries('titles') : undefined;
+  return selected.flatMap(rule => {
     const row = rows.find(r => Number(r.type) === rule.source);
     if (!row) return [];
     // The normal ranking uses descending score, ascending rid, and excludes zero tower floors.
-    const sorted = entries.filter(e => Number.isFinite(e[rule.field]) && (!rule.positive || e[rule.field] > 0))
-      .sort((a, b) => b[rule.field] - a[rule.field] || a.player.rid - b.player.rid);
+    const scores = entries ? entries.map(e => ({player: e.player, value: e[rule.field]}))
+      : rule.field === 'arenaPoint' ? world.rankEntries('arena').map(e => ({player: e.player, value: e.arenaPoint}))
+      : rule.field === 'runningMan' ? world.rankEntries('runningMan').map(e => ({player: e.player, value: e.runningMan}))
+      : world.rankEntries('fc').map(e => ({player: e.player, value: e.fc}));
+    const sorted = scores.filter(e => e.player.row.zone_id === world.deps.config.zoneId && Number.isFinite(e.value) && (!rule.positive || e.value > 0))
+      .sort((a, b) => b.value - a.value || a.player.rid - b.player.rid);
     return [{row, eligible: new Set(sorted.slice(0, rule.count).map(e => e.player.rid))}];
   });
 }
@@ -29,7 +34,7 @@ function qualification(world: World) {
 export function uniqueRankTitleAllowed(world: World, player: Player, id: number): boolean {
   const row = world.deps.data.record<TitleRow>('designation_data', '1', id);
   if (!row || Number(row.is_unique) !== 1 || !rules.some(rule => rule.source === Number(row.type))) return true;
-  return qualification(world).find(q => Number(q.row.id) === id)?.eligible.has(player.rid) ?? false;
+  return qualification(world, Number(row.type)).find(q => Number(q.row.id) === id)?.eligible.has(player.rid) ?? false;
 }
 
 interface Plan {

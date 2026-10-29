@@ -1,0 +1,80 @@
+import type {World} from '../world.ts';
+import type {RoleRow} from '../../db/repo.ts';
+import type {RankEntry} from '../modules/rank.ts';
+import {Player} from '../player.ts';
+import {computeFightCapacity} from '../modules/role.ts';
+import {getHangup} from '../modules/hangup.ts';
+import {getArenaSave} from '../modules/arena.ts';
+import {getDungeonSave} from './dungeonState.ts';
+import {getRgmanSave} from '../modules/rgman.ts';
+import {clearedEndlessFloors, endlessFloorsFromSave} from './progress.ts';
+import {previewPlayer} from './previewPlayer.ts';
+
+// A request-local SQL batch, not a cache of authoritative module state.
+const fightModules = ['dgn', 'animalSoul', 'heroMethod', 'heroAttic', 'artifact',
+  'tactics', 'horse', 'rune', 'soulBook', 'title'] as const;
+const fullModules = ['dungeon', ...fightModules, 'hangup', 'arena', 'rgman'] as const;
+const titleModules = [...fightModules, 'arena'] as const;
+
+export type ArenaRankEntry = Pick<RankEntry, 'player' | 'arenaPoint'>;
+export type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
+export type TowerRankEntry = Pick<RankEntry, 'player' | 'runningMan'>;
+export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'runningMan'>;
+export type ProjectedRankEntry = RankEntry | ArenaRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry;
+export type RankScope = 'full' | 'arena' | 'fc' | 'runningMan' | 'titles';
+
+/** Owns detached offline snapshots and synchronous live projections for one world. */
+export class RankSnapshots {
+  private caches = new Map<RankScope, {at: number; list: ProjectedRankEntry[]}>();
+  private world: Pick<World, 'deps' | 'now'>;
+  private live: (row: RoleRow) => Player | undefined;
+
+  constructor(world: Pick<World, 'deps' | 'now'>, live: (row: RoleRow) => Player | undefined) {
+    this.world = world; this.live = live;
+  }
+
+  invalidate(): void { this.caches.clear(); }
+
+  entries(scope: RankScope): ProjectedRankEntry[] {
+    const now = Date.now();
+    let cache = this.caches.get(scope), rebuilt = false;
+    if (!cache || now - cache.at >= 30_000) {
+      const list: ProjectedRankEntry[] = [];
+      for (const row of this.world.deps.repo.allRoles(this.world.deps.config.zoneId)) {
+        try { list.push(this.project(this.live(row) ?? new Player(this.world.deps.repo, row, () => this.world.now()), scope)); }
+        catch { /* A corrupt role must not prevent the other real players from ranking. */ }
+      }
+      cache = {at: now, list}; this.caches.set(scope, cache); rebuilt = true;
+    }
+    // A rebuild already projected each live source once. Subsequent calls still
+    // refresh direct, unmarked changes; cached Player objects never escape.
+    return cache.list.flatMap(entry => {
+      const current = rebuilt ? undefined : this.live(entry.player.row);
+      try { return [current ? this.project(current, scope) : {...entry, player: previewPlayer(entry.player)}]; }
+      catch { return []; }
+    });
+  }
+
+  private project(source: Player, scope: RankScope): ProjectedRankEntry {
+    if (scope === 'arena') {
+      const player = previewPlayer(source);
+      return {player, arenaPoint: Number(getArenaSave(player).point ?? 0)};
+    }
+    if (scope === 'fc') {
+      const player = previewPlayer(source, undefined, fightModules);
+      return {player, fc: computeFightCapacity(player, this.world.deps.data)};
+    }
+    if (scope === 'runningMan' || scope === 'titles') {
+      const player = previewPlayer(source, undefined, scope === 'titles' ? titleModules : undefined);
+      // Normal tower progress is scalar-only. Trial migration and daily resets
+      // belong to their own paths and must not force a history clone here.
+      const runningMan = endlessFloorsFromSave(source.read('dungeon'));
+      return scope === 'runningMan' ? {player, runningMan}
+        : {player, runningMan, fc: computeFightCapacity(player, this.world.deps.data), arenaPoint: Number(getArenaSave(player).point ?? 0)};
+    }
+    const player = previewPlayer(source, undefined, fullModules), dungeon = getDungeonSave(player);
+    return {player, fc: computeFightCapacity(player, this.world.deps.data), stage: Number(getHangup(player).cur_id ?? 1),
+      arenaPoint: Number(getArenaSave(player).point ?? 0), runningMan: clearedEndlessFloors(player),
+      trialBest: dungeon.trial.best, ggzj: Number(getRgmanSave(player).hard_pass ?? 0)};
+  }
+}

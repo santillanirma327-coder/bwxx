@@ -7,6 +7,8 @@ export interface GameContext {
   cmd: number;
   data: Record<string, unknown>;
   world: World;
+  /** Network dispatch may coalesce read-only requests; direct module calls stay synchronous. */
+  deferReadQueries?: boolean;
   /** 回一条 recv 协议 */
   reply(cmd: number, data?: Record<string, unknown>): void;
 }

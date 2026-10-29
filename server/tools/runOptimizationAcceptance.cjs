@@ -9,14 +9,15 @@ const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 
 const serverRoot = path.resolve(__dirname, '..');
-assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena'].includes(arg)), 'Only --rank or --arena is supported');
+assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena', '--titles'].includes(arg)), 'Choose --rank, --arena or --titles');
 const rank = process.argv.includes('--rank');
 const arena = process.argv.includes('--arena');
-assert.ok(!(rank && arena), 'Choose one acceptance suite');
+const titles = process.argv.includes('--titles');
+assert.ok([rank, arena, titles].filter(Boolean).length <= 1, 'Choose one acceptance suite');
 const stamp = Date.now();
-const ports = arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
-const browserTool = arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
-const base = path.join(serverRoot, 'data/runtime-verification', arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
+const ports = titles ? [29690, 29691] : arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
+const browserTool = titles ? 'tools/rankTitleBrowserAcceptance.cjs' : arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
+const base = path.join(serverRoot, 'data/runtime-verification', titles ? 'rank-title-settlement' : arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
 fs.mkdirSync(base, { recursive: true });
 const env = {
   ...process.env,
@@ -27,7 +28,7 @@ const env = {
   LOG_DIR: path.join(base, 'logs'),
   GAME_OVERRIDE_ROOT: path.join(base, 'client'),
   ACCEPTANCE_OUTPUT: base,
-  ...(rank ? { WORLD_LEVEL: '108' } : {}),
+  ...(rank || titles ? { WORLD_LEVEL: '108' } : {}),
   ...(arena ? { BROWSER_ACCOUNT: `arena-rank-${stamp}` } : {}),
 };
 

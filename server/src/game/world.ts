@@ -5,12 +5,7 @@ import type { ServerConfig } from '../core/config.ts';
 import type { ProtocolRegistry } from '../net/protocol.ts';
 import type { Repo, RoleRow } from '../db/repo.ts';
 import type { RankEntry } from './modules/rank.ts';
-import { computeFightCapacity } from './modules/role.ts';
-import { getHangup } from './modules/hangup.ts';
-import { getArenaSave } from './modules/arena.ts';
 import { getDungeonSave } from './modules/dungeon.ts';
-import { clearedEndlessFloors } from './services/progress.ts';
-import { getRgmanSave } from './modules/rgman.ts';
 import { settleGuildBoss } from './modules/boss.ts';
 import { settleActBs } from './modules/actBs.ts';
 import { refreshSiege } from './modules/siege.ts';
@@ -31,16 +26,7 @@ import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
 import { previewPlayer } from './services/previewPlayer.ts';
 
-// Modules observed together in rankEntry; this is a request-local SQL batch,
-// not a player-state cache. Unlisted/conditional modules retain lazy reads.
-const fightProjectionModules = ['dgn', 'animalSoul', 'heroMethod', 'heroAttic',
-  'artifact', 'tactics', 'horse', 'rune', 'soulBook', 'title'] as const;
-const rankProjectionModules = ['dungeon', ...fightProjectionModules, 'hangup', 'arena', 'rgman'] as const;
-
-type ArenaRankEntry = Pick<RankEntry, 'player' | 'arenaPoint'>;
-type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
-type ProjectedRankEntry = RankEntry | ArenaRankEntry | FightRankEntry;
-type RankScope = 'full' | 'arena' | 'fc';
+import {RankSnapshots, type RankScope, type ProjectedRankEntry, type ArenaRankEntry, type FightRankEntry, type TowerRankEntry, type TitleRankEntry} from './services/rankSnapshots.ts';
 
 export interface WorldDeps {
   config: ServerConfig;
@@ -73,8 +59,11 @@ export class World {
 
   readonly deps: WorldDeps;
 
+  private readonly rankSnapshots: RankSnapshots;
+
   constructor(deps: WorldDeps) {
     this.deps = deps;
+    this.rankSnapshots = new RankSnapshots(this, row => this.pendingRankPlayer(row));
   }
 
   get onlineCount(): number {
@@ -289,56 +278,19 @@ export class World {
     return new Player(this.deps.repo, row, () => this.now());
   }
 
-  /** 排行榜快照（含离线玩家），带 30 秒缓存，避免每翻一页都扫全表 */
-  private rankCaches = new Map<RankScope, { at: number; list: ProjectedRankEntry[] }>();
-
   private pendingRankPlayer(row: RoleRow): Player | undefined {
     const candidates = [this.onlineByRid.get(row.rid)?.player, this.unsavedPlayers.get(row.rid)];
     return candidates.find(player => player?.rid === row.rid && player.row.zone_id === row.zone_id);
   }
 
-  private rankEntry(source: Player, scope: RankScope): ProjectedRankEntry {
-    // Arena position needs no cultivation, combat power or dungeon history.
-    // Omitted fields stay absent; the default full-ranking contract is unchanged.
-    if (scope === 'arena') {
-      const player = previewPlayer(source);
-      return {player, arenaPoint: Number(getArenaSave(player).point ?? 0)};
-    }
-    if (scope === 'fc') {
-      const player = previewPlayer(source, undefined, fightProjectionModules);
-      return {player, fc: computeFightCapacity(player, this.deps.data)};
-    }
-    const player = previewPlayer(source, undefined, rankProjectionModules), dungeon = getDungeonSave(player);
-    return { player, fc: computeFightCapacity(player, this.deps.data), stage: Number(getHangup(player).cur_id ?? 1),
-      arenaPoint: Number(getArenaSave(player).point ?? 0), runningMan: clearedEndlessFloors(player),
-      trialBest: dungeon.trial.best, ggzj: Number(getRgmanSave(player).hard_pass ?? 0) };
-  }
-
+  /** Detached per-board snapshots; live and retained sources refresh on each call. */
   rankEntries(): RankEntry[];
   rankEntries(scope: 'arena'): ArenaRankEntry[];
   rankEntries(scope: 'fc'): FightRankEntry[];
+  rankEntries(scope: 'runningMan'): TowerRankEntry[];
+  rankEntries(scope: 'titles'): TitleRankEntry[];
   rankEntries(scope: RankScope = 'full'): ProjectedRankEntry[] {
-    const now = Date.now();
-    let cache = this.rankCaches.get(scope);
-    let rebuilt = false;
-    if (!cache || now - cache.at >= 30_000) {
-      const list: ProjectedRankEntry[] = [];
-      for (const row of this.deps.repo.allRoles(this.deps.config.zoneId)) {
-        try { list.push(this.rankEntry(this.pendingRankPlayer(row) ?? new Player(this.deps.repo, row, () => this.now()), scope)); }
-        catch { /* A corrupt role must not prevent the other real players from ranking. */ }
-      }
-      cache = { at: now, list };
-      this.rankCaches.set(scope, cache);
-      rebuilt = true;
-    }
-    // Cache only detached snapshots. Refresh online/pending saves, and never expose the cached Player to callers.
-    return cache.list.flatMap(entry => {
-      // A rebuild already projected each live source in this synchronous call.
-      // The next call must still refresh it, even without a dirty/version marker.
-      const current = rebuilt ? undefined : this.pendingRankPlayer(entry.player.row);
-      try { return [current ? this.rankEntry(current, scope) : { ...entry, player: previewPlayer(entry.player) }]; }
-      catch { return []; }
-    });
+    return this.rankSnapshots.entries(scope);
   }
 
   /** Fresh collection ownership; online objects include pending cultivation changes. */
@@ -349,7 +301,7 @@ export class World {
 
   /** 数据变化后让榜单缓存失效（升级/通关/擂台得分时调用） */
   invalidateRank(): void {
-    this.rankCaches.clear();
+    this.rankSnapshots.invalidate();
     if (this.stopping || this.rankTitleTimer || !this.modules.some(m => m.name === 'title')) return;
     this.rankTitleTimer = setTimeout(() => {
       this.rankTitleTimer = null;

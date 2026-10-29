@@ -53,7 +53,11 @@ function peekSave<T>(player: Player, module: string): T | undefined {
  * 存档没加载过（玩家没碰过副本）时按 0 算 ✓ —— 不要为了读一个数字去创建存档。
  */
 export function clearedEndlessFloors(player: Player): number {
-  const save = peekSave<DungeonLike>(player, 'dungeon');
+  return endlessFloorsFromSave(peekSave<DungeonLike>(player, 'dungeon'));
+}
+
+/** Scalar-only projection: never normalize or expose the source history. */
+export function endlessFloorsFromSave(save: DungeonLike | undefined): number {
   const his = save?.his;
   if (!his) return 0;
   let best = 0;
