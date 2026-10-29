@@ -1,5 +1,7 @@
 # 霸王雄心 BWXX Unified
 
+2026-10-29 挂机VIP与活动周期已验：VIP13按配置34小时/2倍结算；活动展示窗口固定UTC+8，周末起止一致，永久已领记录保留。完整2840/0、合并相关97/0，原客户端正常2项/实际同库冷恢复2项通过；业务f58cf95、合并3d51c2e。见[本批验收](docs/architecture/cycles-and-rewards-audit-20261029.md)。按[持续计划](docs/architecture/continuous-development-20261029.md)继续修擂台周周期及旧已领迁移，自动排名发奖候选仍待修正，长时间稳定性暂缓。
+
 2026-10-29协作修复审查：保留原作者引入英雄容量/招募、矿场旧档及集市修复，补齐每次扩位5格、坏矿位回滚和战马碎片误入武将货源的边界。完整2825项、旧档原客户端及实际重启通过。详见[协作者修复验收](docs/architecture/collaborator-fixes-audit-20261029.md)，接着按[持续计划](docs/architecture/continuous-development-20261029.md)审查挂机、擂台及周期；同URL客户端补丁尚不支持一年强缓存。
 
 2026-10-29职责整理：九个大型模块的存档、规则、英雄投影及战斗单位构建已提取到11个服务文件，旧接口兼容；完整2798项和模块/普通塔称号/竞技场三组原客户端及实际同库重启通过。详见[本批验收](docs/architecture/module-responsibilities-20261029.md)。按[持续开发计划](docs/architecture/continuous-development-20261029.md)继续审查协作者增量，长时间稳定性仍暂缓。

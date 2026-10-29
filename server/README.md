@@ -1,5 +1,7 @@
 # TypeScript 服务端
 
+2026-10-29 挂机VIP与活动周期已验：VIP13按配置34小时/2倍结算；活动展示窗口固定UTC+8，周末起止一致，永久已领记录保留。完整2840/0、合并相关97/0，原客户端正常2项/实际同库冷恢复2项通过；业务f58cf95、合并3d51c2e。见[本批验收](../docs/architecture/cycles-and-rewards-audit-20261029.md)。按[持续计划](../docs/architecture/continuous-development-20261029.md)继续修擂台周周期及旧已领迁移，自动排名发奖候选仍待修正，长时间稳定性暂缓。
+
 最新旧档与集市修复：英雄容量口径统一VIP及已购买格子，矿场旧结构迁移和奖励拒重、六类货源修正已验。完整2825/0，原客户端正常/真实同库重启通过；新增 `node tools/runOptimizationAcceptance.cjs --legacy`，独立19760/19761。原作者提交与追加边界、缓存提案未合入原因见[验收](../docs/architecture/collaborator-fixes-audit-20261029.md)。
 
 2026-10-29九模块职责提取完成，旧导出和单份共享状态保留；完整2798项及模块/称号/竞技场原生与实际重启通过。新增 `node tools/runOptimizationAcceptance.cjs --modules` 使用独立19750/19751和新库；职责表及证据见[本批验收](../docs/architecture/module-responsibilities-20261029.md)，后续按[持续计划](../docs/architecture/continuous-development-20261029.md)审查协作者修复。
