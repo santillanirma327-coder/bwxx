@@ -23,6 +23,8 @@ const required = ['server/src/main.ts', 'server/src/start.mjs', 'server/config.j
   'docs/reverse/http-static-performance.md'];
 docs.push('docs/architecture/optimization-handoff-20261029.md');
 docs.push('docs/architecture/rank-score-projection.md');
+docs.push('docs/architecture/optimization-completion-20261029.md');
+required.push('server/src/game/services/rankSnapshots.ts', 'server/src/game/services/rankQueryBatch.ts');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
