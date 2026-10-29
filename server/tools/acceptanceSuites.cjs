@@ -1,0 +1,29 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+
+// Ports, artifacts, restart mode and suite-only environment must move together.
+const suites = {
+  '': { ports: [29780, 29781], directory: 'hangup-stage-award-audit', tool: 'hangupStageBrowserAcceptance.cjs' },
+  '--rank': { ports: [19510, 19511], directory: 'rank-query', tool: 'rankQueryBrowserAcceptance.cjs', env: () => ({ WORLD_LEVEL: '108' }) },
+  '--arena': { ports: [19720, 19721], directory: 'arena-rank', tool: 'arenaBrowserAcceptance.cjs', coldArg: '--reenter-only', env: stamp => ({ BROWSER_ACCOUNT: `arena-rank-${stamp}` }) },
+  '--titles': { ports: [29690, 29691], directory: 'rank-title-settlement', tool: 'rankTitleBrowserAcceptance.cjs', env: () => ({ WORLD_LEVEL: '108' }) },
+  '--idle': { ports: [19730, 19731], directory: 'idle-session', tool: 'idleBrowserAcceptance.cjs', env: () => ({ IDLE_TIMEOUT_MS: '6000' }) },
+  '--access': { ports: [19740, 19741], directory: 'access-policy', tool: 'accessBrowserAcceptance.cjs', env: () => ({ AUTH_MODE: 'ticket', AUTH_SECRET: randomBytes(32).toString('hex'), GM_ACCESS_MODE: 'admin', GM_ACCOUNTS: 'access_admin', SIMULATED_CHARGE_MODE: 'disabled' }) },
+  '--modules': { ports: [19750, 19751], directory: 'module-responsibilities', tool: 'moduleBrowserAcceptance.cjs' },
+  '--legacy': { ports: [19760, 19761], directory: 'collaborator-fixes-audit', tool: 'legacyFixesBrowserAcceptance.cjs' },
+  '--cycles': { ports: [19770, 19771], directory: 'cycles-and-rewards-audit', tool: 'cycleRewardsBrowserAcceptance.cjs' },
+  '--arena-week': { ports: [19780, 19781], directory: 'arena-week-migration', tool: 'arenaWeekBrowserAcceptance.cjs' },
+  '--tax-state': { ports: [19790, 19791], directory: 'tax-state-validation', tool: 'taxStateBrowserAcceptance.cjs' },
+};
+
+function chooseAcceptanceSuite(args, stamp) {
+  assert.ok(args.every(arg => arg !== '' && Object.hasOwn(suites, arg)), `Choose ${Object.keys(suites).filter(Boolean).join(', ')}`);
+  const selected = [...new Set(args)];
+  assert.ok(selected.length <= 1, 'Choose one acceptance suite');
+  const suite = suites[selected[0] ?? ''];
+  return { ports: [...suite.ports], browserTool: 'tools/' + suite.tool, directory: suite.directory,
+    coldArg: suite.coldArg ?? '--cold', env: suite.env?.(stamp) ?? {} };
+}
+
+module.exports = { chooseAcceptanceSuite };
