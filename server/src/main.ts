@@ -53,6 +53,7 @@ const registrar: ModuleRegistrar = {
         cmd: gctx.cmd,
         data: gctx.data,
         world,
+        deferReadQueries: true,
         reply: (rcmd, rdata) => gctx.reply(rcmd, rdata),
       });
     });

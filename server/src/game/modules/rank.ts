@@ -30,6 +30,7 @@ import { rankDetailsHidden } from '../services/systemSettings.ts';
 import { quickRanked, quickTerm } from '../services/quickActivity.ts';
 import { ysyjRankOf } from './yanshan.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import {enqueueRankQuery} from '../services/rankQueryBatch.ts';
 
 /** 客户端 `RankConst.RankType` */
 export const RANK_TYPE = {
@@ -113,7 +114,8 @@ export class RankModule implements GameModule {
   readonly name = 'rank';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S15001, (ctx) => this.onQuery(ctx));
+    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 4, 7].includes(Number(ctx.data.type) || RANK_TYPE.fc)
+      ? enqueueRankQuery(ctx, context => this.onQuery(context)) : this.onQuery(ctx));
     reg.on(NProto.S15006, (ctx) => this.onWorship(ctx));
   }
 
@@ -213,6 +215,7 @@ export class RankModule implements GameModule {
   private scoredEntries(ctx: GameContext, type: number): ScoredRankEntry[] {
     if (type === RANK_TYPE.fc) return ctx.world.rankEntries('fc').map(e => ({e, val1: e.fc, desc: ''}));
     if (type === RANK_TYPE.arena) return ctx.world.rankEntries('arena').map(e => ({e, val1: e.arenaPoint, desc: `${e.arenaPoint}分`}));
+    if (type === RANK_TYPE.runningMan) return ctx.world.rankEntries('runningMan').map(e => ({e, val1: e.runningMan, desc: `${e.runningMan}层`}));
     return ctx.world.rankEntries().flatMap(e => {
       const value = this.valueOf(type, e);
       return value ? [{e, ...value}] : [];

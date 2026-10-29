@@ -10,6 +10,7 @@ import {createHero} from '../src/game/modules/hero.ts';
 import {RankModule} from '../src/game/modules/rank.ts';
 import {computeFightCapacity} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
+import {uniqueRankTitleAllowed, settleRankTitles} from '../src/game/services/rankTitles.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
 
 const data = new GameData('data/config');
@@ -246,4 +247,50 @@ test('power projection independently skips unreadable roles and ignores foreign 
   assert.deepEqual(f.world.rankEntries('fc').map(e => e.player.rid), [f.own.rid]);
   f.world.invalidateRank();
   assert.deepEqual(f.world.rankEntries('fc').map(e => e.player.rid), [f.own.rid]);
+});
+
+test('title and normal-tower projections match full legacy progress without migrating or cloning history', t => {
+  const f = fixture(t);
+  f.target.set('dungeon', {his: Object.fromEntries(Array.from({length: 1000}, (_, i) => [1010001 + i, {count: 1}])), endlessAward: [20]});
+  const before = f.state(), dungeon = structuredClone(f.target.read('dungeon'));
+  const full = f.world.rankEntries().find(e => e.player.rid === f.target.rid)!;
+  const title = f.world.rankEntries('titles').find(e => e.player.rid === f.target.rid)!;
+  assert.deepEqual([title.fc, title.arenaPoint, title.runningMan], [full.fc, full.arenaPoint, full.runningMan]);
+  assert.deepEqual(Object.keys(title).sort(), ['arenaPoint', 'fc', 'player', 'runningMan']);
+  assert.equal(f.world.rankEntries('runningMan').find(e => e.player.rid === f.target.rid)?.runningMan, 1000);
+  assert.deepEqual(f.target.read('dungeon'), dungeon); assert.deepEqual(f.state(), before);
+  const first = title.runningMan;
+  f.target.read<any>('dungeon').his[1011200] = {count: 1};
+  assert.equal(f.world.rankEntries('titles').find(e => e.player.rid === f.target.rid)?.runningMan, 1200);
+  assert.equal(title.runningMan, first);
+});
+
+test('unique tower wear checks avoid unrelated power and timed arena wear retains its existing qualification contract', t => {
+  const f = fixture(t);
+  f.own.set('dungeon', {his: {1010002: {count: 1}}}); f.target.set('dungeon', {his: {1010001: {count: 1}}});
+  getArenaSave(f.own).point = 1500;
+  for (const player of [f.own, f.target]) {
+    const read = player.read.bind(player);
+    player.read = ((key: string) => {assert.notEqual(key, 'hero', 'unique qualification must not calculate power'); return read(key);}) as Player['read'];
+  }
+  assert.equal(uniqueRankTitleAllowed(f.world, f.own, 3000003), true);
+  assert.equal(uniqueRankTitleAllowed(f.world, f.target, 3000003), false);
+  assert.equal(uniqueRankTitleAllowed(f.world, f.own, 3000002), true);
+  // The configured arena title is timed, not unique; existing ownership may
+  // remain wearable after losing first place until its original deadline.
+  assert.equal(uniqueRankTitleAllowed(f.world, f.target, 3000002), true);
+});
+
+test('title reconciliation uses its declared projection and leaves unrelated progress modules unread', t => {
+  const f = fixture(t), rank = f.world.rankEntries.bind(f.world), scopes: unknown[] = [];
+  for (const player of [f.own, f.target]) {
+    const read = player.read.bind(player), batch = player.readMany.bind(player);
+    player.read = ((key: string) => {assert.ok(!['hangup', 'rgman'].includes(key)); return read(key);}) as Player['read'];
+    player.readMany = keys => {assert.ok(!keys.some(k => ['dungeon', 'hangup', 'rgman'].includes(k))); return batch(keys);};
+  }
+  f.world.rankEntries = ((scope: 'titles') => {scopes.push(scope); assert.equal(scope, 'titles'); return rank(scope);}) as World['rankEntries'];
+  assert.equal(settleRankTitles(f.world, [f.own]), true);
+  assert.deepEqual(scopes, ['titles']);
+  assert.ok(f.repo.loadModule<any>(f.own.rid, 'title', null).owned['3000001']);
+  assert.ok(f.repo.loadModule<any>(f.own.rid, 'title', null).owned['3000002']);
 });
