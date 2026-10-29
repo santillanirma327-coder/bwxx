@@ -1,5 +1,7 @@
 # 霸王雄心 BWXX Unified
 
+2026-10-29阶段收束：已发布优化保留，最新候选因整体收益不足撤回。剩余问题、验证结论和新对话入口见[优化交接](docs/architecture/optimization-handoff-20261029.md)。这是阶段交付，尚非全面优化完成；用户要求转新对话继续。
+
 HTTP 静态资源服务已改为异步文件检查和流式传输，并支持有界 gzip 缓存；SQL、启动缓存、客户端依赖下载、网络接收缓冲也已优化。真实性能数据见[性能审查](docs/reverse/http-static-performance.md)，服务端权威边界见[架构审查](docs/architecture/server-authoritative.md)。旧代码和存档已备份到仓库外。
 
 高养成容量补测发现明确瓶颈：88武将/六人阵容/1000历史记录，100在线排行p95约19.7秒，300在线出现请求超时，尚不具备流畅运行结论。工具、失败证据及后续方向见[高养成负载](docs/architecture/cultivated-capacity-validation.md)。

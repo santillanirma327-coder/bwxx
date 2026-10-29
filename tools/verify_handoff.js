@@ -21,6 +21,7 @@ const required = ['server/src/main.ts', 'server/src/start.mjs', 'server/config.j
   'docs/项目评估与实施计划.md', 'docs/文档清理清单.csv',
   'docs/architecture/server-authoritative.md', 'docs/architecture/gateway-resource-boundaries.md',
   'docs/reverse/http-static-performance.md'];
+docs.push('docs/architecture/optimization-handoff-20261029.md');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
