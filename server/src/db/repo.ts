@@ -420,6 +420,7 @@ export class Repo {
     active: string;
     active_claimed: string;
     skill_reset: number;
+    fete: string;
   }[] {
     return this.db.all('SELECT * FROM guild ORDER BY guild_id ASC');
   }
@@ -448,11 +449,12 @@ export class Repo {
     active?: unknown;
     activeClaimed?: unknown;
     skillReset?: number;
+    fete?: unknown;
   }): void {
     this.db.run(
       `INSERT INTO guild(guild_id, name, lev, exp, board, banner, flag_id, join_type, join_lev,
-                         leader_id, create_time, members, applies, skills, logs, dungeon, boss, active, active_claimed, skill_reset)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         leader_id, create_time, members, applies, skills, logs, dungeon, boss, active, active_claimed, skill_reset, fete)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(guild_id) DO UPDATE SET
          name = excluded.name, lev = excluded.lev, exp = excluded.exp, board = excluded.board,
          banner = excluded.banner, flag_id = excluded.flag_id, join_type = excluded.join_type,
@@ -461,7 +463,7 @@ export class Repo {
          skills = excluded.skills, logs = excluded.logs,
          dungeon = excluded.dungeon, boss = excluded.boss,
          active = excluded.active, active_claimed = excluded.active_claimed,
-         skill_reset = excluded.skill_reset`,
+         skill_reset = excluded.skill_reset, fete = excluded.fete`,
       g.id,
       g.name,
       g.lev,
@@ -481,7 +483,8 @@ export class Repo {
       g.boss === undefined || g.boss === null ? '' : JSON.stringify(g.boss),
       g.active === undefined ? '' : JSON.stringify(g.active),
       g.activeClaimed === undefined ? '' : JSON.stringify(g.activeClaimed),
-      g.skillReset === undefined ? 0 : g.skillReset
+      g.skillReset === undefined ? 0 : g.skillReset,
+      g.fete === undefined ? '' : JSON.stringify(g.fete)
     );
   }
 

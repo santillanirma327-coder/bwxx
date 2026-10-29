@@ -1094,7 +1094,9 @@ export class GuildModule implements GameModule {
       ctx.session.send(NProto.R18035, { fate_type: 0, fate_num: 0, raward_list: [] });
       return;
     }
-    const st = feteOf(g);
+    // Projection must not reset a bad/expired daily save or create a new one.
+    const st = this.validFeteState(g.fete)
+      ? feteOf({ ...g, fete: structuredClone(g.fete) }) : { type: 0, num: 0 };
     const chests = Object.values(
       ctx.world.deps.data.sheet('guild_fete_data', '2') as Record<string, { count?: number }>
     );
@@ -1123,43 +1125,47 @@ export class GuildModule implements GameModule {
     const g = guildOf(player);
     if (!g) return fail('你还没有加入军团');
 
+    if (!Number.isSafeInteger(type) || type < 1 || type > 3) return fail('祭祀档位不存在');
+    if (!this.validFeteState(g.fete)) return fail('祭祀存档异常，请联系管理员');
+
     const cfg = ctx.world.deps.data.record<Record<string, unknown>>('guild_fete_data', '1', type);
     if (!cfg) return fail('祭祀档位不存在');
 
-    const st = feteOf(g);
+    const st = feteOf({ ...g, fete: structuredClone(g.fete) });
     if (st.type !== 0) return fail('每天只能祭祀一次，明天0点后重置');
 
     /** 扣消耗：`loss` 是描述符，交给 `costByDesc` 统一处理 */
     const descs = parseDescriptors(cfg.loss);
-    if (descs.length > 0 && !costByDesc(player, cfg.loss)) {
+    const entries = cfg.loss && typeof cfg.loss === 'object' ? ('type' in cfg.loss ? [cfg.loss] : Object.values(cfg.loss)) : [];
+    const contribution = Number(cfg.contribution), guildExp = Number(cfg.guild_exp);
+    if (!descs.length || descs.length !== entries.length || descs.some(d => d.type !== 'loss' ||
+        !['coin', 'gold'].includes(d.label) || !Number.isSafeInteger(d.num) || d.num! <= 0) ||
+        ![contribution, guildExp].every(n => Number.isSafeInteger(n) && n >= 0)) return fail('祭祀配置异常');
+    const me = g.members[String(player.rid)];
+    if (![g.exp, g.exp + guildExp, st.num + guildExp, getRes(player, ResType.contribution) + contribution,
+        (me?.value ?? 0) + contribution, (me?.dailyValue ?? 0) + contribution]
+        .every(n => Number.isSafeInteger(n) && n >= 0)) return fail('祭祀资源超出范围');
+    if (!canAfford(player, cfg.loss).ok) {
       const names: Record<string, string> = { coin: '铜钱', gold: '元宝' };
       const what = descs.map((d) => `${names[d.label] ?? d.label}${d.num}`).join('、');
       return fail(`祭祀需要 ${what}，当前不足`);
     }
 
-    /** 给玩家：贡献（走统一入口 —— 客户端读的是钱包属性，见 `addContribution`） */
-    const contribution = Number(cfg.contribution ?? 0);
-    if (contribution > 0) this.addContribution(player, contribution);
-    /** 给军团：经验 */
-    const guildExp = Number(cfg.guild_exp ?? 0);
-    if (guildExp > 0) g.exp += guildExp;
-
-    /** ★ 军团活跃：任务 id 与祭祀档位一致（1→5、2→6、3→7；value 5/10/20、limit 1） */
-    const feteTaskId = 4 + Math.max(1, Math.min(3, type));
-    const actFete = addActive(ctx, g, feteTaskId, 1);
+    let actFete: ReturnType<typeof addActive>;
+    try { actFete = this.commitGuildMutation(ctx, player, g, () => {
+      if (!costByDesc(player, cfg.loss)) throw Error('祭祀消耗支付失败');
+      if (contribution > 0) this.addContribution(player, contribution);
+      g.exp += guildExp;
+      const txCtx = { ...ctx, session: { ...ctx.session, send: (cmd: number, data: any) => player.afterCommit(() => ctx.session.send(cmd, data)) } } as GameContext;
+      const active = addActive(txCtx, g, 4 + type, 1);
+      st.type = type; st.num += guildExp; g.fete = st;
+      return active;
+    }); } catch (error) {
+      ctx.world.log.error(`军团祭祀保存失败 rid=${player.rid}: ${String(error)}`); return fail('保存失败，请重试');
+    }
     if (actFete.ok) {
       ctx.world.log.info('军团活跃 +' + actFete.value + '（祭祀档 ' + type + '）' + ' rid=' + player.rid);
     }
-    st.type = type;
-    /** ★ 今日献祭进度 = 累加**军团经验**（不是 contribution，用户确认） */
-    st.num += guildExp;
-    /**
-     * ★★★ **必须 `persistGuild`**（2026-10-04 修「祭祀每次刷新都会更新」）：
-     *   军团是**世界级对象**（所有成员共享），`player.markDirty('guild')` 对它无效；
-     *   不落盘 ⇒ 刷新/重登从 DB 读回旧值 ⇒ 祭祀状态又被重置。
-     */
-    persistGuild(ctx, g);
-    player.markDirty('guild');
     markSystemDirty(player, 'guild');
 
     ctx.session.send(NProto.R18036, { res: 1, msg: '' });
@@ -2490,6 +2496,13 @@ export class GuildModule implements GameModule {
   private validSkillState(g: GuildRecord): boolean {
     return !!g.skills && typeof g.skills === 'object' && !Array.isArray(g.skills) &&
       Object.values(g.skills).every(n => Number.isSafeInteger(n) && n >= 0 && n <= SKILL_MAX_LEV);
+  }
+
+  private validFeteState(st: GuildRecord['fete']): boolean {
+    return st === undefined || (!!st && typeof st === 'object' && !Array.isArray(st) &&
+      Number.isSafeInteger(st.day) && st.day >= 0 && Number.isSafeInteger(st.type) && st.type >= 0 && st.type <= 3 &&
+      Number.isSafeInteger(st.num) && st.num >= 0 && (st.claimed === undefined ||
+        Array.isArray(st.claimed) && st.claimed.every(n => Number.isSafeInteger(n) && n >= 0)));
   }
 
   private validSkillCost(raw: unknown): boolean {
