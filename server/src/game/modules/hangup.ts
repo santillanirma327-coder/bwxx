@@ -44,6 +44,14 @@ import { addTravelCapped } from './travel.ts';
 import { sendLevelShort, sendCountShort, sendCurrencyShort } from './error.ts';
 import { getRechargeSave, PRIVILEGE } from './recharge.ts';
 import { recordQuickBattle, settleQuickActivity } from '../services/quickActivity.ts';
+/**
+ * ★★★ 2026-10-29 **从 DSH 分支合流**：挂机时长上限与收益倍率都要**按 VIP 算**。
+ *
+ * 本文件原来写死 `MAX_MINUTE = 720`（12 小时）、收益也**没乘 VIP 倍率** ✗
+ * 用户实测：「这个挂机时间怎么又变回 12 了，**大将军的不是 34 小时吗**」
+ * （VIP13 = 大将军，`vip_data#2.type = onhook_duration` = **34 小时**）
+ */
+import { vipOnhookMinutes, vipOnhookRate } from '../services/vip.ts';
 
 /** 挂机 / 主线存档 */
 export interface HangupSave {
@@ -87,7 +95,17 @@ function allCleared(save: HangupSave): boolean {
   return save.cur_id > MAX_STAGE;
 }
 
-const MAX_MINUTE = 720; // 挂机收益上限 12 小时
+/**
+ * ⚠️ **`MAX_MINUTE` 已废弃**（2026-10-29）—— 保留只为说明"VIP0 的基准是 12 小时"。
+ *
+ * **不要再拿它当上限** ✗ —— 实际上限必须按 VIP 算：
+ * `services/vip.ts: vipOnhookMinutes(data, vip_lev)`
+ * （`vip_data#2.type = onhook_duration`：**0 档 12 小时 → 13 档 34 小时**）。
+ *
+ * 用户实测：「这个挂机时间怎么又变回 12 了，**大将军的不是 34 小时吗**」
+ * （VIP13 = 大将军 ⇒ 34 小时）
+ */
+const MAX_MINUTE = 720; // 仅作 VIP0 基准的说明；**上限一律走 vipOnhookMinutes()**
 const FREE_FAST_COUNT = 1;
 const MAX_STAGE = 601;
 const FAST_BATTLE_MINUTES = 120;
@@ -247,7 +265,8 @@ export class HangupModule implements GameModule {
       cur_id: save.cur_id,
       reward_ids: save.reward_ids.map((id) => ({ id })),
       last_time: save.last_time,
-      max_minute: MAX_MINUTE,
+      /** ★ 上限按 VIP 算（`vip_data#2.type = onhook_duration`）：VIP0 = 12 小时、VIP13 = **34 小时** */
+      max_minute: vipOnhookMinutes(data, Number(player.row.vip_lev ?? 0)),
       left_free_count: Math.max(0, quota.free - usage.free),
       left_buy_count: Math.max(0, BUY_FAST_LIMIT - usage.buy),
       is_active: quota.active ? 1 : 0,
@@ -412,7 +431,17 @@ export class HangupModule implements GameModule {
     if (!player) return;
     const save = getHangup(player);
     const now = ctx.world.now();
-    const minutes = Math.min(Math.max(0, Math.floor((now - save.last_time) / 60)), MAX_MINUTE);
+    const data = ctx.world.deps.data;
+    const vip = Number(player.row.vip_lev ?? 0);
+    /**
+     * ★★★ **上限按 VIP 算**（2026-10-29 修「VIP 加成」）。
+     *
+     * 以前是硬编码 `MAX_MINUTE = 720`（12 小时），**完全没接 VIP** ——
+     * 而官方 `vip_data#2.type = onhook_duration` 明确给到 lev13 = **34 小时**
+     * （文案「离线挂机收益时长+22小时」，`value` 是**绝对值**不是加成值）。
+     */
+    const cap = vipOnhookMinutes(data, vip);
+    const minutes = Math.min(Math.max(0, Math.floor((now - save.last_time) / 60)), cap);
     if (minutes < 1) {
       ctx.session.send(NProto.R14103, { res: 0, msg: '挂机时间不足 1 分钟', last_time: save.last_time });
       return;
@@ -497,9 +526,22 @@ export class HangupModule implements GameModule {
     const stageId = Math.min(MAX_STAGE, Math.max(1, getHangup(player).cur_id));
     const stage = ctx.world.deps.data.record<StageRow>('main_guard_data', 'stageData', stageId);
     if (!stage) throw new Error('挂机关卡配置不存在');
-    const roleExp = Number(stage.pm_role_exp ?? 0) * minutes;
-    const coin = Number(stage.pm_coin ?? 0) * minutes;
-    const heroExp = Number(stage.pm_hero_exp ?? 0) * minutes;
+    /**
+     * ★★★ **收益倍率也按 VIP 算**（2026-10-29 从 DSH 分支合流）。
+     *
+     * `vip_data#2` 的 `onhook_*_pro` 是**万分比**：
+     * ```json
+     * {"type":"onhook_exp_pro","value":1000}   // lev4  ⇒ ×1.1
+     * {"type":"onhook_exp_pro","value":10000}  // lev13 ⇒ ×2.0
+     * ```
+     * 本文件原来**完全没乘** ⇒ 高 VIP 玩家的挂机收益与低 VIP 一样 ✗
+     * （`游历值`（`pm_info`）**不乘** —— 官方只给三档经验/铜钱加成 ✓）
+     */
+    const vip = Number(player.row.vip_lev ?? 0);
+    const data = ctx.world.deps.data;
+    const roleExp = Math.round(Number(stage.pm_role_exp ?? 0) * minutes * vipOnhookRate(data, vip, 'onhook_exp_pro'));
+    const coin = Math.round(Number(stage.pm_coin ?? 0) * minutes * vipOnhookRate(data, vip, 'onhook_coin_pro'));
+    const heroExp = Math.round(Number(stage.pm_hero_exp ?? 0) * minutes * vipOnhookRate(data, vip, 'onhook_hero_exp_pro'));
     if (roleExp > 0) grantRoleExp(ctx, roleExp, false);
     if (coin > 0) addRes(player, RES_ATTR.coin, coin);
     if (heroExp > 0) addRes(player, RES_ATTR.hero_exp, heroExp);
