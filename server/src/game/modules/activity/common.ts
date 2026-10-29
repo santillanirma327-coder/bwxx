@@ -27,8 +27,21 @@ import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.
 import { artifactChooseTerm,artifactChooseOpen } from '../../services/artifactChoose.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
 
-/** 复活服活动常开: 结束时间 = 现在 + 30 天（Python `ACT_OPEN_SECONDS`） */
+/** 常驻活动使用既有30天展示窗口；换窗口不重置永久领奖记录。 */
 export const ACT_OPEN_SECONDS = 30 * 86400;
+/** 固定周期内起止时间不随请求漂移；领奖记录仍按各活动原有规则管理。 */
+export const ACT_OPEN_DAYS = ACT_OPEN_SECONDS / 86400;
+// Keep the existing Asia/Shanghai period buckets independent of the host time zone.
+// This matches time.ts in UTC+8; the claim-day helpers below also use UTC+8.
+function activityPeriodEnd(days: number, now: number): number {
+  const anchor = 16 * 3600; // First nonnegative Shanghai midnight after the Unix epoch.
+  const period = days * 86400;
+  return anchor + (Math.floor((now - anchor) / period) + 1) * period;
+}
+/** 常开活动当前展示窗口的起点。 */
+function playStartTs(now: number): number {
+  return activityPeriodEnd(ACT_OPEN_DAYS, now) - ACT_OPEN_SECONDS;
+}
 /** R19002 常开活动: 2=升级有礼(冲级)，驱动限时活动面板 tab1 */
 export const OPEN_ACTIVITY_IDS = [2] as const;
 
@@ -210,9 +223,9 @@ export class ActivityCommonModule implements GameModule {
     ctx.session.send(NProto.R19002, {
       activity_list: [...OPEN_ACTIVITY_IDS.map((aid) => ({
         activity_id: aid,
-        start_time: now - 86400,
-        end_time: now + ACT_OPEN_SECONDS,
-        close_time: now + ACT_OPEN_SECONDS + 86400,
+        start_time: playStartTs(now),
+        end_time: activityPeriodEnd(ACT_OPEN_DAYS, now),
+        close_time: activityPeriodEnd(ACT_OPEN_DAYS, now) + 86400,
         status: 1,
         entrance: 0,
       })), ...(() => {
@@ -256,7 +269,8 @@ export class ActivityCommonModule implements GameModule {
     const claimed = new Set(save.up_level);
     ctx.session.send(NProto.R19011, {
       open: 1,
-      end_time: ctx.world.now() + ACT_OPEN_SECONDS,
+      /** ★ 对齐整周期（不能每次请求现算，否则倒计时不动） */
+      end_time: activityPeriodEnd(ACT_OPEN_DAYS, ctx.world.now()),
       list: upRows(ctx).map((r) => {
         const lev = Number(r.lev ?? 0);
         return {
@@ -326,8 +340,9 @@ export class ActivityCommonModule implements GameModule {
     const iso = weekday(now);
     return {
       status: 1,
-      start_time: now - 3 * 86400,
-      end_time: now + 86400,
+      /** ★ 周末礼包：周期 **1 天**（对齐本地 0 点），否则"今天"的判定和倒计时会漂 */
+      start_time: activityPeriodEnd(1, now) - 86400,
+      end_time: activityPeriodEnd(1, now),
       gift_list: WEEKEND_GIFTS.map(([gid, day, items]) => ({
         id: gid,
         day,
@@ -373,7 +388,8 @@ export class ActivityCommonModule implements GameModule {
     const total = cs.total;
     return {
       status: 1,
-      end_time: ctx.world.now() + ACT_OPEN_SECONDS,
+      /** ★ 对齐整周期（不能每次请求现算，否则倒计时不动） */
+      end_time: activityPeriodEnd(ACT_OPEN_DAYS, ctx.world.now()),
       total,
       acc_list: ACC_CONSUME.map(([tid, cost, items]) => ({
         task_id: tid,
