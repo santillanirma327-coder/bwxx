@@ -181,6 +181,50 @@ test('arena discovers same-zone opponents, returns exact formation details, and 
   } finally { f.db.close(); }
 });
 
+test('opponent discovery orders retained unsaved arena points ahead of stale SQL without replacing authority', () => {
+  const f = fixture();
+  try {
+    const defender = addOpponent(f);
+    getArenaSave(defender).point = 3000; defender.markDirty('arena'); defender.flush(true);
+    for (const [index, point] of [1002, 1003, 1004].entries()) {
+      const a = f.repo.findOrCreateAccount({ account: 'arena-near-' + index, zoneId: 1 });
+      const p = new Player(f.repo, f.repo.createRole({ accountId: a.id, zoneId: 1, name: 'Near' + index, career: 0, sex: 1, realm: 0, lev: 8, gold: 0 }));
+      p.set('hero', structuredClone(defender.read('hero'))); p.set('formation', structuredClone(defender.read('formation')));
+      getArenaSave(p).point = point; p.markDirty('arena'); p.flush(true);
+    }
+    getArenaSave(defender).point = 1001; defender.markDirty('arena');
+    const runtime = new World(f.world.deps);
+    runtime.retainUnsavedPlayer(defender);
+    f.world.createPlayer = runtime.createPlayer.bind(runtime);
+    const enemy = f.opponent();
+    assert.equal(Number(enemy.id), defender.rid);
+    assert.equal(enemy.point, 1001);
+    assert.equal(f.repo.loadModule<any>(defender.rid, 'arena', null).point, 3000);
+    f.call(14202, { order: enemy.order, id: enemy.id });
+    assert.equal(f.last(14202).res, 1);
+    assert.ok([989, 1009].includes(getArenaSave(defender).point));
+    assert.equal(f.repo.loadModule<any>(defender.rid, 'arena', null).point, getArenaSave(defender).point);
+  } finally { f.db.close(); }
+});
+
+test('opponent discovery includes retained first arena entry while leaving unrelated missing modules absent', () => {
+  const f = fixture();
+  try {
+    const a = f.repo.findOrCreateAccount({ account: 'arena-retained-new', zoneId: 1 });
+    const p = new Player(f.repo, f.repo.createRole({ accountId: a.id, zoneId: 1, name: 'RetainedNew', career: 0, sex: 1, realm: 0, lev: 8, gold: 0 }));
+    p.set('hero', { heroes: [createHero(105010, 1, 100, 5)], next_id: 2, max_num: 100, buy_count: 0 });
+    p.set('formation', { pos: { 1: 1 } }); p.flush(true);
+    getArenaSave(p).point = 1001; p.markDirty('arena');
+    const b = f.repo.findOrCreateAccount({ account: 'arena-never-entered', zoneId: 1 });
+    const absent = f.repo.createRole({ accountId: b.id, zoneId: 1, name: 'Absent', career: 0, sex: 1, realm: 0, lev: 8, gold: 0 });
+    const runtime = new World(f.world.deps); runtime.retainUnsavedPlayer(p);
+    f.world.createPlayer = runtime.createPlayer.bind(runtime);
+    assert.equal(Number(f.opponent().id), p.rid);
+    assert.equal(f.repo.loadModule(p.rid, 'arena', null), null);
+    assert.equal(f.repo.loadModule(absent.rid, 'arena', null), null);
+  } finally { f.db.close(); }
+});
+
 test('arena opponent FC includes fixed tactics power and agrees with hero details and role FC', () => {
   const f = fixture();
   try {

@@ -39,6 +39,7 @@ docs.push('docs/architecture/cycles-and-rewards-audit-20261029.md', 'docs/revers
 required.push('server/tools/cycleRewardsBrowserAcceptance.cjs', 'server/src/game/services/vip.ts');
 docs.push('docs/architecture/arena-week-migration-20261029.md');
 required.push('server/tools/arenaWeekBrowserAcceptance.cjs', 'server/src/game/services/arenaPeriod.ts');
+docs.push('docs/architecture/arena-authoritative-opponents-20261029.md');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
