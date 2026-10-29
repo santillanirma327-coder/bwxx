@@ -30,6 +30,36 @@ import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
 import { countItem, removeItem } from '../services/item.ts';
 import { getHeroes, HeroModule } from './hero.ts';
 import { vipLevel } from './recharge.ts';
+import { arenaDay, arenaPeriod } from '../services/arenaPeriod.ts';
+
+/** ISO周标识与实际周窗口共用北京时间周一边界。 */
+export function currentArenaWeek(now = Math.floor(Date.now() / 1000)): string {
+  return arenaPeriod(now).key;
+}
+
+/** 首次迁移保留历史进度及已领标记；以后换周一起清零。 */
+export function arenaWeekCount(player: Player, save: ArenaSave, now = Math.floor(Date.now() / 1000)): number {
+  const cur = currentArenaWeek(now);
+  let changed = false;
+  if (save.weekKey !== cur) {
+    if (save.weekKey === undefined) {
+      save.weekCount = save.weekCount ?? save.total_count ?? 0;
+      save.targetTaken = [...new Set([...(save.claimed_targets ?? []), ...(save.targetTaken ?? [])])];
+    } else {
+      save.weekCount = 0;
+      save.targetTaken = [];
+    }
+    save.weekKey = cur;
+    changed = true;
+  }
+  if (!Number.isInteger(save.weekCount) || save.weekCount! < 0 || save.weekCount! > 32767) {
+    save.weekCount = 0;
+    changed = true;
+  }
+  if (save.targetTaken === undefined) { save.targetTaken = []; changed = true; }
+  if (changed) player.markDirty('arena');
+  return save.weekCount!;
+}
 
 export interface ArenaLogEntry {
   result: number;
@@ -70,6 +100,19 @@ export interface ArenaSave {
   /** 战斗记录（最多 20 条） */
   logs: ArenaLogEntry[];
   total_count?: number;
+  /**
+   * ★ 2026-10-29 **本周累计挑战次数**（赛季制；客户端显示成「本周挑战：N 次」）。
+   * 权威值是它，不是 `total_count`（那是历史终身累计，只作老存档迁移兜底）。
+   */
+  weekCount?: number;
+  /** `weekCount` 所属的周（`YYYY-Www`，周一为周首），跨周清零 */
+  weekKey?: string;
+  /**
+   * ★ 本赛季已领取的宝箱档位（`arena_data#targetreward` 的键：10/20/35/…/120）。
+   * **跨周（赛季）重置** —— 原来用 `claimed_targets` 且永不重置 ⇒ 领完就再也没有了 ✗
+   */
+  targetTaken?: number[];
+  /** ⚠️ 旧字段（终身累计已领），仅作兼容保留，不再写 */
   claimed_targets?: number[];
   /** 本地日期；旧版使用UTC天序号，首次加载仅迁移，不补发次数。 */
   day?: string | number;
@@ -134,8 +177,7 @@ export class ArenaModule implements GameModule {
 
   private state(ctx: GameContext, player = ctx.session.player!): ArenaSave {
     const save = getArenaSave(player);
-    const date = new Date(ctx.world.now() * 1000);
-    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const day = arenaDay(ctx.world.now());
     if (save.total_count === undefined) {
       const attacks = save.logs.filter(log => log.result === 1 || log.result === 2).length;
       save.total_count = Math.max(attacks, save.buy_count + ARENA_FREE_COUNT - save.free_count, 0);
@@ -146,6 +188,12 @@ export class ArenaModule implements GameModule {
       save.day = day;
       player.markDirty('arena');
     }
+    /**
+     * ★ 2026-10-29 顺手把**赛季（周）计数**初始化/滚动一次 ——
+     * 否则老存档直接开打时 `next.weekCount ?? 0` 会从 0 起算，
+     * 把历史进度丢掉（`arenaWeekCount` 里对"首次迁移"有兜底继承）✓
+     */
+    arenaWeekCount(player, save, ctx.world.now());
     return save;
   }
 
@@ -221,6 +269,8 @@ export class ArenaModule implements GameModule {
     const data = ctx.world.deps.data;
     const targets = data
       .sheet<Record<string, unknown>>('arena_data', 'targetreward');
+    /** ★ 本周累计次数（跨周自动清零）—— 宝箱档位按它判定 */
+    const week = arenaWeekCount(player, save, ctx.world.now());
     const standings = (ctx.world.rankEntries?.('arena') ?? []).filter(entry => entry.player.row.zone_id === player.row.zone_id)
       .sort((a, b) => b.arenaPoint - a.arenaPoint || a.player.rid - b.player.rid);
     ctx.session.send(NProto.R14201, {
@@ -228,10 +278,19 @@ export class ArenaModule implements GameModule {
       pos: standings.findIndex(entry => entry.player.rid === player.rid) + 1,
       enemy_list: this.makeOpponents(ctx, save).map(({ units, player: target, ...brief }) => brief),
       log_list: save.logs,
-      total_count: save.total_count,
-      end_time: 0,
+      total_count: week,
+      /**
+       * ★★★ **`end_time` = 本赛季结束时刻**（2026-10-29 从 DSH 分支合流）—— 原来写死 0，
+       * 客户端算出来「剩余时间: 00:00:00」（用户实测截图）。
+       *
+       * 客户端 `:3408-3410`：`v = e.end_time - now` ⇒ `m_seasonRemainTime` ⇒
+       * `CommonUtils.getTimeFormat(...)` 就是面板右下那行「剩余时间」。
+       * 周期 = **7 天**（客户端帮助文案 `:38951`「每7天为一个赛季」）。
+       */
+      end_time: arenaPeriod(ctx.world.now()).end,
       target_awards: Object.keys(targets).map(key => ({ num: Number(key),
-        status: save.claimed_targets?.includes(Number(key)) ? 1 : Number(save.total_count) >= Number(key) ? 2 : 0 })),
+        /** status：1 = 已领、2 = 可领、0 = 未达成（客户端 `ArenaConst.EAwardStatus`）*/
+        status: save.targetTaken?.includes(Number(key)) ? 1 : week >= Number(key) ? 2 : 0 })),
       free_count: save.free_count,
       log_read_st: save.log_read_st ?? 1,
     });
@@ -279,7 +338,9 @@ export class ArenaModule implements GameModule {
     const num = Number(ctx.data.num);
     const save = this.state(ctx);
     const row = ctx.world.deps.data.record<{ award?: unknown }>('arena_data', 'targetreward', num);
-    if (!Number.isInteger(num) || num <= 0 || !row || Number(save.total_count) < num || save.claimed_targets?.includes(num)) {
+    /** ★ 按**本赛季**累计次数判定（不再是终身累计） */
+    const week = arenaWeekCount(player, save, ctx.world.now());
+    if (!Number.isInteger(num) || num <= 0 || !row || week < num || save.targetTaken?.includes(num)) {
       ctx.session.send(NProto.R14205, { res: 0, msg: '奖励未达成或已领取', num: Number.isInteger(num) ? num : 0, status: 0 });
       return;
     }
@@ -287,7 +348,8 @@ export class ArenaModule implements GameModule {
     try {
       got = player.commitMutation(() => {
         const granted = grantByDesc(player, row.award);
-        (save.claimed_targets ??= []).push(num);
+        /** ★ 记到 `targetTaken`（赛季内已领）—— 跨周会清空，可以再领 ✓ */
+        save.targetTaken = [...(save.targetTaken ?? []), num];
         player.markDirty('arena');
         return granted;
       });
@@ -330,6 +392,8 @@ export class ArenaModule implements GameModule {
     next.point = Math.min(32767, Math.max(0, next.point + change));
     if (!useTicket) next.free_count -= 1;
     next.total_count = Math.min(32767, Number(next.total_count) + 1);
+    /** ★ 本周累计次数（宝箱档位按它判定；跨周由 `arenaWeekCount` 清零） */
+    next.weekCount = Math.min(32767, Number(next.weekCount ?? 0) + 1);
     next.log_read_st = 0;
     const now = ctx.world.now();
     next.logs.unshift({

@@ -242,6 +242,7 @@ test('arena settlement uses actual battle, rejects stale opponents and rolls bac
     const save = getArenaSave(f.player);
     assert.equal(save.free_count, before.free_count - 1);
     assert.equal(save.total_count, 1);
+    assert.equal(save.weekCount, 1);
     assert.equal(save.logs[0].result, battle.result === 1 ? 1 : 2);
     assert.equal(save.point, before.point + (battle.result === 1 ? 12 : -8));
     assert.equal(f.last(14206).s_point, save.point);
@@ -396,6 +397,14 @@ test('14205 claims configured participation rewards once and never creates free 
     f.call(14205, { num: 10 });
     assert.equal(f.last(14205).res, 0);
     assert.equal(save.free_count, free);
+    /**
+     * ★ 2026-10-29 口径变更：擂台宝箱按**本赛季（周）**累计次数判定，
+     * 权威字段从 `total_count`（终身累计）改成 `weekCount`；
+     * 已领记录从 `claimed_targets`（永不重置）改成 `targetTaken`（跨周清空）。
+     * 依据：客户端帮助文案「每 7 天为一个赛季」+ `upChnlgeNums()` 显示「本周挑战」。
+     * **行为意图不变**：达到档位可领一次、领过后显示已领、次数不足不能领。
+     */
+    save.weekCount = 10;
     save.total_count = 10;
     const before = countItem(f.player, 1000160);
     f.call(14201);
@@ -415,8 +424,8 @@ test('14205 claims configured participation rewards once and never creates free 
     save.free_count = 0;
     f.call(14201);
     assert.equal(save.free_count, 3);
-    assert.equal(save.total_count, 10);
-    assert.deepEqual(save.claimed_targets, [10]);
+    assert.equal(save.weekCount, 10);
+    assert.deepEqual(save.targetTaken, [10]);
   } finally { f.db.close(); }
 });
 
@@ -447,7 +456,10 @@ test('reward and claim marker roll back together on disk failure and survive reo
   const f = fixture();
   try {
     f.opponent();
-    getArenaSave(f.player).total_count = 10;
+    /** ★ 赛季口径：宝箱按 `weekCount` 判定（`targetTaken` 记已领） */
+    const arenaSave0 = getArenaSave(f.player);
+    arenaSave0.weekCount = 10;
+    arenaSave0.total_count = 10;
     f.player.markDirty('arena');
     const before = countItem(f.player, 1000160);
     const original = f.repo.saveModule.bind(f.repo);
@@ -458,13 +470,13 @@ test('reward and claim marker roll back together on disk failure and survive reo
     f.call(14205, { num: 10 });
     assert.equal(f.last(14205).res, 0);
     assert.equal(countItem(f.player, 1000160), before);
-    assert.equal(getArenaSave(f.player).claimed_targets?.includes(10) ?? false, false);
+    assert.equal(getArenaSave(f.player).targetTaken?.includes(10) ?? false, false);
     assert.equal(f.repo.loadModule<any>(f.player.rid, 'arena', null), null);
     f.repo.saveModule = original;
     f.call(14205, { num: 10 });
     assert.equal(f.last(14205).res, 1);
     const reopened = new Player(f.repo, { ...f.player.row });
     assert.equal(countItem(reopened, 1000160), before + 5);
-    assert.deepEqual(getArenaSave(reopened).claimed_targets, [10]);
+    assert.deepEqual(getArenaSave(reopened).targetTaken, [10]);
   } finally { f.db.close(); }
 });
