@@ -44,6 +44,7 @@ docs.push('docs/architecture/tax-state-validation-20261029.md');
 required.push('server/tools/taxStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/acceptance-suite-config-20261029.md');
 required.push('server/tools/acceptanceSuites.cjs');
+docs.push('docs/reverse/activity-candidates-transaction-audit-20261029.md');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
