@@ -10,10 +10,80 @@ import { getRechargeSave, PRIVILEGE } from './recharge.ts';
 
 interface MineSlot { id:number; item_id:number; shovel_id:number; end_time:number }
 interface MineOrder { period:string; id:number; end_time:number; count:number; is_adv:number; normal:number[]; advanced:number[] }
-export interface JadeMineSave { slots:MineSlot[]; firstClaimed:boolean; freeSpeedUsed:boolean; order:MineOrder }
+export interface JadeMineSave { slots:MineSlot[]; firstClaimed:boolean; freeSpeedUsed:boolean; order:MineOrder; total?:number }
+
+/**
+ * ★★★ 2026-10-29 **旧存档结构（DSH 分支那份实现写的）** —— 只为迁移用。
+ *
+ * 两边的 `jadeMine` 模块**共用同一个存档键 `'jadeMine'`，但结构完全不同**：
+ *
+ * ```
+ * DSH（旧）: { mines: { "1": {item_id, shovel_id, end_time}, … }, freeAccelUsed, total }
+ *             —— `mines` 是「矿场号 -> 状态」的对象，**只存非空闲的**
+ * 本仓库（新）: { slots: [{id, item_id, shovel_id, end_time}, …], firstClaimed,
+ *               freeSpeedUsed, order: {…} }
+ * ```
+ *
+ * ## 不迁移会怎样（用户实测报障）
+ * `player.get('jadeMine', 工厂)` 的**工厂只在"没有任何存档"时才跑** ✗
+ * ⇒ 老存档进来时 `save.slots` 是 `undefined` ⇒ `prepare()` 里
+ *   `save.slots.some(...)` 抛 `TypeError: Cannot read properties of undefined`
+ * ⇒ 用户看到「**矿场配置或保存失败，请重试**」（`jadeMine.ts` 的 catch 文案）✗
+ *
+ * ## 迁移口径（尽量不丢玩家进度）
+ * - `mines` 的每个 `矿场号 -> 状态` 原样搬进 `slots[]`（`id` 取对象的键）
+ * - `freeAccelUsed`（0/1）→ `freeSpeedUsed`（boolean）
+ * - `total`（累计开采次数）**原样保留**（本仓库没有这个字段，但留着不碍事，
+ *   万一要切回 DSH 那份实现，进度还在 ✓）
+ * - `firstClaimed` / `order` 走默认值（本仓库新增的概念，老存档没有）
+ * - ⚠️ **不删除** `mines` 字段 —— 同上，保留双向可切性 ✓
+ */
+interface LegacyJadeMineSave {
+  mines?: Record<string, { item_id?:number; shovel_id?:number; end_time?:number }>;
+  freeAccelUsed?: 0 | 1 | boolean;
+  total?: number;
+}
+
+/**
+ * 把旧结构补成新结构（**幂等**：已经是新结构就什么都不做）。
+ *
+ * 放在 `getJadeMineSave()` 里 ⇒ 所有调用点（`prepare` / `snapshot` /
+ * `onEnter` / `registerSystemPush` / `privilege`）都自动受益 ✓
+ */
+function migrateLegacySave(save: JadeMineSave & LegacyJadeMineSave): void {
+  /** ① 旧结构：`mines` 是对象、没有 `slots` 数组 */
+  if (!Array.isArray(save.slots)) {
+    const legacy = save.mines && typeof save.mines === 'object' ? save.mines : {};
+    save.slots = Object.entries(legacy)
+      .map(([key, v]) => ({
+        id: Math.trunc(Number(key)),
+        item_id: Math.trunc(Number(v?.item_id ?? 0)),
+        shovel_id: Math.trunc(Number(v?.shovel_id ?? 0)),
+        end_time: Math.trunc(Number(v?.end_time ?? 0)),
+      }))
+      /** 非法/空矿场号丢掉（`prepare()` 会按配置把缺的矿场补回来 ✓）*/
+      .filter((s) => Number.isSafeInteger(s.id) && s.id > 0);
+  }
+  /** ② `freeAccelUsed`(0/1) → `freeSpeedUsed`(boolean) */
+  if (typeof save.freeSpeedUsed !== 'boolean') {
+    save.freeSpeedUsed = Boolean(save.freeAccelUsed);
+  }
+  /** ③ 本仓库新增的字段补默认值 */
+  if (typeof save.firstClaimed !== 'boolean') save.firstClaimed = false;
+  if (!save.order || typeof save.order !== 'object') {
+    save.order = { period: '', id: 3, end_time: 0, count: 0, is_adv: 0, normal: [], advanced: [] };
+  }
+}
+
 export function getJadeMineSave(player:Player):JadeMineSave {
-  return player.get<JadeMineSave>('jadeMine',()=>({slots:[],firstClaimed:false,freeSpeedUsed:false,
+  const save = player.get<JadeMineSave & LegacyJadeMineSave>('jadeMine',()=>({slots:[],firstClaimed:false,freeSpeedUsed:false,
     order:{period:'',id:3,end_time:0,count:0,is_adv:0,normal:[],advanced:[]}}));
+  /**
+   * ★ 2026-10-29 每次读取都过一遍迁移（幂等、零成本）——
+   *   见 `migrateLegacySave` 的注释：老存档不迁移会让 `prepare()` 抛 TypeError ✗
+   */
+  migrateLegacySave(save);
+  return save;
 }
 function rows(ctx:GameContext,sheet:string):any[]{return ctx.world.deps.data.records('jade_mine_data',sheet);}
 function info(ctx:GameContext,key:number):number{return Number(ctx.world.deps.data.record<any>('jade_mine_data','1',key)?.val);}

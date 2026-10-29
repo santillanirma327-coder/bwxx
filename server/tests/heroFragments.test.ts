@@ -5,7 +5,7 @@ import { Db } from '../src/db/db.ts';
 import { Repo } from '../src/db/repo.ts';
 import { Player } from '../src/game/player.ts';
 import { GameData } from '../src/data/configLoader.ts';
-import { HeroModule, createHero, getHeroes } from '../src/game/modules/hero.ts';
+import { HeroModule, createHero, getHeroes, heroCapacity } from '../src/game/modules/hero.ts';
 import { GeneralModule, getGeneralSave } from '../src/game/modules/general.ts';
 import { addItem, countItem, getBag } from '../src/game/services/item.ts';
 import { getRes, getWallet } from '../src/game/services/wallet.ts';
@@ -74,9 +74,22 @@ test('fragment requests reject invalid amounts, wrong item type, insufficient pi
       assert.equal(f.call(args).res, 0); assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
       assert.equal(f.packets.length, 1);
     }
-    getHeroes(f.player).max_num = 1; f.player.markDirty('hero'); f.player.flush(true); const full = f.state();
+    /**
+     * ★ 2026-10-29 **上限口径改了**（见 `heroCapacity` 的注释）：
+     * 从"直接读存档 `max_num`"改成"VIP 基础容量 + 已购买"，
+     * 而**基础容量最低就是 100** ⇒ 再靠 `max_num = 1` 造不出"背包满"了 ✗
+     *
+     * 语义不变（测的是"满了要拒绝、且不消耗"），只是**构造方式**要跟着改：
+     * 直接把武将**填到上限** ✓
+     */
+    const capSave = getHeroes(f.player);
+    while (capSave.heroes.length < heroCapacity(f.player)) {
+      capSave.heroes.push(createHero(105010, capSave.next_id++, 1, 1));
+    }
+    f.player.markDirty('hero'); f.player.flush(true); const full = f.state();
     assert.equal(f.call({ id: 105010, num: 1 }).err_code, 2160001); assert.deepEqual(f.state(), full); assert.deepEqual(f.reload(), full);
-    getHeroes(f.player).max_num = 2; f.player.markDirty('hero'); assert.equal(f.call({ id: 105010, num: 1 }).res, 1);
+    /** 腾出一个格子 ⇒ 应当能合成（与原来 `max_num = 2` 的语义相同）*/
+    getHeroes(f.player).heroes.pop(); f.player.markDirty('hero'); assert.equal(f.call({ id: 105010, num: 1 }).res, 1);
     assert.equal(countItem(f.player, 105010), 49); const after = f.state(); assert.equal(f.call({ id: 105010, num: 1 }).res, 0); assert.deepEqual(f.state(), after);
   } finally { f.db.close(); }
 });
