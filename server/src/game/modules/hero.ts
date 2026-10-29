@@ -1,6 +1,6 @@
 import { projectHero, emptyHero } from '../services/heroProjection.ts';
 // Domain helpers live in heroState; these re-exports preserve existing callers.
-import { type HeroEntity, type HeroSave, getHeroes, findHero, createHero, isOnFormation, toNum } from '../services/heroState.ts';
+import { type HeroEntity, type HeroSave, getHeroes, findHero, createHero, isOnFormation, toNum, heroCapacity } from '../services/heroState.ts';
 export {
   type EquipEntry,
   type HeroEntity,
@@ -10,6 +10,8 @@ export {
   createHero,
   isOnFormation,
   currentHalo,
+  initHeroCap,
+  heroCapacity,
 } from '../services/heroState.ts';
 
 
@@ -87,7 +89,7 @@ import { setExattr, EquipAttrType } from '../services/item.ts';
  */
 export function addHero(player: Player, baseId: number, lev = 1, star = 1): HeroEntity | null {
   const save = getHeroes(player);
-  if (save.heroes.length >= save.max_num) return null;
+  if (save.heroes.length >= heroCapacity(player)) return null;
   const hero = createHero(baseId, save.next_id++, lev, star);
   rememberHeroHandbook(player, [...save.heroes, hero]);
   recordHeroAcquisition(player, save.heroes, hero.star);
@@ -210,7 +212,7 @@ export class HeroModule implements GameModule {
     const cost = Number(config.num) * groups;
     if (!Number.isSafeInteger(cost) || countItem(player, id) < cost) return fail(19);
     const save = getHeroes(player);
-    if (save.heroes.length + groups > save.max_num) return fail(2160001);
+    if (save.heroes.length + groups > heroCapacity(player)) return fail(2160001);
     const fixedId = Number(config.hero_id), realm = Number(item.realm), star = Number(item.star);
     const elite = /精英/.test(String(item.name ?? ''));
     const pool = Object.entries(data.sheet<Record<string, unknown>>('hero_data', 'heroBase'))
@@ -247,7 +249,7 @@ export class HeroModule implements GameModule {
     const projection = createHeroRosterProjection(data, player);
     session.send(NProto.R20000, {
       list: save.heroes.map((h) => this.heroToProto(h, data, player, projection)),
-      max_num: save.max_num,
+      max_num: heroCapacity(player),
       buy_count: save.buy_count,
     });
     if (syncDragon && player.lev >= dgnConst(data,'open_lev')) session.send(12601,dgnPanel(data,player));
@@ -773,7 +775,7 @@ export class HeroModule implements GameModule {
     const cost = prices[Math.min(Math.max(0, save.buy_count), prices.length - 1)];
     if (getRes(player, RES_ATTR.gold) < cost) {
       sendCurrencyShort(ctx, 'gold');
-      ctx.session.send(NProto.R20007, { res: 0, msg: '元宝不足', max_num: save.max_num, buy_count: save.buy_count });
+      ctx.session.send(NProto.R20007, { res: 0, msg: '元宝不足', max_num: heroCapacity(player), buy_count: save.buy_count });
       return;
     }
     try {
@@ -786,11 +788,11 @@ export class HeroModule implements GameModule {
     } catch (e) {
       ctx.world.log.error(`扩容失败 rid=${player.rid}: ${(e as Error).message}`);
       const current = getHeroes(player);
-      ctx.session.send(NProto.R20007, { res: 0, msg: '扩容失败，请重试', max_num: current.max_num, buy_count: current.buy_count });
+      ctx.session.send(NProto.R20007, { res: 0, msg: '扩容失败，请重试', max_num: heroCapacity(player), buy_count: current.buy_count });
       return;
     }
     pushRoleData(ctx.session);
-    ctx.session.send(NProto.R20007, { res: 1, msg: '', max_num: save.max_num, buy_count: save.buy_count });
+    ctx.session.send(NProto.R20007, { res: 1, msg: '', max_num: heroCapacity(player), buy_count: save.buy_count });
   }
 
   /** Sacrifice uses the same star, level, stage and awakening refunds as the client preview. */

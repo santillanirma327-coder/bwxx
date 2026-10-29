@@ -33,6 +33,8 @@ docs.push('docs/architecture/module-responsibilities-20261029.md', 'docs/archite
 required.push('server/tools/moduleBrowserAcceptance.cjs',
   ...['artifactState', 'battleUnitConfig', 'battleUnits', 'dungeonRules', 'guildState', 'heroProjection',
     'heroState', 'rechargeState', 'runeRules', 'siegeState', 'welfareState'].map(name => `server/src/game/services/${name}.ts`));
+docs.push('docs/architecture/collaborator-fixes-audit-20261029.md');
+required.push('server/tools/legacyFixesBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

@@ -11,7 +11,20 @@ import { HeroChooseRecruitModule } from '../src/game/modules/activity/heroChoose
 import { DrawStatisticsModule } from '../src/game/modules/drawStatistics.ts';
 import { ActivityCommonModule,getActivitySave } from '../src/game/modules/activity/common.ts';
 import {heroChooseTerm,heroChooseSave,heroChooseState,heroChooseRoll,heroChooseChoices,heroChoosePool} from '../src/game/services/heroChooseRecruit.ts';
-import {getHeroes} from '../src/game/modules/hero.ts';
+import {getHeroes,createHero,heroCapacity} from '../src/game/modules/hero.ts';
+
+/**
+ * ★ 2026-10-29：上限口径改成「VIP 基础 + 已购买」（`heroCapacity`）后，
+ * 不能再靠 `max_num = 9` 造"只剩 N 格"（基础容量最低 100）✗
+ * ⇒ 用这个函数把武将**填到只剩 `free` 格**，语义不变 ✓
+ */
+function fillTo(p: any, free: number): void {
+  const hs = getHeroes(p);
+  const target = Math.max(0, heroCapacity(p) - free);
+  while (hs.heroes.length < target) hs.heroes.push(createHero(101010, hs.next_id++, 1, 1));
+  while (hs.heroes.length > target) hs.heroes.pop();
+  p.markDirty('hero'); p.flush(true);
+}
 import { addByLabel,getWallet,getByLabel } from '../src/game/services/wallet.ts';
 import { addItem,countItem,getBag } from '../src/game/services/item.ts';
 import { encode,ByteWriter } from '../src/net/codec.ts';
@@ -109,8 +122,8 @@ for(const cmd of [19341,19342,19343])test('choice '+cmd+' partial database failu
 test('capacity validates whole batch before debit/free cooldown and malformed requests do not mutate',()=>{
  const f=fixture();try{
   for(const times of [0,2,-1,1.5,11,256])assert.equal(f.call(19341,{times}).res,0);
-  getHeroes(f.p).max_num=9;f.p.flush(true);const before=f.state();assert.equal(f.call(19341,{times:10}).res,0);assert.deepEqual(f.state(),before);
-  getHeroes(f.p).max_num=0;f.p.flush(true);const zero=f.state();assert.equal(f.call(19341,{times:1}).res,0);assert.deepEqual(f.state(),zero);
+  fillTo(f.p,9);const before=f.state();assert.equal(f.call(19341,{times:10}).res,0);assert.deepEqual(f.state(),before);
+  fillTo(f.p,0);const zero=f.state();assert.equal(f.call(19341,{times:1}).res,0);assert.deepEqual(f.state(),zero);
  }finally{f.db.close();}
 });
 test('daily counter,24hour free,weekly reset and time rollback retain monotonic protection',()=>{

@@ -4,7 +4,7 @@ import { LIMITED_RECRUIT_LOCAL,limitedRecruitTerm,limitedRecruitOpen,limitedRecr
 import { parseDescriptors,canAfford,costByDesc } from '../../services/rewards.ts';
 import { resourceLabelOfItem } from '../../services/attrs.ts';
 import { countItem,removeItem } from '../../services/item.ts';
-import { addHero,getHeroes,HeroModule } from '../hero.ts';
+import { addHero,getHeroes,HeroModule, heroCapacity} from '../hero.ts';
 import { BagModule,StorageType } from '../bag.ts';
 import { pushRoleData } from '../role.ts';
 import { grantPairsCtx,newGrantAcc,popupPairs } from './util.ts';
@@ -35,7 +35,7 @@ export class LimitedRecruitModule implements GameModule {
   if(times!==1&&times!==10)return fail('招募次数必须为1或10');
   const daily=limitedRecruitDaily(ctx.world,p),preview=limitedRecruitState(p,term),heroes=getHeroes(p);
   if(preview.total+times>32767||daily.used+times>LIMITED_RECRUIT_LOCAL.dailyDrawLimit)return fail('招募次数已达上限');
-  if(heroes.heroes.length+times>heroes.max_num)return fail('武将背包剩余空间不足');
+  if(heroes.heroes.length+times>heroCapacity(p))return fail('武将背包剩余空间不足');
   try{p.commitMutation(()=>{
    const save=limitedRecruitState(p,term),config=term.config;
    let goldSpent=0;

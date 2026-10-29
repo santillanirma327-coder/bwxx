@@ -91,8 +91,27 @@ export interface ShopSave {
   poolVersion?: number;
 }
 
-/** 货源池版本：**每次修改 `poolFromItemData` / `marketPool` 都要 +1** */
-const MARKET_POOL_VERSION = 4;
+/**
+ * 货源池版本 —— **每次修改 `poolFromItemData` / `marketPool` 都必须 +1**。
+ *
+ * 货架存在玩家存档里（`market[type].list`），只在"空 / 玩家主动刷新 / 版本不符"时才重 roll
+ * ⇒ **不升版本号，老玩家的货架上还是旧货** ✗
+ * （实测：修好映射后第一个集市变了、后 5 个没变）
+ *
+ * ## 版本历史（2026-10-29 从 DSH 分支合流，直接对齐到 7）
+ * - 1~3：早期尝试
+ * - 4：修正「集市类型 ↔ 道具组」映射（原来魂石集市卖木剑、神兵集市卖进阶丹）
+ * - **5**：★ **大杂烩分组（`group 1`/`2`）再按名字关键词过滤**（`NAME_FILTER`；后续版本8将武将限定group4）——
+ *   修「**武将商城**卖 `新年对联 / 战令经验 / 解锁进阶奖励`」（用户实测截图）
+ *   与「锦囊集市在卖时装自选箱 / 玉石自选箱 / 金质礼盒」
+ * - **6**：**神兵集市（type 4）拿掉 `group 13`（神器）** ——
+ *   用户实测「你这个**神兵里咋还有神器**」（截图里混着「芭蕉扇 360」，那是 group 13 的神器）。
+ *   神器有独立的「神器宝阁 / 搜寻神器」，不该混进神兵集市
+ * - **7**：★ **type 6 的池子从 `group 25`（玉石）改成 `group 38`（魂石）** ——
+ *   用户实测「你这个**魂石给的不对，这里面都是玉石了**」
+ */
+// Version8 additionally excludes miscellaneous horse fragments from the hero shelf.
+const MARKET_POOL_VERSION = 8;
 
 const MARKET_TOTAL_REFRESH = 5;
 const MARKET_FREE_PER_DAY = 1;
@@ -489,21 +508,57 @@ export class ShopModule implements GameModule {
    *
    * | type | 集市 | 货币 | 应卖的道具组 |
    * |---|---|---|---|
-   * | 1 | 武将集市 | 将魂 | **group 4 武将碎片** + group 1 消耗品 |
+   * | 1 | 武将集市 | 将魂 | **group 4 武将碎片**；group 1 的「随机战马碎片」不属于武将 |
    * | 2 | 宝物集市 | 游历值 | **group 24 时装 + group 25 玉石** |
    * | 3 | 魂石集市(Spirit) | 元宝 | **group 36 元魂（魂石）** |
-   * | 4 | 神兵集市(Weapon) | 神器之魂 | **group 11 专属神兵 + group 13 神器** |
-   * | 5 | 锦囊集市(Kit) | 兵法 | **group 5 锦囊 + group 2 锦囊自选箱** |
-   * | 6 | 混玉集市(hy) | 碎玉 | **group 25 玉石** |
+   * | 4 | 神兵集市(Weapon) | 神器之魂 | **group 11 专属神兵**（★ **不含** group 13 神器）|
+   * | 5 | 锦囊集市(Kit) | 兵法 | **group 5 锦囊** + group 2 里名字带「锦囊」的 |
+   * | 6 | 魂石集市(hy) | 碎玉 | **group 38 魂石**（★ 原来误写成 group 25 玉石）|
+   *
+   * ⚠️ **改这张表就必须把 `MARKET_POOL_VERSION` +1**，否则老玩家的货架不会重 roll ✗
    */
   private poolFromItemData(data: GameData, type: number): { base_id: number; num: number; price: number; label?: string }[] {
     const GROUPS: Record<number, number[]> = {
-      1: [4, 1], // 武将碎片 + 消耗品
+      1: [4], // 武将碎片按专用分组识别，不能仅凭名称含有「碎片」
       2: [24, 25], // 时装 + 玉石
-      3: [36], // 元魂（魂石）
-      4: [11, 13], // 专属神兵 + 神器
-      5: [5, 2], // 锦囊 + 锦囊自选箱
-      6: [25], // 玉石
+      3: [36], // 元魂 / 神魂（枚举名就是 Spirit = 魂石）
+      /**
+       * ★ 2026-10-29 合流 DSH 分支：**只放专属神兵**（group 11，66 件全是「XXX(专属)」）。
+       * 原来写 `[11, 13]` 把 **group 13（神器）** 也塞进来了 ⇒
+       * 用户实测「你这个**神兵里咋还有神器**」（截图里混着「芭蕉扇 360」）✗
+       * 神器有独立的「神器宝阁 / 搜寻神器」，不该混进神兵集市 ✓
+       */
+      4: [11], // ★ 专属神兵（**不含** 13 神器）
+      /** 锦囊 + 锦囊自选箱（自选箱再按"锦囊"过滤） */
+      5: [5, 2],
+      /**
+       * ★★★ 6 = **魂石集市**（客户端第 4 个页签 → `refreshShopType.hunyu`）。
+       *
+       * 池子必须是**魂石**（`hero_rune_data#5` 的 220 个 `soul_id`，在 `item_data` 里是
+       * **`group 38`**：玄·璞石(1级)…）。
+       * 原来写的是 `[25]`（**玉石**）⇒ 用户截图实测「魂石给的不对，这里面都是玉石了」✗
+       */
+      6: [38], // 魂石（group 38；**不是** 25 玉石）
+    };
+    /**
+     * ★★★ **大杂烩分组必须再按"名字关键词"过滤**（2026-10-29 从 DSH 分支合流）。
+     *
+     * ## 用户实测（截图：武将商城）
+     * 「武将商城」在卖：`庞统碎片 / 解锁进阶奖励 / **新年对联** / **战令经验** / 乐进碎片 / 吕蒙碎片`
+     * —— 只有"碎片"是武将商城的货，`解锁进阶奖励 / 新年对联 / 战令经验` 都是**消耗品** ✗
+     *
+     * ## 根因
+     * `GROUPS[1] = [4, 1]` 里 **`group 1` 是个大杂烩**（消耗品：对联、战令经验、礼盒…上千个），
+     * 原来把**整组**塞进武将商城 ⇒ 货架上混进一堆跟"武将"无关的东西 ✗
+     * （`group 2` 同理：自选箱 / 礼盒 —— 会造成「锦囊集市在卖时装自选箱 / 玉石自选箱 / 金质礼盒」）
+     *
+     * ## 规则
+     * 只对**大杂烩分组**（`1` / `2`）施加名字过滤；专用分组
+     * （`4` 碎片 / `5` 锦囊 / `11` 神兵 / `24` 时装 / `25` 玉石 / `36`·`38` 魂石）
+     * **不用过滤** ✓
+     */
+    const NAME_FILTER: Record<number, string[]> = {
+      5: ['锦囊'], // 锦囊集市：大杂烩里只收"…锦囊…"的箱子
     };
     /** 每种集市的结算货币（与 `refresh_shop` 一致；客户端按 `lable` 画金额图标） */
     const LABEL: Record<number, string> = {
@@ -517,10 +572,16 @@ export class ShopModule implements GameModule {
     const out: { base_id: number; num: number; price: number; label?: string }[] = [];
     const want = new Set(GROUPS[type] ?? [4]);
     const label = LABEL[type] ?? 'gold';
+    const keywords = NAME_FILTER[type];
     for (const [idStr, row] of Object.entries(data.sheet<Record<string, unknown>>('item_data', 'get_data'))) {
-      const r = row as { group?: unknown; color?: unknown; overlap?: unknown; use_type?: unknown };
+      const r = row as { group?: unknown; color?: unknown; overlap?: unknown; use_type?: unknown; name?: unknown };
       const g = Number(r.group ?? -1);
       if (!want.has(g)) continue;
+      /** ★★ 大杂烩分组（1/2）再按名字关键词过滤，避免"武将商城卖新年对联/战令经验" */
+      if (keywords && (g === 1 || g === 2)) {
+        const nm = String(r.name ?? '');
+        if (!keywords.some((k) => nm.includes(k))) continue;
+      }
       const baseId = Number(idStr);
       if (!Number.isFinite(baseId)) continue;
       const color = Math.min(5, Math.max(1, Number(r.color ?? 1)));

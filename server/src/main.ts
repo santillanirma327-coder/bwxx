@@ -17,6 +17,8 @@ import { Session } from './game/session.ts';
 import { getDungeonSave } from './game/services/dungeonState.ts';
 import { HttpApi } from './http/httpServer.ts';
 import { createModules } from './game/modules/index.ts';
+/** ★ 2026-10-29 武将上限（按 VIP）需要 `GameData` —— 见下面 `initHeroCap(data)` 的注释 */
+import { initHeroCap } from './game/modules/hero.ts';
 /** ★ 系统状态自动同步（改了数据自动推给客户端，避免"要刷新才看得见"） */
 import { bootstrapSystemSync } from './game/services/systemSync.ts';
 import type { ModuleRegistrar } from './game/types.ts';
@@ -29,6 +31,14 @@ const log = createLogger('boot');
 const db = new Db(cfg.dbFile);
 const repo = new Repo(db);
 const data = new GameData(cfg.configDir);
+/**
+ * ★ 2026-10-29 合流 DSH 分支：**武将上限要按 VIP 算**
+ * （`vip_data#2.type = 'hero_bag_num'`）⇒ 先把 `data` 注入 `hero.ts`。
+ *
+ * 不注入的话 `heroCapacity()` 只能退回基础值 100，
+ * 会让老存档（如牧冬 `903/770`）**永远超上限、抽到武将也拿不到** ✗
+ */
+initHeroCap(data);
 const protocol = loadProtocol(cfg);
 
 const world = new World({ config: cfg, protocol, repo, data });

@@ -6,7 +6,7 @@ import { Player } from '../src/game/player.ts';
 import { GameData } from '../src/data/configLoader.ts';
 import { RecruitModule } from '../src/game/modules/recruit.ts';
 import { DailyTaskModule, getDailyTaskSave } from '../src/game/modules/dailyTask.ts';
-import { getHeroes } from '../src/game/modules/hero.ts';
+import { getHeroes, createHero, heroCapacity } from '../src/game/modules/hero.ts';
 import { getBag, addItem, countItem } from '../src/game/services/item.ts';
 import { getWallet, addRes, getRes } from '../src/game/services/wallet.ts';
 import { RES_ATTR } from '../src/game/services/attrs.ts';
@@ -37,7 +37,18 @@ function fixture() {
 
 test('ten draws require ten slots before spending anything; invalid inputs are inert', () => {
   const f = fixture(); try {
-    getHeroes(f.player).max_num = 9; f.player.markDirty('hero'); f.player.flush(true);
+    /**
+     * ★ 2026-10-29 **上限口径改了**（见 `heroCapacity`）：从"直接读存档 `max_num`"
+     * 改成"VIP 基础容量 + 已购买"，而**基础容量最低就是 100**
+     * ⇒ 再靠 `max_num = 9` 造"只剩 9 格"造不出来了 ✗
+     * 语义不变（"格子不够要整批拒绝、且不消耗"），只是**构造方式**改成
+     * "把武将**填到只剩 9 格**" ✓
+     */
+    {
+      const hs = getHeroes(f.player);
+      while (hs.heroes.length < heroCapacity(f.player) - 9) hs.heroes.push(createHero(101010, hs.next_id++, 1, 1));
+    }
+    f.player.markDirty('hero'); f.player.flush(true);
     const before = f.save();
     for (const [type, times] of [[1, 10], [3, 10], [2, 10], [1, 2], [4, 1], [1, 0]]) {
       f.call(type, times); assert.equal(f.last().res, 0); assert.deepEqual(f.save(), before);

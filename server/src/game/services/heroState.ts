@@ -1,5 +1,6 @@
 /** heroState: extracted domain helpers; protocol registration stays in modules/hero.ts. */
 import type { Player } from '../player.ts';
+import { vipLevelReadOnly } from './vipAttributes.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { haloBonus } from './fighting.ts';
 import type { HaloBonus } from './fighting.ts';
@@ -141,4 +142,75 @@ export function toNum(v: unknown): number {
   if (typeof v === 'bigint') return Number(v);
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+
+
+/* ==================== 武将上限（含 VIP 基础容量 + 已购买）==================== */
+
+/**
+ * ★★★ 2026-10-29 **从 DSH 分支（另一条线）合流过来** —— 修「玩家再也拿不到新武将」。
+ *
+ * ## 问题（用户实测截图：武将 `903/770`）
+ * 本文件原来把**存档里的 `max_num`** 直接当上限下发（下面就是**改动前**的写法）：
+ * ```ts
+ * max_num: save.max_num,                       // ← 老存档里是个**陈旧值**
+ * if (save.heroes.length >= save.max_num) …    // ← 于是玩家"永远超上限"
+ * ```
+ * 而 `getHeroes()` 的工厂写死 `max_num: 100`、**完全没看 VIP** ✗
+ * ⇒ 老存档里 `max_num` 停在很久以前的值（实测牧冬那份是 **770**），
+ *   但他实际有 **903** 个武将 ⇒ 显示 `903/770`（超上限）
+ * ⇒ `addHero()` 直接 `return null` ⇒ **玩家抽到新武将也拿不到** ✗
+ *
+ * ## 正确口径（DSH 分支已修，这里对齐）
+ * ```
+ * 上限 = VIP 基础容量（`vip_data#2.type='hero_bag_num'` 里 lev ≤ 玩家 VIP 的最大值）
+ *      + 已购买格子
+ * 已购买 = max(buy_count * 5, max_num - 100)
+ *          └ 兼容老存档：老档的 max_num 是 `100 + 已购`，
+ *            两边取大 ⇒ **不会让玩家已买的格子缩水** ✓
+ * ```
+ * 牧冬实例：VIP13 → 基础 **280**；已购 = max(27, 770-100) = **670**
+ * ⇒ 上限 = **950** ⇒ `903/950` **未超**，可以继续获得武将 ✓
+ */
+const BASE_HERO_CAP = 100;
+
+
+/** 开机注入 `GameData`（`main.ts` 调） */
+let capData: { sheet: (n: string, s: string) => Record<string, unknown> } | null = null;
+
+export function initHeroCap(data: { sheet: (n: string, s: string) => Record<string, unknown> }): void {
+  capData = data;
+}
+
+
+/**
+ * 该玩家当前的武将上限（**VIP 基础容量 + 已购买**）。
+ *
+ * ⚠️ 凡是"判断/下发武将上限"的地方**一律用这个函数**，
+ *   不要再直接用 `save.max_num`（那是老存档的陈旧值）✗
+ */
+export function heroCapacity(player: Player): number {
+  const save = getHeroes(player);
+  let vipBase = BASE_HERO_CAP;
+  if (capData) {
+    try {
+      for (const row of Object.values(capData.sheet('vip_data', '2'))) {
+        const r = row as { lev?: unknown; type?: unknown; value?: unknown };
+        if (String(r.type ?? '') !== 'hero_bag_num') continue;
+        const level = Number(r.lev), value = Number(r.value);
+        if (!Number.isSafeInteger(level) || level < 0 || level > vipLevelReadOnly(player)) continue;
+        if (Number.isSafeInteger(value) && value >= BASE_HERO_CAP) vipBase = Math.max(vipBase, value);
+      }
+    } catch {
+      /* 取不到就退回基础值 */
+    }
+  }
+  // buy_count counts purchases; the native confirmation explicitly offers five spaces each.
+  const validCount = (value: unknown, fallback: number) => {
+    const n = Number(value);
+    return Number.isSafeInteger(n) && n >= 0 ? n : fallback;
+  };
+  const bought = Math.max(validCount(save.buy_count, 0) * 5, validCount(save.max_num, BASE_HERO_CAP) - BASE_HERO_CAP);
+  return vipBase + Math.max(0, bought);
 }

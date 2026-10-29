@@ -2,7 +2,7 @@ import type {GameContext,GameModule,ModuleRegistrar} from '../../types.ts';
 import {HERO_CHOOSE_LOCAL,heroChooseTerm,heroChooseOpen,heroChooseChoices,heroChooseState,heroChooseTail,heroChooseStages,heroChooseRoll,heroChooseDaily,heroChooseStat} from '../../services/heroChooseRecruit.ts';
 import {parseDescriptors,canAfford,costByDesc} from '../../services/rewards.ts';
 import {countItem,removeItem} from '../../services/item.ts';
-import {addHero,getHeroes,HeroModule} from '../hero.ts';
+import {addHero,getHeroes,HeroModule,heroCapacity} from '../hero.ts';
 import {BagModule,StorageType} from '../bag.ts';
 import {pushRoleData} from '../role.ts';
 import {grantPairsCtx,newGrantAcc,popupPairs} from './util.ts';
@@ -30,7 +30,7 @@ export class HeroChooseRecruitModule implements GameModule{
   if(!t||!heroChooseOpen(ctx.world,p,t))return fail('本期自选新将未开放');if(times!==1&&times!==10)return fail('招募次数必须为1或10');
   const s0=heroChooseState(ctx.world,p,t),daily=heroChooseDaily(ctx.world,p),heroes=getHeroes(p);
   if(s0.total+times>32767||daily.used+times>HERO_CHOOSE_LOCAL.dailyDrawLimit)return fail('招募次数已达上限');
-  if(heroes.heroes.length+times>heroes.max_num)return fail('武将背包剩余空间不足');
+  if(heroes.heroes.length+times>heroCapacity(p))return fail('武将背包剩余空间不足');
   try{p.commitMutation(()=>{
    const s=heroChooseState(ctx.world,p,t);let spent=0;
    if(times===1&&ctx.world.now()>=s.freeAt)s.freeAt=ctx.world.now()+HERO_CHOOSE_LOCAL.freeCooldownSeconds;
