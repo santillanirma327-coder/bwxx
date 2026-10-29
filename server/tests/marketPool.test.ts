@@ -143,3 +143,11 @@ test('every market type returns a non-empty shelf with a consistent settlement c
     f.db.close();
   }
 });
+
+
+test('hero market excludes actual horse fragments despite the shared fragment display name', () => {
+  const pool = (new ShopModule() as any).poolFromItemData(data, 1) as {base_id: number}[];
+  assert.ok(pool.length > 0);
+  assert.equal(pool.some(row => row.base_id === 7001100), false, '随机战马碎片 belongs to horse rewards');
+  assert.ok(pool.every(row => Number(data.record<any>('item_data', 'get_data', row.base_id)?.group) === 4));
+});

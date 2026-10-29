@@ -34,9 +34,9 @@ export interface JadeMineSave { slots:MineSlot[]; firstClaimed:boolean; freeSpee
  * - `mines` 的每个 `矿场号 -> 状态` 原样搬进 `slots[]`（`id` 取对象的键）
  * - `freeAccelUsed`（0/1）→ `freeSpeedUsed`（boolean）
  * - `total`（累计开采次数）**原样保留**（本仓库没有这个字段，但留着不碍事，
- *   万一要切回 DSH 那份实现，进度还在 ✓）
+ *   保留迁移前元数据以便审计；旧mines不再是本服权威）
  * - `firstClaimed` / `order` 走默认值（本仓库新增的概念，老存档没有）
- * - ⚠️ **不删除** `mines` 字段 —— 同上，保留双向可切性 ✓
+ * - ⚠️ **不删除** `mines` 字段 —— 同上，只保留历史元数据；直接切回旧实现可能重放旧进度
  */
 interface LegacyJadeMineSave {
   mines?: Record<string, { item_id?:number; shovel_id?:number; end_time?:number }>;
@@ -54,22 +54,25 @@ function migrateLegacySave(save: JadeMineSave & LegacyJadeMineSave): void {
   /** ① 旧结构：`mines` 是对象、没有 `slots` 数组 */
   if (!Array.isArray(save.slots)) {
     const legacy = save.mines && typeof save.mines === 'object' ? save.mines : {};
-    save.slots = Object.entries(legacy)
-      .map(([key, v]) => ({
-        id: Math.trunc(Number(key)),
-        item_id: Math.trunc(Number(v?.item_id ?? 0)),
-        shovel_id: Math.trunc(Number(v?.shovel_id ?? 0)),
-        end_time: Math.trunc(Number(v?.end_time ?? 0)),
-      }))
-      /** 非法/空矿场号丢掉（`prepare()` 会按配置把缺的矿场补回来 ✓）*/
-      .filter((s) => Number.isSafeInteger(s.id) && s.id > 0);
+    const ids = new Set<number>();
+    save.slots = Object.entries(legacy).map(([key, value]) => {
+      const id = Number(key);
+      if (!Number.isSafeInteger(id) || id <= 0 || ids.has(id)) throw Error('旧矿位编号异常');
+      ids.add(id);
+      const number = (raw: unknown): number => {
+        const n = Number(raw ?? 0);
+        if (!Number.isSafeInteger(n) || n < 0) throw Error('旧矿场存档数值异常');
+        return n;
+      };
+      return { id, item_id: number(value?.item_id), shovel_id: number(value?.shovel_id), end_time: number(value?.end_time) };
+    });
   }
   /** ② `freeAccelUsed`(0/1) → `freeSpeedUsed`(boolean) */
   if (typeof save.freeSpeedUsed !== 'boolean') {
-    save.freeSpeedUsed = Boolean(save.freeAccelUsed);
+    save.freeSpeedUsed = save.freeAccelUsed === true || save.freeAccelUsed === 1;
   }
   /** ③ 本仓库新增的字段补默认值 */
-  if (typeof save.firstClaimed !== 'boolean') save.firstClaimed = false;
+  if (typeof save.firstClaimed !== 'boolean') save.firstClaimed = Number(save.firstClaimed) === 1;
   if (!save.order || typeof save.order !== 'object') {
     save.order = { period: '', id: 3, end_time: 0, count: 0, is_adv: 0, normal: [], advanced: [] };
   }
@@ -79,7 +82,7 @@ export function getJadeMineSave(player:Player):JadeMineSave {
   const save = player.get<JadeMineSave & LegacyJadeMineSave>('jadeMine',()=>({slots:[],firstClaimed:false,freeSpeedUsed:false,
     order:{period:'',id:3,end_time:0,count:0,is_adv:0,normal:[],advanced:[]}}));
   /**
-   * ★ 2026-10-29 每次读取都过一遍迁移（幂等、零成本）——
+   * ★ 2026-10-29 每次读取都过一遍迁移（幂等）——
    *   见 `migrateLegacySave` 的注释：老存档不迁移会让 `prepare()` 抛 TypeError ✗
    */
   migrateLegacySave(save);

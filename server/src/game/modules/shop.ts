@@ -101,7 +101,7 @@ export interface ShopSave {
  * ## 版本历史（2026-10-29 从 DSH 分支合流，直接对齐到 7）
  * - 1~3：早期尝试
  * - 4：修正「集市类型 ↔ 道具组」映射（原来魂石集市卖木剑、神兵集市卖进阶丹）
- * - **5**：★ **大杂烩分组（`group 1`/`2`）再按名字关键词过滤**（`NAME_FILTER`）——
+ * - **5**：★ **大杂烩分组（`group 1`/`2`）再按名字关键词过滤**（`NAME_FILTER`；后续版本8将武将限定group4）——
  *   修「**武将商城**卖 `新年对联 / 战令经验 / 解锁进阶奖励`」（用户实测截图）
  *   与「锦囊集市在卖时装自选箱 / 玉石自选箱 / 金质礼盒」
  * - **6**：**神兵集市（type 4）拿掉 `group 13`（神器）** ——
@@ -110,7 +110,8 @@ export interface ShopSave {
  * - **7**：★ **type 6 的池子从 `group 25`（玉石）改成 `group 38`（魂石）** ——
  *   用户实测「你这个**魂石给的不对，这里面都是玉石了**」
  */
-const MARKET_POOL_VERSION = 7;
+// Version8 additionally excludes miscellaneous horse fragments from the hero shelf.
+const MARKET_POOL_VERSION = 8;
 
 const MARKET_TOTAL_REFRESH = 5;
 const MARKET_FREE_PER_DAY = 1;
@@ -507,7 +508,7 @@ export class ShopModule implements GameModule {
    *
    * | type | 集市 | 货币 | 应卖的道具组 |
    * |---|---|---|---|
-   * | 1 | 武将集市 | 将魂 | **group 4 武将碎片** + group 1 里名字带「碎片」的 |
+   * | 1 | 武将集市 | 将魂 | **group 4 武将碎片**；group 1 的「随机战马碎片」不属于武将 |
    * | 2 | 宝物集市 | 游历值 | **group 24 时装 + group 25 玉石** |
    * | 3 | 魂石集市(Spirit) | 元宝 | **group 36 元魂（魂石）** |
    * | 4 | 神兵集市(Weapon) | 神器之魂 | **group 11 专属神兵**（★ **不含** group 13 神器）|
@@ -518,7 +519,7 @@ export class ShopModule implements GameModule {
    */
   private poolFromItemData(data: GameData, type: number): { base_id: number; num: number; price: number; label?: string }[] {
     const GROUPS: Record<number, number[]> = {
-      1: [4, 1], // 武将碎片 + 消耗品（消耗品再按"碎片"过滤）
+      1: [4], // 武将碎片按专用分组识别，不能仅凭名称含有「碎片」
       2: [24, 25], // 时装 + 玉石
       3: [36], // 元魂 / 神魂（枚举名就是 Spirit = 魂石）
       /**
@@ -557,7 +558,6 @@ export class ShopModule implements GameModule {
      * **不用过滤** ✓
      */
     const NAME_FILTER: Record<number, string[]> = {
-      1: ['碎片'], // 武将商城：大杂烩里只收"…碎片"
       5: ['锦囊'], // 锦囊集市：大杂烩里只收"…锦囊…"的箱子
     };
     /** 每种集市的结算货币（与 `refresh_shop` 一致；客户端按 `lable` 画金额图标） */

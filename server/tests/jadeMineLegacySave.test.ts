@@ -27,7 +27,7 @@ import { getJadeMineSave, JadeMineModule } from '../src/game/modules/jadeMine.ts
  * ① 旧结构能被**原样迁移**（进度不丢：item_id / shovel_id / end_time）
  * ② `freeAccelUsed`(0/1) → `freeSpeedUsed`(boolean)
  * ③ 新字段补默认值、`order` 补默认对象
- * ④ **不删除**旧字段（`mines` / `total`）—— 保留双向可切性 ✓
+ * ④ **不删除**旧字段（`mines` / `total`）—— 保留迁移前元数据；不表示可直接切回旧实现
  * ⑤ 迁移**幂等**（每次读取都过一遍也不改变结果）
  * ⑥ 迁移后 `prepare()` 不再抛异常（即 `slots.some()` 可用）
  */
@@ -59,7 +59,7 @@ function fixture(seed?: Record<string, unknown>) {
       accountId: account.id, zoneId: 1, name: 'JadeLegacy', career: 0, sex: 1, realm: 0, lev: 200, gold: 0,
     }),
   );
-  if (seed) player.set('jadeMine', seed as never);
+  if (seed) player.set('jadeMine', structuredClone(seed) as never);
   const packets: { cmd: number; data: any }[] = [];
   const session: any = { player, world: null, send: (cmd: number, d: any) => packets.push({ cmd, data: d }) };
   const world: any = {
@@ -155,4 +155,61 @@ test('fresh jadeMine save (no legacy data) still works', () => {
   } finally {
     f.db.close();
   }
+});
+
+
+test('legacy integer claim flags retain the already-claimed first shovel', () => {
+  const f = fixture({ mines: {}, freeAccelUsed: 0, firstClaimed: 1 });
+  try { assert.equal(getJadeMineSave(f.player).firstClaimed, true); }
+  finally { f.db.close(); }
+});
+
+test('legacy mine migration rejects fractional or aliased slots without duplicating rewards', () => {
+  for (const key of ['1.5', '01']) {
+    const f = fixture({ mines: { '1': LEGACY.mines['1'], [key]: LEGACY.mines['1'] } });
+    try { assert.throws(() => getJadeMineSave(f.player), /矿位/); }
+    finally { f.db.close(); }
+  }
+});
+
+test('invalid old mine values cannot be truncated into a different reward or finish time', () => {
+  for (const value of [-1, 1.5, 'broken']) {
+    const f = fixture({ mines: { '1': { ...LEGACY.mines['1'], item_id: value } } });
+    try { assert.throws(() => getJadeMineSave(f.player), /矿场存档/); }
+    finally { f.db.close(); }
+  }
+});
+
+
+test('legacy mining progress commits once and remains collected after a cold player load', () => {
+  const f = fixture(LEGACY);
+  try {
+    f.player.flush(true);
+    const handlers = new Map<number, (ctx: any) => void>();
+    new JadeMineModule().register({ on: (cmd: number, fn: any) => handlers.set(cmd, fn) } as any);
+    const call = (cmd: number) => { f.packets.length = 0; handlers.get(cmd)!({ world: f.world, session: f.session, cmd, data: {} }); };
+    call(20101);
+    assert.equal((f.repo.loadModule(f.player.rid, 'jadeMine', null) as any).slots.length, 8);
+    call(20106); assert.equal(f.packets.find(p => p.cmd === 20106)?.data.res, 1);
+    const after = f.repo.loadModule(f.player.rid, 'bag', null);
+    f.session.player = new Player(f.repo, f.repo.getRole(f.player.rid)!);
+    call(20106); assert.equal(f.packets.find(p => p.cmd === 20106)?.data.res, 0);
+    assert.deepEqual(f.repo.loadModule(f.player.rid, 'bag', null), after);
+    assert.ok(getJadeMineSave(f.session.player).slots.every(s => s.item_id === 0 && s.shovel_id === 0));
+  } finally { f.db.close(); }
+});
+
+test('bad legacy slot migration rejects the panel and restores memory and SQLite', () => {
+  const seed = { mines: { '1': LEGACY.mines['1'], '01': LEGACY.mines['1'] }, freeAccelUsed: 1 };
+  const f = fixture(seed);
+  try {
+    f.player.flush(true);
+    const handlers = new Map<number, (ctx: any) => void>();
+    new JadeMineModule().register({ on: (cmd: number, fn: any) => handlers.set(cmd, fn) } as any);
+    handlers.get(20101)!({ world: f.world, session: f.session, cmd: 20101, data: {} });
+    assert.equal(f.packets.find(p => p.cmd === 20101)?.data.res, 0);
+    assert.deepEqual(f.player.read('jadeMine'), seed);
+    assert.deepEqual(f.repo.loadModule(f.player.rid, 'jadeMine', null), seed);
+    assert.equal(f.packets.some(p => p.cmd === 17021), false);
+  } finally { f.db.close(); }
 });

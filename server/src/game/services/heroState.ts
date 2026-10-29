@@ -1,5 +1,6 @@
 /** heroState: extracted domain helpers; protocol registration stays in modules/hero.ts. */
 import type { Player } from '../player.ts';
+import { vipLevelReadOnly } from './vipAttributes.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { haloBonus } from './fighting.ts';
 import type { HaloBonus } from './fighting.ts';
@@ -165,7 +166,7 @@ export function toNum(v: unknown): number {
  * ```
  * 上限 = VIP 基础容量（`vip_data#2.type='hero_bag_num'` 里 lev ≤ 玩家 VIP 的最大值）
  *      + 已购买格子
- * 已购买 = max(buy_count, max_num - 100)
+ * 已购买 = max(buy_count * 5, max_num - 100)
  *          └ 兼容老存档：老档的 max_num 是 `100 + 已购`，
  *            两边取大 ⇒ **不会让玩家已买的格子缩水** ✓
  * ```
@@ -197,13 +198,19 @@ export function heroCapacity(player: Player): number {
       for (const row of Object.values(capData.sheet('vip_data', '2'))) {
         const r = row as { lev?: unknown; type?: unknown; value?: unknown };
         if (String(r.type ?? '') !== 'hero_bag_num') continue;
-        if (Number(r.lev ?? 0) > Number(player.row.vip_lev ?? 0)) continue;
-        vipBase = Math.max(vipBase, Number(r.value ?? 0) || 0);
+        const level = Number(r.lev), value = Number(r.value);
+        if (!Number.isSafeInteger(level) || level < 0 || level > vipLevelReadOnly(player)) continue;
+        if (Number.isSafeInteger(value) && value >= BASE_HERO_CAP) vipBase = Math.max(vipBase, value);
       }
     } catch {
       /* 取不到就退回基础值 */
     }
   }
-  const bought = Math.max(Number(save.buy_count ?? 0), Number(save.max_num ?? 0) - BASE_HERO_CAP);
+  // buy_count counts purchases; the native confirmation explicitly offers five spaces each.
+  const validCount = (value: unknown, fallback: number) => {
+    const n = Number(value);
+    return Number.isSafeInteger(n) && n >= 0 ? n : fallback;
+  };
+  const bought = Math.max(validCount(save.buy_count, 0) * 5, validCount(save.max_num, BASE_HERO_CAP) - BASE_HERO_CAP);
   return vipBase + Math.max(0, bought);
 }

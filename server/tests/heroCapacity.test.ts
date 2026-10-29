@@ -23,9 +23,9 @@ import { getHeroes, heroCapacity, initHeroCap } from '../src/game/modules/hero.t
  * ## 正确口径
  * ```
  * 上限 = VIP 基础容量（`vip_data#2.type='hero_bag_num'` 里 lev ≤ VIP 的最大值）
- *      + 已购买格子，其中 已购买 = max(buy_count, max_num - 100)
+ *      + 已购买格子，其中 已购买 = max(buy_count * 5, max_num - 100)
  * ```
- * `max(buy_count, max_num - 100)` 是**老存档兼容**：老档的 `max_num` 是 `100 + 已购`，
+ * `max(buy_count * 5, max_num - 100)` 是**老存档兼容**：老档的 `max_num` 是 `100 + 已购`，
  * 两边取大 ⇒ **不会让玩家已买的格子缩水** ✓
  */
 
@@ -132,4 +132,17 @@ test('a fresh hero save starts at the VIP base', () => {
   } finally {
     f.db.close();
   }
+});
+
+
+test('purchased slot count means five spaces per purchase when legacy max_num lags behind', () => {
+  const f = fixture(13, { next_id: 1, heroes: [], max_num: 100, buy_count: 27 });
+  try { assert.equal(heroCapacity(f.player), 415); }
+  finally { f.db.close(); }
+});
+
+test('invalid legacy capacity values cannot turn capacity checks into NaN comparisons', () => {
+  const f = fixture(0, { next_id: 1, heroes: [], max_num: 'broken', buy_count: 2 });
+  try { assert.equal(heroCapacity(f.player), 110); }
+  finally { f.db.close(); }
 });
