@@ -16,6 +16,7 @@
  * 对手身份在换批前固定；阵容和神器在挑战时取实际快照。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
+import type { RoleRow } from '../../db/repo.ts';
 import { NProto } from '../../protocol/consts.ts';
 import { Player } from '../player.ts';
 import { pushRoleData, buildLooks, computeFightCapacity } from './role.ts';
@@ -197,10 +198,10 @@ export class ArenaModule implements GameModule {
     return save;
   }
 
-  private role(ctx: GameContext, rid: number): Player | undefined {
+  private role(ctx: GameContext, rid: number, knownRow?: RoleRow): Player | undefined {
     const online = ctx.world.getOnline?.(rid)?.player;
     if (online) return online;
-    const row = ctx.world.deps.repo.getRole(rid);
+    const row = knownRow ?? ctx.world.deps.repo.getRole(rid);
     return row && row.zone_id === ctx.session.player!.row.zone_id
       ? ctx.world.createPlayer?.(row) ?? new Player(ctx.world.deps.repo, row, () => ctx.world.now()) : undefined;
   }
@@ -209,10 +210,12 @@ export class ArenaModule implements GameModule {
     const player = ctx.session.player!;
     const team = ourUnits(ctx, player);
     if (!save.opponent_ids) {
-      const candidates = ctx.world.deps.repo.allRoles(player.row.zone_id).filter(row => row.rid !== player.rid && row.lev >= 8)
+      const candidates = ctx.world.deps.repo.allRoles(player.row.zone_id).filter(row => row.rid !== player.rid)
         .map(row => {
-          const target = ctx.world.getOnline?.(row.rid)?.player;
-          const arena = target?.peek<ArenaSave>('arena') ?? ctx.world.deps.repo.loadModule<ArenaSave | null>(row.rid, 'arena', null);
+          // Use the same live/retained player source as the actual challenge.
+          // read() must not create arena defaults for players who never entered.
+          const target = this.role(ctx, row.rid, row);
+          const arena = target && target.lev >= 8 ? target.read<ArenaSave>('arena') : undefined;
           return { rid: row.rid, arena };
         }).filter(candidate => candidate.arena)
         .sort((a, b) => Math.abs(a.arena!.point - save.point) - Math.abs(b.arena!.point - save.point) || a.rid - b.rid);
