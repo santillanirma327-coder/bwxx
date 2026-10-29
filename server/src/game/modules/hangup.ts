@@ -95,17 +95,6 @@ function allCleared(save: HangupSave): boolean {
   return save.cur_id > MAX_STAGE;
 }
 
-/**
- * ⚠️ **`MAX_MINUTE` 已废弃**（2026-10-29）—— 保留只为说明"VIP0 的基准是 12 小时"。
- *
- * **不要再拿它当上限** ✗ —— 实际上限必须按 VIP 算：
- * `services/vip.ts: vipOnhookMinutes(data, vip_lev)`
- * （`vip_data#2.type = onhook_duration`：**0 档 12 小时 → 13 档 34 小时**）。
- *
- * 用户实测：「这个挂机时间怎么又变回 12 了，**大将军的不是 34 小时吗**」
- * （VIP13 = 大将军 ⇒ 34 小时）
- */
-const MAX_MINUTE = 720; // 仅作 VIP0 基准的说明；**上限一律走 vipOnhookMinutes()**
 const FREE_FAST_COUNT = 1;
 const MAX_STAGE = 601;
 const FAST_BATTLE_MINUTES = 120;

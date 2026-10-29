@@ -130,3 +130,42 @@ test('周末礼包(R31501)按 1 天周期对齐', () => {
     b.db.close();
   }
 });
+
+
+test('weekend display start and end describe the same Shanghai calendar day', () => {
+  const now = Date.parse('2026-10-29T23:59:59+08:00') / 1000;
+  const f = fixture(now);
+  try {
+    const r = f.call(31501);
+    assert.equal(r.start_time, Date.parse('2026-10-29T00:00:00+08:00') / 1000);
+    assert.equal(r.end_time, Date.parse('2026-10-30T00:00:00+08:00') / 1000);
+  } finally { f.db.close(); }
+});
+
+test('activity calendar stays on the Shanghai claim day under UTC and New York hosts', () => {
+  const previous = process.env.TZ;
+  try {
+    for (const tz of ['UTC', 'America/New_York', 'Asia/Shanghai']) {
+      process.env.TZ = tz;
+      const f = fixture(Date.parse('2026-10-29T00:01:00+08:00') / 1000);
+      try {
+        assert.equal(f.call(31501).end_time, Date.parse('2026-10-30T00:00:00+08:00') / 1000, tz);
+        assert.equal(f.call(19011).end_time, Date.parse('2026-11-04T00:00:00+08:00') / 1000, tz);
+      } finally { f.db.close(); }
+    }
+  } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+});
+
+
+test('a display-window boundary advances timestamps without reissuing permanent level rewards', () => {
+  const end = Date.parse('2026-11-04T00:00:00+08:00') / 1000, f = fixture(end - 1);
+  try {
+    assert.equal(f.call(19012, { lev: 15 }).res, 1);
+    assert.equal(f.call(19011).end_time, end);
+    f.world.now = () => end;
+    const next = termOf(f.call(19002), 2);
+    assert.equal(next.start, end); assert.equal(next.end, end + 30 * 86400);
+    assert.equal(f.call(19012, { lev: 15 }).res, 0);
+    assert.deepEqual(f.repo.loadModule<any>(f.player.rid, 'activity', null).up_level, [15]);
+  } finally { f.db.close(); }
+});

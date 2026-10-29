@@ -35,6 +35,8 @@ required.push('server/tools/moduleBrowserAcceptance.cjs',
     'heroState', 'rechargeState', 'runeRules', 'siegeState', 'welfareState'].map(name => `server/src/game/services/${name}.ts`));
 docs.push('docs/architecture/collaborator-fixes-audit-20261029.md');
 required.push('server/tools/legacyFixesBrowserAcceptance.cjs');
+docs.push('docs/architecture/cycles-and-rewards-audit-20261029.md', 'docs/reverse/arena-season-premerge-audit.md');
+required.push('server/tools/cycleRewardsBrowserAcceptance.cjs', 'server/src/game/services/vip.ts');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

@@ -10,19 +10,20 @@ const assert = require('node:assert/strict');
 const {randomBytes} = require('node:crypto');
 
 const serverRoot = path.resolve(__dirname, '..');
-assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena', '--titles', '--idle', '--access', '--modules', '--legacy'].includes(arg)), 'Choose --rank, --arena, --titles, --idle, --access, --modules or --legacy');
+assert.ok(process.argv.slice(2).every(arg => ['--rank', '--arena', '--titles', '--idle', '--access', '--modules', '--legacy', '--cycles'].includes(arg)), 'Choose --rank, --arena, --titles, --idle, --access, --modules, --legacy or --cycles');
 const rank = process.argv.includes('--rank');
 const arena = process.argv.includes('--arena');
 const titles = process.argv.includes('--titles');
 const idle = process.argv.includes('--idle');
 const access = process.argv.includes('--access');
+const cycles = process.argv.includes('--cycles');
 const legacy = process.argv.includes('--legacy');
 const moduleSuite = process.argv.includes('--modules');
-assert.ok([rank, arena, titles, idle, access, moduleSuite, legacy].filter(Boolean).length <= 1, 'Choose one acceptance suite');
+assert.ok([rank, arena, titles, idle, access, moduleSuite, legacy, cycles].filter(Boolean).length <= 1, 'Choose one acceptance suite');
 const stamp = Date.now();
-const ports = legacy ? [19760, 19761] : moduleSuite ? [19750, 19751] : access ? [19740, 19741] : idle ? [19730, 19731] : titles ? [29690, 29691] : arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
-const browserTool = legacy ? 'tools/legacyFixesBrowserAcceptance.cjs' : moduleSuite ? 'tools/moduleBrowserAcceptance.cjs' : access ? 'tools/accessBrowserAcceptance.cjs' : idle ? 'tools/idleBrowserAcceptance.cjs' : titles ? 'tools/rankTitleBrowserAcceptance.cjs' : arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
-const base = path.join(serverRoot, 'data/runtime-verification', legacy ? 'collaborator-fixes-audit' : moduleSuite ? 'module-responsibilities' : access ? 'access-policy' : idle ? 'idle-session' : titles ? 'rank-title-settlement' : arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
+const ports = cycles ? [19770, 19771] : legacy ? [19760, 19761] : moduleSuite ? [19750, 19751] : access ? [19740, 19741] : idle ? [19730, 19731] : titles ? [29690, 29691] : arena ? [19720, 19721] : rank ? [19510, 19511] : [29780, 29781];
+const browserTool = cycles ? 'tools/cycleRewardsBrowserAcceptance.cjs' : legacy ? 'tools/legacyFixesBrowserAcceptance.cjs' : moduleSuite ? 'tools/moduleBrowserAcceptance.cjs' : access ? 'tools/accessBrowserAcceptance.cjs' : idle ? 'tools/idleBrowserAcceptance.cjs' : titles ? 'tools/rankTitleBrowserAcceptance.cjs' : arena ? 'tools/arenaBrowserAcceptance.cjs' : rank ? 'tools/rankQueryBrowserAcceptance.cjs' : 'tools/hangupStageBrowserAcceptance.cjs';
+const base = path.join(serverRoot, 'data/runtime-verification', cycles ? 'cycles-and-rewards-audit' : legacy ? 'collaborator-fixes-audit' : moduleSuite ? 'module-responsibilities' : access ? 'access-policy' : idle ? 'idle-session' : titles ? 'rank-title-settlement' : arena ? 'arena-rank' : rank ? 'rank-query' : 'hangup-stage-award-audit', `optimization-${stamp}`);
 fs.mkdirSync(base, { recursive: true });
 const env = {
   ...process.env,

@@ -177,3 +177,53 @@ test('the idle claim is capped by the VIP duration, not by a fixed 12 hours', ()
     f.db.close();
   }
 });
+
+
+test('VIP13 idle settlement pays exact capped double rewards and commits the shared claim timestamp', () => {
+  const f = fixture(13);
+  try {
+    const s = getHangup(f.player); s.last_time = NOW - 100 * 3600; f.player.markDirty('hangup');
+    const stage = f.data.record<any>('main_guard_data', 'stageData', s.cur_id)!;
+    const before = getRes(f.player, RES_ATTR.coin); f.player.flush(true);
+    assert.equal(f.call(14103).res, 1);
+    const rewards = f.packets.find(p => p.cmd === 14106)!.data;
+    assert.equal(rewards.res, 2040 * 60);
+    for (const [id, pm] of [[1, stage.pm_role_exp], [4, stage.pm_coin], [13, stage.pm_hero_exp]])
+      assert.equal(rewards.list.find((r: any) => r.base_id === id)?.num, Math.round(pm * 2040 * 2));
+    assert.equal(getRes(f.player, RES_ATTR.coin) - before, Math.round(stage.pm_coin * 2040 * 2));
+    assert.equal((f.repo.loadModule(f.player.rid, 'hangup', null) as any).last_time, NOW);
+    assert.equal(f.call(14103).res, 0);
+    assert.equal(f.packets.some(p => p.cmd === 14106), false);
+  } finally { f.db.close(); }
+});
+
+test('VIP multiplier also applies once to the native 120 minute quick battle reward', () => {
+  const f = fixture(13);
+  try {
+    const stage = f.data.record<any>('main_guard_data', 'stageData', getHangup(f.player).cur_id)!;
+    const before = getRes(f.player, RES_ATTR.coin);
+    assert.equal(f.call(14105).res, 1);
+    const result = f.packets.find(p => p.cmd === 14106)!.data;
+    assert.equal(result.type, 2); assert.equal(result.res, 120 * 60);
+    assert.equal(getRes(f.player, RES_ATTR.coin) - before, Math.round(stage.pm_coin * 120 * 2));
+    assert.equal(getHangup(f.player).free_used, 1);
+  } finally { f.db.close(); }
+});
+
+test('VIP settlement failure rolls back boosted assets and timestamp without success notifications', () => {
+  const f = fixture(13), original = f.repo.saveModule.bind(f.repo);
+  try {
+    const s = getHangup(f.player); s.last_time = NOW - 100 * 3600; f.player.markDirty('hangup');
+    getRes(f.player, RES_ATTR.coin); f.player.flush(true);
+    const before = structuredClone({ row: f.player.row, hangup: f.repo.loadModule(f.player.rid, 'hangup', null), wallet: f.repo.loadModule(f.player.rid, 'wallet', null) });
+    f.repo.saveModule = (rid, key, value) => { original(rid, key, value); if (key === 'hangup') throw Error('injected partial write'); };
+    assert.equal(f.call(14103).res, 0);
+    assert.deepEqual(structuredClone(f.player.row), before.row);
+    assert.deepEqual(getHangup(f.player), before.hangup);
+    assert.deepEqual(f.repo.loadModule(f.player.rid, 'wallet', null), before.wallet);
+    assert.deepEqual(f.repo.loadModule(f.player.rid, 'hangup', null), before.hangup);
+    assert.equal(f.packets.some(p => [14106, 12011, 12075].includes(p.cmd)), false);
+    f.repo.saveModule = original;
+    assert.equal(f.call(14103).res, 1);
+  } finally { f.repo.saveModule = original; f.db.close(); }
+});
