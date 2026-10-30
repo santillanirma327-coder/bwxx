@@ -161,11 +161,13 @@ export class TravelModule implements GameModule {
     this.ensureEvents(ctx, save);
     ctx.session.send(NProto.R30201, this.listPayload(ctx, save));
   }
-  private listPayload(ctx: GameContext, save: TravelSave): Record<string, unknown> {
+  private listPayload(ctx: GameContext, save: TravelSave, refresh = false): Record<string, unknown> {
     const ordered = [...save.events].filter(e => !e.done).sort((a, b) => Number(a.finish_time > 0) - Number(b.finish_time > 0) || b.rare_id - a.rare_id);
     return {
       event_list: ordered.map(e => ({ id: e.id, base_id: e.base_id, cond_list: this.conditions(ctx, e).map(id => ({ id })),
-        item_list: this.itemListOf(this.rareCfg(ctx)[String(e.rare_id)]?.award, e.rare_id), finish_time: e.finish_time })),
+        item_list: this.itemListOf(this.rareCfg(ctx)[String(e.rare_id)]?.award, e.rare_id),
+        // R30201 uses finish_time; R30204 uses accept_time for the same event record.
+        ...(refresh ? { accept_time: Math.max(0, Number(e.accept_time ?? 0) || 0) } : { finish_time: e.finish_time }) })),
       exe_id_list: save.events.filter(e => !e.done && e.finish_time > 0).flatMap(e => e.hero_ids).map(id => ({ id })),
       left_ref_times: Math.max(0, FREE_REFRESH_PER_DAY - save.freeUsed), is_activity_open: this.activityOpen(ctx) ? 1 : 0,
     };
@@ -297,6 +299,6 @@ export class TravelModule implements GameModule {
     save.events = save.events.filter(e => e.finish_time > 0);
     this.ensureEvents(ctx, save);
     save.lastRefresh = Math.floor(ctx.world.now());
-    ctx.session.send(NProto.R30204, { res: 1, msg: '', ...this.listPayload(ctx, save) });
+    ctx.session.send(NProto.R30204, { res: 1, msg: '', ...this.listPayload(ctx, save, true) });
   }
 }
