@@ -21,3 +21,5 @@ active_claimed列保存version2/周一日期/roles映射，不增数据库列。
 原--guild-active模式另正常4/实际冷4通过，guild-active-period-native-regression.log为NATIVE_OK，覆盖最高档、空档和两成员独立。原生工具仅把领取存档断言改为带周roles，未触碰空档不建记录的行为。新协作者0774dfe仅增加兵符图鉴测试，当前军团批次无运行时代码冲突，接续独立审查。
 
 原活跃回归目录guild-active-reward/optimization-1793385242019，正常guild-active-browser-1793385243227、冷guild-active-browser-1793385272912。19800/19801和19930/19931均已实际绑定探测释放；提交前fetch核实协作者为0774dfe。
+
+发布：业务bef41e4、合并aa1d4c3；合并专项28/0、3.200秒，guild-active-period-merged-tests.log。合并前fetch核实协作者仍0774dfe；工作分支已推送，主线发布后核对远端引用。
