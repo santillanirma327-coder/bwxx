@@ -45,7 +45,7 @@ test('guild active reward commits member marker and exact wallet before success,
     f.ctx.session.send = (cmd: number, value: any) => {
       if (cmd === 18026 && value.res === 1) {
         const row: any = f.repo.allGuilds()[0];
-        assert.equal(JSON.parse(row.active_claimed)[f.player.rid], 2);
+        assert.equal(JSON.parse(row.active_claimed).roles[f.player.rid], 2);
         const p = new Player(f.repo, f.repo.getRole(f.player.rid)!);
         assert.equal(getByLabel(p, 'coin'), 10000); assert.equal(getByLabel(p, 'contribution'), 100);
       }
@@ -64,7 +64,7 @@ test('guild active reward commits member marker and exact wallet before success,
       loadGuilds({world:{deps:{repo},log:{info(){},warn(message){throw Error(message)}}}});
       const g = findGuild(6101);
       assert.deepEqual(g.active, JSON.parse(process.argv[2]));
-      assert.equal(g.activeClaimed[process.argv[3]], 2); db.close();
+      assert.equal(g.activeClaimed.roles[process.argv[3]], 2); db.close();
     `, file, JSON.stringify(f.g.active), String(f.player.rid)], { encoding: 'utf8' });
     assert.equal(probe.status, 0, probe.stderr);
   } finally { f.db.close(); rmSync(dir, { recursive: true, force: true }); }
@@ -115,13 +115,13 @@ test('guild active explicit empty first tier remains valid and member markers st
   const f = fixture();
   try {
     f.g.active.week = 5; f.repo.saveGuild(f.g);
-    assert.equal(f.call().res, 1); assert.equal(f.g.activeClaimed[f.player.rid], 1);
+    assert.equal(f.call().res, 1); assert.equal(f.g.activeClaimed.roles[f.player.rid], 1);
     assert.equal(getByLabel(f.player, 'coin'), 0); assert.equal(f.call().res, 0);
     f.g.active.week = f.first.exp;
     // Another member's higher tier cannot consume this player's entitlement.
-    f.g.activeClaimed['9999'] = 50;
-    assert.equal(f.call().res, 1); assert.equal(f.g.activeClaimed[f.player.rid], 2);
-    assert.equal(f.g.activeClaimed['9999'], 50); assert.equal(getByLabel(f.player, 'coin'), 10000);
+    f.g.activeClaimed.roles['9999'] = 50; f.repo.saveGuild(f.g);
+    assert.equal(f.call().res, 1); assert.equal(f.g.activeClaimed.roles[f.player.rid], 2);
+    assert.equal(f.g.activeClaimed.roles['9999'], 50); assert.equal(getByLabel(f.player, 'coin'), 10000);
   } finally { f.db.close(); }
 });
 
@@ -142,7 +142,7 @@ test('active panel exposes a personal claim gate without changing shared tier, p
     assert.equal(f.call().res, 1); const saved = f.saved(), after = f.call(18025);
     assert.equal(after.lev, 2); assert.equal(after.exp, 0); assert.equal(after.week_exp, 10); assert.equal(after.daily_exp, 10);
     assert.deepEqual(f.saved(), saved);
-    delete f.g.activeClaimed[f.player.rid]; f.g.activeClaimed['9999'] = 2;
+    delete f.g.activeClaimed.roles[f.player.rid]; f.g.activeClaimed.roles['9999'] = 2;
     assert.equal(f.call(18025).exp, 10);
   } finally { f.db.close(); }
 });

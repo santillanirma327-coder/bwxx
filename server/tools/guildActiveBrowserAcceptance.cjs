@@ -86,7 +86,7 @@ async function main() {
         await page.evaluate(() => ViewMgr.gInst().getViewByName(ViewConst.gdHyUi).cp8.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true));
         assert.equal((await wait(start, 18026)).res, 1);
         const after = state(role.rid);
-        assert.equal(after.claimed[role.rid], lev);
+        assert.equal(after.claimed.roles[role.rid], lev);
         for (const award of Object.values(top.award)) {
           const attr = award.label === 'coin' ? '-2' : award.label === 'contribution' ? '-49' : undefined;
           assert.ok(attr, 'Fixture reward changed'); assert.equal(after.wallet.res[attr], award.num);
@@ -96,7 +96,7 @@ async function main() {
         assert.deepEqual(current.active, role.active);
         if (cold) {
           assert.deepEqual(current.wallet, role.wallet);
-          assert.deepEqual(current.claimed, Object.fromEntries(fixture.roles.filter(r => r.guildId === role.guildId && r.tier > 1).map(r => [r.rid, r.tier])));
+          assert.deepEqual(current.claimed.roles??{}, Object.fromEntries(fixture.roles.filter(r => r.guildId === role.guildId && r.tier > 1).map(r => [r.rid, r.tier])));
         }
       }
       const before = state(role.rid), start = packets.length;

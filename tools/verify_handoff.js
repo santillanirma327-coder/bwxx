@@ -66,6 +66,8 @@ docs.push('docs/architecture/guild-recruit-contract-20261030.md');
 required.push('server/src/game/services/guildRecruitState.ts', 'server/tools/guildRecruitBrowserAcceptance.cjs', 'tools/patch_guild_recruit_client.js');
 docs.push('docs/architecture/guild-fete-members-20261030.md');
 required.push('server/src/game/services/guildFeteState.ts', 'server/tools/guildFeteMembersBrowserAcceptance.cjs');
+docs.push('docs/architecture/guild-active-period-20261031.md');
+required.push('server/src/game/services/guildActivityState.ts', 'server/tools/guildActivePeriodBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

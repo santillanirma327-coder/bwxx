@@ -62,6 +62,7 @@ export {
 import { pushMailList } from './mail.ts';
 import { buildPublicChat } from './chat.ts';
 import { projectGuildFete } from '../services/guildFeteState.ts';
+import { projectGuildActivityClaims, type GuildActivityClaims } from '../services/guildActivityState.ts';
 import { GUILD_RECRUIT_GOLD, guildRecruitKey, readGuildRecruitCounter, appendGuildRecruitPost, type GuildRecruitPost } from '../services/guildRecruitState.ts';
 /**
  * 军团系统 —— 协议段 18xxx。
@@ -923,7 +924,7 @@ export class GuildModule implements GameModule {
    *
    * 规则（配置 `guild_active_data#2`）：活跃等级 N 对应第 N 档（`exp` 升序第 N 行），
    * 奖励就是该档的 `award`（例：等级1 → 贡献100 + 铜钱10000）。
-   * 每个成员**每级只能领一次**，记在 `g.activeClaimed[rid]`；领完推 `R18025` 刷面板。
+   * 每个成员每周领取已达最高档，记在带周标识的 `g.activeClaimed.roles[rid]`；领完推 `R18025`。
    */
   private onActiveAward(ctx: GameContext): void {
     const player = ctx.session.player;
@@ -932,7 +933,9 @@ export class GuildModule implements GameModule {
     const reply = (res: number, msg: string): void =>
       ctx.session.send(NProto.R18026, { res, msg });
     if (!g) return reply(0, '你还没有加入军团');
-    const st = activeOf({ ...g, active: structuredClone(g.active) });
+    const now=ctx.world.now?.()??player.now();
+    let st:ReturnType<typeof activeOf>;
+    try { st=activeOf({...g,active:structuredClone(g.active)},now); } catch { return reply(0,'军团活跃存档异常，请核实'); }
     const rows = ctx.world.deps.data
       .records<Record<string, unknown>>('guild_active_data', '2')
       .map((r) => ({ exp: Number(r.exp ?? 0), award: r.award }))
@@ -943,16 +946,15 @@ export class GuildModule implements GameModule {
       if (st.week >= r.exp) lev += 1;
       else break;
     }
-    const markers = g.activeClaimed;
-    if ((markers !== undefined && (!markers || typeof markers !== 'object' || Array.isArray(markers))) ||
-        !Number.isSafeInteger(st.week) || st.week < 0) return reply(0, '军团活跃存档异常，请联系管理员');
-    const claimed = markers && Object.hasOwn(markers, String(player.rid)) ? markers[String(player.rid)] : 0;
-    if (!Number.isSafeInteger(claimed) || claimed < 0) return reply(0, '军团活跃领奖存档异常，请联系管理员');
+    let markers:GuildActivityClaims;
+    try { markers=projectGuildActivityClaims(g.activeClaimed,g.active,now); } catch { return reply(0,'军团活跃领奖存档异常，请核实'); }
+    const claimed=markers.roles[String(player.rid)]??0;
     if (lev <= claimed) return reply(0, '暂无可领取的活跃奖励');
     const row = rows[lev - 1];
     let got: ReturnType<typeof grantByDesc>;
     try {
       got = this.commitGuildMutation(ctx, player, g, () => {
+        this.assertActiveAuthority(ctx,g);
         const award = row?.award, descs = parseDescriptors(award);
         const entries = award && typeof award === 'object' ? ('type' in award ? [award] : Object.values(award)) : [];
         if ((award !== '' && !descs.length) || descs.length !== entries.length || descs.some(d =>
@@ -967,8 +969,8 @@ export class GuildModule implements GameModule {
         if (granted.assets.some(a => !Number.isSafeInteger(getRes(player, labelToAttr(a.label)!)) ||
             getRes(player, labelToAttr(a.label)!) < 0)) throw Error('军团活跃奖励资源超出范围');
         g.active = st;
-        g.activeClaimed ??= {};
-        g.activeClaimed[String(player.rid)] = lev;
+        markers.roles[String(player.rid)]=lev;
+        g.activeClaimed=markers;
         return granted;
       });
     } catch (error) {
@@ -1007,7 +1009,9 @@ export class GuildModule implements GameModule {
       });
       return;
     }
-    const st = activeOf({ ...g, active: structuredClone(g.active) });
+    const now=ctx.world.now?.()??player.now();
+    let st:ReturnType<typeof activeOf>;
+    try { st=activeOf({...g,active:structuredClone(g.active)},now); } catch { ctx.session.send(NProto.R18025,{lev:0,exp:0,events:[],daily_exp:0,week_exp:0});return; }
     const data = ctx.world.deps.data;
     /** 活跃等级 = 本周活跃达到的最大 exp 门槛那一档 */
     const rows = data
@@ -1020,11 +1024,8 @@ export class GuildModule implements GameModule {
       if (st.week >= r.exp) lev += 1;
       else break;
     }
-    const markers = g.activeClaimed;
-    const validMarkers = markers === undefined || (!!markers && typeof markers === 'object' && !Array.isArray(markers));
-    const claimed = validMarkers && markers && Object.hasOwn(markers, String(player.rid)) ? markers[String(player.rid)] : 0;
-    const claimable = validMarkers && Number.isSafeInteger(claimed) && claimed >= 0 &&
-      Number.isSafeInteger(st.week) && st.week >= 0 && lev > claimed;
+    let claimable=false;
+    try { const markers=projectGuildActivityClaims(g.activeClaimed,g.active,now);claimable=lev>(markers.roles[String(player.rid)]??0); } catch { /* Read-only, damaged markers remain blocked. */ }
     ctx.session.send(NProto.R18025, {
       lev,
       exp: claimable ? st.week : 0,
@@ -1032,6 +1033,15 @@ export class GuildModule implements GameModule {
       daily_exp: st.today,
       week_exp: st.week,
     });
+  }
+
+  private assertActiveAuthority(ctx:GameContext,g:GuildRecord):void {
+    const p=ctx.session.player!,repo=ctx.world.deps.repo,actor=repo.getRole(p.rid),stored=repo.allGuilds().find(row=>row.guild_id===g.id);
+    const members=stored?JSON.parse(stored.members):null,canonical=(raw:string)=>raw?JSON.stringify(JSON.parse(raw)):undefined;
+    if(!this.validMembershipState(g)||!g.members[String(p.rid)]||!actor||actor.guild_id!==g.id||actor.zone_id!==p.row.zone_id||
+       !stored||stored.leader_id!==g.leaderId||stored.create_time!==g.createTime||!members?.[String(p.rid)]||
+       members[String(p.rid)].post!==g.members[String(p.rid)].post||canonical(stored.active)!==JSON.stringify(g.active)||
+       canonical(stored.active_claimed)!==JSON.stringify(g.activeClaimed))throw Error('活跃领奖成员或存档已变化');
   }
 
   private pushFete(ctx: GameContext): void {
