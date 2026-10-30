@@ -19,3 +19,5 @@
 迁移原生正常4组/实际冷2组通过，页面和资源错误0，arena-legacy-native.log为NATIVE_OK。目录server/data/runtime-verification/arena-legacy-season/optimization-1793362827781，正常arena-season-browser-1793362828901、冷arena-season-browser-1793362850606。实看第一名邮件600元宝/5000名望、冷后第二名领取400/4000弹窗，实际两名资格、防重及所有三角色衰减均符合预期。
 
 原--arena-season模式也重新正常3/实际冷1通过，arena-legacy-native-season-regression.log为NATIVE_OK，目录server/data/runtime-verification/arena-season-settlement/optimization-1793362927102，正常arena-season-browser-1793362928123、冷arena-season-browser-1793362949805。19830/19831与19900/19901已实际绑定探测释放，提交前协作者仍1567ab7。
+
+发布：业务622e3b4、合并199d523；保留协作者来源署名。合并专项31/0、0.914秒，运行时代码与最终完整及原生验收一致；合并前fetch协作者仍1567ab7，发布后核对主线及工作分支远端引用。
