@@ -19,3 +19,5 @@
 祭祀--guild-fete-members正常5/实际冷4通过，rune-query-boundaries-guild-fete-members-native.log；目录guild-fete-members/optimization-1793390578788，正常guild-fete-members-browser-1793390579880、冷guild-fete-members-browser-1793390606792，页面/资源/原生分发0错误。已实看冷普通成员共享3050、个人礼宗庙已完成、三箱已领与12.5万铜钱。六个使用端口19960/61、19940/41、19920/21均经实际绑定探测确认释放。
 
 提交前fetch成功，协作者仍0774dfe，未覆盖其候选模块或署名。本批没有重设活动经济规则，正式端口、数据库、时钟及已有备份未动；长时间稳定性继续暂缓。
+
+发布：业务3297994、合并e0100f5；工作分支已推送，合并相关246/0、4.395秒，rune-query-boundaries-merged-tests.log，提交及合并前协作者均0774dfe。入口文档与持续计划同步后推送main并核实远端引用。
