@@ -29,7 +29,6 @@ import {
   guilds,
   loadGuilds,
   persistGuild,
-  dropGuild,
   allGuilds,
   findGuild,
   findGuildByName,
@@ -75,7 +74,7 @@ import { pushMailList } from './mail.ts';
  * | 18002 | `{name}` | `guild_list[…]` | 按名字搜索军团 |
  * | 18003 | `{name,board,join_type,need_lev,flag_id,banner}` | `{res,msg}` | **创建军团** |
  * | 18004 | `{id}` | `{res,msg}` | **申请加入** |
- * | 18005 | `{}` | `{res,msg}` | 客户端退出/解散；旧处理待独立修正 |
+ * | 18005 | `{}` | `{res,msg}` | 原生退出/团长解散，成员及角色归属同事务 |
  * | 18006 | `{}` | `{}` | 军团列表（推荐） |
  * | 18008 | `{role_id,post}` | `{res,msg}` | **任免职位** |
  * | 18009 | `{role_id}` | `{res,msg}` | **踢出成员** |
@@ -83,9 +82,9 @@ import { pushMailList } from './mail.ts';
  * | 18012 | `{content}` | `{res,msg,content}` | **改公告** |
  * | 18013 | `{type,lev}` | `{res,msg,type,lev}` | **升级军团技能**（`type` = 技能位） |
  * | 18014 | `{}` | `{list}` | 入团申请列表 |
- * | 18015 | `{role_id,type}` | `{res,msg,role_id,type}` | 客户端处理申请1/0；旧处理待独立修正 |
+ * | 18015 | `{role_id,type}` | `{res,msg,role_id,type}` | 处理选中申请：通过1/拒绝0 |
  * | 18016 | `{}` | `{type,time,content}` | 军团动态/日志 |
- * | 18017 | `{}` | `{res,msg}` | 解散军团 |
+ * | 18017 | `{}` | `{res,msg}` | 兼容旧退出/团长解散入口 |
  * | 18019 | `{name}` | — | 改名（消耗元宝） |
  * | 18020 | `{}` | — | 客户端发布招募；旧处理待独立修正 |
  * | 18021 | `{role_id}` | `{res,msg}` | 转让团长 |
@@ -145,11 +144,11 @@ export class GuildModule implements GameModule {
     reg.on(NProto.S18001, (ctx) => this.pushMembers(ctx));
     reg.on(NProto.S18002, (ctx) => this.onSearch(ctx));
     reg.on(NProto.S18003, (ctx) => this.onCreate(ctx));
-    reg.on(NProto.S18004, (ctx) => this.onApply(ctx));
-    reg.on(NProto.S18005, (ctx) => this.onAgreeApply(ctx));
+    reg.on(NProto.S18004, (ctx) => this.onMembershipApply(ctx));
+    reg.on(NProto.S18005, (ctx) => this.onMembershipLeave(ctx, NProto.R18005));
     reg.on(NProto.S18006, (ctx) => this.pushList(ctx));
     reg.on(NProto.S18008, (ctx) => this.onSetPost(ctx));
-    reg.on(NProto.S18009, (ctx) => this.onKick(ctx));
+    reg.on(NProto.S18009, (ctx) => this.onMembershipKick(ctx));
     reg.on(NProto.S18012, (ctx) => this.onSetBoard(ctx));
     reg.on(NProto.S18013, (ctx) => this.onUpSkill(ctx));
     /**
@@ -158,11 +157,11 @@ export class GuildModule implements GameModule {
      *   原来实现成退团 → 每开一次面板就被踢出军团（用户实测反馈）。
      */
     reg.on(NProto.S18014, (ctx) => this.pushApplies(ctx));
-    reg.on(NProto.S18015, (ctx) => this.onTransferOrDeal(ctx));
+    reg.on(NProto.S18015, (ctx) => this.onDealApplication(ctx));
     reg.on(NProto.S18016, (ctx) => this.pushLogs(ctx));
-    reg.on(NProto.S18017, (ctx) => this.onQuitOrDismiss(ctx));
+    reg.on(NProto.S18017, (ctx) => this.onMembershipLeave(ctx, NProto.R18017));
     reg.on(NProto.S18019, (ctx) => this.onRename(ctx));
-    /** 18020 = 打开军团副本（客户端 `send18020Msg` 无参数） */
+    /** Native 18020 is recruitment. Legacy dungeon placeholder remains pending a separate contract audit. */
     reg.on(NProto.S18020, (ctx) => {
       this.pushGdInfo(ctx);
       this.pushGdProgress(ctx);
@@ -451,78 +450,108 @@ export class GuildModule implements GameModule {
     ctx.world.log.info(`创建军团 rid=${player.rid} ${name}(id=${id})`);
   }
 
-  /** 18004 申请加入 */
-  private onApply(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = findGuild(Number(ctx.data.id ?? 0));
-    if (!g) {
-      ctx.session.send(NProto.R18004, { res: 0, msg: '军团不存在' });
-      return;
-    }
-    if (guildOf(player)) {
-      ctx.session.send(NProto.R18004, { res: 0, msg: '已在军团中' });
-      return;
-    }
-    if (player.lev < g.joinLev) {
-      ctx.session.send(NProto.R18004, { res: 0, msg: `需要 ${g.joinLev} 级才能加入` });
-      return;
-    }
-    if (Object.keys(g.members).length >= this.maxMember(ctx, g.lev)) {
-      ctx.session.send(NProto.R18004, { res: 0, msg: '军团人数已满' });
-      return;
-    }
-    /** 直接加入型：立即入团；审批型：进申请列表 */
-    if (g.joinType === GUILD_JOIN.free) {
-      this.addMember(ctx, g, player);
-      ctx.session.send(NProto.R18004, { res: 1, msg: '' });
-      pushRoleData(ctx.session);
-      this.pushInfo(ctx);
-      return;
-    }
-    if (!g.applies.some((a) => a.rid === player.rid)) {
-      g.applies.push({
-        rid: player.rid,
-        name: nameOf(player),
-        lev: player.lev,
-        fc: computeFightCapacity(player, ctx.world.deps.data),
-        time: Math.floor(Date.now() / 1000),
-      });
-    }
-    ctx.session.send(NProto.R18004, { res: 1, msg: '' });
-    /** 通知在线团长/副会长有新的申请 */
-    this.notifyGuild(ctx, g, `新的入团申请：${nameOf(player)}`);
+  private onMembershipApply(ctx: GameContext): void {
+    const player = ctx.session.player; if (!player) return;
+    const id = Number(ctx.data.id), g = Number.isSafeInteger(id) ? findGuild(id) : undefined;
+    const reply = (res: number, msg: string): void => ctx.session.send(NProto.R18004, { res, msg });
+    if (!g) return reply(0, '军团不存在');
+    if (!this.validMembershipState(g)) return reply(0, '军团存档异常');
+    const leader = ctx.world.deps.repo.getRole(g.leaderId);
+    if (!leader || leader.guild_id !== g.id || leader.zone_id !== player.row.zone_id) return reply(0, '军团归属或分区异常');
+    if (player.row.guild_id !== 0 || this.memberGuild(player.rid)) return reply(0, '已在军团中');
+    const cap = this.maxMember(ctx, g.lev);
+    if (!Number.isSafeInteger(cap) || cap < 1) return reply(0, '成员上限配置异常');
+    if (player.lev < g.joinLev) return reply(0, `需要 ${g.joinLev} 级才能加入`);
+    if (Object.keys(g.members).length >= cap) return reply(0, '军团人数已满');
+    if (g.joinType === GUILD_JOIN.approve && g.applies.some(a => a.rid === player.rid)) return reply(1, '');
+    try {
+      if (g.joinType === GUILD_JOIN.free) this.commitMembership(ctx, player, g,
+        [this.membershipPlan(ctx, player, player.rid, 0, { guild_id: g.id, guild_name: g.name, guild_job: 0 })],
+        () => this.insertMembership(g, player.rid, ctx.world.now()), { notice: `${player.name} 加入了军团` });
+      else this.commitMembership(ctx, player, g, [], () => {
+        g.applies.push({ rid: player.rid, name: player.name, lev: player.lev, fc: computeFightCapacity(player, ctx.world.deps.data), time: ctx.world.now() });
+      }, { notice: `新的入团申请：${player.name}` });
+    } catch (error) { ctx.world.log.error(`入团申请保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '保存失败，请重试'); }
+    reply(1, '');
   }
 
-  /** 18005 同意入团（申请者在客户端点"同意"时发；这里按直接加入处理） */
-  private onAgreeApply(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = guildOf(player);
-    if (!g) {
-      ctx.session.send(NProto.R18005, { res: 0, msg: '没有待处理的申请' });
-      return;
+  private onDealApplication(ctx: GameContext): void {
+    const player = ctx.session.player; if (!player) return;
+    const g = guildOf(player), rid = Number(ctx.data.role_id), type = Number(ctx.data.type);
+    const safeRid = Number.isSafeInteger(rid) && rid > 0 ? rid : 0;
+    const reply = (res: number, msg: string): void => ctx.session.send(NProto.R18015, { res, msg, role_id: BigInt(safeRid), type: type === 1 ? 1 : 0 });
+    if (!g || !this.validMembershipState(g)) return reply(0, '军团存档异常或未加入军团');
+    if (!safeRid || ![0, 1].includes(type)) return reply(0, '申请参数异常');
+    if (![GUILD_POST.vice, GUILD_POST.leader].includes(g.members[String(player.rid)]?.post)) return reply(0, '没有处理申请的权限');
+    if (!g.applies.some(a => a.rid === rid)) return reply(0, '申请不存在或已处理');
+    try {
+      if (type === 0) this.commitMembership(ctx, player, g, [], () => { g.applies = g.applies.filter(a => a.rid !== rid); });
+      else {
+        if (this.memberGuild(rid)) return reply(0, '申请者已加入其他军团');
+        const plan = this.membershipPlan(ctx, player, rid, 0, { guild_id: g.id, guild_name: g.name, guild_job: 0 });
+        const cap = this.maxMember(ctx, g.lev);
+        if (!Number.isSafeInteger(cap) || cap < 1 || Object.keys(g.members).length >= cap) return reply(0, '军团人数已满或上限配置异常');
+        if ((plan.authority?.lev ?? plan.row.lev) < g.joinLev) return reply(0, '申请者等级不足');
+        this.commitMembership(ctx, player, g, [plan], () => this.insertMembership(g, rid, ctx.world.now()),
+          { notice: `${plan.authority?.name ?? plan.row.name} 加入了军团` });
+      }
+    } catch (error) { ctx.world.log.error(`审批入团保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '保存失败，请重试'); }
+    reply(1, '');
+  }
+
+  private onMembershipLeave(ctx: GameContext, response: number): void {
+    const player = ctx.session.player; if (!player) return;
+    const g = guildOf(player), reply = (res: number, msg: string): void => ctx.session.send(response, { res, msg });
+    if (!g && Number.isSafeInteger(player.row.guild_id) && player.row.guild_id > 0) {
+      try { this.leaveOrphanedMembership(ctx, player); }
+      catch (error) { ctx.world.log.error(`旧军团归属清理失败 rid=${player.rid}: ${String(error)}`); return reply(0, '原军团归属待核实，请重试或联系管理员'); }
+      return reply(1, '');
     }
-    if (Number(g.members[String(player.rid)]?.post ?? 0) < GUILD_POST.vice) {
-      ctx.session.send(NProto.R18005, { res: 0, msg: '没有权限' });
-      return;
-    }
-    /** 取最早的一条申请，批准入团 */
-    const apply = g.applies.shift();
-    if (!apply) {
-      ctx.session.send(NProto.R18005, { res: 0, msg: '没有待处理的申请' });
-      return;
-    }
-    const target = ctx.world.getOnline(apply.rid);
-    if (!target?.player) {
-      ctx.session.send(NProto.R18005, { res: 0, msg: '该玩家不在线' });
-      return;
-    }
-    this.addMember(ctx, g, target.player);
-    ctx.session.send(NProto.R18005, { res: 1, msg: '' });
-    pushRoleData(target);
-    this.pushInfo(ctx);
-    this.pushMembers(ctx);
+    if (!g || !this.validMembershipState(g) || !g.members[String(player.rid)]) return reply(0, '未加入军团或成员存档异常');
+    const dissolve = g.leaderId === player.rid;
+    try {
+      const ids = dissolve ? Object.keys(g.members).map(Number) : [player.rid];
+      const plans = ids.map(rid => this.membershipPlan(ctx, player, rid, g.id, { guild_id: 0, guild_name: '', guild_job: 0 }));
+      this.commitMembership(ctx, player, g, plans, () => { if (!dissolve) delete g.members[String(player.rid)]; },
+        { deleted: dissolve, notice: dissolve ? undefined : `${player.name} 退出了军团`, removedMessage: dissolve ? '军团已解散' : undefined });
+    } catch (error) { ctx.world.log.error(`退团保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '保存失败，请重试'); }
+    reply(1, '');
+  }
+
+  /** Old disband code cleared online roles only. Repair only on explicit exit,
+   * after SQL and the live cache prove there is no surviving membership. */
+  private leaveOrphanedMembership(ctx: GameContext, player: Player): void {
+    const old = player.row.guild_id, repo = ctx.world.deps.repo;
+    player.commitMutation(() => {
+      const stored = repo.getRole(player.rid);
+      if (!stored || stored.guild_id !== old || stored.zone_id !== player.row.zone_id || this.memberGuild(player.rid)) throw Error('角色归属存在冲突');
+      for (const row of repo.allGuilds()) {
+        if (row.guild_id === old) throw Error('原军团仍存在，不能清理');
+        const members = JSON.parse(row.members);
+        if (!members || typeof members !== 'object' || Array.isArray(members) || Object.hasOwn(members, String(player.rid))) throw Error('其他军团成员记录需要核实');
+      }
+      player.updateRole({ guild_id: 0, guild_name: '', guild_job: 0 });
+      player.afterCommit(() => {
+        markSystemDirty(player, 'achieve'); ctx.world.notifyRoleProfileChanged?.(player.rid); pushRoleData(ctx.session);
+      });
+      player.afterCommit(() => ctx.world.log.info(`已清理被删除军团的角色归属 rid=${player.rid} oldGuild=${old}`));
+    });
+  }
+
+  private onMembershipKick(ctx: GameContext): void {
+    const player = ctx.session.player; if (!player) return;
+    const g = guildOf(player), rid = Number(ctx.data.role_id);
+    const reply = (res: number, msg: string): void => ctx.session.send(NProto.R18009, { res, msg });
+    if (!g || !this.validMembershipState(g)) return reply(0, '未加入军团或成员存档异常');
+    const own = g.members[String(player.rid)], target = g.members[String(rid)];
+    if (!Number.isSafeInteger(rid) || rid <= 0 || rid === player.rid || !target || !own ||
+        ![1, 2].includes(own.post) || own.post <= target.post || rid === g.leaderId) return reply(0, '没有移除此成员的权限');
+    try {
+      const plan = this.membershipPlan(ctx, player, rid, g.id, { guild_id: 0, guild_name: '', guild_job: 0 });
+      this.commitMembership(ctx, player, g, [plan], () => { delete g.members[String(rid)]; },
+        { notice: `${plan.authority?.name ?? plan.row.name} 被移出军团`, removedMessage: '你已被移出军团' });
+    } catch (error) { ctx.world.log.error(`移除成员保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '保存失败，请重试'); }
+    reply(1, '');
   }
 
   /**
@@ -546,7 +575,7 @@ export class GuildModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const g = guildOf(player);
-    if (!g) {
+    if (!g || ![GUILD_POST.vice, GUILD_POST.leader].includes(g.members?.[String(player.rid)]?.post)) {
       ctx.session.send(NProto.R18014, { list: [] });
       return;
     }
@@ -583,68 +612,6 @@ export class GuildModule implements GameModule {
         looks,
       };
     });
-  }
-
-  /**
-   * 退出军团。
-   *
-   * ⚠️ 客户端**没有**独立的「退出军团」协议 —— `GuildCtrl` 里能发出去的 18xxx
-   *   一共就这些（`send18000~send18053` 的子集），没有一个是退团。
-   *   真正的退团按钮在军团大厅（`cp7`，团长时文案是「解散」），
-   *   它走的应当是 `18017`（`{res,msg}`，无 send 方法 → 服务端主动应答型）。
-   *
-   * 所以这里保留实现，但**不再挂到 `18014` 上** ——
-   * 由 `18017` 驱动（退出与解散共用一个协议，按是不是团长分流）。
-   */
-  private onQuitOrDismiss(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = guildOf(player);
-    if (!g) {
-      ctx.session.send(NProto.R18017, { res: 0, msg: '未加入军团' });
-      return;
-    }
-    /** 团长 = 解散全团；成员 = 自己退出 */
-    const isLeader = g.leaderId === player.rid;
-    if (isLeader) {
-      this.dismiss(ctx, g, player);
-      return;
-    }
-    this.removeMember(ctx, g, player.rid, '退出了军团');
-    player.updateRole({ guild_id: 0, guild_name: '', guild_job: 0 });
-    ctx.session.send(NProto.R18017, { res: 1, msg: '' });
-    pushRoleData(ctx.session);
-    this.pushMembers(ctx);
-  }
-
-  /** 18017 解散军团（仅团长） */
-  private onDismiss(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = guildOf(player);
-    if (!g || g.leaderId !== player.rid) {
-      ctx.session.send(NProto.R18017, { res: 0, msg: '只有团长能解散军团' });
-      return;
-    }
-    this.dismiss(ctx, g, player);
-  }
-
-  /** 解散军团（所有在线成员一起退团 + 删库） */
-  private dismiss(ctx: GameContext, g: GuildRecord, by: Player): void {
-    /** 所有在线成员一起退团 */
-    for (const ridStr of Object.keys(g.members)) {
-      const rid = Number(ridStr);
-      const s = ctx.world.getOnline(rid);
-      if (s?.player) {
-        s.player.updateRole({ guild_id: 0, guild_name: '', guild_job: 0 });
-        pushRoleData(s);
-        s.send(NProto.R18017, { res: 1, msg: '军团已解散' });
-      }
-    }
-    dropGuild(ctx, g.id);
-    by.updateRole({ guild_id: 0, guild_name: '', guild_job: 0 });
-    ctx.session.send(NProto.R18017, { res: 1, msg: '' });
-    ctx.world.log.info(`解散军团 rid=${by.rid} ${g.name}(id=${g.id})`);
   }
 
   /** 18019 军团改名（消耗元宝） */
@@ -791,83 +758,6 @@ export class GuildModule implements GameModule {
         this.pushInfo({ ...ctx, session }); this.pushMembers({ ...ctx, session });
       });
     });
-  }
-
-  /** 18009 踢出成员 */
-  private onKick(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = guildOf(player);
-    if (!g) {
-      ctx.session.send(NProto.R18009, { res: 0, msg: '未加入军团' });
-      return;
-    }
-    const myPost = Number(g.members[String(player.rid)]?.post ?? 0);
-    if (myPost < GUILD_POST.vice) {
-      ctx.session.send(NProto.R18009, { res: 0, msg: '没有权限' });
-      return;
-    }
-    const rid = Number(ctx.data.role_id ?? 0);
-    if (rid === g.leaderId) {
-      ctx.session.send(NProto.R18009, { res: 0, msg: '不能踢出团长' });
-      return;
-    }
-    if (!g.members[String(rid)]) {
-      ctx.session.send(NProto.R18009, { res: 0, msg: '该成员不在军团中' });
-      return;
-    }
-    this.removeMember(ctx, g, rid, '被移出军团');
-    const s = ctx.world.getOnline(rid);
-    if (s?.player) {
-      s.player.updateRole({ guild_id: 0, guild_name: '', guild_job: 0 });
-      pushRoleData(s);
-      s.send(NProto.R18009, { res: 1, msg: '你已被移出军团' });
-      /** 客户端还要一份"已不在此军团"的成员列表用于刷新界面 */
-      s.send(NProto.R18014, { list: this.memberList(ctx, g) });
-    }
-    ctx.session.send(NProto.R18009, { res: 1, msg: '' });
-    this.pushMembers(ctx);
-  }
-
-  /** 18015 转让团长 / 处理申请（`type` 区分：1 = 转让） */
-  private onTransferOrDeal(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = guildOf(player);
-    /**
-     * ★ `persistGuild` 必须调（2026-10-04 扫出来的同类 bug）：军团是世界级对象，
-     *   `player.markDirty('guild')` 对不落盘的写法无效 ⇒ 刷新后改动丢失。
-     */
-    if (g) persistGuild(ctx, g);
-    if (!g) {
-      ctx.session.send(NProto.R18015, { res: 0, msg: '未加入军团', role_id: 0n, type: 0 });
-      return;
-    }
-    const rid = Number(ctx.data.role_id ?? 0);
-    const type = Number(ctx.data.type ?? 0);
-    if (type === 1) {
-      if (g.leaderId !== player.rid) {
-        ctx.session.send(NProto.R18015, { res: 0, msg: '只有团长能转让', role_id: BigInt(rid), type });
-        return;
-      }
-      if (!g.members[String(rid)]) {
-        ctx.session.send(NProto.R18015, { res: 0, msg: '该成员不在军团中', role_id: BigInt(rid), type });
-        return;
-      }
-      g.members[String(player.rid)]!.post = GUILD_POST.member;
-      g.members[String(rid)]!.post = GUILD_POST.leader;
-      g.leaderId = rid;
-      for (const r of [player.rid, rid]) {
-        const s = ctx.world.getOnline(r);
-        if (s?.player) {
-          s.player.updateRole({ guild_job: g.members[String(r)]!.post });
-          pushRoleData(s);
-        }
-      }
-      this.pushMembers(ctx);
-      this.notifyGuild(ctx, g, `团长已转让给 ${this.memberInfo(ctx, g, rid).name}`);
-    }
-    ctx.session.send(NProto.R18015, { res: 1, msg: '', role_id: BigInt(rid), type });
   }
 
   /** 18012 改公告 */
@@ -2219,13 +2109,71 @@ export class GuildModule implements GameModule {
     return budget;
   }
 
-  private commitGuildMutation<T>(ctx: GameContext, player: Player, g: GuildRecord, action: () => T): T {
+  private commitGuildMutation<T>(ctx: GameContext, player: Player, g: GuildRecord, action: () => T, remove = false): T {
     const before = structuredClone(g);
     try { return player.commitMutation(() => {
-      const result = action(); ctx.world.deps.repo.saveGuild(g); return result;
+      if (remove) player.afterCommit(() => { guilds.delete(g.id); });
+      const result = action();
+      if (remove) ctx.world.deps.repo.deleteGuild(g.id); else ctx.world.deps.repo.saveGuild(g);
+      return result;
     }); } catch (error) {
       for (const key of Object.keys(g)) delete (g as any)[key]; Object.assign(g, before); throw error;
     }
+  }
+
+  private validMembershipState(g: GuildRecord): boolean {
+    return !!g.members && typeof g.members === 'object' && !Array.isArray(g.members) && Array.isArray(g.applies) && Array.isArray(g.logs) &&
+      Number.isSafeInteger(g.id) && g.id > 0 && Object.values(g.members).filter(m => m?.post === GUILD_POST.leader).length === 1 &&
+      Number.isSafeInteger(g.lev) && g.lev > 0 && Number.isSafeInteger(g.joinLev) && g.joinLev >= 0 && [0, 1].includes(g.joinType) &&
+      g.members[String(g.leaderId)]?.post === GUILD_POST.leader && Object.entries(g.members).every(([key, m]) => !!m && m.rid === Number(key) &&
+        Number.isSafeInteger(m.rid) && m.rid > 0 && [0, 1, 2].includes(m.post)) &&
+      g.applies.every(a => !!a && Number.isSafeInteger(a.rid) && a.rid > 0);
+  }
+
+  private memberGuild(rid: number): GuildRecord | undefined {
+    return allGuilds().find(g => !!g.members && Object.hasOwn(g.members, String(rid)));
+  }
+
+  private insertMembership(g: GuildRecord, rid: number, now: number): void {
+    g.members[String(rid)] = { rid, post: 0, value: 0, dailyValue: 0, enterTime: now, lastLogin: now };
+    g.applies = g.applies.filter(a => a.rid !== rid);
+  }
+
+  private membershipPlan(ctx: GameContext, actor: Player, rid: number, from: number,
+    fields: { guild_id: number; guild_name: string; guild_job: number }) {
+    const row = ctx.world.deps.repo.getRole(rid);
+    const authority = rid === actor.rid ? actor : ctx.world.getOnline?.(rid)?.player ?? (row && ctx.world.createPlayer?.(row));
+    if (!row || row.guild_id !== from || row.zone_id !== actor.row.zone_id ||
+        (authority && (authority.rid !== rid || authority.row.guild_id !== from || authority.row.zone_id !== row.zone_id))) throw Error('成员归属或权威记录异常');
+    return { rid, row, authority, fields };
+  }
+
+  private commitMembership(ctx: GameContext, actor: Player, g: GuildRecord,
+    plans: ReturnType<GuildModule['membershipPlan']>[], change: () => void,
+    options: { deleted?: boolean; notice?: string; removedMessage?: string } = {}): void {
+    const actorRow = ctx.world.deps.repo.getRole(actor.rid);
+    if (!actorRow || actorRow.guild_id !== actor.row.guild_id || actorRow.zone_id !== actor.row.zone_id) throw Error('操作者归属存档异常');
+    this.commitGuildMutation(ctx, actor, g, () => {
+      change();
+      if (options.notice) this.recordGuildLog(g, options.notice);
+      for (const plan of plans) {
+        if (plan.rid === actor.rid) actor.updateRole(plan.fields);
+        else ctx.world.deps.repo.updateRoleFields(plan.rid, plan.fields);
+      }
+      for (const { authority, fields } of plans) if (authority) actor.afterCommit(() => { Object.assign(authority.row, fields); });
+      for (const { rid, authority } of plans) actor.afterCommit(() => {
+        if (authority) markSystemDirty(authority, 'achieve');
+        ctx.world.notifyRoleProfileChanged?.(rid);
+        const session = ctx.world.getOnline?.(rid); if (session?.player) pushRoleData(session);
+      });
+      if (options.removedMessage) for (const plan of plans) if (plan.rid !== actor.rid && plan.fields.guild_id === 0)
+        actor.afterCommit(() => { ctx.world.getOnline?.(plan.rid)?.send(NProto.R18005, { res: 1, msg: options.removedMessage }); });
+      if (options.notice && !options.deleted) actor.afterCommit(() => this.notifyGuild(ctx, g, options.notice!, true));
+      for (const rid of new Set([...Object.keys(g.members).map(Number), ...plans.map(p => p.rid)])) actor.afterCommit(() => {
+        const session = ctx.world.getOnline?.(rid); if (!session?.player) return;
+        const projected = { ...ctx, session }; this.pushInfo(projected); this.pushMembers(projected); this.pushApplies(projected);
+      });
+    }, options.deleted);
   }
 
   private gdState(ctx: GameContext, g: GuildRecord | undefined): GdState | undefined {
@@ -2378,48 +2326,6 @@ export class GuildModule implements GameModule {
     /** 客户端没选章节时传 0 → 用当前章节 */
     const chapter = id === 0 ? Number(st?.chapter ?? 1) : id;
     this.onGdFight(ctx, chapter);
-  }
-
-  /* ------------------------- 工具 ------------------------- */
-
-  /** 加成员（含首次入团） */
-  private addMember(ctx: GameContext, g: GuildRecord, p: Player): void {
-    const now = Math.floor(Date.now() / 1000);
-    g.members[String(p.rid)] = {
-      rid: p.rid,
-      post: GUILD_POST.member,
-      value: 0,
-      dailyValue: 0,
-      enterTime: now,
-      lastLogin: now,
-    };
-    g.applies = g.applies.filter((a) => a.rid !== p.rid);
-    p.updateRole({ guild_id: g.id, guild_name: g.name, guild_job: GUILD_POST.member });
-    markSystemDirty(p, 'achieve');
-    this.notifyGuild(ctx, g, `${nameOf(p)} 加入了军团`);
-  }
-
-  /** 移除成员；团长离开且还有人就自动传给贡献最高者 */
-  private removeMember(ctx: GameContext, g: GuildRecord, rid: number, reason: string): void {
-    const wasLeader = g.leaderId === rid;
-    delete g.members[String(rid)];
-    this.notifyGuild(ctx, g, `${g.name}：有成员${reason}`);
-    const rest = Object.values(g.members);
-    if (rest.length === 0) {
-      dropGuild(ctx, g.id);
-      return;
-    }
-    if (wasLeader) {
-      const next = rest.sort((a, b) => b.value - a.value)[0];
-      next.post = GUILD_POST.leader;
-      g.leaderId = next.rid;
-      const s = ctx.world.getOnline(next.rid);
-      if (s?.player) {
-        s.player.updateRole({ guild_job: GUILD_POST.leader });
-        pushRoleData(s);
-      }
-      this.notifyGuild(ctx, g, `团长已移交给 ${this.memberInfo(ctx, g, next.rid).name}`);
-    }
   }
 
   private recordGuildLog(g: GuildRecord, content: string): void {
