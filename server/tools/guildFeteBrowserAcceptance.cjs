@@ -31,7 +31,7 @@ async function main() {
   });
   const state = role => inDb(repo => {
     const g = repo.allGuilds().find(g => g.guild_id === role.guildId);
-    return { fete: g.fete ? JSON.parse(g.fete) : null, active: g.active ? JSON.parse(g.active) : null, exp: g.exp,
+    return { personal: JSON.parse(repo.getGlobal('guild:fete:personal:1:'+role.rid)??'null'), fete: g.fete ? JSON.parse(g.fete) : null, active: g.active ? JSON.parse(g.active) : null, exp: g.exp,
       member: JSON.parse(g.members)[role.rid], contribution: repo.getRole(role.rid).contribution, wallet: repo.loadModule(role.rid, 'wallet', null) };
   });
   const report = { cold, checks: [], errors: [], resources: [] }, browser = await chromium.launch({ headless: true }); let page;
@@ -69,14 +69,14 @@ async function main() {
           .getChildByName('feteBtnGroup').dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true), role.type);
         assert.equal((await wait(start, 18036)).res, 1);
         const after = state(role);
-        assert.equal(after.fete.type, role.type); assert.equal(after.fete.num, cfg.guild_exp); assert.equal(after.exp, cfg.guild_exp);
+        assert.equal(after.personal.type, role.type); assert.equal(after.fete.num, cfg.guild_exp); assert.equal(after.exp, cfg.guild_exp);
         assert.equal(after.wallet.res[loss.label === 'coin' ? '-2' : '-3'], (loss.label === 'coin' ? 100000 : 1000) - loss.num);
         assert.equal(after.wallet.res['-49'], cfg.contribution); assert.equal(after.contribution, cfg.contribution); assert.equal(after.member.value, cfg.contribution);
         assert.equal(after.active.tasks[4 + role.type], 1);
       } else {
         const current = state(role);
         // Login can update presence metadata; contribution totals and gameplay state must match.
-        for (const key of ['fete', 'active', 'exp', 'wallet', 'contribution']) assert.deepEqual(current[key], role.state[key]);
+        for (const key of ['personal', 'fete', 'active', 'exp', 'wallet', 'contribution']) assert.deepEqual(current[key], role.state[key]);
         assert.equal(current.member.value, role.state.member.value); assert.equal(current.member.dailyValue, role.state.member.dailyValue);
       }
       await page.waitForFunction(({type, num}) => {
