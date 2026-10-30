@@ -1,3 +1,5 @@
+import { canonicalRuneSave, projectRuneSave, RuneSaveError } from '../services/runeState.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 import {
   runeRow,
   soulRow,
@@ -130,6 +132,11 @@ const ITEM_GROUP_SOUL = 38;
 
 export { getRuneSave, RUNE_SAVE_KEY } from '../services/runeState.ts';
 
+class RuneRequestRejected extends Error {
+  readonly payload:Record<string,unknown>;
+  constructor(payload:Record<string,unknown>){super('Rune request rejected');this.payload=payload;}
+}
+
 export class RuneModule implements GameModule {
   readonly name = 'rune';
 
@@ -137,8 +144,8 @@ export class RuneModule implements GameModule {
     const mutation = (cmd: number, action: (ctx: GameContext) => void) =>
       reg.on(cmd, ctx => this.mutate(ctx, action));
     /* ---------------- 查询（客户端 HeroCtrl 初始化就发 20901/20902）---------------- */
-    reg.on(NProto.S20901, (ctx) => this.onOwnedRunes(ctx));
-    reg.on(NProto.S20902, (ctx) => this.onOwnedBooks(ctx));
+    reg.on(NProto.S20901, (ctx) => this.query(ctx, projected => this.onOwnedRunes(projected)));
+    reg.on(NProto.S20902, (ctx) => this.query(ctx, projected => this.onOwnedBooks(projected)));
     /* ---------------- 穿戴 / 卸下 ---------------- */
     mutation(NProto.S20903, (ctx) => this.onWearRune(ctx));
     mutation(NProto.S20904, (ctx) => this.onMoveRune(ctx));
@@ -148,11 +155,11 @@ export class RuneModule implements GameModule {
     /* ---------------- 魂石 ---------------- */
     mutation(NProto.S20905, (ctx) => this.onInlaySoul(ctx));
     mutation(NProto.S20907, (ctx) => this.onTakeOffSoul(ctx));
-    reg.on(NProto.S20912, (ctx) => this.onSoulChoices(ctx));
+    reg.on(NProto.S20912, (ctx) => this.query(ctx, projected => this.onSoulChoices(projected)));
     mutation(NProto.S20913, (ctx) => this.onSnatchSoul(ctx));
     /* ---------------- 图鉴 ---------------- */
     mutation(NProto.S20910, (ctx) => this.onActivateBook(ctx));
-    reg.on(NProto.S20911, (ctx) => this.onRuneList(ctx));
+    reg.on(NProto.S20911, (ctx) => this.query(ctx, projected => this.onRuneList(projected)));
     /* ---------------- 合成 / 分解 ---------------- */
     mutation(NProto.S17060, (ctx) => this.onComposeRune(ctx));
     mutation(NProto.S17061, (ctx) => this.onComposeSoul(ctx));
@@ -160,21 +167,49 @@ export class RuneModule implements GameModule {
     mutation(NProto.S17063, (ctx) => this.onDissolve(ctx, NProto.R17063, true));
   }
 
-  /** All thirteen writes commit before replies, list refreshes or audit messages.
-   * The existing Player transaction restores caches and SQLite after partial writes. */
+  /** All native query paths use detached modules, including hero and bag defaults. */
+  private query(ctx:GameContext,action:(ctx:GameContext)=>void):void {
+    const player=ctx.session.player;if(!player)return;
+    try {
+      const rune=projectRuneSave(player.read('rune'),ctx.world.deps.data),session=Object.create(ctx.session);
+      session.player=previewPlayer(player,{rune});session.send=(cmd:number,payload:Record<string,unknown>)=>ctx.session.send(cmd,payload);
+      action({...ctx,session,reply:session.send});
+    } catch(error){
+      ctx.world.log.error('兵符查询保留异常存档 rid='+player.rid+': '+String(error));
+      const signed=(value:unknown,min:number,max:number)=>Number.isSafeInteger(value)&&Number(value)>=min&&Number(value)<=max?Number(value):0;
+      const empty=ctx.cmd===NProto.S20901?{rune_list:[]}:ctx.cmd===NProto.S20902?{book_list:[]}:ctx.cmd===NProto.S20912?{soul_list:[]}:
+        {hero_id:signed(ctx.data.hero_id,-2147483648,2147483647),page:signed(ctx.data.page,-128,127),rune_list:[]};
+      ctx.session.send(ctx.cmd,empty);
+    }
+  }
+
+  /** Commit successful writes before notifications; business rejections restore pending/default state too. */
   private mutate(ctx: GameContext, action: (ctx: GameContext) => void): void {
     const player = ctx.session.player;
     if (!player) return;
-    const session = Object.create(ctx.session);
+    const session = Object.create(ctx.session);let rejected:Record<string,unknown>|undefined;
     session.send = (cmd: number, payload: Record<string, unknown>) => {
       const saved = structuredClone(payload);
+      if(cmd===ctx.cmd&&saved.res===0){rejected=saved;return;}
       player.afterCommit(() => ctx.session.send(cmd, saved));
     };
     try {
-      player.commitMutation(() => action({ ...ctx, session, reply: session.send }));
+      const durable=ctx.world.deps.repo.loadModule<unknown>(player.rid,'rune',undefined);
+      if(durable===undefined&&ctx.world.deps.repo.listModules(player.rid).includes('rune'))throw new RuneSaveError('兵符持久存档无法读取');
+      canonicalRuneSave(durable,ctx.world.deps.data);
+      const raw=player.read<unknown>('rune');
+      if(raw===undefined&&ctx.world.deps.repo.listModules(player.rid).includes('rune'))throw new RuneSaveError('兵符存档无法读取');
+      const canonical=canonicalRuneSave(raw,ctx.world.deps.data),legacy=raw as {runes?:unknown[];books?:unknown[]}|undefined;
+      const normalize=!!canonical&&(!Array.isArray(legacy?.runes)||!Array.isArray(legacy?.books)||legacy.runes.some(v=>typeof v!=='number')||legacy.books.some(v=>typeof v!=='number'));
+      player.commitMutation(() => {
+        if(normalize)player.set('rune',canonical);
+        action({ ...ctx, session, reply: session.send });
+        if(rejected)throw new RuneRequestRejected(rejected);
+      });
     } catch (error) {
+      if(error instanceof RuneRequestRejected){ctx.session.send(ctx.cmd,error.payload);return;}
       ctx.world.log.error(`符文操作保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
-      ctx.session.send(ctx.cmd, { ...ctx.data, res: 0, msg: '操作保存失败，请重试' });
+      ctx.session.send(ctx.cmd, { ...ctx.data, res: 0, msg: error instanceof RuneSaveError?'兵符存档异常，请联系管理员':'操作保存失败，请重试' });
     }
   }
 

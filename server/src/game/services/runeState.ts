@@ -21,6 +21,7 @@
  * - `HeroCtrl._nRuneHb[base_id] = base_id`（`rv20902`，`:24454`）→ 图鉴激活列表
  */
 import type { Player } from '../player.ts';
+import type { GameData } from '../../data/configLoader.ts';
 
 export interface RuneSave {
   /** 已合成的兵符 `rune_id` 集合（顺序无意义） */
@@ -43,4 +44,39 @@ export function getRuneSave(player: Player): RuneSave {
   if (!Array.isArray(s.runes)) s.runes = [];
   if (!Array.isArray(s.books)) s.books = [];
   return s;
+}
+
+export class RuneSaveError extends Error {}
+
+const runeId = (value: unknown, data: GameData, sheet: string): number => {
+  if (typeof value !== 'number' && typeof value !== 'string')
+    return 0;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 && id <= 0x7fffffff && data.record('hero_rune_data', sheet, id) ? id : 0;
+};
+/** Only known wire-safe IDs reach the native view; the original save is never repaired. */
+export function projectRuneSave(raw: unknown, data: GameData): RuneSave {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Partial<RuneSave> : {};
+  const ids = (values: unknown, sheet: string) => [...new Set((Array.isArray(values) ? values : []).map(value => runeId(value, data, sheet)).filter(Boolean))];
+  return { runes: ids(source.runes, '2'), books: ids(source.books, '4') };
+}
+
+/** Missing legacy fields are empty; malformed existing fields and unknown IDs require review. */
+export function canonicalRuneSave(raw: unknown, data: GameData): RuneSave | undefined {
+  if (raw === undefined)
+    return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    throw new RuneSaveError('兵符存档根结构异常');
+  const source = raw as Partial<RuneSave>, ids = (values: unknown, sheet: string) => {
+    if (values === undefined)
+      return [];
+    if (!Array.isArray(values))
+      throw new RuneSaveError('兵符存档列表异常');
+    return values.map(value => {
+      const id = runeId(value, data, sheet);
+      if (!id) throw new RuneSaveError('兵符存档包含异常编号');
+      return id;
+    });
+  };
+  return { ...source, runes: ids(source.runes, '2'), books: ids(source.books, '4') };
 }

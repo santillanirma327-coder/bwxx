@@ -41,7 +41,7 @@ test('dragon roster and global handbook reads are bounded per response rather th
   const projection = createHeroRosterProjection(data, view), module = new HeroModule();
   for (const hero of f.player.read<any>('hero').heroes) module.heroToProto(hero, data, view, projection);
   assert.equal(counts.get('dgn'), 1);
-  assert.equal(counts.get('horse'), 1); assert.equal(counts.get('get:rune'), 1); assert.equal(counts.get('soulBook'), 1);
+  assert.equal(counts.get('horse'), 1); assert.equal(counts.get('rune'), 1); assert.equal(counts.get('get:rune') ?? 0, 0); assert.equal(counts.get('soulBook'), 1);
 });
 
 test('roster sharing retains per-hero title expiry and does not cache between responses', t => {

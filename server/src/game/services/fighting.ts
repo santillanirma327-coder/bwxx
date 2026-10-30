@@ -1254,9 +1254,10 @@ export function runeAttrOf(data: GameData, hero: { rune_id?: unknown; soul_list?
 }
 
 /** Permanent player-level rune books; ownership/wearing alone never activates one. */
-export function runeHandbookOf(data: GameData, player: Pick<Player,'get'>): { flat: Record<string,number>; fcBonus: number } {
+export function runeHandbookOf(data: GameData, player: Pick<Player,'get'> & Partial<Pick<Player,'read'>>): { flat: Record<string,number>; fcBonus: number } {
   // Keep the existing save shape without importing the separately developed rune module.
-  const save=player.get<{runes?:unknown;books?:unknown}>('rune',()=>({runes:[],books:[]}));
+  const save=typeof player.read==='function'?player.read<{runes?:unknown;books?:unknown}>('rune'):
+    player.get<{runes?:unknown;books?:unknown}>('rune',()=>({runes:[],books:[]}));
   const ids=new Set((Array.isArray(save?.books)?save.books:[])
     .filter(value=>typeof value==='number'||typeof value==='string').map(Number).filter(id=>Number.isInteger(id)&&id>0));
   const flat:Record<string,number>={};let fcBonus=0;

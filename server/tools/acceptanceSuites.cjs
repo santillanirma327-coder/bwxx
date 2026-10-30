@@ -31,6 +31,7 @@ const suites = {
   '--guild-active-period': { ports: [19930, 19931], directory: 'guild-active-period', tool: 'guildActivePeriodBrowserAcceptance.cjs' },
   '--rune-handbook': { ports: [19940, 19941], directory: 'rune-handbook-contract', tool: 'runeHandbookContractBrowserAcceptance.cjs' },
   '--guild-settings-read': { ports: [19950, 19951], directory: 'guild-authoritative-settings', tool: 'guildJoinSettingsBrowserAcceptance.cjs', env: () => ({ GUILD_AUTHORITY_AUDIT: '1' }) },
+  '--rune-query': { ports: [19960, 19961], directory: 'rune-query-boundaries', tool: 'runeQueryBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

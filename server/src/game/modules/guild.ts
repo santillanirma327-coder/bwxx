@@ -1066,9 +1066,10 @@ export class GuildModule implements GameModule {
     return projectGuildFete(ctx.world.deps.repo,p.row.zone_id,p.rid,g.fete,ctx.world.now());
   }
 
-  private feteBalances(player: Player): Record<string, number> {
+  private feteBalances(ctx: GameContext): Record<string, number> {
+    const player=ctx.session.player!;
     const wallet=player.read<{res:Record<string,number>}>('wallet');
-    if(wallet===undefined&&player.repo.listModules(player.rid).includes('wallet'))throw Error('祭祀钱包无法读取');
+    if(wallet===undefined&&ctx.world.deps.repo.listModules(player.rid).includes('wallet'))throw Error('祭祀钱包无法读取');
     if(wallet!==undefined&&(!wallet||!wallet.res||typeof wallet.res!=='object'||Array.isArray(wallet.res)))throw Error('祭祀钱包异常');
     const res=wallet?.res??{};
     for(const id of [ResType.coin,ResType.gold,ResType.contribution])if(res[String(id)]!==undefined&&(!Number.isSafeInteger(res[String(id)])||res[String(id)]<0))throw Error('祭祀余额异常');
@@ -1112,7 +1113,7 @@ export class GuildModule implements GameModule {
     if (!Number.isSafeInteger(type) || type < 1 || type > 3) return fail('祭祀档位不存在');
     if (!this.validMembershipState(g) || !g.members[String(player.rid)]) return fail('祭祀成员存档异常');
     let st: ReturnType<GuildModule['feteState']>,balances:Record<string,number>;
-    try { st=this.feteState(ctx,g); balances=this.feteBalances(player); if(st.legacyBlocked) return fail('旧祭祀记录缺少成员归属，次日恢复个人次数'); } catch { return fail('祭祀存档异常，请联系管理员'); }
+    try { st=this.feteState(ctx,g); balances=this.feteBalances(ctx); if(st.legacyBlocked) return fail('旧祭祀记录缺少成员归属，次日恢复个人次数'); } catch { return fail('祭祀存档异常，请联系管理员'); }
 
     const cfg = ctx.world.deps.data.record<Record<string, unknown>>('guild_fete_data', '1', type);
     if (!cfg) return fail('祭祀档位不存在');
@@ -1183,7 +1184,7 @@ export class GuildModule implements GameModule {
       if(!descs.length||descs.length!==entries.length||descs.some(d=>d.type!=='gain'||!['coin','contribution'].includes(d.label)||!Number.isSafeInteger(d.num)||d.num!<=0))throw Error('祭祀宝箱配置异常');
       got=this.commitGuildMutation(ctx,player,g,()=>{
         this.assertFeteAuthority(ctx,g,st);
-        this.feteBalances(player);
+        this.feteBalances(ctx);
         const granted=grantByDesc(player,row.award);
         if(granted.items.length||granted.assets.length!==descs.length||granted.assets.some(a=>!Number.isSafeInteger(getRes(player,labelToAttr(a.label)!))||getRes(player,labelToAttr(a.label)!)<0))throw Error('祭祀奖励超出范围');
         const contribution=descs.filter(d=>d.label==='contribution').reduce((sum,d)=>sum+d.num!,0),me=g.members[String(player.rid)];

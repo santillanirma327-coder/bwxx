@@ -43,7 +43,8 @@ test('capacity projects only deployed heroes once and shares horse and rune book
   assert.equal(computeFightCapacity(view, data), expected);
   assert.equal(reads.get('dgn'), 1, 'six deployed ordinary heroes share one dragon roster projection within this calculation');
   assert.equal(reads.get('horse'), 1, 'flat attributes and fixed power share one book projection');
-  assert.equal(gets.get('rune'), 1, 'each hero must not repeat the player-wide rune book');
+  assert.equal(reads.get('rune'), 1, 'each hero must not repeat the player-wide rune book');
+  assert.equal(gets.get('rune') ?? 0, 0, 'read-only capacity must not initialize rune ownership');
 });
 
 test('all shared bonuses retain baseline arithmetic and native hero panel totals', t => {
