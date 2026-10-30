@@ -12,6 +12,8 @@
 
 新增--rune-handbook验收选路使用19940/19941与独立目录。正常阶段直接复用既有runeHandbookBrowserAcceptance，验证原生按钮、实际HP/ATK/FC增加、原渲染行已激活、损坏金色装饰释放而有效紫色动画保留、重放及页面重新登录；再通过IPC真正停服，同库启动后使用相同角色完成武将系统初始化和原20901/20902加载，核对同样数值、原图鉴已激活渲染与重放幂等。冷脚本最初跳过原初始化只得协议恢复、空缓存面板，已按原入口修正，未改客户端数据或实现冒充通过。
 
-最终正常5组/实际冷3组、页面/资源/原生分发错误0，rune-handbook-contract-release-native.log为NATIVE_OK；目录server/data/runtime-verification/rune-handbook-contract/optimization-1793386059168，正常rune-handbook-browser-1793386060445、冷rune-handbook-cold-browser-1793386073928。已实看可激活、激活后及重启后的“游鱼走兽”已激活画面，主城战力19096→40096，与精确21000增加一致。冷阶段保留SQL图鉴与属性，重复20910不能叠加。
+最终正常5组/实际冷3组，页面/资源错误0、冷阶段原生分发错误0，rune-handbook-contract-release-native.log为NATIVE_OK；目录server/data/runtime-verification/rune-handbook-contract/optimization-1793386059168，正常rune-handbook-browser-1793386060445、冷rune-handbook-cold-browser-1793386073928。已实看可激活、激活后及重启后的“游鱼走兽”已激活画面，主城战力19096→40096，与精确21000增加一致。冷阶段保留SQL图鉴与属性，重复20910不能叠加。
 
 19940/19941已实际绑定探测释放。提交前fetch确认协作者仍0774dfe；未整体合入其余活动/跨服候选，正式端口、库、时钟、备份不动，长期稳定性继续暂缓。下一批检查军团权威读取中的整表查找，先以同数据做对照，再决定优化范围。
+
+发布：业务5ae63ce、合并f893680，保留dsh-migrate来源署名。合并相关51/0、2.374秒，rune-handbook-review-merged-tests.log；正式运行代码与上批主线一致。提交及合并前fetch协作者仍0774dfe，工作分支已推送；发布后核对主线及分支远端引用。
