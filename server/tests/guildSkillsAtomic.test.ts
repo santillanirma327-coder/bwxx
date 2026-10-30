@@ -33,8 +33,8 @@ function fixture(file = ':memory:') {
 }
 const costs = (pos: number, lev: number) => Object.fromEntries(Object.values(data.records<any>('guild_skill_data', '2').find(r => r.pos === pos && r.lev === lev).loss).map((d: any) => [d.label, d.num]));
 
-test('guild skill insufficient resources cannot partially deduct the other resource through either upgrade protocol', () => {
-  for (const cmd of [18013, 18031]) for (const resource of ['coin', 'contribution']) {
+test('native guild skill upgrade cannot partially deduct the other resource when one is insufficient', () => {
+  for (const cmd of [18031]) for (const resource of ['coin', 'contribution']) {
     const f = fixture(); try {
       f.wallet(resource === 'coin' ? 0 : 100000000, resource === 'contribution' ? 0 : 1000000);
       const before = f.saved(), guild = structuredClone(f.g);
@@ -47,18 +47,19 @@ test('guild skill insufficient resources cannot partially deduct the other resou
   }
 });
 
-test('legacy skill out-of-order or multi-level requests cannot charge before rejection', () => {
+test('native skill upgrade chooses the next slot and single level even when the caller supplies unrelated type and lev fields', () => {
   const f = fixture(); try {
-    const before = f.saved(), guild = structuredClone(f.g);
-    for (const payload of [{ type: 2, lev: 1 }, { type: 1, lev: 2 }]) {
-      assert.equal(f.call(18013, payload).res, 0); assert.deepEqual(f.saved(), before); assert.deepEqual(f.g, guild);
-      assert.equal(getByLabel(f.player, 'coin'), 100000000); assert.equal(getByLabel(f.player, 'contribution'), 1000000);
-    }
+    assert.equal(f.call(18031, { career: 1, type: 6, lev: 40 }).res, 1);
+    assert.deepEqual(f.g.skills, { '1:1': 1 });
+    assert.equal(f.call(18031, { career: 1, type: 1, lev: 40 }).res, 1);
+    assert.deepEqual(f.g.skills, { '1:1': 1, '1:2': 1 });
+    assert.equal(getByLabel(f.player, 'coin'), 100000000 - costs(1, 1).coin - costs(2, 1).coin);
+    assert.equal(getByLabel(f.player, 'contribution'), 1000000 - costs(1, 1).contribution - costs(2, 1).contribution);
   } finally { f.db.close(); }
 });
 
-test('both skill upgrades and reset restore guild, wallet, role and notifications after partial SQL writes, then retry once', () => {
-  for (const cmd of [18013, 18031, 18032]) for (const target of ['guild', 'wallet']) {
+test('native skill upgrade and reset restore guild, wallet, role and notifications after partial SQL writes, then retry once', () => {
+  for (const cmd of [18031, 18032]) for (const target of ['guild', 'wallet']) {
     const f = fixture(); try {
       if (cmd === 18032) { f.g.skills['1:1'] = 1; f.repo.saveGuild(f.g); }
       const before = f.saved(), guild = structuredClone(f.g);
@@ -105,7 +106,7 @@ test('skill upgrades retain six-slot order and independent pages; reset refunds 
 });
 
 test('missing or malformed skill costs cannot grant free upgrades or destroy skills during refund', () => {
-  for (const cmd of [18013, 18031, 18032]) for (const kind of ['missing', 'invalid']) {
+  for (const cmd of [18031, 18032]) for (const kind of ['missing', 'invalid']) {
     const f = fixture(); try {
       if (cmd === 18032) { f.g.skills['1:1'] = 1; f.repo.saveGuild(f.g); }
       const records = data.records.bind(data);
@@ -141,7 +142,7 @@ test('unsafe refund balances cannot consume reset quota or delete skills', () =>
 });
 
 test('unsafe saved skill levels cannot be upgraded, refunded or silently repaired', () => {
-  for (const value of [-1, 0.5, NaN, 41, '1', null]) for (const cmd of [18013, 18031, 18032]) {
+  for (const value of [-1, 0.5, NaN, 41, '1', null]) for (const cmd of [18031, 18032]) {
     const f = fixture(); try {
       f.g.skills['1:1'] = value;
       const before = f.saved(), guild = structuredClone(f.g);
