@@ -19,6 +19,7 @@ import {buildLooks} from './role.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
 import {vipLevel} from './recharge.ts';
 import {hasDuelShareToken,publishDuelChat,duelChatVisible} from './duelShare.ts';
+import { readGuildRecruitHistory } from '../services/guildRecruitState.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -144,7 +145,10 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     const player = ctx.session.player;
     if (!player) return;
     const combined = new Map<string, ChatHistoryEntry>();
-    for (const entry of [...ctx.world.deps.repo.heroShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.equipmentShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.duelShareHistory(player.row.zone_id,cfg.platform,ctx.world.now()), ...history(ctx)] as ChatHistoryEntry[]) {
+    let recruits: ReturnType<typeof readGuildRecruitHistory> = [];
+    try { recruits = readGuildRecruitHistory(ctx.world.deps.repo, player.row.zone_id); }
+    catch (error) { ctx.world.log.error(`军团招募历史保留待核实: ${String(error)}`); }
+    for (const entry of [...ctx.world.deps.repo.heroShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.equipmentShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.duelShareHistory(player.row.zone_id,cfg.platform,ctx.world.now()), ...recruits, ...history(ctx)] as ChatHistoryEntry[]) {
       if (entry.zone_id !== player.row.zone_id || (entry.channel === 4 && (!entry._guildId || entry._guildId !== player.row.guild_id))) continue;
       if (entry.channel === 16 && entry._realm !== player.row.realm) continue;
       // Expired share links are omitted without deleting or mutating history during a query.
@@ -182,7 +186,7 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     const now = ctx.world.now(), last = lastChatAt.get(player.rid);
     // A newly issued one-time share token has its own durable creation cooldown.
     if (!msg.includes('hero_share') && last !== undefined && now * 1000 - last < CHAT_CD_MS) return;
-    const payload = this.buildChat(session, channel, msg, ctx.world.deps.config.platform);
+    const payload = buildPublicChat(session, channel, msg, ctx.world.deps.config.platform);
     const entry: ChatHistoryEntry = {
       channel,
       rid: player.rid,
@@ -298,7 +302,10 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     ctx.reply(NProto.R10402, payload);
   }
 
-  private buildChat(session: Session, channel: number, msg: string, platform: string): Record<string, unknown> {
+}
+
+/** Shared live profile projection for ordinary public chat and committed guild recruitment. */
+export function buildPublicChat(session: Session, channel: number, msg: string, platform: string): Record<string, unknown> {
     const player = session.player!;
     const view = previewPlayer(player);
     return {
@@ -316,7 +323,6 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       looks: buildLooks(view),
       city: String(view.read<{city?:string}>('role')?.city ?? ''),
     };
-  }
 }
 
 /** 简易敏感词/长度过滤，可在 config.json 扩展 */

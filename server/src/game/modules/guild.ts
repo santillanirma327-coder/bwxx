@@ -61,6 +61,8 @@ export {
   guildOf,
 } from '../services/guildState.ts';
 import { pushMailList } from './mail.ts';
+import { buildPublicChat } from './chat.ts';
+import { GUILD_RECRUIT_GOLD, guildRecruitKey, readGuildRecruitCounter, appendGuildRecruitPost, type GuildRecruitPost } from '../services/guildRecruitState.ts';
 /**
  * 军团系统 —— 协议段 18xxx。
  *
@@ -85,7 +87,7 @@ import { pushMailList } from './mail.ts';
  * | 18016 | `{}` | `{type,time,content}` | 军团动态/日志 |
  * | 18017 | `{}` | `{res,msg}` | 兼容旧退出/团长解散入口 |
  * | 18019 | `{name}` | — | 改名（消耗元宝） |
- * | 18020 | `{}` | — | 客户端发布招募；旧处理待独立修正 |
+ * | 18020 | `{}` | `{res,msg}` | 招募公告：军团每日首次免费，之后20元宝 |
  * | 18021 | `{role_id}` | `{res,msg}` | 转让团长 |
  * | 18025 | `{}` | — | 军团活跃任务（`guild_active_data`） |
  *
@@ -160,12 +162,7 @@ export class GuildModule implements GameModule {
     reg.on(NProto.S18016, (ctx) => this.pushLogs(ctx));
     reg.on(NProto.S18017, (ctx) => this.onMembershipLeave(ctx, NProto.R18017));
     reg.on(NProto.S18019, (ctx) => this.onRename(ctx));
-    /** Native 18020 is recruitment. Legacy dungeon placeholder remains pending a separate contract audit. */
-    reg.on(NProto.S18020, (ctx) => {
-      this.pushGdInfo(ctx);
-      this.pushGdProgress(ctx);
-      ctx.session.send(NProto.R18020, { res: 1, msg: '' });
-    });
+    reg.on(NProto.S18020, (ctx) => this.onRecruit(ctx));
     // GdMgerSetUi transfer confirmation (language10060), not the 312xx boss system.
     reg.on(NProto.S18021, (ctx) => this.onTransferLeader(ctx));
     /**
@@ -301,7 +298,7 @@ export class GuildModule implements GameModule {
       fc: this.guildFc(ctx, g),
       flag_id: g.flagId,
       banner: g.banner,
-      recruit_count: g.applies.length,
+      recruit_count: this.recruitCount(ctx, g),
       mail_count: 0,
       rename_cost: this.renameCost(ctx),
     });
@@ -852,6 +849,51 @@ export class GuildModule implements GameModule {
       time: Number(last?.time ?? 0),
       content: g.logs.map((l) => l.content).join('\n').slice(0, 800) || (last?.content ?? ''),
     });
+  }
+
+  private recruitCount(ctx: GameContext, g: GuildRecord): number {
+    try { return Math.min(255, readGuildRecruitCounter(ctx.world.deps.repo, ctx.session.player!.row.zone_id, g.id, g.createTime, ctx.world.now()).count); }
+    catch { return 255; } // An unknown counter must never advertise a free publication.
+  }
+
+  /** User-confirmed shared guild allowance; payment, daily counter and durable announcement commit together. */
+  private onRecruit(ctx: GameContext): void {
+    const player = ctx.session.player; if (!player) return;
+    const reply = (res: number, msg: string): void => ctx.session.send(NProto.R18020, { res, msg });
+    const g = guildOf(player);
+    if (!g || !this.validMembershipState(g)) return reply(0, '未加入军团或成员存档异常');
+    if (![GUILD_POST.vice, GUILD_POST.leader].includes(g.members[String(player.rid)]?.post)) return reply(0, '没有发布招募的权限');
+    try {
+      const repo = ctx.world.deps.repo, zone = player.row.zone_id, now = ctx.world.now(), key = guildRecruitKey(zone, g.id, g.createTime);
+      const previous = repo.getGlobal(key), counter = readGuildRecruitCounter(repo, zone, g.id, g.createTime, now);
+      const configured = ctx.world.deps.data.records<Record<string, unknown>>('guild_data', 'cfg').find(row => row.remark === '军团招募消耗');
+      if (Number(configured?.val ?? GUILD_RECRUIT_GOLD) !== GUILD_RECRUIT_GOLD) throw Error('招募费用与已确认20元宝规则不一致');
+      const cost = counter.count === 0 ? 0 : GUILD_RECRUIT_GOLD;
+      const gold = Number(player.read<{ res?: Record<string, unknown> }>('wallet')?.res?.[String(ResType.gold)] ?? 0);
+      if (!Number.isSafeInteger(gold) || gold < 0 || !Number.isSafeInteger(counter.count + 1)) throw Error('招募次数或元宝存档异常');
+      if (gold < cost) return reply(0, '发布招募需要20元宝');
+      const name = g.name.replace(/[&<>{}]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '{': '&#123;', '}': '&#125;' }[c]!));
+      const msg = `【军团招募】军团【${name}】招募成员，${g.joinLev}级可申请，${g.joinType === GUILD_JOIN.free ? '可直接加入' : '需要审批'}。（今日第${counter.count + 1}次招募）`;
+      this.commitGuildMutation(ctx, player, g, () => {
+        const actor = repo.getRole(player.rid), leader = repo.getRole(g.leaderId), stored = repo.allGuilds().find(row => row.guild_id === g.id);
+        if (repo.getGlobal(key) !== previous || !actor || actor.guild_id !== g.id || actor.zone_id !== zone || !leader || leader.guild_id !== g.id || leader.zone_id !== zone ||
+            !stored || stored.leader_id !== g.leaderId || stored.create_time !== g.createTime || stored.name !== g.name || stored.join_type !== g.joinType || stored.join_lev !== g.joinLev)
+          throw Error('招募资格或次数发生变化');
+        if (cost && !costRes(player, ResType.gold, cost)) throw Error('招募元宝支付失败');
+        const post = { ...buildPublicChat(ctx.session, 1, msg, ctx.world.deps.config.platform), rid: player.rid, sendtime: now } as GuildRecruitPost;
+        appendGuildRecruitPost(repo, zone, post);
+        repo.setGlobal(key, JSON.stringify({ ...counter, count: counter.count + 1 }));
+        this.recordGuildLog(g, player.name + ' 发布了军团招募');
+        // R10400 has no sendtime; its native receive-time stamp would duplicate this durable post on history restore.
+        player.afterCommit(() => { ctx.world.broadcast(NProto.R10413, { arr1: [post], arr2: [], platform: post.platform, zone_id: zone }, session => session.player?.row.zone_id === zone); });
+        for (const rid of Object.keys(g.members).map(Number)) player.afterCommit(() => {
+          const session = ctx.world.getOnline?.(rid); if (session?.player) this.pushInfo({ ...ctx, session });
+        });
+      });
+    } catch (error) {
+      ctx.world.log.error(`军团招募保存失败 rid=${player.rid}: ${String(error)}`); return reply(0, '招募保存失败，请重试或核实存档');
+    }
+    reply(1, '');
   }
 
   /* ------------------------- 军团技能树 + 捐献 ------------------------- */
