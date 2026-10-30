@@ -55,6 +55,8 @@ docs.push('docs/architecture/guild-member-protocol-20261030.md', 'docs/reverse/g
 required.push('server/tools/guildMemberBrowserAcceptance.cjs', 'tools/patch_guild_member_client.js');
 docs.push('docs/architecture/guild-membership-atomic-20261030.md');
 required.push('server/tools/guildMembershipBrowserAcceptance.cjs');
+docs.push('docs/architecture/guild-create-atomic-20261030.md');
+required.push('server/tools/guildCreateBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
