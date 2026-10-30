@@ -21,7 +21,6 @@ import {
   GUILD_JOIN,
   type GdState,
   today,
-  feteOf,
   activeOf,
   addActive,
   type GuildRecord,
@@ -62,6 +61,7 @@ export {
 } from '../services/guildState.ts';
 import { pushMailList } from './mail.ts';
 import { buildPublicChat } from './chat.ts';
+import { projectGuildFete } from '../services/guildFeteState.ts';
 import { GUILD_RECRUIT_GOLD, guildRecruitKey, readGuildRecruitCounter, appendGuildRecruitPost, type GuildRecruitPost } from '../services/guildRecruitState.ts';
 /**
  * 军团系统 —— 协议段 18xxx。
@@ -192,7 +192,8 @@ export class GuildModule implements GameModule {
     reg.on(NProto.S18026, (ctx) => this.onActiveAward(ctx));
     /** ★ 军团活跃面板（`S18025 {}` → `R18025`） */
     reg.on(NProto.S18025, (ctx) => this.pushActive(ctx));
-    reg.on(NProto.S18036, (ctx) => this.onFete(ctx));    /** 军团捐献：18031 = 普通捐献（铜钱），18032 = 高级捐献（元宝） */
+    reg.on(NProto.S18036, (ctx) => this.onFete(ctx));
+    reg.on(NProto.S18037, (ctx) => this.onFeteChest(ctx));
     /**
      * ★★★ **S18031 = 军团技能升级 / S18032 = 重置技能**（2026-10-04 修正）：
      *   原来这两个被当成「捐献」（`onDonate`）⇒ 点升级会弹捐献提示、还会给活跃 +20，
@@ -908,7 +909,7 @@ export class GuildModule implements GameModule {
    *   - `guild_skill_data#1`：`{career, pos, base_attr}`  每个技能位的基础属性
    *   - `guild_skill_data#2`：`{pos, lev, need_lev, loss}`  升级消耗（键 = 1000*pos + lev）
    */
-  /* ------------------------- 军团祭祀（18035 / 18036） ------------------------- */
+  /* ------------------------- 军团祭祀（18035 / 18036 / 18037） ------------------------- */
 
   /**
    * `S18035 {}` → `R18035 {fate_type, fate_num, raward_list[].num}`。
@@ -1041,16 +1042,42 @@ export class GuildModule implements GameModule {
       ctx.session.send(NProto.R18035, { fate_type: 0, fate_num: 0, raward_list: [] });
       return;
     }
-    // Projection must not reset a bad/expired daily save or create a new one.
-    const st = this.validFeteState(g.fete)
-      ? feteOf({ ...g, fete: structuredClone(g.fete) }) : { type: 0, num: 0 };
-    const chests = Object.values(
-      ctx.world.deps.data.sheet('guild_fete_data', '2') as Record<string, { count?: number }>
-    );
-    ctx.session.send(NProto.R18035, {
-      fate_type: st.type,
-      fate_num: st.num,
-      raward_list: chests.map((c) => ({ num: Number(c.count ?? 0) })),
+    try {
+      const st = this.feteState(ctx, g);
+      ctx.session.send(NProto.R18035, { fate_type: st.fateType, fate_num: st.shared.num, raward_list: st.claimed.slice().sort((a,b)=>a-b).map(num => ({num})) });
+    } catch {
+      // Native nonzero unknown type disables every tier; never present damaged state as free eligibility.
+      ctx.session.send(NProto.R18035, { fate_type: 255, fate_num: 0, raward_list: [] });
+    }
+  }
+
+  private feteState(ctx: GameContext, g: GuildRecord) {
+    const p=ctx.session.player!;
+    return projectGuildFete(ctx.world.deps.repo,p.row.zone_id,p.rid,g.fete,ctx.world.now());
+  }
+
+  private feteBalances(player: Player): Record<string, number> {
+    const wallet=player.read<{res:Record<string,number>}>('wallet');
+    if(wallet===undefined&&player.repo.listModules(player.rid).includes('wallet'))throw Error('祭祀钱包无法读取');
+    if(wallet!==undefined&&(!wallet||!wallet.res||typeof wallet.res!=='object'||Array.isArray(wallet.res)))throw Error('祭祀钱包异常');
+    const res=wallet?.res??{};
+    for(const id of [ResType.coin,ResType.gold,ResType.contribution])if(res[String(id)]!==undefined&&(!Number.isSafeInteger(res[String(id)])||res[String(id)]<0))throw Error('祭祀余额异常');
+    return res;
+  }
+
+  private assertFeteAuthority(ctx: GameContext, g: GuildRecord, st: ReturnType<GuildModule['feteState']>): void {
+    const p=ctx.session.player!,repo=ctx.world.deps.repo,actor=repo.getRole(p.rid),leader=repo.getRole(g.leaderId),stored=repo.allGuilds().find(row=>row.guild_id===g.id);
+    const members=stored?JSON.parse(stored.members):null;
+    if(!this.validMembershipState(g)||!g.members[String(p.rid)]||!actor||actor.guild_id!==g.id||actor.zone_id!==p.row.zone_id||
+       !leader||leader.guild_id!==g.id||leader.zone_id!==p.row.zone_id||!stored||stored.leader_id!==g.leaderId||stored.create_time!==g.createTime||stored.exp!==g.exp||
+       !members?.[String(p.rid)]||members[String(p.rid)].post!==g.members[String(p.rid)].post||
+       stored.fete!==(g.fete===undefined?'':JSON.stringify(g.fete))||repo.getGlobal(st.key)!==st.raw)throw Error('祭祀成员或存档发生变化');
+    if(st.legacyBlocked)throw Error('旧祭祀记录缺少成员归属，次日恢复个人次数');
+  }
+
+  private refreshFete(ctx: GameContext,g:GuildRecord):void {
+    for(const rid of Object.keys(g.members).map(Number))ctx.session.player!.afterCommit(()=>{
+      const session=rid===ctx.session.player!.rid?ctx.session:ctx.world.getOnline?.(rid);if(session?.player)this.pushFete({...ctx,session});
     });
   }
 
@@ -1058,7 +1085,7 @@ export class GuildModule implements GameModule {
    * `S18036 {type}` → `R18036 {res, msg}` —— **执行一次祭祀**。
    *
    * 规则（`guild_fete_data#1` + `language.json#10001`："每天只能从 3 种祭祀中选择其中 1 种"）：
-   * - **一天只能祭一次**（`fete.type != 0` → 拒绝，0 点重置）
+   * - **每角色一天只能祭一次**（个人type非0拒绝；UTC+8零点重置，换团保留）
    * - 扣 `loss` → 加 `contribution`（**给玩家**）+ `guild_exp`（**给军团**）
    * - ★★★ **`fate_num` 累加 `guild_exp`**（用户 2026-10-04 确认）：
    *   面板文案「今日献祭进度：{fate_num}」，门槛 `#2` = 1000/2000/3000 ——
@@ -1073,13 +1100,14 @@ export class GuildModule implements GameModule {
     if (!g) return fail('你还没有加入军团');
 
     if (!Number.isSafeInteger(type) || type < 1 || type > 3) return fail('祭祀档位不存在');
-    if (!this.validFeteState(g.fete)) return fail('祭祀存档异常，请联系管理员');
+    if (!this.validMembershipState(g) || !g.members[String(player.rid)]) return fail('祭祀成员存档异常');
+    let st: ReturnType<GuildModule['feteState']>,balances:Record<string,number>;
+    try { st=this.feteState(ctx,g); balances=this.feteBalances(player); if(st.legacyBlocked) return fail('旧祭祀记录缺少成员归属，次日恢复个人次数'); } catch { return fail('祭祀存档异常，请联系管理员'); }
 
     const cfg = ctx.world.deps.data.record<Record<string, unknown>>('guild_fete_data', '1', type);
     if (!cfg) return fail('祭祀档位不存在');
 
-    const st = feteOf({ ...g, fete: structuredClone(g.fete) });
-    if (st.type !== 0) return fail('每天只能祭祀一次，明天0点后重置');
+    if (st.personal.type !== 0) return fail('每天只能祭祀一次，明天0点后重置');
 
     /** 扣消耗：`loss` 是描述符，交给 `costByDesc` 统一处理 */
     const descs = parseDescriptors(cfg.loss);
@@ -1089,10 +1117,13 @@ export class GuildModule implements GameModule {
         !['coin', 'gold'].includes(d.label) || !Number.isSafeInteger(d.num) || d.num! <= 0) ||
         ![contribution, guildExp].every(n => Number.isSafeInteger(n) && n >= 0)) return fail('祭祀配置异常');
     const me = g.members[String(player.rid)];
-    if (![g.exp, g.exp + guildExp, st.num + guildExp, getRes(player, ResType.contribution) + contribution,
+    if (![g.exp, g.exp + guildExp, st.shared.num + guildExp, (balances[String(ResType.contribution)]??0) + contribution,
         (me?.value ?? 0) + contribution, (me?.dailyValue ?? 0) + contribution]
         .every(n => Number.isSafeInteger(n) && n >= 0)) return fail('祭祀资源超出范围');
-    if (!canAfford(player, cfg.loss).ok) {
+    if (st.shared.num + guildExp > 65535) return fail('祭祀进度超出协议范围');
+    const required=new Map<number,number>();
+    for(const d of descs){const id=labelToAttr(d.label)!;required.set(id,(required.get(id)??0)+d.num!);}
+    if([...required].some(([id,total])=>!Number.isSafeInteger(total)||(balances[String(id)]??0)<total)) {
       const names: Record<string, string> = { coin: '铜钱', gold: '元宝' };
       const what = descs.map((d) => `${names[d.label] ?? d.label}${d.num}`).join('、');
       return fail(`祭祀需要 ${what}，当前不足`);
@@ -1100,12 +1131,15 @@ export class GuildModule implements GameModule {
 
     let actFete: ReturnType<typeof addActive>;
     try { actFete = this.commitGuildMutation(ctx, player, g, () => {
+      this.assertFeteAuthority(ctx,g,st);
       if (!costByDesc(player, cfg.loss)) throw Error('祭祀消耗支付失败');
       if (contribution > 0) this.addContribution(player, contribution);
       g.exp += guildExp;
       const txCtx = { ...ctx, session: { ...ctx.session, send: (cmd: number, data: any) => player.afterCommit(() => ctx.session.send(cmd, data)) } } as GameContext;
       const active = addActive(txCtx, g, 4 + type, 1);
-      st.type = type; st.num += guildExp; g.fete = st;
+      st.personal.type=type; st.shared.num+=guildExp; g.fete=st.shared;
+      ctx.world.deps.repo.setGlobal(st.key,JSON.stringify(st.personal));
+      this.refreshFete(ctx,g);
       return active;
     }); } catch (error) {
       ctx.world.log.error(`军团祭祀保存失败 rid=${player.rid}: ${String(error)}`); return fail('保存失败，请重试');
@@ -1119,8 +1153,37 @@ export class GuildModule implements GameModule {
     this.pushFete(ctx);
     pushRoleData(ctx.session);
     ctx.world.log.info(
-      `军团祭祀 rid=${player.rid} 军团${g.id} type=${type} → 贡献+${contribution} 军团经验+${guildExp}，今日进度(经验)=${st.num}`
+      `军团祭祀 rid=${player.rid} 军团${g.id} type=${type} → 贡献+${contribution} 军团经验+${guildExp}，今日进度(经验)=${st.shared.num}`
     );
+  }
+
+  /** Every role may claim each reached configured threshold once per UTC+8 day, including after changing guilds. */
+  private onFeteChest(ctx:GameContext):void {
+    const player=ctx.session.player;if(!player)return;const num=Number(ctx.data.num);
+    const reply=(res:number,msg:string)=>ctx.session.send(NProto.R18037,{res,msg,num:Number.isSafeInteger(num)&&num>=0&&num<=0xffffffff?num:0});
+    const g=guildOf(player);if(!g||!this.validMembershipState(g)||!g.members[String(player.rid)])return reply(0,'未加入军团或成员存档异常');
+    if(!Number.isSafeInteger(num)||num<=0||num>0xffffffff)return reply(0,'宝箱门槛不存在');
+    let got:ReturnType<typeof grantByDesc>;
+    try {
+      const st=this.feteState(ctx,g),row=ctx.world.deps.data.records<Record<string,unknown>>('guild_fete_data','2').find(r=>r.count===num);
+      if(st.legacyBlocked)return reply(0,'旧祭祀记录缺少成员归属，次日恢复个人次数');
+      if(!row||st.shared.num<num)return reply(0,'祭祀进度不足或宝箱不存在');
+      if(st.personal.claimed.includes(num))return reply(0,'今日已领取该宝箱');
+      const descs=parseDescriptors(row.award),entries=row.award&&typeof row.award==='object'?Object.values(row.award):[];
+      if(!descs.length||descs.length!==entries.length||descs.some(d=>d.type!=='gain'||!['coin','contribution'].includes(d.label)||!Number.isSafeInteger(d.num)||d.num!<=0))throw Error('祭祀宝箱配置异常');
+      got=this.commitGuildMutation(ctx,player,g,()=>{
+        this.assertFeteAuthority(ctx,g,st);
+        this.feteBalances(player);
+        const granted=grantByDesc(player,row.award);
+        if(granted.items.length||granted.assets.length!==descs.length||granted.assets.some(a=>!Number.isSafeInteger(getRes(player,labelToAttr(a.label)!))||getRes(player,labelToAttr(a.label)!)<0))throw Error('祭祀奖励超出范围');
+        const contribution=descs.filter(d=>d.label==='contribution').reduce((sum,d)=>sum+d.num!,0),me=g.members[String(player.rid)];
+        if(![contribution,(me.value??0)+contribution,(me.dailyValue??0)+contribution].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('祭祀贡献超出范围');
+        this.syncMemberContribution(player,g,contribution);
+        st.personal.claimed.push(num);st.personal.claimed.sort((a,b)=>a-b);g.fete=st.shared;
+        ctx.world.deps.repo.setGlobal(st.key,JSON.stringify(st.personal));this.refreshFete(ctx,g);return granted;
+      });
+    } catch(error){ctx.world.log.error('祭祀宝箱保存失败 rid='+player.rid+': '+String(error));return reply(0,'宝箱保存失败，请重试或核实存档');}
+    pushGainPopup(ctx.session,got);reply(1,'');pushRoleData(ctx.session);
   }
 
   /**
@@ -2465,13 +2528,6 @@ export class GuildModule implements GameModule {
   private validSkillState(g: GuildRecord): boolean {
     return !!g.skills && typeof g.skills === 'object' && !Array.isArray(g.skills) &&
       Object.values(g.skills).every(n => Number.isSafeInteger(n) && n >= 0 && n <= SKILL_MAX_LEV);
-  }
-
-  private validFeteState(st: GuildRecord['fete']): boolean {
-    return st === undefined || (!!st && typeof st === 'object' && !Array.isArray(st) &&
-      Number.isSafeInteger(st.day) && st.day >= 0 && Number.isSafeInteger(st.type) && st.type >= 0 && st.type <= 3 &&
-      Number.isSafeInteger(st.num) && st.num >= 0 && (st.claimed === undefined ||
-        Array.isArray(st.claimed) && st.claimed.every(n => Number.isSafeInteger(n) && n >= 0)));
   }
 
   private validSkillCost(raw: unknown): boolean {

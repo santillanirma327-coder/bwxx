@@ -38,7 +38,8 @@ test('all three fete tiers commit exact cost, contribution, guild progress and t
       const send = f.ctx.session.send;
       f.ctx.session.send = (cmd: number, value: any) => {
         if (cmd === 18036 && value.res === 1) {
-          const row: any = f.repo.allGuilds()[0]; assert.equal(JSON.parse(row.fete).type, type);
+          const row: any = f.repo.allGuilds()[0]; assert.equal(JSON.parse(f.repo.getGlobal('guild:fete:personal:1:'+f.player.rid)!).type, type);
+          assert.equal(JSON.parse(row.fete).version, 2);
           assert.equal(JSON.parse(row.fete).num, cfg.guild_exp);
           assert.equal(new Player(f.repo, f.repo.getRole(f.player.rid)!).get<any>('wallet', () => ({res:{}})).res['-49'], cfg.contribution);
         }
@@ -116,8 +117,8 @@ test('fete tier and shared progress survive physical database reopen and a new s
       import {Player} from './src/game/player.ts';import {GameData} from './src/data/configLoader.ts';
       import {GuildModule,loadGuilds,findGuild} from './src/game/modules/guild.ts';
       const db=new Db(process.argv[1]),repo=new Repo(db),player=new Player(repo,repo.getRole(Number(process.argv[2]))),packets=[];
-      const ctx={world:{deps:{repo,data:new GameData('data/config')},log:{info(){},warn(){},error(){}}},session:{player,send(cmd,data){packets.push({cmd,data})}},data:{type:1}};
-      loadGuilds(ctx);assert.equal(findGuild(6501).fete.type,3);assert.equal(findGuild(6501).fete.num,200);
+      const ctx={world:{deps:{repo,data:new GameData('data/config')},now:()=>Math.floor(Date.now()/1000),log:{info(){},warn(){},error(){}}},session:{player,send(cmd,data){packets.push({cmd,data})}},data:{type:1}};
+      loadGuilds(ctx);assert.equal(JSON.parse(repo.getGlobal('guild:fete:personal:1:'+player.rid)).type,3);assert.equal(findGuild(6501).fete.num,200);
       const h=new Map();new GuildModule().register({on:(cmd,fn)=>h.set(cmd,fn)});h.get(18036)(ctx);assert.equal(packets.find(p=>p.cmd===18036).data.res,0);
       assert.equal(repo.loadModule(player.rid,'wallet',{}).res['-3'],700);db.close();
     `,file,String(f.player.rid)],{encoding:'utf8'});
@@ -141,8 +142,8 @@ test('expired fete state is projected without writes and rolls over only with a 
     f.g.fete={day,type:3,num:200,claimed:[1000]};f.repo.saveGuild(f.g);
     const before=f.saved(),guild=structuredClone(f.g),panel=f.call(18035);
     assert.equal(panel.fate_type,0);assert.equal(panel.fate_num,0);assert.deepEqual(f.g,guild);assert.deepEqual(f.saved(),before);
-    assert.equal(f.call(18036,{type:1}).res,1);assert.equal(f.g.fete.day,today());assert.equal(f.g.fete.type,1);
-    assert.equal(f.g.fete.num,50);assert.deepEqual(f.g.fete.claimed,[]);assert.equal(f.call(18036,{type:1}).res,0);
+    assert.equal(f.call(18036,{type:1}).res,1);assert.equal(f.g.fete.day,today());assert.equal(JSON.parse(f.repo.getGlobal('guild:fete:personal:1:'+f.player.rid)!).type,1);
+    assert.equal(f.g.fete.num,50);assert.equal(f.g.fete.version,2);assert.equal(f.call(18036,{type:1}).res,0);
   }finally{f.db.close();}
 });
 

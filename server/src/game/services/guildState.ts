@@ -290,19 +290,7 @@ export interface GbState {
  * ⚠️ **按"自然日"重置**：`day` 存 `YYYYMMDD`，与当天不符就整个重置
  * （客户端提示"每天只能祭祀一次，每天0点后重置"）。
  */
-export interface FeteState {
-  /** 重置标记（`YYYYMMDD`） */
-  day: number;
-  /** 今天用了哪一档（0 = 还没祭祀） */
-  type: number;
-  /**
-   * 今日献祭进度（`R18035.fate_num`）—— ★ 累加各档的 **`guild_exp`**（50/100/200），
-   * **不是** `contribution`（用户 2026-10-04 确认："按军团经验之和"）。
-   */
-  num: number;
-  /** 已领取的宝箱门槛（`count`），防重复领 */
-  claimed: number[];
-}
+export type FeteState = import('./guildFeteState.ts').GuildFeteProgress | import('./guildFeteState.ts').LegacyGuildFete;
 
 /** `YYYYMMDD`（按**服务器本地时间**，与"0点重置"一致） */
 export function today(): number {
@@ -316,7 +304,7 @@ export function feteOf(g: GuildRecord): FeteState {
   if (!g.fete || g.fete.day !== t) {
     g.fete = { day: t, type: 0, num: 0, claimed: [] };
   }
-  g.fete.claimed ??= [];
+  if (!('version' in g.fete)) g.fete.claimed ??= [];
   return g.fete;
 }
 
@@ -471,8 +459,8 @@ export interface GuildRecord {  id: number;
    *
    * `R18035 {fate_type, fate_num, raward_list[].num}`：   * - `fate_type` = **今天用了哪一档**（0 = 还没祭祀；客户端拿它算每档的 `status`：
    *   `0 → 全部 status=0`、`type 相同 → status=1`、其余 `status=2`）
-   * - `fate_num` = **今日祭祀进度**（累加各档的 `contribution`）
-   * - `raward_list[].num` = 宝箱门槛（客户端自己用 `fate_num >= num` 算状态）
+   * - `fate_num` = **军团今日祭祀经验进度**（累加各成员的 `guild_exp`）
+   * - `raward_list[].num` = 当前角色今日已经领取的宝箱门槛（个人记录跨换团保留）
    */
   fete?: FeteState | null;
   /**
