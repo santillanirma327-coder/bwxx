@@ -47,6 +47,8 @@ required.push('server/tools/acceptanceSuites.cjs');
 docs.push('docs/reverse/activity-candidates-transaction-audit-20261029.md');
 docs.push('docs/architecture/arena-season-settlement-20261029.md');
 required.push('server/src/game/services/arenaSeason.ts', 'server/tools/arenaSeasonBrowserAcceptance.cjs');
+docs.push('docs/architecture/guild-active-contract-20261030.md');
+required.push('tools/patch_guild_active_client.js');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
