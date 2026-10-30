@@ -21,3 +21,5 @@
 最终原生正常5/实际冷4、页面/资源/原生分发错误0，guild-fete-members-final-native.log为NATIVE_OK；目录server/data/runtime-verification/guild-fete-members/optimization-1793366626841，正常guild-fete-members-browser-1793366628115、冷guild-fete-members-browser-1793366659712。已实看另一成员在共享2800时仍可选档、3000三档可领、首档50贡献/1万铜钱弹窗、个人首档已完成及三箱已领、冷后3050和精确12.5万铜钱状态。关闭原奖励弹窗后才继续各次按钮操作，未用UI修改冒充已领状态。
 
 三档原生回归正常3/实际冷3、页面/资源错误0，guild-fete-members-final-tier-native.log为NATIVE_OK；目录guild-fete-durability/optimization-1793366686137，正常guild-fete-browser-1793366687481、冷guild-fete-browser-1793366712350。19820/19821和19920/19921均已实际绑定探测释放，提交前成功fetch核实协作者仍1567ab7。
+
+发布：业务a74c2cf、合并ca85ad4；合并专项31/0、2.025秒，guild-fete-members-merged-tests.log。提交及合并前成功fetch确认协作者仍1567ab7，业务分支已推送；主线发布后核对远端引用。
