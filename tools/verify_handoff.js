@@ -62,6 +62,8 @@ required.push('server/tools/guildJoinSettingsBrowserAcceptance.cjs', 'tools/patc
 docs.push('docs/architecture/collaborator-protocol-projection-20261030.md');
 required.push('server/tools/protocolProjectionBrowserAcceptance.cjs');
 docs.push('docs/architecture/arena-legacy-season-20261030.md');
+docs.push('docs/architecture/guild-recruit-contract-20261030.md');
+required.push('server/src/game/services/guildRecruitState.ts', 'server/tools/guildRecruitBrowserAcceptance.cjs', 'tools/patch_guild_recruit_client.js');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
