@@ -17,3 +17,5 @@
 最终证据collaborator-protocol-projection-native-release.log为NATIVE_OK，目录server/data/runtime-verification/collaborator-protocol-projection/optimization-1793362368439，正常protocol-projection-browser-1793362369498、冷protocol-projection-browser-1793362377642。已实看正常武将列表及冷游历忙碌行，六名武将和完整事件列表正常，19890/19891已实际绑定探测释放。游历客户端刷新成功会再查30201，本批不把日志字段完整性声称为未经测量的性能提升。
 
 补充视觉检查时发现初次截图只显示未派遣行，工具现将原生列表滚到忙碌任务并限制在可滚动范围，按外层Scroller的可见边界核对整行，而非用已平移的viewport内容原点当屏幕边界。未为截图改玩家事件或客户端业务；最终已实看忙碌行00:59:48倒计时和原加速按钮，原生正常3/冷3重新全部通过。
+
+发布：业务06b177b、合并064a57f；保留Co-authored-by dsh-migrate来源署名，提交和合并前协作者仍1567ab7。合并针对性8/0、0.557秒；运行时代码与最终完整及原生验收版本一致。发布后核对主线与工作分支远端引用。
