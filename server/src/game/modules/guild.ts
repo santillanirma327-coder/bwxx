@@ -18,7 +18,6 @@ import {
   itemName,
   awardFromPairs,
   GUILD_CREATE_MIN_CHARGE,
-  totalChargedYuan,
   GUILD_JOIN,
   type GdState,
   today,
@@ -110,7 +109,7 @@ import { makeBattleRecord, enemyUnitsFromBriefs } from '../services/battle.ts';
 import { unitHeroes, unitName } from '../services/units.ts';
 import type { Player } from '../player.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
-import { addRes, getRes, ResType } from '../services/wallet.ts';
+import { addRes, costRes, getRes, ResType } from '../services/wallet.ts';
 /** ★ 军团副本/BOSS 的奖励走 `grantByDesc`（配置里的 `award` 是描述式结构） */
 import { grantByDesc, pushGainPopup, costByDesc, canAfford, parseDescriptors } from '../services/rewards.ts';
 /** ★ 军团祭祀要加玩家贡献（`RES_ATTR.contribution = -49`） */
@@ -297,7 +296,7 @@ export class GuildModule implements GameModule {
       create_time: g.createTime,
       /** ★ 转成客户端码（10/60/80/100）—— 否则职位显示空白，见 `postToClient` */
       post: postToClient(Number(g.members[String(player.rid)]?.post ?? 0)),
-      join_type: g.joinType,
+      join_type: g.joinType === GUILD_JOIN.free ? 1 : 2,
       join_lev: g.joinLev,
       fc: this.guildFc(ctx, g),
       flag_id: g.flagId,
@@ -309,8 +308,8 @@ export class GuildModule implements GameModule {
   }
 
   /**
-   * 成员列表数组 —— 18001 / 18010 / 18014 三个协议的响应**都是这个结构**
-   * （客户端协议表里 18010 与 18014 的字段和 18001 的 `members` 完全一致）。
+   * 成员列表数组 —— 18001详情列表与18010成员变化使用这个投影。
+   * 18014独立返回申请列表，不能复用成员结构。
    */
   private memberList(ctx: GameContext, g: GuildRecord | undefined): Record<string, unknown>[] {
     if (!g) return [];
@@ -391,11 +390,16 @@ export class GuildModule implements GameModule {
     const fail = (msg: string): void => {
       ctx.session.send(NProto.R18003, { res: 0, msg });
     };
-    if (guildOf(player)) return fail('已在军团中');
+    if (player.row.guild_id !== 0 || this.memberGuild(player.rid)) return fail('已在军团中或原归属待核实');
     const name = String(ctx.data.name ?? '').trim();
     if (name.length < 2 || name.length > 8) return fail('军团名需要 2~8 个字');
     if (findGuildByName(name)) return fail('军团名已存在');
-    if (Number(ctx.data.need_lev ?? 0) > player.lev) return fail('入团等级不能高于自己等级');
+    const joinCode = Number(ctx.data.join_type ?? 0), joinLev = Number(ctx.data.need_lev ?? 0), flagId = Number(ctx.data.flag_id ?? 0);
+    if (![0, 1, 2].includes(joinCode)) return fail('入团方式异常');
+    if (!Number.isSafeInteger(joinLev) || joinLev < 0 || joinLev > 255 || joinLev > player.lev) return fail('入团等级异常或高于自己等级');
+    if (!Number.isSafeInteger(flagId) || flagId < 0 || flagId > 255) return fail('旗帜参数异常');
+    const board = String(ctx.data.board ?? ''), banner = String(ctx.data.banner ?? '');
+    if (board.length > 200 || banner.length > 2) return fail('公告或旗号过长');
 
     /**
      * ★★ **累计充值门槛**（用户要求：军团要充 30 元才能开）。
@@ -404,27 +408,29 @@ export class GuildModule implements GameModule {
      *   判定用 `recharge` 存档的 `total_yuan`（所有充值/购买累加），
      *   与客户端在头像框处显示的充值金额**同源**。
      */
-    const charged = totalChargedYuan(player);
-    if (charged < GUILD_CREATE_MIN_CHARGE) {
+    const charged = Number(player.read<{ total_yuan?: unknown }>('recharge')?.total_yuan ?? 0);
+    if (!Number.isFinite(charged) || charged < GUILD_CREATE_MIN_CHARGE) {
       return fail(`创建军团需要累计充值满 ${GUILD_CREATE_MIN_CHARGE} 元（当前 ${charged} 元）`);
     }
 
     const cost = this.createCost(ctx);
-    if (getRes(player, ResType.gold) < cost) return fail(`创建军团需要 ${cost} 元宝`);
-    addRes(player, ResType.gold, -cost);
+    if (!Number.isSafeInteger(cost) || cost <= 0) return fail('创建费用配置异常');
+    const balance = Number(player.read<{ res?: Record<string, unknown> }>('wallet')?.res?.[String(ResType.gold)] ?? 0);
+    if (!Number.isSafeInteger(balance) || balance < 0) return fail('元宝存档异常');
+    if (balance < cost) return fail(`创建军团需要 ${cost} 元宝`);
 
-    const id = allocateGuildId();
-    const now = Math.floor(Date.now() / 1000);
+    const now = ctx.world.now();
     const g: GuildRecord = {
-      id,
+      id: 0,
       name,
       lev: 1,
       exp: 0,
-      board: String(ctx.data.board ?? ''),
-      banner: String(ctx.data.banner ?? ''),
-      flagId: Number(ctx.data.flag_id ?? 0),
-      joinType: Number(ctx.data.join_type ?? GUILD_JOIN.free),
-      joinLev: Number(ctx.data.need_lev ?? 0),
+      board,
+      banner,
+      flagId,
+      // Native create uses 1=free, 2=approval. Legacy tools may still send free=0.
+      joinType: joinCode === 2 ? GUILD_JOIN.approve : GUILD_JOIN.free,
+      joinLev,
       leaderId: player.rid,
       createTime: now,
       members: {
@@ -440,14 +446,27 @@ export class GuildModule implements GameModule {
       skills: {},
       logs: [{ type: 1, time: now, content: `${nameOf(player)} 创建了军团` }],
     };
-    guilds.set(id, g);
-    persistGuild(ctx, g);
-    player.updateRole({ guild_id: id, guild_name: name, guild_job: GUILD_POST.leader });
-    markSystemDirty(player, 'achieve');
+    try { player.commitMutation(() => {
+      const stored = ctx.world.deps.repo.getRole(player.rid), rows = ctx.world.deps.repo.allGuilds();
+      if (!stored || stored.guild_id !== 0 || stored.zone_id !== player.row.zone_id) throw Error('角色归属存档异常');
+      for (const row of rows) {
+        const members = JSON.parse(row.members);
+        if (row.name === name || !members || typeof members !== 'object' || Array.isArray(members) || Object.hasOwn(members, String(player.rid)))
+          throw Error('已有同名军团或成员归属需要核实');
+      }
+      do { g.id = allocateGuildId(); } while (guilds.has(g.id) || rows.some(row => row.guild_id === g.id));
+      if (!Number.isSafeInteger(g.id) || g.id <= 0 || !costRes(player, ResType.gold, cost)) throw Error('创建编号或元宝异常');
+      ctx.world.deps.repo.saveGuild(g);
+      player.updateRole({ guild_id: g.id, guild_name: name, guild_job: GUILD_POST.leader });
+      player.afterCommit(() => { guilds.set(g.id, g); });
+      player.afterCommit(() => { markSystemDirty(player, 'achieve'); ctx.world.notifyRoleProfileChanged?.(player.rid); });
+      player.afterCommit(() => ctx.world.log.info(`创建军团 rid=${player.rid} ${name}(id=${g.id})`));
+    }); } catch (error) {
+      ctx.world.log.error(`创建军团保存失败 rid=${player.rid}: ${String(error)}`); return fail('创建失败，请重试或核实原归属');
+    }
     ctx.session.send(NProto.R18003, { res: 1, msg: '' });
     pushRoleData(ctx.session);
     this.pushInfo(ctx);
-    ctx.world.log.info(`创建军团 rid=${player.rid} ${name}(id=${id})`);
   }
 
   private onMembershipApply(ctx: GameContext): void {
@@ -2370,7 +2389,7 @@ export class GuildModule implements GameModule {
       mem_num: Object.keys(g.members).length,
       max_mem_num: this.maxMember(ctx, g.lev),
       in_apply: 0,
-      join_type: g.joinType,
+      join_type: g.joinType === GUILD_JOIN.free ? 1 : 2,
       join_lev: g.joinLev,
       fc: this.guildFc(ctx, g),
       flag_id: g.flagId,
@@ -2470,7 +2489,8 @@ export class GuildModule implements GameModule {
 
   /** 创建军团消耗（`guild_data#cfg` 里 `创建军团需要元宝`） */
   private createCost(ctx: GameContext): number {
-    return this.cfg(ctx, '创建军团需要元宝', 100);
+    const row = ctx.world.deps.data.records<Record<string, unknown>>('guild_data', 'cfg').find(r => r.remark === '创建军团需要元宝');
+    return Number(row?.val ?? 100);
   }
   private renameCost(ctx: GameContext): number {
     return this.cfg(ctx, '军团改名需要元宝', 200);
