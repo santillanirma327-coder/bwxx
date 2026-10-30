@@ -70,6 +70,8 @@ docs.push('docs/architecture/guild-active-period-20261031.md');
 required.push('server/src/game/services/guildActivityState.ts', 'server/tools/guildActivePeriodBrowserAcceptance.cjs');
 docs.push('docs/architecture/rune-handbook-review-20261031.md');
 required.push('server/tools/runeFcTest.ts', 'server/tools/runeHandbookContractBrowserAcceptance.cjs', 'server/tests/runeHandbookFc.test.ts');
+docs.push('docs/architecture/guild-authoritative-read-20261031.md');
+required.push('server/tools/guildLookupBench.mjs', 'server/tests/guildAuthoritativeRead.test.ts');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

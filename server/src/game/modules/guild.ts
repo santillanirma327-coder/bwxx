@@ -819,7 +819,7 @@ export class GuildModule implements GameModule {
     if (![1, 2].includes(type) || !Number.isSafeInteger(lev) || lev < 1 || lev > 60) return reply(0, '入团方式或等级异常');
     const joinType = type === 1 ? GUILD_JOIN.free : GUILD_JOIN.approve;
     try {
-      const actor = ctx.world.deps.repo.getRole(player.rid), stored = ctx.world.deps.repo.allGuilds().find(row => row.guild_id === g.id);
+      const actor = ctx.world.deps.repo.getRole(player.rid), stored = ctx.world.deps.repo.getGuild(g.id);
       if (!actor || actor.guild_id !== g.id || actor.zone_id !== player.row.zone_id || !stored || stored.leader_id !== g.leaderId ||
           stored.join_type !== g.joinType || stored.join_lev !== g.joinLev) throw Error('入团设置或操作者归属需要核实');
       if (g.joinType !== joinType || g.joinLev !== lev) this.commitGuildMutation(ctx, player, g, () => {
@@ -877,7 +877,7 @@ export class GuildModule implements GameModule {
       const name = g.name.replace(/[&<>{}]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '{': '&#123;', '}': '&#125;' }[c]!));
       const msg = `【军团招募】军团【${name}】招募成员，${g.joinLev}级可申请，${g.joinType === GUILD_JOIN.free ? '可直接加入' : '需要审批'}。（今日第${counter.count + 1}次招募）`;
       this.commitGuildMutation(ctx, player, g, () => {
-        const actor = repo.getRole(player.rid), leader = repo.getRole(g.leaderId), stored = repo.allGuilds().find(row => row.guild_id === g.id);
+        const actor = repo.getRole(player.rid), leader = repo.getRole(g.leaderId), stored = repo.getGuild(g.id);
         if (repo.getGlobal(key) !== previous || !actor || actor.guild_id !== g.id || actor.zone_id !== zone || !leader || leader.guild_id !== g.id || leader.zone_id !== zone ||
             !stored || stored.leader_id !== g.leaderId || stored.create_time !== g.createTime || stored.name !== g.name || stored.join_type !== g.joinType || stored.join_lev !== g.joinLev)
           throw Error('招募资格或次数发生变化');
@@ -1036,7 +1036,7 @@ export class GuildModule implements GameModule {
   }
 
   private assertActiveAuthority(ctx:GameContext,g:GuildRecord):void {
-    const p=ctx.session.player!,repo=ctx.world.deps.repo,actor=repo.getRole(p.rid),stored=repo.allGuilds().find(row=>row.guild_id===g.id);
+    const p=ctx.session.player!,repo=ctx.world.deps.repo,actor=repo.getRole(p.rid),stored=repo.getGuild(g.id);
     const members=stored?JSON.parse(stored.members):null,canonical=(raw:string)=>raw?JSON.stringify(JSON.parse(raw)):undefined;
     if(!this.validMembershipState(g)||!g.members[String(p.rid)]||!actor||actor.guild_id!==g.id||actor.zone_id!==p.row.zone_id||
        !stored||stored.leader_id!==g.leaderId||stored.create_time!==g.createTime||!members?.[String(p.rid)]||
@@ -1076,7 +1076,7 @@ export class GuildModule implements GameModule {
   }
 
   private assertFeteAuthority(ctx: GameContext, g: GuildRecord, st: ReturnType<GuildModule['feteState']>): void {
-    const p=ctx.session.player!,repo=ctx.world.deps.repo,actor=repo.getRole(p.rid),leader=repo.getRole(g.leaderId),stored=repo.allGuilds().find(row=>row.guild_id===g.id);
+    const p=ctx.session.player!,repo=ctx.world.deps.repo,actor=repo.getRole(p.rid),leader=repo.getRole(g.leaderId),stored=repo.getGuild(g.id);
     const members=stored?JSON.parse(stored.members):null;
     if(!this.validMembershipState(g)||!g.members[String(p.rid)]||!actor||actor.guild_id!==g.id||actor.zone_id!==p.row.zone_id||
        !leader||leader.guild_id!==g.id||leader.zone_id!==p.row.zone_id||!stored||stored.leader_id!==g.leaderId||stored.create_time!==g.createTime||stored.exp!==g.exp||

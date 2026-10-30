@@ -36,6 +36,31 @@ export interface RoleRow {
   last_logout_at: number;
 }
 
+/** One durable guild row, including untouched serialized domain state. */
+export interface GuildRow {
+  guild_id: number;
+  name: string;
+  lev: number;
+  exp: number;
+  board: string;
+  banner: string;
+  flag_id: number;
+  join_type: number;
+  join_lev: number;
+  leader_id: number;
+  create_time: number;
+  members: string;
+  applies: string;
+  skills: string;
+  logs: string;
+  dungeon: string;
+  boss: string;
+  active: string;
+  active_claimed: string;
+  skill_reset: number;
+  fete: string;
+}
+
 export interface MailRow {
   id: number;
   rid: number;
@@ -398,30 +423,14 @@ export class Repo {
 
   /* ---------------- 军团（跨玩家共享，独立表） ---------------- */
 
+  /** Read the current authoritative record by its primary key; no guild cache or full-table materialization. */
+  getGuild(id: number): GuildRow | undefined {
+    if (!Number.isSafeInteger(id) || id <= 0) return undefined;
+    return this.db.get<GuildRow>('SELECT * FROM guild WHERE guild_id = ?', id);
+  }
+
   /** 读全部军团（服务端启动时载入到内存） */
-  allGuilds(): {
-    guild_id: number;
-    name: string;
-    lev: number;
-    exp: number;
-    board: string;
-    banner: string;
-    flag_id: number;
-    join_type: number;
-    join_lev: number;
-    leader_id: number;
-    create_time: number;
-    members: string;
-    applies: string;
-    skills: string;
-    logs: string;
-    dungeon: string;
-    boss: string;
-    active: string;
-    active_claimed: string;
-    skill_reset: number;
-    fete: string;
-  }[] {
+  allGuilds(): GuildRow[] {
     return this.db.all('SELECT * FROM guild ORDER BY guild_id ASC');
   }
 
