@@ -23,6 +23,7 @@ const suites = {
   '--guild-members': { ports: [19850, 19851], directory: 'guild-member-protocol', tool: 'guildMemberBrowserAcceptance.cjs' },
   '--guild-membership': { ports: [19860, 19861], directory: 'guild-membership-atomic', tool: 'guildMembershipBrowserAcceptance.cjs' },
   '--guild-create': { ports: [19870, 19871], directory: 'guild-create-atomic', tool: 'guildCreateBrowserAcceptance.cjs' },
+  '--guild-settings': { ports: [19880, 19881], directory: 'guild-join-settings', tool: 'guildJoinSettingsBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

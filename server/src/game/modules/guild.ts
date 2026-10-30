@@ -79,7 +79,7 @@ import { pushMailList } from './mail.ts';
  * | 18009 | `{role_id}` | `{res,msg}` | **踢出成员** |
  * | 18010 | — | `{flag,members[]}` | 成员变化推送 |
  * | 18012 | `{content}` | `{res,msg,content}` | **改公告** |
- * | 18013 | `{type,lev}` | `{res,msg,type,lev}` | **升级军团技能**（`type` = 技能位） |
+ * | 18013 | `{type,lev}` | `{res,msg,type,lev}` | 入团设置（type自由1/审批2，lev最低等级） |
  * | 18014 | `{}` | `{list}` | 入团申请列表 |
  * | 18015 | `{role_id,type}` | `{res,msg,role_id,type}` | 处理选中申请：通过1/拒绝0 |
  * | 18016 | `{}` | `{type,time,content}` | 军团动态/日志 |
@@ -149,7 +149,7 @@ export class GuildModule implements GameModule {
     reg.on(NProto.S18008, (ctx) => this.onSetPost(ctx));
     reg.on(NProto.S18009, (ctx) => this.onMembershipKick(ctx));
     reg.on(NProto.S18012, (ctx) => this.onSetBoard(ctx));
-    reg.on(NProto.S18013, (ctx) => this.onUpSkill(ctx));
+    reg.on(NProto.S18013, (ctx) => this.onJoinSettings(ctx));
     /**
      * ★ 18014 = **申请列表查询**（不是退出军团！）
      *   客户端每次打开军团面板都会发它（`sd18000Hdr` 里的 `send18014Msg()`），
@@ -360,11 +360,12 @@ export class GuildModule implements GameModule {
       .sort((a, b) => b.fc - a.fc)
       .slice(0, 50);
     const me = guildOf(player);
+    const applyId = this.myApplyId(ctx, player);
     ctx.session.send(NProto.R18006, {
       guild_list: list,
       my_guild_id: me ? BigInt(me.id) : 0n,
-      in_apply: me ? 0 : this.myApplyId(ctx, player) > 0 ? 1 : 0,
-      apply_id: BigInt(this.myApplyId(ctx, player)),
+      in_apply: applyId > 0 ? 1 : 0,
+      apply_id: BigInt(applyId),
     } as Record<string, unknown>);
   }
 
@@ -806,119 +807,35 @@ export class GuildModule implements GameModule {
     this.pushInfo(ctx);
   }
 
-  /** 18013 升级军团技能（`type` = 技能位，`lev` = 目标等级） */
-  private onUpSkill(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const g = guildOf(player);
-    if (!g) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '未加入军团', type: 0, lev: 0 });
-      return;
-    }
-    const type = Number(ctx.data.type ?? 0);
-    const lev = Number(ctx.data.lev ?? 0);
-    if (!Number.isSafeInteger(type) || type < 1 || type > 24 || !Number.isSafeInteger(lev) || lev < 1 || lev > SKILL_MAX_LEV ||
-        !this.validSkillState(g)) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '技能参数或存档异常', type: 0, lev: 0 }); return;
-    }
-    /**
-     * ★ 当前等级要读**两种键**（`"1"` 与 `"1:1"`，见 `guildSkillPer` 的说明）：
-     *   否则复合键会让这里一直以为"当前 0 级"，可以反复升级。
-     */
-    const cur = Math.max(
-      Number(g.skills[String(type)] ?? 0) || 0,
-      ...Object.entries(g.skills)
-        .filter(([k]) => Number(String(k).split(':')[0]) === type)
-        .map(([, v]) => Number(v ?? 0) || 0),
-      0
-    );
-    if (lev <= cur) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '等级不能低于当前等级', type, lev: cur });
-      return;
-    }
-    /** 消耗：`guild_skill_data#2`（键是 `1000*pos + lev`） */
-    /**
-     * ★★ **按字段值查消耗行**（2026-10-04 修）：配置 `guild_skill_data#2` 是 240 行
-     *   （**6 个技能位 × 40 级**），键格式不保证是 `1000*pos + lev` ——
-     *   原来按键查不到 ⇒ `loss` 是 undefined ⇒ **一分钱不扣就升级**（免费升技能）。
-     */
-    const row = ctx.world.deps.data
-      .records<Record<string, unknown>>('guild_skill_data', '2')
-      .find((r) => Number(r.pos ?? -1) === type && Number(r.lev ?? -1) === lev);
-    const loss = row?.loss;
-    if (!row || !this.validSkillCost(loss)) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '技能消耗配置异常', type, lev: cur });
-      return;
-    }
-    /**
-     * ★★★ **升级顺序**（2026-10-04 用户最终口径）：
-     *   - 同一个页签内必须**按 1→2→3→4→5→6 轮着升**：一轮把 6 格都 +1，才进下一轮
-     *     （用户原话：「第一个 123456 一轮结束后，图片里的数字就变成 2，然后以此类推」）；
-     *   - **4 个页签彼此独立**（`guild_skill_data#1` = 4 职业 × 6 位 = 24 行 ⇒ 4 页签 × 6 格）；
-     *   - **没有次数上限**（只要有贡献 + 铜钱就能升，`addActive` 只记活跃值）。
-     *
-     * 页签分组：`group = floor((type - 1) / 6)`（1..6 = 页签1，7..12 = 页签2，…）。
-     * 允许升的那一格 = 本页签内「等级最小」且序号最前的那一格。
-     */
-    const group = Math.floor((type - 1) / 6);
-    const groupFirst = group * 6 + 1;
-    /** 读某格的等级：兼容 `skills[type]` 与 `skills["type:xxx"]` 两种键 */
-    const levelOf = (t: number): number => {
-      let lv = Number(g.skills[String(t)] ?? 0) || 0;
-      for (const [k, v] of Object.entries(g.skills)) {
-        if (Number(String(k).split(':')[0]) === t) lv = Math.max(lv, Number(v ?? 0) || 0);
-      }
-      return lv;
-    };
-    let minLev = Number.MAX_SAFE_INTEGER;
-    for (let i = 0; i < 6; i++) minLev = Math.min(minLev, levelOf(groupFirst + i));
-    let nextType = groupFirst;
-    for (let i = 0; i < 6; i++) {
-      if (levelOf(groupFirst + i) === minLev) {
-        nextType = groupFirst + i;
-        break;
-      }
-    }
-    ctx.world.log.info('军团技能升级请求 rid=' + player.rid + ' type=' + type + ' lev=' + lev +
-      ' 本页签下一格=' + nextType + ' 各格等级=' + JSON.stringify([0, 1, 2, 3, 4, 5].map((i) => levelOf(groupFirst + i))));
-    if (type !== nextType) {
-      ctx.session.send(NProto.R18013, {
-        res: 0,
-        msg: '请按顺序升级（本页签下一格应升 ' + nextType + ' 号）',
-        type,
-        lev: cur,
+  /** Native GdJoinSetUi uses 18013; actual skill upgrades remain on 18031. */
+  private onJoinSettings(ctx: GameContext): void {
+    const player = ctx.session.player; if (!player) return;
+    const type = Number(ctx.data.type), lev = Number(ctx.data.lev), g = guildOf(player);
+    const reply = (res: number, msg: string): void => ctx.session.send(NProto.R18013,
+      { res, msg, type: res ? type : 0, lev: res ? lev : 0 });
+    if (!g) return reply(0, '未加入军团');
+    // Old native creation could store raw2. Only an explicit authorized setting repairs it.
+    if (!this.validMembershipState({ ...g, joinType: g.joinType === 2 ? GUILD_JOIN.approve : g.joinType })) return reply(0, '军团成员存档异常');
+    if (![GUILD_POST.vice, GUILD_POST.leader].includes(g.members[String(player.rid)]?.post)) return reply(0, '没有修改入团设置的权限');
+    if (![1, 2].includes(type) || !Number.isSafeInteger(lev) || lev < 1 || lev > 60) return reply(0, '入团方式或等级异常');
+    const joinType = type === 1 ? GUILD_JOIN.free : GUILD_JOIN.approve;
+    try {
+      const actor = ctx.world.deps.repo.getRole(player.rid), stored = ctx.world.deps.repo.allGuilds().find(row => row.guild_id === g.id);
+      if (!actor || actor.guild_id !== g.id || actor.zone_id !== player.row.zone_id || !stored || stored.leader_id !== g.leaderId ||
+          stored.join_type !== g.joinType || stored.join_lev !== g.joinLev) throw Error('入团设置或操作者归属需要核实');
+      if (g.joinType !== joinType || g.joinLev !== lev) this.commitGuildMutation(ctx, player, g, () => {
+        g.joinType = joinType; g.joinLev = lev;
+        this.recordGuildLog(g, player.name + ' 修改入团要求：' + (type === 1 ? '不要验证' : '需要验证') + '，' + lev + '级');
+        for (const rid of Object.keys(g.members).map(Number)) player.afterCommit(() => {
+          const session = ctx.world.getOnline?.(rid); if (session?.player) this.pushInfo({ ...ctx, session });
+        });
       });
-      return;
+    } catch (error) {
+      ctx.world.log.error('入团设置保存失败 rid=' + player.rid + ': ' + String(error)); return reply(0, '设置保存失败，请重试');
     }
-    if (lev !== cur + 1) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '每次只能升 1 级', type, lev: cur });
-      return;
-    }
-    /** 记活跃值（上限只影响活跃奖励，不影响升级） */
-    if (!canAfford(player, loss).ok) {
-      ctx.session.send(NProto.R18013, { res: 0, msg: '贡献或铜钱不足', type, lev: cur }); return;
-    }
-    let active: ReturnType<typeof addActive>;
-    try { active = this.commitGuildMutation(ctx, player, g, () => {
-      if (!this.payGuildCost(ctx, player, loss)) throw Error('技能消耗支付失败');
-      g.skills[String(type)] = lev;
-      const txCtx = { ...ctx, session: { ...ctx.session, send: (cmd: number, data: any) => player.afterCommit(() => ctx.session.send(cmd, data)) } } as GameContext;
-      return addActive(txCtx, g, 2, 1);
-    }); } catch (error) {
-      ctx.world.log.error(`军团技能保存失败 rid=${player.rid}: ${String(error)}`);
-      ctx.session.send(NProto.R18013, { res: 0, msg: '保存失败，请重试', type, lev: cur }); return;
-    }
-    if (!active.ok) {
-      ctx.world.log.info('军团活跃：升级军团技能今日已满（升级本身不受限） rid=' + player.rid);
-    }
-    ctx.session.send(NProto.R18013, { res: 1, msg: '', type, lev });
-    ctx.world.log.info(
-      '军团技能升级 rid=' + player.rid + ' 位' + type + ' → ' + lev + ' 级，活跃 +' + active.value +
-        '（今日 ' + active.count + '/' + active.limit + '）'
-    );
-    this.notifyGuild(ctx, g, `军团技能已升级（${type} → ${lev} 级）`);
-    this.pushInfo(ctx);
+    reply(1, '');
   }
+
 
   /** 18016 军团动态 */
   private pushLogs(ctx: GameContext): void {
@@ -2369,8 +2286,9 @@ export class GuildModule implements GameModule {
 
   /** 申请中的军团 id（没有则 0） */
   private myApplyId(ctx: GameContext, player: Player): number {
+    if (player.row.guild_id !== 0) return 0;
     for (const g of allGuilds()) {
-      if (g.applies.some((a) => a.rid === player.rid)) return g.id;
+      if (Array.isArray(g.applies) && g.applies.some((a) => a?.rid === player.rid)) return g.id;
     }
     return 0;
   }
@@ -2388,7 +2306,7 @@ export class GuildModule implements GameModule {
       leader_lev: leader.lev,
       mem_num: Object.keys(g.members).length,
       max_mem_num: this.maxMember(ctx, g.lev),
-      in_apply: 0,
+      in_apply: ctx.session.player?.row.guild_id === 0 && Array.isArray(g.applies) && g.applies.some(a => a?.rid === ctx.session.player!.rid) ? 1 : 0,
       join_type: g.joinType === GUILD_JOIN.free ? 1 : 2,
       join_lev: g.joinLev,
       fc: this.guildFc(ctx, g),
