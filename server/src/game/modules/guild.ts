@@ -2,6 +2,7 @@
 import {
   GUILD_POST,
   postToClient,
+  postFromClient,
   SKILL_MAX_LEV,
   SKILL_RESET_MAX,
   GD_TIMES_PER_DAY,
@@ -74,21 +75,21 @@ import { pushMailList } from './mail.ts';
  * | 18002 | `{name}` | `guild_list[…]` | 按名字搜索军团 |
  * | 18003 | `{name,board,join_type,need_lev,flag_id,banner}` | `{res,msg}` | **创建军团** |
  * | 18004 | `{id}` | `{res,msg}` | **申请加入** |
- * | 18005 | `{}` | `{res,msg}` | 同意入团申请（申请者发） |
+ * | 18005 | `{}` | `{res,msg}` | 客户端退出/解散；旧处理待独立修正 |
  * | 18006 | `{}` | `{}` | 军团列表（推荐） |
  * | 18008 | `{role_id,post}` | `{res,msg}` | **任免职位** |
  * | 18009 | `{role_id}` | `{res,msg}` | **踢出成员** |
- * | 18010 | — | `{flag}` | 军团旗帜变化推送 |
+ * | 18010 | — | `{flag,members[]}` | 成员变化推送 |
  * | 18012 | `{content}` | `{res,msg,content}` | **改公告** |
  * | 18013 | `{type,lev}` | `{res,msg,type,lev}` | **升级军团技能**（`type` = 技能位） |
  * | 18014 | `{}` | `{list}` | 入团申请列表 |
- * | 18015 | `{role_id,type}` | `{res,msg,role_id,type}` | 转让团长 / 处理申请（`type` 区分） |
+ * | 18015 | `{role_id,type}` | `{res,msg,role_id,type}` | 客户端处理申请1/0；旧处理待独立修正 |
  * | 18016 | `{}` | `{type,time,content}` | 军团动态/日志 |
  * | 18017 | `{}` | `{res,msg}` | 解散军团 |
  * | 18019 | `{name}` | — | 改名（消耗元宝） |
- * | 18020 | `{}` | — | 军团副本（`guild_dungeon_data`） |
- * | 18021 | `{role_id}` | — | 军团 BOSS 相关 |
- * | 18025 | `{}` | — | 军团宴会（`guild_fete_data`） |
+ * | 18020 | `{}` | — | 客户端发布招募；旧处理待独立修正 |
+ * | 18021 | `{role_id}` | `{res,msg}` | 转让团长 |
+ * | 18025 | `{}` | — | 军团活跃任务（`guild_active_data`） |
  *
  * ## 配置
  *
@@ -167,16 +168,8 @@ export class GuildModule implements GameModule {
       this.pushGdProgress(ctx);
       ctx.session.send(NProto.R18020, { res: 1, msg: '' });
     });
-    /**
-     * 18021 = 「打开军团 BOSS」的**入口包**（客户端 `send18021Msg(role_id)`）。
-     *
-     * ★ 打开后**真正的数据走 `31201`**（`GldBsCtrl.reqDataBeforeEnter`），
-     *   这里只回一个成功码 + 让客户端去请求 `31201`。
-     *   （原来在这里塞了 `pushGbInfo/pushGbRound`，那是错的 —— 见下面注释）
-     */
-    reg.on(NProto.S18021, (ctx) => {
-      ctx.session.send(NProto.R18021, { res: 1, msg: '' });
-    });
+    // GdMgerSetUi transfer confirmation (language10060), not the 312xx boss system.
+    reg.on(NProto.S18021, (ctx) => this.onTransferLeader(ctx));
     /**
      * 18053 = 军团副本挑战（客户端 `send18053Msg(id)`）。
      *
@@ -730,22 +723,74 @@ export class GuildModule implements GameModule {
       return;
     }
     const rid = Number(ctx.data.role_id ?? 0);
+    const code = Number(ctx.data.post);
+    if (!Number.isSafeInteger(rid) || rid <= 0 || ![10, 60, 80].includes(code)) {
+      ctx.session.send(NProto.R18008, { res: 0, msg: '成员或职位参数异常' }); return;
+    }
+    if (rid === g.leaderId) {
+      ctx.session.send(NProto.R18008, { res: 0, msg: '团长职位只能通过转让变更' }); return;
+    }
     const m = g.members[String(rid)];
     if (!m) {
       ctx.session.send(NProto.R18008, { res: 0, msg: '该成员不在军团中' });
       return;
     }
-    const post = Math.max(0, Math.min(GUILD_POST.vice, Number(ctx.data.post ?? 0)));
-    m.post = post;
-    const s = ctx.world.getOnline(rid);
-    if (s?.player) {
-      s.player.updateRole({ guild_job: post });
-      pushRoleData(s);
-      s.send(NProto.R18010, { flag: 1 });
+    const post = postFromClient(code);
+    if (m.post === post) { ctx.session.send(NProto.R18008, { res: 0, msg: '职位没有变化' }); return; }
+    try { this.commitGuildPositions(ctx, player, g, [{ rid, post }], `${this.memberInfo(ctx, g, rid).name} 的职位已变更`); }
+    catch (error) {
+      ctx.world.log.error(`军团职位保存失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R18008, { res: 0, msg: '职位保存失败，请重试' }); return;
     }
     ctx.session.send(NProto.R18008, { res: 1, msg: '' });
-    this.pushMembers(ctx);
-    this.notifyGuild(ctx, g, `${this.memberInfo(ctx, g, rid).name} 的职位已变更`);
+  }
+
+  private onTransferLeader(ctx: GameContext): void {
+    const player = ctx.session.player; if (!player) return;
+    const g = guildOf(player), rid = Number(ctx.data.role_id);
+    const fail = (msg: string): void => ctx.session.send(NProto.R18021, { res: 0, msg });
+    if (!g || g.leaderId !== player.rid) return fail('只有团长能转让');
+    if (!Number.isSafeInteger(rid) || rid <= 0 || rid === player.rid || !g.members[String(rid)]) return fail('转让目标必须是其他军团成员');
+    try { this.commitGuildPositions(ctx, player, g, [{ rid: player.rid, post: GUILD_POST.member }, { rid, post: GUILD_POST.leader }],
+      `团长已转让给 ${this.memberInfo(ctx, g, rid).name}`, rid); }
+    catch (error) { ctx.world.log.error(`军团转让保存失败 rid=${player.rid}: ${String(error)}`); return fail('转让保存失败，请重试'); }
+    ctx.session.send(NProto.R18021, { res: 1, msg: '' });
+  }
+
+  /** Install peer identities only after guild, role columns and notice are durable. */
+  private commitGuildPositions(ctx: GameContext, actor: Player, g: GuildRecord,
+    changes: { rid: number; post: number }[], notice: string, nextLeader?: number): void {
+    if (!Array.isArray(g.logs) || !g.members[String(actor.rid)] || g.members[String(actor.rid)].post !== GUILD_POST.leader)
+      throw Error('团长或动态存档异常');
+    const plans = changes.map(change => {
+      const member = g.members[String(change.rid)], row = ctx.world.deps.repo.getRole(change.rid);
+      const authority = change.rid === actor.rid ? actor : ctx.world.getOnline?.(change.rid)?.player ?? (row && ctx.world.createPlayer?.(row));
+      if (!member || member.rid !== change.rid || ![0, 1, 2].includes(member.post) || !row || row.guild_id !== g.id ||
+          row.zone_id !== actor.row.zone_id || (authority && (authority.rid !== change.rid || authority.row.guild_id !== g.id)))
+        throw Error('成员权威记录异常');
+      return { ...change, authority };
+    });
+    this.commitGuildMutation(ctx, actor, g, () => {
+      for (const { rid, post } of plans) {
+        g.members[String(rid)].post = post;
+        if (rid === actor.rid) actor.updateRole({ guild_job: post });
+        else ctx.world.deps.repo.updateRoleFields(rid, { guild_job: post });
+      }
+      if (nextLeader !== undefined) g.leaderId = nextLeader;
+      this.recordGuildLog(g, notice);
+      for (const { authority, post } of plans) if (authority) actor.afterCommit(() => { authority.row.guild_job = post; });
+      for (const { rid } of plans) actor.afterCommit(() => {
+        ctx.world.notifyRoleProfileChanged?.(rid);
+        const session = ctx.world.getOnline?.(rid); if (session?.player) pushRoleData(session);
+      });
+      actor.afterCommit(() => this.notifyGuild(ctx, g, notice, true));
+      // Native 18010 does not replace an existing cached member. Refresh the full
+      // authority and list for every live member so management buttons change now.
+      for (const rid of Object.keys(g.members)) actor.afterCommit(() => {
+        const session = ctx.world.getOnline?.(Number(rid)); if (!session?.player) return;
+        this.pushInfo({ ...ctx, session }); this.pushMembers({ ...ctx, session });
+      });
+    });
   }
 
   /** 18009 踢出成员 */
