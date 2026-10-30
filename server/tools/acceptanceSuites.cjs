@@ -20,6 +20,7 @@ const suites = {
   '--guild-fete': { ports: [19820, 19821], directory: 'guild-fete-durability', tool: 'guildFeteBrowserAcceptance.cjs' },
   '--arena-season': { ports: [19830, 19831], directory: 'arena-season-settlement', tool: 'arenaSeasonBrowserAcceptance.cjs' },
   '--guild-admin': { ports: [19840, 19841], directory: 'guild-admin-atomic', tool: 'guildAdminBrowserAcceptance.cjs' },
+  '--guild-members': { ports: [19850, 19851], directory: 'guild-member-protocol', tool: 'guildMemberBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

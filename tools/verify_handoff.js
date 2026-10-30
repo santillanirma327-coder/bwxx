@@ -51,6 +51,8 @@ docs.push('docs/architecture/guild-active-contract-20261030.md');
 required.push('tools/patch_guild_active_client.js');
 docs.push('docs/architecture/guild-admin-atomic-20261030.md');
 required.push('server/tools/guildAdminBrowserAcceptance.cjs');
+docs.push('docs/architecture/guild-member-protocol-20261030.md', 'docs/reverse/guild-member-protocol-audit-20261030.md');
+required.push('server/tools/guildMemberBrowserAcceptance.cjs', 'tools/patch_guild_member_client.js');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
