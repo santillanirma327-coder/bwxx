@@ -25,6 +25,7 @@ const suites = {
   '--guild-create': { ports: [19870, 19871], directory: 'guild-create-atomic', tool: 'guildCreateBrowserAcceptance.cjs' },
   '--guild-settings': { ports: [19880, 19881], directory: 'guild-join-settings', tool: 'guildJoinSettingsBrowserAcceptance.cjs' },
   '--protocol-projection': { ports: [19890, 19891], directory: 'collaborator-protocol-projection', tool: 'protocolProjectionBrowserAcceptance.cjs' },
+  '--arena-legacy': { ports: [19900, 19901], directory: 'arena-legacy-season', tool: 'arenaSeasonBrowserAcceptance.cjs', env: () => ({ ARENA_LEGACY_AUDIT: '1' }) },
 };
 
 function chooseAcceptanceSuite(args, stamp) {
