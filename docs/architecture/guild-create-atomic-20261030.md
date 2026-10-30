@@ -17,3 +17,5 @@
 成员事务原生回归在同一业务版本正常4/冷7通过，证据guild-create-membership-native-regression.log为NATIVE_OK，目录server/data/runtime-verification/guild-membership-atomic/optimization-1793330256597，正常guild-membership-browser-1793330257987、冷guild-membership-browser-1793330306196。正式端口、库、时钟和备份未动，长期稳定性测试仍暂缓。
 
 协作者远端由6bcd7c3改写为1567ab7，已按实际main差异核对：共同基线6e70e91，当前没有guild.ts增量；其擂台旧格式、英雄投影及协议补全变更列入后续审查，不把未审的活动/跨服模块整体合入。
+
+发布：业务6eaf79d、合并d0cd994；合并针对性13/0、1.065秒，提交与合并前协作者仍1567ab7。19860/19861及19870/19871均已绑定探测释放。发布后核对主线和工作分支远端引用。
