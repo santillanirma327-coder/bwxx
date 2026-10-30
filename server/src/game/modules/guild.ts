@@ -1046,7 +1046,8 @@ export class GuildModule implements GameModule {
    * ★★★ `S18025 {}` → `R18025 {lev, exp, events[{type,count}], daily_exp, week_exp, …}`
    *
    * 「军团活跃」面板（客户端 `GuildActiveSkin`）的数据源：
-   * `lev` = 活跃等级（本周活跃达到 `guild_active_data#2` 的最大 exp 门槛那一档），
+   * `lev` = 达到的配置行数量（旧协议口径，客户端映射为0..50级），
+   * `exp` = 尚可领取时的进度，已领/无资格为0；`week_exp`始终为真实共享周进度，
    * `events` = 今日各任务已做次数（与 `#1` 的 7 条任务 id 对齐，面板显示「0/3」就是它），
    * `daily_exp` / `week_exp` = 今日 / 本周已获活跃。
    */
@@ -1064,7 +1065,7 @@ export class GuildModule implements GameModule {
       });
       return;
     }
-    const st = activeOf(g);
+    const st = activeOf({ ...g, active: structuredClone(g.active) });
     const data = ctx.world.deps.data;
     /** 活跃等级 = 本周活跃达到的最大 exp 门槛那一档 */
     const rows = data
@@ -1077,9 +1078,14 @@ export class GuildModule implements GameModule {
       if (st.week >= r.exp) lev += 1;
       else break;
     }
+    const markers = g.activeClaimed;
+    const validMarkers = markers === undefined || (!!markers && typeof markers === 'object' && !Array.isArray(markers));
+    const claimed = validMarkers && markers && Object.hasOwn(markers, String(player.rid)) ? markers[String(player.rid)] : 0;
+    const claimable = validMarkers && Number.isSafeInteger(claimed) && claimed >= 0 &&
+      Number.isSafeInteger(st.week) && st.week >= 0 && lev > claimed;
     ctx.session.send(NProto.R18025, {
       lev,
-      exp: st.week,
+      exp: claimable ? st.week : 0,
       events: Object.entries(st.tasks).map(([k, v]) => ({ type: Number(k), count: Number(v) })),
       daily_exp: st.today,
       week_exp: st.week,

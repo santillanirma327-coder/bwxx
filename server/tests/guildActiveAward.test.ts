@@ -136,6 +136,38 @@ test('guild active unsafe resource total rolls back both reward resources and th
   } finally { f.db.close(); }
 });
 
+test('active panel exposes a personal claim gate without changing shared tier, progress or another member entitlement', () => {
+  const f = fixture(); try {
+    const before = f.call(18025); assert.equal(before.lev, 2); assert.equal(before.exp, 10); assert.equal(before.week_exp, 10);
+    assert.equal(f.call().res, 1); const saved = f.saved(), after = f.call(18025);
+    assert.equal(after.lev, 2); assert.equal(after.exp, 0); assert.equal(after.week_exp, 10); assert.equal(after.daily_exp, 10);
+    assert.deepEqual(f.saved(), saved);
+    delete f.g.activeClaimed[f.player.rid]; f.g.activeClaimed['9999'] = 2;
+    assert.equal(f.call(18025).exp, 10);
+  } finally { f.db.close(); }
+});
+
+test('opening an expired or absent active panel projects current progress without resetting the shared stored state', () => {
+  const f = fixture(); try {
+    for (const absent of [false, true]) {
+      f.g.active = absent ? undefined : { ...f.g.active, day: 20000101, weekDay: 20000101, week: 4000, today: 300, tasks: { '3': 3 } };
+      const guild = structuredClone(f.g), saved = f.saved();
+      const info = f.call(18025); assert.equal(info.week_exp, 0); assert.equal(info.exp, 0); assert.equal(info.lev, 0);
+      assert.deepEqual(f.g, guild); assert.deepEqual(f.saved(), saved);
+    }
+  } finally { f.db.close(); }
+});
+
+test('damaged personal markers never advertise a claimable panel or overwrite the bad record', () => {
+  const f = fixture(); try {
+    for (const bad of [null, [], { [f.player.rid]: null }, { [f.player.rid]: -1 }, { [f.player.rid]: '0' }]) {
+      f.g.activeClaimed = bad; const guild = structuredClone(f.g);
+      const info = f.call(18025); assert.equal(info.exp, 0); assert.equal(info.week_exp, 10); assert.equal(info.lev, 2);
+      assert.deepEqual(f.g, guild);
+    }
+  } finally { f.db.close(); }
+});
+
 test('broken nonempty claim JSON remains blocked through cold load and later guild saves', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bwxx-guild-corrupt-')), file = join(dir, 'game.db');
   const f = fixture(file);
