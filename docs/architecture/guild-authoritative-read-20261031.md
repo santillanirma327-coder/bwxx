@@ -27,3 +27,5 @@ EXPLAIN QUERY PLAN实际为SEARCH guild USING INTEGER PRIMARY KEY (rowid=?)。�
 | guild-active-period | 4/2 | guild-active-period/optimization-1793387348518 | guild-active-period-browser-1793387349691 / guild-active-period-browser-1793387366841 |
 
 已实看冷入团要求审批10级、招募世界三条及私聊未读、冷祭祀3050/三箱已领与12.5万铜钱、冷周活跃10已领与12万铜钱。活跃正常/冷两次均恢复隔离服时钟；本批使用的19950/19951、19910/19911、19920/19921、19930/19931已实际绑定探测释放。提交前成功fetch核实协作者仍0774dfe。
+
+发布：业务038de39、合并8d57416，合并相关73/0、2.395秒，guild-authoritative-read-merged-tests.log。提交及合并前fetch协作者仍0774dfe；工作分支已推送，主线发布后核对远端引用。
