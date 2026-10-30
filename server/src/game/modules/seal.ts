@@ -189,7 +189,7 @@ export class SealModule implements GameModule {
     const info = sealInfo(data, Number(entry.base_id));
     const maxLev = Math.trunc(Number(info?.max_lev ?? 0));
     const cur = this.strengLev(hero, pos, entry);
-    if (maxLev > 0 && cur >= maxLev) return this.fail(ctx, NProto.R20042, '强化等级已满', heroId, pos);
+    if (maxLev > 0 && cur >= maxLev) return this.fail(ctx, NProto.R20042, '强化等级已满', heroId, pos, cur);
 
     /** ★ 逐级扣费：材料/铜钱不足就停在当前等级（和客户端的逐次 +1 一致） */
     let lev = cur;
@@ -202,12 +202,12 @@ export class SealModule implements GameModule {
       );
       if (!cfg) break;
       if (!costByDesc(player, cfg.loss)) {
-        if (lev === cur) return this.fail(ctx, NProto.R20042, '材料或铜钱不足', heroId, pos);
+        if (lev === cur) return this.fail(ctx, NProto.R20042, '材料或铜钱不足', heroId, pos, cur);
         break;
       }
       lev += 1;
     }
-    if (lev === cur) return this.fail(ctx, NProto.R20042, '强化失败', heroId, pos);
+    if (lev === cur) return this.fail(ctx, NProto.R20042, '强化失败', heroId, pos, cur);
 
     this.setStrengLev(hero, pos, lev, entry);
     player.markDirty('hero');
@@ -323,7 +323,7 @@ export class SealModule implements GameModule {
 
   private fail(ctx: GameContext, cmd: number, msg: string, heroId = 0, pos = 0, newLev = 0): void {
     const payload: Record<string, unknown> = { res: 0, msg, hero_id: heroId, pos };
-    if (cmd === NProto.R20065) payload.new_lev = newLev;
+    if (cmd === NProto.R20065 || cmd === NProto.R20042) payload.new_lev = newLev;
     ctx.session.send(cmd, payload);
   }
 }

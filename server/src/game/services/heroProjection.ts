@@ -102,6 +102,7 @@ export function projectHero(hero: HeroEntity, data: GameData | null, player?: Pl
         (projection?.horse() ?? horseHandbookOf(data, player)).fcBonus + (projection?.rune() ?? runeHandbookOf(data, player)).fcBonus
       : 0;
   const attrList = data ? heroAttributeList(hero, base, data, halo, extraFlat, teamAura) : [];
+  const runeId = Number(hero.rune_id ?? 0);
   return {
     id: hero.id,
     base_id: shownBaseId,
@@ -148,7 +149,7 @@ export function projectHero(hero: HeroEntity, data: GameData | null, player?: Pl
     seal_list: hero.seal_list,
     skin_id: hero.skin_id,
     wake_lev: hero.wake_lev,
-    jade_list: hero.jade_list,
+    jade_list: projectJadeEntries(hero.jade_list),
     horse_list: hero.horse_list,
     dragon_vein_status: dragon.slot > 0 ? 1 : 0,
     dragon_weapon_lev: dragonWeaponLevel,
@@ -161,14 +162,25 @@ export function projectHero(hero: HeroEntity, data: GameData | null, player?: Pl
     /** ★★ 英魂（`20090/20091`）：原来恒发 0 ⇒ 客户端永远显示"未激活"、英魂面板点不动 */
     brave_soul_status: Number(hero.brave_soul_status ?? 0),
     brave_soul_lev: Number(originalHero.brave_soul_lev ?? 0),
-    rune_id: hero.rune_id,
-    soul_list: hero.soul_list,
+    rune_id: Number.isSafeInteger(runeId) && runeId >= 0 && runeId <= 0x7fffffff ? runeId : 0,
+    soul_list: hero.soul_list ?? [],
   };
 }
 
 
 export function emptyHero(id: number): Record<string, unknown> {
   return projectHero(createHero(0, id), null);
+}
+
+/** Legacy invalid exattr types cannot be encoded as int16. Copy only changed entries; never repair the save during projection. */
+function projectJadeEntries(entries: HeroEntity['jade_list']): HeroEntity['jade_list'] {
+  if (!Array.isArray(entries)) return entries;
+  const valid = (entry: { type: number } | null): boolean => !!entry && Number.isSafeInteger(entry.type) && entry.type > 0 && entry.type <= 0x7fff;
+  if (!entries.some(entry => Array.isArray(entry?.exattr) && entry.exattr.some(attr => !valid(attr)))) return entries;
+  return entries.map(entry => {
+    if (!Array.isArray(entry?.exattr) || entry.exattr.every(valid)) return entry;
+    return { ...entry, exattr: entry.exattr.filter(valid) };
+  });
 }
 
 
