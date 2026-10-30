@@ -2,8 +2,9 @@
 const fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium,settings}=require('./browserRuntime.cjs');
 async function main(){
- const rt=settings(),cold=process.argv.includes('--cold');assert.equal(rt.origin,'http://127.0.0.1:19880');assert.equal(process.env.WS_PORT,'19881');
- assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/guild-join-settings/'));
+ const rt=settings(),cold=process.argv.includes('--cold'),audit=process.env.GUILD_AUTHORITY_AUDIT==='1',httpPort=audit?19950:19880,wsPort=String(httpPort+1),directory=audit?'guild-authoritative-settings':'guild-join-settings';
+ assert.equal(rt.origin,'http://127.0.0.1:'+httpPort);assert.equal(process.env.WS_PORT,wsPort);
+ assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/'+directory+'/'));
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const {createHero}=await import('../src/game/modules/hero.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
  const recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json'))),file=path.join(rt.outputRoot,'fixture.json');
@@ -24,7 +25,7 @@ async function main(){
   const login=async index=>{
    const p=page=await browser.newPage({viewport:{width:900,height:1000}}),packets=[],role=fixture.roles[index];
    p.on('pageerror',e=>report.errors.push(e.message));p.on('requestfailed',r=>report.resources.push(new URL(r.url()).pathname));p.on('response',r=>{if(r.status()>=400)report.resources.push(new URL(r.url()).pathname);});
-   p.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,'19881');ws.on('framereceived',frame=>{if(typeof frame.payload==='string')return;const b=Buffer.from(frame.payload),cmd=b.readUInt16LE(4);if([12011,18000,18001,18004,18006,18008,18013,18014,18015,18024,18030].includes(cmd))packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});});});
+   p.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,wsPort);ws.on('framereceived',frame=>{if(typeof frame.payload==='string')return;const b=Buffer.from(frame.payload),cmd=b.readUInt16LE(4);if([12011,18000,18001,18004,18006,18008,18013,18014,18015,18024,18030].includes(cmd))packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});});});
    const wait=async(start,cmd)=>{const end=Date.now()+15000;while(Date.now()<end){const r=packets.slice(start).find(r=>r.cmd===cmd);if(r)return r.data;await p.waitForTimeout(50);}throw Error('Missing response '+cmd);};
    const native=async(cmd,fn,arg)=>{const start=packets.length;await p.evaluate(fn,arg);return wait(start,cmd);};
    const ask=(cmd,data={})=>{data={...data};for(const key of ['id','role_id'])if(typeof data[key]==='number')data[key]={lowInt:data[key]%4294967296,highInt:Math.floor(data[key]/4294967296)};return native(cmd,({cmd,data})=>NetMgr.gInst().sendMsg(cmd,data),{cmd,data});};
