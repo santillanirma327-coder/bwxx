@@ -659,11 +659,6 @@ export class GuildModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const g = guildOf(player);
-    /**
-     * ★ `persistGuild` 必须调（2026-10-04 扫出来的同类 bug）：军团是世界级对象，
-     *   `player.markDirty('guild')` 对不落盘的写法无效 ⇒ 刷新后改动丢失。
-     */
-    if (g) persistGuild(ctx, g);
     if (!g || g.leaderId !== player.rid) {
       ctx.session.send(NProto.R18019, { res: 0, msg: '只有团长能改名' });
       return;
@@ -678,22 +673,49 @@ export class GuildModule implements GameModule {
       return;
     }
     const cost = this.renameCost(ctx);
-    if (getRes(player, ResType.gold) < cost) {
+    const gold = getRes(player, ResType.gold);
+    if (!Number.isSafeInteger(cost) || cost < 0 || !Number.isSafeInteger(gold) || gold < 0) {
+      ctx.session.send(NProto.R18019, { res: 0, msg: '改名费用或资源异常' }); return;
+    }
+    if (gold < cost) {
       ctx.session.send(NProto.R18019, { res: 0, msg: `改名需要 ${cost} 元宝` });
       return;
     }
-    addRes(player, ResType.gold, -cost);
     const old = g.name;
-    g.name = name;
-    for (const ridStr of Object.keys(g.members)) {
-      const s = ctx.world.getOnline(Number(ridStr));
-      if (s?.player) {
-        s.player.updateRole({ guild_name: name });
-        pushRoleData(s);
-      }
+    const notice = `军团更名为「${name}」（原名 ${old}）`;
+    try {
+      if (!g.members || typeof g.members !== 'object' || Array.isArray(g.members) || !g.members[String(player.rid)] || !Array.isArray(g.logs))
+        throw Error('军团成员或动态存档异常');
+      const members = Object.entries(g.members).map(([key, member]) => {
+        const rid = Number(key), row = ctx.world.deps.repo.getRole(rid);
+        const authority = rid === player.rid ? player : ctx.world.getOnline?.(rid)?.player ?? (row && ctx.world.createPlayer?.(row));
+        if (!Number.isSafeInteger(rid) || rid <= 0 || member.rid !== rid || !row || row.guild_id !== g.id ||
+            row.zone_id !== player.row.zone_id || (authority && (authority.rid !== rid || authority.row.guild_id !== g.id)))
+          throw Error('军团成员权威记录不一致');
+        return { rid, authority };
+      });
+      this.commitGuildMutation(ctx, player, g, () => {
+        addRes(player, ResType.gold, -cost);
+        g.name = name;
+        for (const { rid } of members) {
+          if (rid === player.rid) player.updateRole({ guild_name: name });
+          else ctx.world.deps.repo.updateRoleFields(rid, { guild_name: name });
+        }
+        this.recordGuildLog(g, notice);
+        // Retained/online peer caches publish only after all role and guild writes commit.
+        for (const { authority } of members) if (authority)
+          player.afterCommit(() => { authority.row.guild_name = name; });
+        for (const { rid } of members) player.afterCommit(() => {
+          ctx.world.notifyRoleProfileChanged?.(rid);
+          const session = ctx.world.getOnline?.(rid); if (session?.player) pushRoleData(session);
+        });
+        player.afterCommit(() => this.notifyGuild(ctx, g, notice, true));
+      });
+    } catch (error) {
+      ctx.world.log.error(`军团改名保存失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R18019, { res: 0, msg: '改名保存失败，请重试' }); return;
     }
     ctx.session.send(NProto.R18019, { res: 1, msg: '' });
-    this.notifyGuild(ctx, g, `军团更名为「${name}」（原名 ${old}）`);
   }
 
   /* ------------------------- 成员管理 ------------------------- */
@@ -817,10 +839,16 @@ export class GuildModule implements GameModule {
       return;
     }
     const content = String(ctx.data.content ?? '').slice(0, 200);
-    g.board = content;
-    persistGuild(ctx, g);
+    try { this.commitGuildMutation(ctx, player, g, () => {
+      if (!Array.isArray(g.logs)) throw Error('军团动态存档异常');
+      g.board = content;
+      this.recordGuildLog(g, '军团公告已更新');
+      player.afterCommit(() => this.notifyGuild(ctx, g, '军团公告已更新', true));
+    }); } catch (error) {
+      ctx.world.log.error(`军团公告保存失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R18012, { res: 0, msg: '公告保存失败，请重试', content: '' }); return;
+    }
     ctx.session.send(NProto.R18012, { res: 1, msg: '', content });
-    this.notifyGuild(ctx, g, '军团公告已更新');
     this.pushInfo(ctx);
   }
 
@@ -2349,11 +2377,15 @@ export class GuildModule implements GameModule {
     }
   }
 
-  /** 给军团里所有在线成员推通知（走军团动态 + 一条提示） */
-  private notifyGuild(ctx: GameContext, g: GuildRecord, content: string): void {
+  private recordGuildLog(g: GuildRecord, content: string): void {
     const now = Math.floor(Date.now() / 1000);
     g.logs.push({ type: 2, time: now, content });
     if (g.logs.length > 40) g.logs.splice(0, g.logs.length - 40);
+  }
+
+  /** recorded=true only for callers whose notice log was saved in their mutation transaction. */
+  private notifyGuild(ctx: GameContext, g: GuildRecord, content: string, recorded = false): void {
+    if (!recorded) this.recordGuildLog(g, content);
     const members = this.memberList(ctx, g);
     for (const ridStr of Object.keys(g.members)) {
       const s = ctx.world.getOnline(Number(ridStr));
@@ -2361,7 +2393,7 @@ export class GuildModule implements GameModule {
       if (s) s.send(NProto.R18010, { flag: 1, members });
     }
     /** ★ 所有变更（入团/退团/职位/公告/技能）都会走这里，统一写回一次 */
-    persistGuild(ctx, g);
+    if (!recorded) persistGuild(ctx, g);
     ctx.world.log.info(`[军团 ${g.name}] ${content}`);
   }
 
