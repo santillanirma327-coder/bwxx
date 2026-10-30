@@ -21,6 +21,7 @@ const suites = {
   '--arena-season': { ports: [19830, 19831], directory: 'arena-season-settlement', tool: 'arenaSeasonBrowserAcceptance.cjs' },
   '--guild-admin': { ports: [19840, 19841], directory: 'guild-admin-atomic', tool: 'guildAdminBrowserAcceptance.cjs' },
   '--guild-members': { ports: [19850, 19851], directory: 'guild-member-protocol', tool: 'guildMemberBrowserAcceptance.cjs' },
+  '--guild-membership': { ports: [19860, 19861], directory: 'guild-membership-atomic', tool: 'guildMembershipBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

@@ -53,6 +53,8 @@ docs.push('docs/architecture/guild-admin-atomic-20261030.md');
 required.push('server/tools/guildAdminBrowserAcceptance.cjs');
 docs.push('docs/architecture/guild-member-protocol-20261030.md', 'docs/reverse/guild-member-protocol-audit-20261030.md');
 required.push('server/tools/guildMemberBrowserAcceptance.cjs', 'tools/patch_guild_member_client.js');
+docs.push('docs/architecture/guild-membership-atomic-20261030.md');
+required.push('server/tools/guildMembershipBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
