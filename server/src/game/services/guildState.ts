@@ -1,6 +1,7 @@
 /** guildState: extracted domain helpers; protocol registration stays in modules/guild.ts. */
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
+import { projectGuildActivity, projectGuildActivityClaims } from './guildActivityState.ts';
 import type { GameContext } from '../types.ts';
 import { getRechargeSave } from './rechargeState.ts';
 
@@ -317,30 +318,9 @@ export interface ActiveState {
   tasks: Record<string, number>;
 }
 
-/** 本周一的 YYYYMMDD（周一为一周第一天） */
-function weekStart(): number {
-  const d = new Date();
-  const dow = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - dow);
-  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-}
-
-/** 取（并在跨天/跨周时重置）军团活跃状态 */
-export function activeOf(g: GuildRecord): ActiveState {
-  const t = today();
-  const w = weekStart();
-  if (!g.active || g.active.day !== t || g.active.weekDay !== w) {
-    const sameWeek = !!g.active && g.active.weekDay === w;
-    g.active = {
-      day: t,
-      today: 0,
-      week: sameWeek ? Number(g.active && g.active.week ? g.active.week : 0) : 0,
-      weekDay: w,
-      tasks: {},
-    };
-  }
-  g.active.tasks = g.active.tasks || {};
-  return g.active;
+/** Mutating compatibility helper; queries pass a detached guild. Time is always UTC+8. */
+export function activeOf(g: GuildRecord, now = Math.floor(Date.now()/1000)): ActiveState {
+  return g.active = projectGuildActivity(g.active, now);
 }
 
 /**
@@ -361,11 +341,16 @@ export function addActive(
   );
   const value = Number(row && row.value ? row.value : 0);
   const limit = Number(row && row.limit ? row.limit : 0);
-  const st = activeOf(g);
+  const now=ctx.world.now?.()??ctx.session.player?.now?.()??Math.floor(Date.now()/1000), projected=projectGuildActivity(g.active,now);
+  // Stamp/roll over legacy marks before replacing their old shared week's evidence.
+  try { g.activeClaimed=projectGuildActivityClaims(g.activeClaimed,g.active,now); } catch { /* Preserve damaged claim marks; tasks cannot repair or erase them. */ }
+  const st=g.active=projected;
+  if(!Number.isSafeInteger(taskId)||taskId<1||taskId>255||!Number.isSafeInteger(value)||value<0||!Number.isSafeInteger(limit)||limit<0||limit>255||!Number.isSafeInteger(times)||times<=0||times>255)throw Error('活跃任务配置或次数异常');
   const done = Number(st.tasks[String(taskId)] || 0);
   if (limit > 0 && done + times > limit) {
     return { ok: false, value: value, count: done, limit: limit };
   }
+  if(![done+times,st.today+value*times,st.week+value*times].every(n=>Number.isSafeInteger(n)&&n>=0)||done+times>255||st.today+value*times>65535||st.week+value*times>65535)throw Error('活跃进度超出协议范围');
   st.tasks[String(taskId)] = done + times;
   st.today += value * times;
   st.week += value * times;
@@ -390,7 +375,8 @@ export function guildActiveLevelAttr(player: Player, data: GameData): Record<str
   const out: Record<string, number> = {};
   const g = guildOf(player);
   if (!g) return out;
-  const st = activeOf({ ...g, active: structuredClone(g.active) });
+  let st:ActiveState;
+  try { st=activeOf({...g,active:structuredClone(g.active)},player.now?.()??Math.floor(Date.now()/1000)); } catch { return out; }
   const rows = data.records<Record<string, unknown>>('guild_active_data', '2');
   /** 阈值升序（配置本来就是升序，这里保险起见排一次） */
   const sorted = rows
@@ -468,9 +454,9 @@ export interface GuildRecord {  id: number;
    * 与 #2（51 档活跃等级：exp 门槛 + attr{11 生命,13 攻击} + 贡献/铜钱奖励）。
    * 面板「今日已获活跃 / 本周已获活跃 / 活跃等级」都读这里。
    */
-  active?: ActiveState;
-  /** Per-member highest claimed tier; null preserves malformed storage and blocks claims. */
-  activeClaimed?: Record<string, number> | null;
+  active?: ActiveState | null;
+  /** Highest claimed tier per member and week; legacy maps remain readable, null preserves damaged storage. */
+  activeClaimed?: Record<string, number> | import('./guildActivityState.ts').GuildActivityClaims | null;
   /** 今日捐献次数（按 `donateDay` 判断跨天重置） */
   donateUsed?: number;
   donateDay?: string;
@@ -558,7 +544,7 @@ export function loadGuilds(ctx: GameContext): void {
          */
         dungeon: safeParse<NonNullable<GuildRecord['dungeon']> | undefined>(r.dungeon, undefined),
         boss: safeParse<NonNullable<GuildRecord['boss']> | undefined>(r.boss, undefined),
-        active: safeParse<GuildRecord['active']>(r.active, undefined),
+        active: !r.active ? undefined : safeParse<GuildRecord['active']>(r.active, null),
         // An absent legacy column has no claims. A nonempty, broken JSON value must
         // never become a fresh claim map when the server restarts.
         activeClaimed: !r.active_claimed ? undefined : safeParse<GuildRecord['activeClaimed']>(r.active_claimed, null),
