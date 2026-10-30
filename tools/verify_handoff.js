@@ -61,6 +61,7 @@ docs.push('docs/architecture/guild-join-settings-20261030.md');
 required.push('server/tools/guildJoinSettingsBrowserAcceptance.cjs', 'tools/patch_guild_join_client.js');
 docs.push('docs/architecture/collaborator-protocol-projection-20261030.md');
 required.push('server/tools/protocolProjectionBrowserAcceptance.cjs');
+docs.push('docs/architecture/arena-legacy-season-20261030.md');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

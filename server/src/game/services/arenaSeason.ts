@@ -28,6 +28,38 @@ export function arenaSeasonWindow(now: number) {
 }
 const validPoint = (point: unknown): point is number => Number.isSafeInteger(point) && Number(point) >= 0 && Number(point) <= 32767;
 
+interface LegacySeason { start: number; end: number; settled: boolean }
+function legacySeason(raw: string | undefined, now: number): LegacySeason | undefined {
+  if (raw === undefined) return;
+  let value: any; try { value = JSON.parse(raw); } catch { return; }
+  if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).length !== 3 ||
+      !Object.keys(value).every(key => ['start', 'end', 'settled'].includes(key)) || typeof value.settled !== 'boolean' ||
+      !Number.isSafeInteger(value.start) || value.start < 0 || !Number.isSafeInteger(value.end) || value.end > 0xffffffff ||
+      value.end - value.start !== 7 * 86400 || value.start % 86400 !== 16 * 3600 || Math.floor(value.start / 86400) % 7 !== 0 ||
+      value.start > now || (value.settled && value.end > now)) return;
+  return value;
+}
+
+/** The old epoch-based week had no eligible-player journal. Preserve its bytes and begin observing the current Monday week. */
+function migrateLegacySeason(world: World, raw: string, legacy: LegacySeason, now: number): string {
+  const repo = world.deps.repo, zone = world.deps.config.zoneId, p = arenaSeasonWindow(now), storage = arenaSeasonStorageKey(zone);
+  const archiveKey = arenaSeasonArchiveKey(zone, p.key), archiveBefore = repo.getGlobal(archiveKey);
+  const existing = archived(world, p.key);
+  let next = existing ?? fresh(world, now);
+  // A proven paid old interval overlapping this week cannot be paid again using the new calendar.
+  if (!existing && legacy.settled && legacy.end > p.start) next = { ...next, award: 'unobserved', entries: [] };
+  const encoded = JSON.stringify(next), backup = `${storage}:legacy:${legacy.start}`;
+  repo.transaction(() => {
+    if (repo.getGlobal(storage) !== raw || repo.getGlobal(archiveKey) !== archiveBefore) throw Error('擂台旧赛季迁移冲突');
+    const previous = repo.getGlobal(backup);
+    if (previous !== undefined && previous !== raw) throw Error('擂台旧赛季备份冲突，保留记录等待核实');
+    if (previous === undefined) repo.setGlobal(backup, raw);
+    repo.setGlobal(storage, encoded);
+  });
+  try { world.log.warn?.(`擂台浅格式旧档已保留并迁移 start=${legacy.start} current=${p.key} award=${next.award}`); } catch { /* The migration is already durable. */ }
+  return encoded;
+}
+
 function decodeState(raw: string | undefined): ArenaSeasonState | undefined {
   if (raw === undefined) return;
   const s = JSON.parse(raw) as ArenaSeasonState;
@@ -162,7 +194,10 @@ function decay(world: World, s: ArenaSeasonState): ArenaSeasonState {
 export function settleArenaSeason(world: World, now = world.now()): void {
   if (!Number.isSafeInteger(now) || now < 0 || now > 0xffffffff) throw Error('擂台服务器时间异常');
   const repo = world.deps.repo, storage = arenaSeasonStorageKey(world.deps.config.zoneId), p = arenaSeasonWindow(now);
-  let s = decodeState(repo.getGlobal(storage));
+  let raw = repo.getGlobal(storage);
+  const legacy = legacySeason(raw, now);
+  if (legacy) raw = migrateLegacySeason(world, raw!, legacy, now);
+  let s = decodeState(raw);
   if (!s) {
     s = archived(world, p.key) ?? fresh(world, now);
     repo.transaction(() => {

@@ -2,9 +2,10 @@
 const fs = require('node:fs/promises'), path = require('node:path'), assert = require('node:assert/strict');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
-  const rt = settings(), cold = process.argv.includes('--cold');
-  assert.equal(rt.origin, 'http://127.0.0.1:19830'); assert.equal(process.env.WS_PORT, '19831');
-  assert.ok(rt.dbFile.replaceAll('\\', '/').includes('/runtime-verification/arena-season-settlement/'));
+  const rt = settings(), cold = process.argv.includes('--cold'), legacy = process.env.ARENA_LEGACY_AUDIT === '1';
+  const http = legacy ? 19900 : 19830, wsPort = String(http + 1);
+  assert.equal(rt.origin, 'http://127.0.0.1:' + http); assert.equal(process.env.WS_PORT, wsPort);
+  assert.ok(rt.dbFile.replaceAll('\\', '/').includes('/runtime-verification/' + (legacy ? 'arena-legacy-season' : 'arena-season-settlement') + '/'));
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
   const { createHero } = await import('../src/game/modules/hero.ts'), { arenaDay } = await import('../src/game/services/arenaPeriod.ts');
   const { arenaSeasonStorageKey, arenaSeasonWindow } = await import('../src/game/services/arenaSeason.ts');
@@ -28,7 +29,14 @@ async function main() {
         total_count: 500, weekKey: window.key, weekCount: 500, targetTaken: [] });
       assert.equal(p.flush(true), true); return { account, rid: p.rid, name };
     });
-    return { roles, window };
+    let old;
+    if (legacy) {
+      const midnight = Math.floor((now + 28800) / 86400) * 86400 - 28800;
+      const start = Math.floor(Math.floor(midnight / 86400) / 7) * 7 * 86400 + 57600;
+      old = { start, raw: JSON.stringify({ start, end: start + 7 * 86400, settled: false }) };
+      repo.setGlobal(arenaSeasonStorageKey(1), old.raw);
+    }
+    return { roles, window, old };
   });
   const { roles, window } = fixture, title = '擂台赛季排名奖励 ' + window.key;
   const season = () => inDb(repo => JSON.parse(repo.getGlobal(arenaSeasonStorageKey(1))));
@@ -44,7 +52,7 @@ async function main() {
       page.on('requestfailed', r => report.resources.push(new URL(r.url()).pathname));
       page.on('response', r => { if (r.status() >= 400) report.resources.push(new URL(r.url()).pathname); });
       page.on('websocket', ws => {
-        assert.equal(new URL(ws.url()).port, '19831');
+        assert.equal(new URL(ws.url()).port, wsPort);
         ws.on('framereceived', frame => { if (typeof frame.payload === 'string') return; const b = Buffer.from(frame.payload), cmd = b.readUInt16LE(4);
           if ([10110, 14002, 14201, 14202, 16000, 16002, 16004].includes(cmd)) packets.push({ cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) });
         });
@@ -135,6 +143,11 @@ async function main() {
       assert.equal(state(roles[1]).arena.point, before.arena.point); assert.equal(state(roles[1]).gold, before.gold);
       await page.screenshot({ path: path.join(output, 'cold-arena.png') });
       report.checks.push('Actual same-database server restart preserves qualification, frozen ranks, first claim and decay; second role claims saved mail via native button; heartbeat cannot pay or decay again');
+    }
+    if (legacy) {
+      assert.equal(inDb(repo => repo.getGlobal(arenaSeasonStorageKey(1) + ':legacy:' + fixture.old.start)), fixture.old.raw);
+      assert.equal(season().version, 1); assert.equal(season().award, 'paid');
+      report.checks.push('Exact original shallow record survives atomically; migration retains both real current challengers and cannot duplicate paid mail or decay after restart');
     }
     assert.deepEqual(report.errors, []); assert.deepEqual(report.resources, []); report.passed = true;
     if (!cold) await fs.writeFile(fixtureFile, JSON.stringify(fixture));
