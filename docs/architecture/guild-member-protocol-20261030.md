@@ -15,3 +15,5 @@
 最终正常1组（两位在线客户端及四次管理动作）/实际冷3组通过、页面和资源错误0；guild-member-protocol-native-verified.log为NATIVE_OK，目录server/data/runtime-verification/guild-member-protocol/optimization-1793326346474，正常guild-members-browser-1793326347741、冷guild-members-browser-1793326365583。已实看旧团长及离线副职冷图：唯一新团长、一个副团长、旧团长降为成员，三处文字不重叠，旧团长管理按钮禁用；四条动态、钱包均1000不变。首轮首开窗口占位失败、视觉重复前缀的较早运行不当作最终通过；19850/19851实际探测释放。
 
 正式端口、库、时钟及备份不动，长期稳定性测试仍暂缓。
+
+发布：业务9a4fb34、合并d045332；合并针对性16/0、0.669秒，运行时与最终原生/针对性版本差异为空。提交及合并前fetch协作者仍6bcd7c3。主线、工作分支随发布以ls-remote核对。
