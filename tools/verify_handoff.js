@@ -99,6 +99,9 @@ required.push('server/src/game/services/equipmentIds.ts', 'server/src/game/servi
   'server/tests/jinnangSchemeBoundaries.test.ts', 'server/tools/jinnangSchemeBoundaryBrowserAcceptance.cjs');
 docs.push('docs/reverse/shudao-candidate-audit-20261102.md');
 required.push('server/tools/auditShuDaoCandidate.cjs');
+docs.push('docs/architecture/travel-state-boundaries-20261102.md');
+required.push('server/src/game/services/travelState.ts', 'server/tests/travelStateBoundaries.test.ts',
+  'server/tools/travelStateBoundaryBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

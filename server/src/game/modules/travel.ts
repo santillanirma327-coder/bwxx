@@ -15,6 +15,13 @@ import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { bumpVipTask } from './recharge.ts';
 import { recordGameplayAchievement } from '../services/achievementProgress.ts';
+import { assertTravelState, TravelStateError } from '../services/travelState.ts';
+
+class TravelRejection extends Error {
+  cmd: number;
+  payload: Record<string, unknown>;
+  constructor(cmd: number, payload: Record<string, unknown>) { super('Travel request rejected'); this.cmd = cmd; this.payload = payload; }
+}
 
 const MAX_EVENTS = 6;
 const FREE_REFRESH_PER_DAY = 2;
@@ -80,22 +87,27 @@ export class TravelModule implements GameModule {
     const session = Object.create(ctx.session);
     session.send = (cmd: number, payload: Record<string, unknown>) => {
       const copy = structuredClone(payload);
+      if (cmd === ctx.cmd && copy.res === 0) throw new TravelRejection(cmd, copy);
       player.afterCommit(() => ctx.session.send(cmd, copy));
     };
     try {
+      assertTravelState(ctx);
       player.commitMutation(() => {
         handler({ ...ctx, session });
         // Includes initial generation, legacy condition repair and daily rollover during queries.
         player.markDirty('travel');
       });
     } catch (error) {
+      if (error instanceof TravelRejection) { ctx.session.send(error.cmd, error.payload); return; }
       ctx.world.log.error(`游历保存失败 rid=${player.rid}: ${String(error)}`);
-      ctx.session.send(ctx.cmd || NProto.R30201, { res: 0, msg: '游历保存失败，请重试', id: Number(ctx.data.id) || 0,
+      ctx.session.send(ctx.cmd || NProto.R30201, { res: 0, msg: error instanceof TravelStateError ? error.message : '游历保存失败，请重试', id: Number(ctx.data.id) || 0,
         finish_time: 0, hero_id_list: [], event_list: [], finish_list: [], exe_id_list: [], left_ref_times: 0, is_activity_open: 0 });
     }
   }
   onEnter(ctx: GameContext): void {
-    if (ctx.session.player) clampTravelValue(ctx.session.player);
+    if (!ctx.session.player) return;
+    try { assertTravelState(ctx, ['wallet']); clampTravelValue(ctx.session.player); }
+    catch (error) { ctx.world.log.error(`游历登录资源校验失败 rid=${ctx.session.player.rid}: ${String(error)}`); }
   }
   private rareCfg(ctx: GameContext): Record<string, any> { return ctx.world.deps.data.sheet('travel_data', '1'); }
   private eventCfg(ctx: GameContext): Record<string, any> { return ctx.world.deps.data.sheet('travel_data', '2'); }

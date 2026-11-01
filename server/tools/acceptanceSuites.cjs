@@ -34,6 +34,7 @@ const suites = {
   '--rune-query': { ports: [19960, 19961], directory: 'rune-query-boundaries', tool: 'runeQueryBrowserAcceptance.cjs' },
   '--activity-common': { ports: [19970, 19971], directory: 'activity-common-boundaries', tool: 'activityBoundaryBrowserAcceptance.cjs' },
   '--jade-candidates': { ports: [19980, 19981], directory: 'jade-candidates', tool: 'jadeCandidatesBrowserAcceptance.cjs' },
+  '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },
   '--jinnang-boundaries': { ports: [20120,20121], directory: 'jinnang-boundaries', tool: 'jinnangBoundaryBrowserAcceptance.cjs' },
   '--seal-atomic': { ports: [20110,20111], directory: 'seal-atomic', tool: 'sealAtomicBrowserAcceptance.cjs' },
