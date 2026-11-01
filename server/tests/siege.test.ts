@@ -371,9 +371,9 @@ function testOrder(): void {
   check('扣 1200 元宝', (wallet.res['-3'] ?? 0) === 10000 - 1200, String(wallet.res['-3']));
 
   // GM 战令进阶
-  const msg = SiegeModule.gmAdvanceOrder(s.player as never);
+  const msg = SiegeModule.gmAdvanceOrder(s.player as never, TEST_NOW);
   check('GM 战令进阶 is_adv 已激活 + 直升 10 级', order.is_adv === 1 && order.lev === Math.min(50, 3 + 10), `lev=${order.lev} msg=${msg}`);
-  const msg2 = SiegeModule.gmAdvanceOrder(s.player as never);
+  const msg2 = SiegeModule.gmAdvanceOrder(s.player as never, TEST_NOW);
   check('重复购买进阶被拒', msg2.includes('已激活'));
 
   // 领 1 级等级奖励（军功 50，进阶后再领一份元宝 20）

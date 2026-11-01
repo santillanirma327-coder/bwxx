@@ -207,8 +207,8 @@ export class SiegeModule implements GameModule {
   }
 
   /** GM「战令进阶」入口（Python systems/social.py:455）：激活进阶 + 直升 10 级 */
-  static gmAdvanceOrder(player: Player): string {
-    const o = getSiegeSave(player).order;
+  static gmAdvanceOrder(player: Player, now = typeof player.now === 'function' ? player.now() : Math.floor(Date.now() / 1000)): string {
+    const o = getSiegeSave(player, now).order;
     if (o.is_adv) return '战令进阶已激活';
     o.is_adv = 1;
     addOrderExp(o, ORDER_ADV_LEV_UP * ORDER_EXP_PER_LEV);

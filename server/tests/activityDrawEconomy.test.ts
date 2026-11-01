@@ -31,6 +31,12 @@ function fixture() {
   } };
   new ActivityDrawModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world }); return packets.findLast(p => p.cmd === cmd)?.data; };
+  // Seed legacy draw state explicitly; panel reads no longer create fixture data.
+  const activity = getActivitySave(player);
+  activity.pjsets = { wish: 0, had: {}, remain: 60, free_at: 0, gold_date: '', gold_used: 0, first_red: 0 };
+  activity.charger = { total: 0, claimed: [], free_at: 0, gold_date: '', gold_used: 0 };
+  activity.jade = { wish: {}, total: 0, claimed: [], free_at: 0, gold_date: '', gold_used: 0, first_red: 0 };
+  player.markDirty('activity');
   call(30607); call(30611); call(19305); getBag(player); getWallet(player); player.flush(true); packets.length = 0;
   const state = (subject = player) => structuredClone({ activity: getActivitySave(subject), wallet: getWallet(subject), bag: getBag(subject), hero: getHeroes(subject) });
   return { db, repo, data, player, call, packets, session, world, state, reload: () => state(new Player(repo, repo.getRole(player.rid)!)), setNow: (value: number) => now = value };

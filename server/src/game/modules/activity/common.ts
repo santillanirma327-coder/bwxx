@@ -26,6 +26,8 @@ import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRec
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
 import { artifactChooseTerm,artifactChooseOpen } from '../../services/artifactChoose.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
+import { previewPlayer } from '../../services/previewPlayer.ts';
+import { assertCommonActivitySave, assertCommonActivityAuthority, ActivityCommonSaveError, ActivityRequestRejected } from '../../services/activityCommonState.ts';
 
 /** 常驻活动使用既有30天展示窗口；换窗口不重置永久领奖记录。 */
 export const ACT_OPEN_SECONDS = 30 * 86400;
@@ -117,6 +119,7 @@ function rollCharge(ctx: GameContext): NonNullable<ActivitySave['charge']> {
 export function recordActivityCharge(ctx: GameContext, yuan: number): boolean {
   const player = ctx.session.player;
   if (!player || !Number.isFinite(yuan) || yuan < 6) return false;
+  assertCommonActivityAuthority(ctx);
   const charge = rollCharge(ctx), today = todayKey(ctx.world.now());
   if (charge.last && charge.last >= today) return false;
   charge.last = today; charge.days += 1; player.markDirty('activity');
@@ -166,22 +169,42 @@ export class ActivityCommonModule implements GameModule {
   readonly name = 'activityCommon';
 
   register(reg: ModuleRegistrar): void {
-    const base = reg, mutations = new Set([19012, 19101, 19103, 31501, 31502, 19331]);
+    const base = reg, queries = new Set([19011, 19101, 31501, 19329]), mutations = new Set([19012, 19103, 31502, 19331]);
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
-      if (!player || !mutations.has(cmd)) return handler(ctx);
+      if (!player) return handler(ctx);
+      if (queries.has(cmd)) {
+        const session = Object.create(ctx.session);
+        session.player = previewPlayer(player);
+        session.send = (response: number, payload: Record<string, unknown>) => ctx.session.send(response, payload);
+        try { assertCommonActivitySave(player.read('activity')); handler({ ...ctx, session, reply: session.send }); } catch (error) {
+          ctx.world.log.error(`活动查询保留异常存档 S${cmd}: ${String(error)}`);
+          const empty = cmd === 19011 ? { open: 0, end_time: 0, list: [] } :
+            cmd === 19101 ? { cycle: 1, days: 0, reward_his: [] } :
+            cmd === 31501 ? { status: 0, start_time: 0, end_time: 0, gift_list: [] } :
+            { status: 0, end_time: 0, total: 0, acc_list: [] };
+          ctx.session.send(cmd, empty);
+        }
+        return;
+      }
+      if (!mutations.has(cmd)) return handler(ctx);
       const session = Object.create(ctx.session);
-      session.send = (response: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(response, payload));
-      try { player.commitMutation(() => {
-        handler({ ...ctx, session });
-        if (![19101, 31501].includes(cmd)) player.afterCommit(() => pushRoleData(ctx.session));
-      }); } catch (error) {
+      let rejected: Record<string, unknown> | undefined;
+      session.send = (response: number, payload: Record<string, unknown>) => {
+        const saved = structuredClone(payload);
+        if (response === cmd && saved.res === 0) { rejected = saved; return; }
+        player.afterCommit(() => ctx.session.send(response, saved));
+      };
+      try {
+        assertCommonActivityAuthority(ctx);
+        player.commitMutation(() => {
+          handler({ ...ctx, session, reply: session.send });
+          if (rejected) throw new ActivityRequestRejected(rejected);
+          player.afterCommit(() => pushRoleData(ctx.session));
+        }); } catch (error) {
+        if (error instanceof ActivityRequestRejected) { ctx.session.send(cmd, error.payload); return; }
         ctx.world.log.error(`活动领奖保存失败 S${cmd}: ${String(error)}`);
-        const saved = player.peek<ActivitySave>('activity');
-        if (cmd === 19101) ctx.session.send(cmd, { cycle: saved?.charge?.cycle ?? 1, days: saved?.charge?.days ?? 0,
-          reward_his: (saved?.charge?.his ?? []).map(id => ({ id })) });
-        else if (cmd === 31501) ctx.session.send(cmd, { status: 0, start_time: 0, end_time: 0, gift_list: [] });
-        else ctx.session.send(cmd, { res: 0, msg: '奖励保存失败，请重试', lev: Number(ctx.data.lev ?? 0),
+        ctx.session.send(cmd, { res: 0, msg: error instanceof ActivityCommonSaveError ? '活动存档异常，请联系管理员' : '奖励保存失败，请重试', lev: Number(ctx.data.lev ?? 0),
           id: Number(ctx.data.id ?? 0), task_id: Number(ctx.data.task_id ?? 0) });
       }
     }) };

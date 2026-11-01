@@ -60,16 +60,22 @@ for (const [cmd, args] of [[19012, { lev: 15 }], [19103, { id: 100001 }], [31502
 }
 
 for (const cmd of [19101, 31501]) {
-  test(`daily query ${cmd} cannot announce a new state before its database transaction succeeds`, () => {
+  test(`daily query ${cmd} projects state without a transaction, default persistence or unrelated flush`, () => {
     const f = fixture(); try {
-      const before = f.state(), transaction = f.repo.transaction.bind(f.repo);
-      f.repo.transaction = action => transaction(() => { action(); throw Error('query-write-failure'); });
-      const result = f.call(cmd); assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
+      const before = f.state(); let writes = 0;
+      f.repo.transaction = () => { writes++; throw Error('queries-must-not-transact'); };
+      const result = f.call(cmd);
+      assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
       assert.deepEqual(f.packets.map(p => p.cmd), [cmd]);
-      if (cmd === 19101) assert.equal(result.days, 0); else assert.equal(result.status, 0);
-      f.repo.transaction = transaction; f.call(cmd); assert.deepEqual(f.reload(), f.state());
-      if (cmd === 19101) assert.equal(getActivitySave(f.player).charge!.days, 0);
-      else assert.equal(getActivitySave(f.player).weekend!.date, '2026-10-24');
+      if (cmd === 19101) {
+        assert.equal(result.days, 0); assert.equal(result.cycle, 1);
+        assert.equal(getActivitySave(f.player).charge, undefined);
+      } else {
+        assert.equal(result.status, 1);
+        assert.equal(result.gift_list.find((r: any) => r.id === 1).status, 1);
+        assert.equal(getActivitySave(f.player).weekend!.date, '');
+      }
+      assert.deepEqual(f.call(cmd), result); assert.equal(writes, 0);
     } finally { f.db.close(); }
   });
 }
@@ -302,5 +308,17 @@ test('fractional reward identifiers never truncate into valid tiers', () => {
     for (const [cmd, args] of [[19012, { lev: 15.5 }], [19103, { id: 100001.5 }], [31502, { id: 1.5 }], [19331, { task_id: 1.5 }]] as const) {
       assert.equal(f.call(cmd, args).res, 0); assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
     }
+  } finally { f.db.close(); }
+});
+
+test('a qualifying payment cannot replace corrupt durable common-activity JSON, even behind valid cached days', () => {
+  const f = fixture(); try {
+    const before = f.state(), role = structuredClone(f.player.row);
+    f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?', '{broken', f.player.rid, 'activity');
+    const raw = () => f.db.get<any>('SELECT data FROM role_module WHERE rid=? AND module=?', f.player.rid, 'activity').data;
+    assert.equal(f.call(12302, { type: 0, reward_id: 1 }).res, 0);
+    assert.equal(raw(), '{broken'); assert.deepEqual(f.state(), before);
+    assert.deepEqual({ ...f.player.row }, role); assert.deepEqual({ ...f.repo.getRole(f.player.rid)! }, role);
+    assert.deepEqual(f.packets.map(p => p.cmd), [12302]);
   } finally { f.db.close(); }
 });
