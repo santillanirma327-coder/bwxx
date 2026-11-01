@@ -97,6 +97,8 @@ required.push('server/src/game/services/jinnangState.ts', 'server/tests/jinnangR
 docs.push('docs/architecture/jinnang-scheme-boundaries-20261102.md');
 required.push('server/src/game/services/equipmentIds.ts', 'server/src/game/services/jinnangSchemeState.ts',
   'server/tests/jinnangSchemeBoundaries.test.ts', 'server/tools/jinnangSchemeBoundaryBrowserAcceptance.cjs');
+docs.push('docs/reverse/shudao-candidate-audit-20261102.md');
+required.push('server/tools/auditShuDaoCandidate.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
