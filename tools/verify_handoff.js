@@ -88,6 +88,9 @@ required.push('server/src/game/services/jadeCultivation.ts', 'server/src/game/se
   'server/tools/jadeCultivationBrowserAcceptance.cjs');
 docs.push('docs/reverse/cross-candidates-audit-20261101.md');
 required.push('server/tools/auditCrossCandidates.cjs');
+docs.push('docs/architecture/seal-atomic-20261101.md');
+required.push('server/src/game/services/sealMutation.ts', 'server/tests/sealAtomic.test.ts',
+  'server/tools/sealAtomicBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

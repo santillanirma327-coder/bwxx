@@ -32,11 +32,17 @@
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { GameData } from '../../data/configLoader.ts';
-import type { HeroEntity } from './hero.ts';
-import { findHero } from './hero.ts';
-import { costByDesc, grantByDesc } from '../services/rewards.ts';
-import { findItemById, getExattr, removeItemById } from '../services/item.ts';
-import { EQUIP_KIND_CFG, entryAtPos, takeOffEquip, wearEquip } from '../services/equipSlots.ts';
+import { findHero, getHeroes, HeroModule } from './hero.ts';
+import { BagModule, StorageType } from './bag.ts';
+import { createHeroRosterProjection } from '../services/heroRosterProjection.ts';
+import { sealMutationPlan, SealMutationError } from '../services/sealMutation.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
+import { notifyBagChange } from '../services/item.ts';
+import { notifyWalletChange } from '../services/wallet.ts';
+import { denyHeroLinkAction } from '../services/heroLinkGuards.ts';
+import { costByDesc } from '../services/rewards.ts';
+import { getExattr } from '../services/item.ts';
+import { EQUIP_KIND_CFG, entryAtPos } from '../services/equipSlots.ts';
 import { markSystemDirty, flushSystemPushNow } from '../services/systemSync.ts';
 import { pushRoleData } from './role.ts';
 
@@ -52,6 +58,7 @@ interface SealInfoRow {
 
 interface ItemRow {
   name?: string;
+  group?: number;
   type?: number;
   color?: number;
 }
@@ -62,13 +69,9 @@ export class SealModule implements GameModule {
   readonly name = 'seal';
 
   register(reg: ModuleRegistrar): void {
-    reg=heroLinkGuard(reg);
-    reg.on(NProto.S20040, (ctx) => this.onWear(ctx));
-    reg.on(NProto.S20041, (ctx) => this.onTakeOff(ctx));
-    reg.on(NProto.S20042, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onStrengthen(ctx);});
-    reg.on(NProto.S20043, (ctx) => this.onRefine(ctx));
-    reg.on(NProto.S20044, (ctx) => this.onResolve(ctx));
-    reg.on(NProto.S20065, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onDestiny(ctx);});
+    const protectedReg=heroLinkGuard(reg);
+    for (const cmd of [NProto.S20040, NProto.S20041, NProto.S20042, NProto.S20043, NProto.S20044]) reg.on(cmd, ctx => this.onMutation(ctx));
+    protectedReg.on(NProto.S20065, (ctx) => {if(!denyDgnAction(ctx,Number(ctx.data.hero_id),true))this.onDestiny(ctx);});
   }
 
   private onDestiny(ctx: GameContext): void {
@@ -118,207 +121,49 @@ export class SealModule implements GameModule {
     ctx.world.log.info(`宝器天命培养 rid=${player.rid} hero=${heroId} pos=${pos} ${cur}->${lev}`);
   }
 
-  /* ------------------------- 穿戴 / 脱下 ------------------------- */
-
-  /**
-   * `S20040 {hero_id, item_id}` → `R20040 {res, msg, hero_id}`
-   *
-   * ⚠️ 客户端 `on20040` **只看 `res`**（@20021），数据刷新靠服务端推 `R20000`
-   *    —— 所以这里改完必须 `markSystemDirty(player,'hero')`。
-   */
-  private onWear(ctx: GameContext): void {
+  private onMutation(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const heroId = toNum(ctx.data.hero_id);
-    const itemId = toNum(ctx.data.item_id);
-    const hero = findHero(player, heroId);
-    if (!hero) return this.fail(ctx, NProto.R20040, '武将不存在', heroId);
-
-    const r = wearEquip(player, hero, KIND, 0, itemId, ctx.world.deps.data);
-    if (!r.ok) return this.fail(ctx, NProto.R20040, r.msg ?? '穿戴失败', heroId);
-
-    /**
-     * 日志：`wearEquip` 已经把道具从背包挪到 `seal_list` 了，
-     * 所以**不能**再回背包查它的 `type`（原来就是这么写错的，日志永远打 `pos=0`）。
-     */
-    const entry = (hero.seal_list ?? []).find((e) => Number(e.id) === itemId);
-    ctx.session.send(NProto.R20040, { res: 1, msg: '', hero_id: heroId });
-    ctx.world.log.info(
-      `命格穿戴 rid=${player.rid} hero=${heroId} base=${entry?.base_id ?? 0} pos=${entry?.pos ?? 0}`
-    );
-  }
-
-  /** `S20041 {hero_id, pos}` → `R20041 {res, msg, hero_id}` */
-  private onTakeOff(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const heroId = toNum(ctx.data.hero_id);
-    const pos = toNum(ctx.data.pos);
-    const hero = findHero(player, heroId);
-    if (!hero) return this.fail(ctx, NProto.R20041, '武将不存在', heroId);
-    const r = takeOffEquip(player, hero, KIND, pos);
-    if (!r.ok) return this.fail(ctx, NProto.R20041, r.msg ?? '脱下失败', heroId);
-    ctx.session.send(NProto.R20041, { res: 1, msg: '', hero_id: heroId });
-    ctx.world.log.info(`命格脱下 rid=${player.rid} hero=${heroId} pos=${pos}`);
-  }
-
-  /* ------------------------- 强化 / 精炼 / 分解 ------------------------- */
-
-  /**
-   * `S20042 {hero_id, pos, up_num}` → `R20042 {res, msg, hero_id, pos, new_lev}`
-   *
-   * 强化等级存在 **`dragon_seal_list[pos].dragon_seal_lev`**（服务端权威，
-   * 客户端在没有 `exattr[sealStren]` 时会用它补到装备条目上，
-   * `main.beautified.js:20642-20651`）。
-   * 每级消耗/给属性取 `hero_seal_data#2[type*10000 + color*1000 + lev]`。
-   */
-  private onStrengthen(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const heroId = toNum(ctx.data.hero_id);
-    const pos = toNum(ctx.data.pos);
-    const upNum = Math.max(1, toNum(ctx.data.up_num) || 1);
-    const hero = findHero(player, heroId);
-    if (!hero) return this.fail(ctx, NProto.R20042, '武将不存在', heroId, pos);
-
-    const entry = entryAtPos(hero, KIND, pos);
-    if (!entry) return this.fail(ctx, NProto.R20042, '该位置没有命格', heroId, pos);
-
-    const row = data.record<ItemRow>('item_data', 'get_data', Number(entry.base_id)) ?? {};
-    const info = sealInfo(data, Number(entry.base_id));
-    const maxLev = Math.trunc(Number(info?.max_lev ?? 0));
-    const cur = this.strengLev(hero, pos, entry);
-    if (maxLev > 0 && cur >= maxLev) return this.fail(ctx, NProto.R20042, '强化等级已满', heroId, pos, cur);
-
-    /** ★ 逐级扣费：材料/铜钱不足就停在当前等级（和客户端的逐次 +1 一致） */
-    let lev = cur;
-    for (let i = 0; i < upNum; i++) {
-      if (maxLev > 0 && lev >= maxLev) break;
-      const cfg = data.record<{ loss?: unknown; attr?: unknown }>(
-        'hero_seal_data',
-        '2',
-        Number(row.type ?? 0) * 10000 + Number(row.color ?? 0) * 1000 + lev
-      );
-      if (!cfg) break;
-      if (!costByDesc(player, cfg.loss)) {
-        if (lev === cur) return this.fail(ctx, NProto.R20042, '材料或铜钱不足', heroId, pos, cur);
-        break;
+    try {
+      if (denyHeroLinkAction(ctx)) return;
+      if (ctx.cmd === NProto.S20042 && denyDgnAction(ctx, Number(ctx.data.hero_id), true)) return;
+      const plan = sealMutationPlan(ctx);
+      const changed = (key: string) => JSON.stringify(plan.view.read(key)) !== JSON.stringify(plan.before[key]);
+      const bagChanged = changed('bag'), walletChanged = changed('wallet');
+      player.commitMutation(() => {
+        for (const key of ['hero', 'bag', 'wallet']) if (changed(key)) player.set(key, structuredClone(plan.view.read(key)));
+        const view = previewPlayer(player), session = Object.create(ctx.session);
+        session.player = view;
+        session.send = (cmd: number, payload: Record<string, unknown>) => {
+          const snapshot = structuredClone(payload);
+          player.afterCommit(() => ctx.session.send(cmd, snapshot));
+        };
+        const data = ctx.world.deps.data, heroes = getHeroes(view).heroes, projection = createHeroRosterProjection(data, view), module = new HeroModule();
+        if (bagChanged) new BagModule().pushChange({ ...ctx, session }, StorageType.backpack);
+        session.send(NProto.R20002, { flag: 1, list: heroes.map(hero => module.heroToProto(hero, data, view, projection)) });
+        pushRoleData(session);
+        session.send(ctx.cmd, plan.ack);
+        player.afterCommit(() => {
+          if (bagChanged) notifyBagChange(player);
+          if (walletChanged) notifyWalletChange(player);
+          markSystemDirty(player, 'hero'); ctx.world.invalidateRank?.();
+          ctx.world.log.info(`宝器操作已保存 rid=${player.rid} cmd=${ctx.cmd}`);
+        });
+      });
+    } catch (error) {
+      const wire = (value: unknown, max = 0x7fffffff) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max ? value : 0;
+      const heroId = wire(ctx.data.hero_id), pos = wire(ctx.data.pos, 2);
+      let level = 0;
+      const save = player.read<any>('hero');
+      if (Array.isArray(save?.heroes)) {
+        const hero = save.heroes.find((h: any) => h?.id === heroId);
+        const dragon = Array.isArray(hero?.dragon_seal_list) && hero.dragon_seal_list.find((e: any) => e?.pos === pos);
+        const entry = Array.isArray(hero?.seal_list) && hero.seal_list.find((e: any) => e?.pos === pos);
+        level = wire(dragon?.dragon_seal_lev ?? getExattr(entry?.exattr, 3), 0x7fff);
       }
-      lev += 1;
+      ctx.world.log.error(`宝器保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
+      this.fail(ctx, ctx.cmd, error instanceof SealMutationError ? error.message : '宝器操作保存失败，请重试', heroId, pos, level);
     }
-    if (lev === cur) return this.fail(ctx, NProto.R20042, '强化失败', heroId, pos, cur);
-
-    this.setStrengLev(hero, pos, lev, entry);
-    player.markDirty('hero');
-    markSystemDirty(player, 'hero');
-    ctx.session.send(NProto.R20042, { res: 1, msg: '', hero_id: heroId, pos, new_lev: lev });
-    ctx.world.log.info(`命格强化 rid=${player.rid} hero=${heroId} pos=${pos} ${cur}->${lev}`);
-  }
-
-  /**
-   * `S20043 {hero_id, pos}` → `R20043 {res, msg, hero_id, pos}`
-   *
-   * 精炼等级存在 `seal_list[].exattr[sealRefine=4]`（客户端直接读它），
-   * 消耗/属性取 `hero_seal_data#3[type*10000 + color*1000 + refine_lev]`。
-   */
-  private onRefine(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const heroId = toNum(ctx.data.hero_id);
-    const pos = toNum(ctx.data.pos);
-    const hero = findHero(player, heroId);
-    if (!hero) return this.fail(ctx, NProto.R20043, '武将不存在', heroId, pos);
-    const entry = entryAtPos(hero, KIND, pos);
-    if (!entry) return this.fail(ctx, NProto.R20043, '该位置没有命格', heroId, pos);
-
-    const row = data.record<ItemRow>('item_data', 'get_data', Number(entry.base_id)) ?? {};
-    const info = sealInfo(data, Number(entry.base_id));
-    const maxRefine = Math.trunc(Number(info?.max_refine_lev ?? 0));
-    const cur = getExattr(entry.exattr, 4);
-    if (maxRefine > 0 && cur >= maxRefine) return this.fail(ctx, NProto.R20043, '精炼等级已满', heroId, pos);
-
-    const cfg = data.record<{ loss?: unknown }>(
-      'hero_seal_data',
-      '3',
-      Number(row.type ?? 0) * 10000 + Number(row.color ?? 0) * 1000 + cur
-    );
-    if (!cfg) return this.fail(ctx, NProto.R20043, '精炼配置缺失', heroId, pos);
-    if (!costByDesc(player, cfg.loss)) return this.fail(ctx, NProto.R20043, '材料或铜钱不足', heroId, pos);
-
-    const next = cur + 1;
-    setEntryExattr(entry, 4, next);
-    /**
-     * ★ 精炼大师档位（`hero_seal_data#4`：所有命格精炼等级之和 → 额外属性）
-     *   是"全部命格一起算"的，靠 `refineLevSum()` 在 fc 里汇总，这里只改单件。
-     */
-    player.markDirty('hero');
-    markSystemDirty(player, 'hero');
-    ctx.session.send(NProto.R20043, { res: 1, msg: '', hero_id: heroId, pos });
-    ctx.world.log.info(`命格精炼 rid=${player.rid} hero=${heroId} pos=${pos} ${cur}->${next}`);
-  }
-
-  /**
-   * `S20044 {list[{id,num}]}` → `R20044 {res, msg}` —— **命格分解**。
-   *
-   * `list[].id` 是**背包实例 id**（客户端从"命格分解"界面 `resSealList` 收集，
-   * `main.beautified.js:20780-20800`）；返还 `hero_seal_data#1[base_id].resolve_soul`
-   * 点「命魂」（`PropsConst.BASE_ID_HERO_SOUL = 5`）。
-   */
-  private onResolve(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const data = ctx.world.deps.data;
-    const list = Array.isArray(ctx.data.list) ? (ctx.data.list as { id?: unknown; num?: unknown }[]) : [];
-    if (list.length === 0) return this.fail(ctx, NProto.R20044, '请选择要分解的命格');
-
-    let gained = 0;
-    let removed = 0;
-    for (const one of list) {
-      const instanceId = toNum(one.id);
-      const item = findItemById(player, instanceId);
-      if (!item) continue;
-      if (!isSealItem(data, Number(item.base_id))) continue;
-      /**
-       * ⚠️ 被武将穿着的命格**不在背包里**，所以这里天然不会分解到身上那件。
-       *    客户端也只在背包列表里选。
-       */
-      const info = sealInfo(data, Number(item.base_id));
-      const soul = Math.max(0, Math.trunc(Number(info?.resolve_soul ?? 0)));
-      removeItemById(player, instanceId, 1);
-      removed += 1;
-      if (soul > 0) {
-        grantByDesc(player, { 0: { type: 'gain', label: 'hero_soul', num: soul } });
-        gained += soul;
-      }
-    }
-    if (removed === 0) return this.fail(ctx, NProto.R20044, '没有可分解的命格');
-    player.markDirty('hero');
-    markSystemDirty(player, 'hero');
-    ctx.session.send(NProto.R20044, { res: 1, msg: '' });
-    ctx.world.log.info(`命格分解 rid=${player.rid} 件数=${removed} 命魂+${gained}`);
-  }
-
-  /* ------------------------- 内部工具 ------------------------- */
-
-  /** 当前强化等级：优先 `dragon_seal_list`（服务端权威），否则取 `exattr[sealStren]` */
-  private strengLev(hero: HeroEntity, pos: number, entry: { exattr?: unknown }): number {
-    const dgn = (hero.dragon_seal_list ?? []).find((d) => Number(d.pos) === Number(pos));
-    if (dgn) return Math.max(0, Math.trunc(Number(dgn.dragon_seal_lev ?? 0)));
-    return getExattr(entry.exattr, 3);
-  }
-
-  /** 写强化等级：`dragon_seal_list` 与 `seal_list[].exattr[sealStren]` **两处同步** */
-  private setStrengLev(hero: HeroEntity, pos: number, lev: number, entry: { exattr?: unknown }): void {
-    hero.dragon_seal_list = hero.dragon_seal_list ?? [];
-    let dgn = hero.dragon_seal_list.find((d) => Number(d.pos) === Number(pos));
-    if (!dgn) {
-      dgn = { pos: Number(pos), dragon_seal_lev: 0, dragon_destiny_lev: 0 };
-      hero.dragon_seal_list.push(dgn);
-    }
-    dgn.dragon_seal_lev = lev;
-    setEntryExattr(entry, 3, lev);
   }
 
   private fail(ctx: GameContext, cmd: number, msg: string, heroId = 0, pos = 0, newLev = 0): void {
@@ -352,9 +197,4 @@ export function setEntryExattr(entry: { exattr?: unknown }, type: number, value:
   if (hit) hit.value = value;
   else list.push({ type, target: 0, value, desc: '' });
   entry.exattr = list;
-}
-
-function toNum(v: unknown): number {
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
