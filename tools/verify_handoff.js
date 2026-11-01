@@ -91,6 +91,9 @@ required.push('server/tools/auditCrossCandidates.cjs');
 docs.push('docs/architecture/seal-atomic-20261101.md');
 required.push('server/src/game/services/sealMutation.ts', 'server/tests/sealAtomic.test.ts',
   'server/tools/sealAtomicBrowserAcceptance.cjs');
+docs.push('docs/architecture/jinnang-boundaries-20261101.md');
+required.push('server/src/game/services/jinnangState.ts', 'server/tests/jinnangReadBoundaries.test.ts',
+  'server/tools/jinnangBoundaryBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
