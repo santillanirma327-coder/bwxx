@@ -6,7 +6,7 @@ import { heroLinkEffective } from './heroLinkState.ts';
 export class JadeEquipmentError extends Error {
 }
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
-function int(v: unknown, min = 1, max = 0x7fffffff): number {
+export function jadeInt(v: unknown, min = 1, max = 0x7fffffff): number {
     if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min || v > max)
         throw new JadeEquipmentError('玉石参数或存档编号异常');
     return v;
@@ -27,7 +27,7 @@ function cultivation(e: EquipEntry | ItemStack): void {
     if (e.bind !== undefined && e.bind !== 0 && e.bind !== 1)
         throw new JadeEquipmentError('玉石绑定存档异常');
     if (e.lev !== undefined)
-        int(e.lev, 0, 0x7fff);
+        jadeInt(e.lev, 0, 0x7fff);
     if (e.exattr === undefined)
         return;
     if (!Array.isArray(e.exattr) || e.exattr.length > 100)
@@ -36,9 +36,9 @@ function cultivation(e: EquipEntry | ItemStack): void {
     for (const a of e.exattr) {
         if (!object(a))
             throw new JadeEquipmentError('玉石培养词条异常');
-        int(a.type, 1, 0x7fff);
-        int(a.target ?? 0, -2147483648);
-        int(a.value ?? 0, -2147483648);
+        jadeInt(a.type, 1, 0x7fff);
+        jadeInt(a.target ?? 0, -2147483648);
+        jadeInt(a.value ?? 0, -2147483648);
         if (types.has(a.type) || (a.desc !== undefined && (typeof a.desc !== 'string' || a.desc.length > 4096)))
             throw new JadeEquipmentError('玉石培养词条重复或异常');
         types.add(a.type);
@@ -51,7 +51,7 @@ function shapes(data: GameData, roster: unknown, bag: unknown): void {
     for (const h of heroes) {
         if (!object(h))
             throw new JadeEquipmentError('武将存档异常');
-        const id = int(h.id);
+        const id = jadeInt(h.id);
         if (heroIds.has(id))
             throw new JadeEquipmentError('武将编号重复');
         heroIds.add(id);
@@ -61,8 +61,8 @@ function shapes(data: GameData, roster: unknown, bag: unknown): void {
         for (const e of h.jade_list ?? []) {
             if (!object(e))
                 throw new JadeEquipmentError('玉石孔位存档异常');
-            const id = int(e.id), pos = int(e.pos, 1, 8);
-            int(e.base_id);
+            const id = jadeInt(e.id), pos = jadeInt(e.pos, 1, 8);
+            jadeInt(e.base_id);
             cultivation(e);
             if (jade(data, e.base_id).type !== pos || slots.has(pos) || wornIds.has(id))
                 throw new JadeEquipmentError('玉石孔位或归属异常');
@@ -80,13 +80,13 @@ function shapes(data: GameData, roster: unknown, bag: unknown): void {
     if (bag !== undefined) {
         if (!object(bag) || !Array.isArray(bag.items))
             throw new JadeEquipmentError('背包存档异常');
-        int(bag.next_id);
+        jadeInt(bag.next_id);
         for (const e of bag.items) {
             if (!object(e))
                 throw new JadeEquipmentError('背包实例存档异常');
-            const id = int(e.id);
-            int(e.base_id);
-            int(e.num);
+            const id = jadeInt(e.id);
+            jadeInt(e.base_id);
+            jadeInt(e.num);
             if (bagIds.has(id) || wornIds.has(id))
                 throw new JadeEquipmentError('玉石或背包实例归属重复');
             bagIds.add(id);
@@ -102,7 +102,7 @@ function shapes(data: GameData, roster: unknown, bag: unknown): void {
         if (otherIds.has(id))
             throw new JadeEquipmentError('玉石实例被其他装备引用');
 }
-function inventory(ctx: GameContext): {
+export function jadeInventory(ctx: GameContext): {
     roster: HeroSave;
     bag: BagSave;
 } {
@@ -151,14 +151,14 @@ export function jadeEquipmentPlan(ctx: GameContext): {
     bag: BagSave;
     bagChanged: boolean;
 } {
-    const { roster, bag } = inventory(ctx), args = ctx.data;
-    const hero = (raw: unknown) => { const id = int(raw), h = roster.heroes.find(h => h.id === id); if (!h)
+    const { roster, bag } = jadeInventory(ctx), args = ctx.data;
+    const hero = (raw: unknown) => { const id = jadeInt(raw), h = roster.heroes.find(h => h.id === id); if (!h)
         throw new JadeEquipmentError('武将不存在'); return h; };
     const list = (h: HeroEntity) => h.jade_list ?? [];
     const returnItem = (e: EquipEntry) => { const { pos, ...item } = e; bag.items.push({ ...item, num: 1, bind: item.bind ?? 1 }); };
     let bagChanged = false;
     if (ctx.cmd === 20050) {
-        const h = hero(args.hero_id), pos = int(args.pos, 1, 8), id = int(args.item_id), index = bag.items.findIndex(e => e.id === id), item = bag.items[index];
+        const h = hero(args.hero_id), pos = jadeInt(args.pos, 1, 8), id = jadeInt(args.item_id), index = bag.items.findIndex(e => e.id === id), item = bag.items[index];
         if (!item)
             throw new JadeEquipmentError('没有这件玉石');
         place(ctx, h, pos, item.base_id);
@@ -191,7 +191,7 @@ export function jadeEquipmentPlan(ctx: GameContext): {
         bagChanged = true;
     }
     else if (ctx.cmd === 20051) {
-        const h = hero(args.hero_id), pos = int(args.pos, 1, 8), old = list(h).find(e => e.pos === pos);
+        const h = hero(args.hero_id), pos = jadeInt(args.pos, 1, 8), old = list(h).find(e => e.pos === pos);
         if (!old)
             throw new JadeEquipmentError('该位置没有玉石');
         returnItem(old);
@@ -199,7 +199,7 @@ export function jadeEquipmentPlan(ctx: GameContext): {
         bagChanged = true;
     }
     else if (ctx.cmd === 20052) {
-        const src = hero(args.src_hero_id), tar = hero(args.tar_hero_id), sp = int(args.src_pos, 1, 8), tp = int(args.tar_pos, 1, 8);
+        const src = hero(args.src_hero_id), tar = hero(args.tar_hero_id), sp = jadeInt(args.src_pos, 1, 8), tp = jadeInt(args.tar_pos, 1, 8);
         if (src.id === tar.id && sp === tp)
             throw new JadeEquipmentError('交换位置相同');
         const s = list(src).find(e => e.pos === sp), t = list(tar).find(e => e.pos === tp);

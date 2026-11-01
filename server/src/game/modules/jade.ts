@@ -43,7 +43,11 @@ import { findHero, getHeroes, HeroModule } from './hero.ts';
 import { BagModule, StorageType } from './bag.ts';
 import { pushRoleData } from './role.ts';
 import { createHeroRosterProjection } from '../services/heroRosterProjection.ts';
+import { jadeCultivationPreview } from '../services/jadeCultivation.ts';
+import { notifyWalletChange } from '../services/wallet.ts';
 import { jadeEquipmentPlan, JadeEquipmentError } from '../services/jadeEquipment.ts';
+import { jadeTypeOf, maxStarOf, stepExp, poolIdsFor, jadePoolAttr, rollNewAttr, applyJadeLevel, dustIdOf, JADE_ADVANCED_LEVEL } from '../services/jadeRules.ts';
+export { jadeTypeOf, maxStarOf, stepExp, poolIdsFor, jadePoolAttr, rollNewAttr, applyJadeLevel, dustIdOf } from '../services/jadeRules.ts';
 import type { HeroEntity } from './hero.ts';
 import type { ItemStack } from './initialSave.ts';
 import {
@@ -65,7 +69,7 @@ import { previewPlayer } from '../services/previewPlayer.ts';
 const KIND = 'jade' as const;
 
 /** 升阶/提炼/洗炼解锁等级（`HeroConst.HYS_SGC`，@81182） */
-const HYS_SGC = 155;
+const HYS_SGC = JADE_ADVANCED_LEVEL;
 
 interface ItemRow {
   name?: string;
@@ -82,12 +86,12 @@ export class JadeModule implements GameModule {
     reg.on(NProto.S20051, (ctx) => this.onEquipment(ctx));
     reg.on(NProto.S20052, (ctx) => this.onEquipment(ctx));
     reg.on(NProto.S20053, (ctx) => this.onSamePosList(ctx));
-    reg.on(NProto.S20054, (ctx) => this.onStrengthen(ctx));
-    reg.on(NProto.S20070, (ctx) => this.onAscend(ctx, true));
-    reg.on(NProto.S20071, (ctx) => this.onAscend(ctx, false));
-    reg.on(NProto.S20072, (ctx) => this.onExtract(ctx));
-    reg.on(NProto.S20073, (ctx) => this.onRecast(ctx));
-    reg.on(NProto.S20074, (ctx) => this.onRecastApply(ctx));
+    reg.on(NProto.S20054, (ctx) => this.onCultivation(ctx, candidate => this.onStrengthen(candidate)));
+    reg.on(NProto.S20070, (ctx) => this.onCultivation(ctx, candidate => this.onAscend(candidate, true)));
+    reg.on(NProto.S20071, (ctx) => this.onCultivation(ctx, candidate => this.onAscend(candidate, false)));
+    reg.on(NProto.S20072, (ctx) => this.onCultivation(ctx, candidate => this.onExtract(candidate)));
+    reg.on(NProto.S20073, (ctx) => this.onCultivation(ctx, candidate => this.onRecast(candidate)));
+    reg.on(NProto.S20074, (ctx) => this.onCultivation(ctx, candidate => this.onRecastApply(candidate)));
   }
 
   /* ------------------------- 穿戴 / 脱下 / 交换 / 列表 ------------------------- */
@@ -100,30 +104,65 @@ export class JadeModule implements GameModule {
         const plan = jadeEquipmentPlan(ctx);
         player.set('hero', plan.roster);
         if (plan.bagChanged) player.set('bag', plan.bag);
-        const view = previewPlayer(player), session = Object.create(ctx.session);
-        session.player = view;
-        session.send = (cmd: number, value: Record<string, unknown>) => {
-          const payload = structuredClone(value);
-          player.afterCommit(() => ctx.session.send(cmd, payload));
-        };
-        const data = ctx.world.deps.data, module = new HeroModule(), projection = createHeroRosterProjection(data, view);
-        if (plan.bagChanged) new BagModule().pushChange({ ...ctx, session }, StorageType.backpack);
-        session.send(NProto.R20002, { flag: 1, list: plan.roster.heroes.map(h => module.heroToProto(h, data, view, projection)) });
-        pushRoleData(session);
         const fields = ctx.cmd === NProto.S20052 ? {} : { hero_id: ctx.data.hero_id, pos: ctx.data.pos };
-        session.send(ctx.cmd, { res: 1, msg: '', ...fields });
-        player.afterCommit(() => {
-          if (plan.bagChanged) notifyBagChange(player);
-          markSystemDirty(player, 'hero');
-          ctx.world.invalidateRank?.();
-          ctx.world.log.info(`玉石装备操作已保存 rid=${player.rid} cmd=${ctx.cmd}`);
-        });
+        this.queueState(ctx, plan.bagChanged, false, { res: 1, msg: '', ...fields });
       });
     } catch (error) {
       const wire = (v: unknown, max: number) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max ? v : 0;
       const fields = ctx.cmd === NProto.S20052 ? {} : { hero_id: wire(ctx.data.hero_id, 0x7fffffff), pos: wire(ctx.data.pos, 127) };
       ctx.world.log.error(`玉石装备保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
       ctx.session.send(ctx.cmd, { res: 0, msg: error instanceof JadeEquipmentError ? error.message : '玉石操作保存失败，请重试', ...fields });
+    }
+  }
+
+  private queueState(ctx: GameContext, bagChanged: boolean, walletChanged: boolean, ack: Record<string, unknown>): void {
+    const player = ctx.session.player!, view = previewPlayer(player), session = Object.create(ctx.session);
+    session.player = view;
+    session.send = (cmd: number, value: Record<string, unknown>) => {
+      const payload = structuredClone(value);
+      player.afterCommit(() => ctx.session.send(cmd, payload));
+    };
+    const data = ctx.world.deps.data, module = new HeroModule(), projection = createHeroRosterProjection(data, view);
+    if (bagChanged) new BagModule().pushChange({ ...ctx, session }, StorageType.backpack);
+    session.send(NProto.R20002, { flag: 1, list: getHeroes(view).heroes.map(h => module.heroToProto(h, data, view, projection)) });
+    pushRoleData(session);
+    session.send(ctx.cmd, ack);
+    player.afterCommit(() => {
+      if (bagChanged) notifyBagChange(player);
+      if (walletChanged) notifyWalletChange(player);
+      markSystemDirty(player, 'hero');
+      ctx.world.invalidateRank?.();
+      ctx.world.log.info(`玉石操作已保存 rid=${player.rid} cmd=${ctx.cmd}`);
+    });
+  }
+
+  private onCultivation(ctx: GameContext, action: (candidate: GameContext) => void): void {
+    const player = ctx.session.player;
+    if (!player) return;
+    try {
+      const plan = jadeCultivationPreview(ctx), session = Object.create(ctx.session);
+      const packets: { cmd: number; payload: Record<string, unknown> }[] = [];
+      session.player = plan.view;
+      session.send = (cmd: number, payload: Record<string, unknown>) => packets.push({ cmd, payload: structuredClone(payload) });
+      action({ ...ctx, session });
+      const ack = packets.find(packet => packet.cmd === ctx.cmd)?.payload;
+      if (!ack) throw new JadeEquipmentError('玉石培养结果缺失');
+      if (ack.res !== 1) { ctx.session.send(ctx.cmd, ack); return; }
+      plan.validate();
+      const changed = (key: string) => JSON.stringify(plan.view.read(key)) !== JSON.stringify(plan.before[key]);
+      const bagChanged = changed('bag'), walletChanged = changed('wallet');
+      player.commitMutation(() => {
+        for (const key of ['hero', 'bag', 'wallet']) if (changed(key)) player.set(key, structuredClone(plan.view.read(key)));
+        this.queueState(ctx, bagChanged, walletChanged, ack);
+      });
+    } catch (error) {
+      ctx.world.log.error(`玉石培养保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
+      const msg = error instanceof JadeEquipmentError ? error.message : '玉石培养保存失败，请重试';
+      if (ctx.cmd === NProto.S20054 || ctx.cmd === NProto.S20072) this.expFail(ctx, ctx.cmd, msg);
+      else {
+        const wire = (v: unknown, max: number) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max ? v : 0;
+        this.fail(ctx, ctx.cmd, msg, wire(ctx.data.hero_id, 0x7fffffff), wire(ctx.data.pos, 127));
+      }
     }
   }
 
@@ -253,7 +292,7 @@ export class JadeModule implements GameModule {
     /** 满星后经验不再累计（客户端也是到顶就不涨） */
     if (star >= maxStar) exp = 0;
 
-    for (const c of consumed) removeItemById(player, c.id, c.num);
+    for (const c of consumed) if (!removeItemById(player, c.id, c.num)) throw new JadeEquipmentError('培养材料数量不足');
     applyJadeLevel(entry, star, exp);
     this.commit(player, ctx, `玉石强化 hero=${heroId} pos=${pos} 材料经验=${fuel} 星=${star} 经验=${exp}`);
     ctx.session.send(NProto.R20054, { res: 1, msg: '', lev: star, exp });
@@ -391,7 +430,7 @@ export class JadeModule implements GameModule {
     }
     if (tlLev >= tlMax) tlExp = 0;
 
-    for (const c of consumed) removeItemById(player, c.id, c.num);
+    for (const c of consumed) if (!removeItemById(player, c.id, c.num)) throw new JadeEquipmentError('培养材料数量不足');
     setExattr(asExattr(entry), EquipAttrType.ysTlLev, tlLev);
     setExattr(asExattr(entry), EquipAttrType.ysTlExp, tlExp);
     this.commit(player, ctx, `玉石提炼 hero=${heroId} pos=${pos} 材料经验=${fuel} 提炼=${tlLev} 经验=${tlExp}`);
@@ -510,7 +549,7 @@ export class JadeModule implements GameModule {
       )
     );
     const refundExp = back + mExp;
-    removeItemById(player, Number(mat.id), need.num);
+    if (!removeItemById(player, Number(mat.id), need.num)) throw new JadeEquipmentError('升阶材料数量不足');
     if (refundExp > 0) {
       const dustId = dustIdOf(data, type);
       const dustNum = Math.floor(refundExp / 10);
@@ -522,8 +561,10 @@ export class JadeModule implements GameModule {
   /** 统一提交：落盘 + 推 R20000（客户端 20xxx 回包只看 res，数据全靠推送） */
   private commit(player: Player, ctx: GameContext, logLine: string): void {
     player.markDirty('hero');
-    markSystemDirty(player, 'hero');
-    ctx.world.log.info(`rid=${player.rid} ${logLine}`);
+    player.afterCommit(() => {
+      markSystemDirty(player, 'hero');
+      ctx.world.log.info(`rid=${player.rid} ${logLine}`);
+    });
   }
 
   private fail(ctx: GameContext, cmd: number, msg: string, heroId = 0, pos = 0): void {
@@ -552,89 +593,6 @@ function candidateExattr(raw: Exattr[]): Exattr[] {
 /* ------------------------------------------------------------------ */
 /* 配置换算（导出给离线测试与 fc 用）                                     */
 /* ------------------------------------------------------------------ */
-
-/** `hero_jade_type[type].jade_type`：1~4 → 1（属性玉石），5~8 → 2（四象玉石） */
-export function jadeTypeOf(data: GameData, type: number): number {
-  return Math.trunc(Number(data.record<{ jade_type?: number }>('hero_jade_data', 'hero_jade_type', type)?.jade_type ?? 0));
-}
-
-/**
- * 星级上限：`hero_jade_limit` 里 `{type,color}` 相同的行的**最大 `stren_lev`**。
- *
- * ⚠️ 这张表的主键是 `type*1000 + color*100 + stren_lev`（例如 `1102` = type1/color1/上限2），
- *   所以**不能**直接用 `type*1000+color*100` 去查（会永远查不到 → 上限 0 → 强化永远"已满级"）。
- */
-export function maxStarOf(data: GameData, type: number, color: number): number {
-  let best = 0;
-  for (const row of data.records<{ type?: number; color?: number; stren_lev?: number }>(
-    'hero_jade_data',
-    'hero_jade_limit'
-  )) {
-    if (Number(row.type) !== Number(type) || Number(row.color) !== Number(color)) continue;
-    best = Math.max(best, Math.trunc(Number(row.stren_lev ?? 0)));
-  }
-  return best;
-}
-
-/** 从 star 升到 star+1 需要的经验（`999999` = 满星哨兵 ⇒ 返回 0） */
-export function stepExp(data: GameData, jadeType: number, color: number, star: number): number {
-  const need = Math.trunc(
-    Number(data.record<{ exp?: number }>('hero_jade_data', 'hero_jade_lev', jadeType * 1000 + color * 100 + star)?.exp ?? 0)
-  );
-  return need >= 999999 ? 0 : need;
-}
-
-/** 洗炼属性池：type 2/3 → id 1..5；type 1/4 → id 6..10；四象(5~8) → 空 */
-export function poolIdsFor(type: number): number[] {
-  if (type === 2 || type === 3) return [1, 2, 3, 4, 5];
-  if (type === 1 || type === 4) return [6, 7, 8, 9, 10];
-  return [];
-}
-
-/** 洗炼属性池 → 真实属性：`"13"[100000 + 100*tlLev + poolId].attr` */
-export function jadePoolAttr(data: GameData, tlLev: number, poolId: number): Record<string, number> | undefined {
-  if (poolId <= 0) return undefined;
-  return data.record<{ attr?: Record<string, number> }>(
-    'hero_jade_data',
-    '13',
-    100000 + 100 * Math.max(0, Math.trunc(tlLev)) + poolId
-  )?.attr;
-}
-
-/** 给玉石**追加**一条随机洗炼属性（升 1 阶加 1 条，上限 5 条），返回池 id */
-export function rollNewAttr(data: GameData, entry: { exattr?: unknown }, type: number, tlLev: number): number | null {
-  const ex = asExattr(entry);
-  let used = 0;
-  for (let i = 0; i < 5; i++) {
-    if (ex.some((e) => Number(e.type) === EquipAttrType.ysAttr1 + i)) used += 1;
-  }
-  if (used >= 5) return null;
-  const pool = poolIdsFor(type);
-  if (pool.length === 0) return null;
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  setExattr(ex, EquipAttrType.ysAttr1 + used, pick);
-  /** 提炼等级只影响数值，不在这里体现；保留参数便于将来加"按 tlLev 过滤池"的规则 */
-  void tlLev;
-  void data;
-  return pick;
-}
-
-/** 玉石强化等级/经验一起写（`exattr` 7/8） */
-export function applyJadeLevel(entry: { exattr?: unknown; lev?: number }, star: number, exp: number): void {
-  const ex = asExattr(entry);
-  setExattr(ex, EquipAttrType.ysLev, star);
-  setExattr(ex, EquipAttrType.ysExp, exp);
-  /** ★ 顶层 `lev` 是历史遗留（`jadeAttrOf` 老代码读它）—— 一并写，避免两处口径不一致 */
-  entry.lev = star;
-}
-
-/** 该类型玉石对应的粉尘 base_id（`hero_jade_exp` 的 8 行，type 1..8） */
-export function dustIdOf(data: GameData, type: number): number {
-  for (const row of data.records<{ exp_id?: number; type?: number }>('hero_jade_data', 'hero_jade_exp')) {
-    if (Number(row.type) === Number(type)) return Number(row.exp_id ?? 0);
-  }
-  return 0;
-}
 
 /** `{0:{type:'loss',base_id,num}, …}` → 数组（升阶材料用） */
 function parseLossList(raw: unknown): { base_id: number; num: number }[] {
