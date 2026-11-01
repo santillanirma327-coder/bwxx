@@ -13,3 +13,5 @@
 首次原生第8孔等待超时：本批夹具误用不存在的4000803，且生命玉石ID并非直觉的400010x。已对照实际配置改为生命4000203/4000204/4000205、玄武4000811，未因夹具错误改服务端规则。该失败目录optimization-1793526243289不计通过；最终正常2/实际冷2通过，页面/资源/原生分发错误均0，jade-candidates-native.log输出NATIVE_OK。目录jade-candidates/optimization-1793526340574，正常jade-candidates-browser-1793526341597、冷jade-candidates-browser-1793526352697；证据根server/data/runtime-verification。已实看正常第1孔两名生命玉石候选及星级、冷第8孔玄武玉石与真实所属武将，19980/19981均经实际绑定确认释放。
 
 提交前fetch协作者仍ac98e01，保留来源署名。其新增kfWarlords跨服测试引用尚未合入玩法，本批未将测试与未审实现整包迁入。下一批继续玉石穿脱/交换的保存、拒绝和回滚审查，以及原计划剩余活动/跨服增量。正式端口、库、时钟和已有备份不动，长时间稳定性继续暂缓。
+
+发布：业务9f10b43、合并18d4343，业务提交保留Co-authored-by: dsh-migrate <dsh-migrate@localhost>，工作分支已推送。合并相关41/0、1.058秒，jade-candidates-merged-tests.log，提交和合并前fetch仍ac98e01。入口与持续计划更新后发布main并核实引用。
