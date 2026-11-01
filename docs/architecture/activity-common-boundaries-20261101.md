@@ -19,3 +19,5 @@ activityCommonState服务校验已存在通用字段的根结构、计数、日�
 既有--cycles原生正常2/实际冷2通过，activity-common-boundaries-cycles-native.log，目录cycles-and-rewards-audit/optimization-1793525396695，正常cycle-browser-1793525397935、冷cycle-browser-1793525410120。VIP0/VIP13分别720/2040分钟、准确倍率与上次领取时刻、固定活动截止和永久领奖防重继续通过；页面/资源错误0，已实看冷VIP13游历2040。四个使用端口19970/71、19770/71均实际绑定探测确认释放。正式端口、数据库、时钟和已有备份不动，长时间稳定性暂缓。
 
 本批开始fetch发现协作者远端0774dfe改写到ac98e01，按实际内容重新比较，不按旧哈希盲目合并。新增玉石同位置候选和跨服测试留待下一批独立复现审查；本批保留原活动/跨服候选隔离状态。
+
+发布：业务9c4d7e7、合并0a96026，工作分支已推送；合并相关90/0、2.173秒，activity-common-boundaries-merged-tests.log。提交及合并前fetch均ac98e01，主线入口和持续计划同步发布后核对远端引用。
