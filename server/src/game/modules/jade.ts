@@ -55,6 +55,7 @@ import {
 import { costByDesc } from '../services/rewards.ts';
 import { EQUIP_KIND_CFG, entryAtPos, samePosEntries, swapEquip, takeOffEquip, wearEquip } from '../services/equipSlots.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 const KIND = 'jade' as const;
 
@@ -137,15 +138,28 @@ export class JadeModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const heroId = toNum(ctx.data.hero_id);
-    const pos = toNum(ctx.data.pos);
-    const save = getHeroes(player);
-    const list = samePosEntries(save.heroes, KIND, pos, heroId).map((e) => ({
-      base_id: e.base_id,
-      pos: e.pos,
-      hero_id: e.hero_id,
-      hero_name: heroName(ctx.world.deps.data, player, e.hero_id),
-      exattr: e.exattr,
-    }));
+    // S20053 has no pos; the native HeroCtrl filters by its local silkTarPos.
+    // The slot helper may initialize legacy lists, so use a detached roster.
+    const view = previewPlayer(player), save = getHeroes(view);
+    if (!save || !Array.isArray(save.heroes)) { ctx.session.send(NProto.R20053, { list: [] }); return; }
+    save.heroes = save.heroes.filter(h => !!h && typeof h === 'object' && !Array.isArray(h));
+    for (const hero of save.heroes) {
+      if (Array.isArray(hero.jade_list)) hero.jade_list = hero.jade_list.filter(e => !!e && typeof e === 'object' && !Array.isArray(e));
+    }
+    const list: { base_id: number; pos: number; hero_id: number; hero_name: string; exattr: Exattr[] }[] = [];
+    for (let pos = 1; pos <= EQUIP_KIND_CFG[KIND].maxPos; pos++) {
+      for (const e of samePosEntries(save.heroes, KIND, pos, heroId)) {
+        const integer = (value: number) => Number.isSafeInteger(value) && value > 0 && value <= 0x7fffffff;
+        if (!integer(e.hero_id) || !integer(e.base_id)) continue;
+        list.push({
+          base_id: e.base_id,
+          pos: e.pos,
+          hero_id: e.hero_id,
+          hero_name: heroName(ctx.world.deps.data, view, e.hero_id),
+          exattr: candidateExattr(e.exattr),
+        });
+      }
+    }
     ctx.session.send(NProto.R20053, { list });
   }
 
@@ -521,6 +535,19 @@ export class JadeModule implements GameModule {
   private expFail(ctx: GameContext, cmd: number, msg: string): void {
     ctx.session.send(cmd, { res: 0, msg, lev: 0, exp: 0 });
   }
+}
+
+/** R20053 cultivation fields are a display projection; never normalize the owned item. */
+function candidateExattr(raw: Exattr[]): Exattr[] {
+  const out: Exattr[] = [];
+  for (const attr of raw) {
+    if (!attr || !Number.isSafeInteger(attr.type) || attr.type <= 0 || attr.type > 0x7fff) continue;
+    const target = attr.target ?? 0, value = attr.value ?? 0;
+    const signed = (n: number) => Number.isSafeInteger(n) && n >= -2147483648 && n <= 2147483647;
+    if (!signed(target) || !signed(value)) continue;
+    out.push({ type: attr.type, target, value, desc: String(attr.desc ?? '') });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
