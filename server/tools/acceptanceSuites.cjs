@@ -33,6 +33,7 @@ const suites = {
   '--guild-settings-read': { ports: [19950, 19951], directory: 'guild-authoritative-settings', tool: 'guildJoinSettingsBrowserAcceptance.cjs', env: () => ({ GUILD_AUTHORITY_AUDIT: '1' }) },
   '--rune-query': { ports: [19960, 19961], directory: 'rune-query-boundaries', tool: 'runeQueryBrowserAcceptance.cjs' },
   '--activity-common': { ports: [19970, 19971], directory: 'activity-common-boundaries', tool: 'activityBoundaryBrowserAcceptance.cjs' },
+  '--jade-candidates': { ports: [19980, 19981], directory: 'jade-candidates', tool: 'jadeCandidatesBrowserAcceptance.cjs' },
 };
 
 function chooseAcceptanceSuite(args, stamp) {

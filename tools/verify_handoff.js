@@ -77,6 +77,8 @@ required.push('server/tools/runeQueryBrowserAcceptance.cjs', 'server/tests/runeR
 docs.push('docs/architecture/activity-common-boundaries-20261101.md');
 required.push('server/src/game/services/activityCommonState.ts', 'server/tests/activityCommonReadBoundaries.test.ts',
   'server/tests/siegeGmClock.test.ts', 'server/tools/activityBoundaryBrowserAcceptance.cjs');
+docs.push('docs/architecture/jade-candidates-20261101.md');
+required.push('server/tests/jadeSamePosList.test.ts', 'server/tools/jadeCandidatesBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
