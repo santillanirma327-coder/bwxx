@@ -14,8 +14,10 @@ travelState.ts在事务前分别检查实际依赖的SQL和缓存：所有30201.
 
 新增--travel-state严格使用20140/20141及travel-state-boundaries目录，以实际IPC停服同库重启验证；不覆盖原travelBrowserAcceptance.cjs，不改正式端口、库、时钟或备份。长期稳定性继续暂缓。
 
-最终原生正常7/实际冷4通过，travel-state-boundaries-native.log输出NATIVE_OK。证据根server/data/runtime-verification，目录travel-state-boundaries/optimization-1793550951190，正常travel-state-boundary-browser-1793550952274、冷travel-state-boundary-browser-1793550973630。实际鼠标点事件/一键队伍/派遣保存3名武将、2000游历和六小时；四次刷新按两免费、一券、30元宝结算且派遣保持；可见加速按钮再扣40元宝，仅完成不领奖；原一键领取取得15000武将经验、百年杜康3及进阶丹15，生成六事件且完成ID归档。重复单领/空全领及不存在派遣均拒绝。冷库travel/hero/bag/wallet逐字段相等，900之后的实际余额为930、游历20000、券0，六事件恢复。
+最终原生正常7/实际冷4通过，travel-state-boundaries-native.log输出NATIVE_OK。证据根server/data/runtime-verification，目录travel-state-boundaries/optimization-1793550951190，正常travel-state-boundary-browser-1793550952274、冷travel-state-boundary-browser-1793550973630。实际鼠标点事件/一键队伍/派遣保存3名武将、2000游历和六小时；四次刷新按两免费、一券、30元宝结算且派遣保持；可见加速按钮再扣40元宝，仅完成不领奖；原一键领取取得15000武将经验、百年杜康3及进阶丹15，生成六事件且完成ID归档。重复单领/空全领及不存在派遣均拒绝。冷库travel/hero/bag/wallet逐字段相等，实际余额为930、游历20000、券0，六事件恢复。
 
 坏JSON和null两个独立角色两轮实际登录、查询及四种写入拒绝，精确原始travel行/updated_at和hero/bag/wallet保持。正常/冷JS、资源及原生分发错误均0，双端口释放。六张最终截图已实看，原加速后领取按钮、奖励三张真实图标和冷恢复930元宝/20000游历/券0正确。
 
 工具首轮因原“有史诗以上任务，是否继续刷新”确认框未点击而Missing30204；现走原刷新组及真实确认按钮。另曾在弹窗动画结束前截到空白，已等待实际itemDataGroup/itemList三条及三条可见后截图；滚动也限制在原viewport实际范围，避免工具直接设scrollV越界产生空白。早期轮不作为最终截图验收，未修改客户端或生产奖励来适配工具。
+
+发布：业务5a2d7ac、合并d5da75a；工作分支已推送。合并相关140/0、21.312秒，travel-state-boundaries-merged-tests.log；五入口及持续计划更新，文档资源630项0失败。提交/合并前fetch协作者仍ac98e01，推送后核对远端。
