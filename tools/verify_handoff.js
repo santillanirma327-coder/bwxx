@@ -74,6 +74,9 @@ docs.push('docs/architecture/guild-authoritative-read-20261031.md');
 required.push('server/tools/guildLookupBench.mjs', 'server/tests/guildAuthoritativeRead.test.ts');
 docs.push('docs/architecture/rune-query-boundaries-20261031.md');
 required.push('server/tools/runeQueryBrowserAcceptance.cjs', 'server/tests/runeReadBoundaries.test.ts');
+docs.push('docs/architecture/activity-common-boundaries-20261101.md');
+required.push('server/src/game/services/activityCommonState.ts', 'server/tests/activityCommonReadBoundaries.test.ts',
+  'server/tests/siegeGmClock.test.ts', 'server/tools/activityBoundaryBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

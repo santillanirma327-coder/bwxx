@@ -1,3 +1,5 @@
+import { previewPlayer } from '../../services/previewPlayer.ts';
+import { assertCommonActivityAuthority, ActivityRequestRejected } from '../../services/activityCommonState.ts';
 /**
  * 抽奖类活动（MIGRATE-3.3）—— Python `systems/activity.py` 的三个同框架活动（13 个处理器）。
  *
@@ -268,17 +270,35 @@ export class ActivityDrawModule implements GameModule {
 
   register(reg: ModuleRegistrar): void {
     const base = reg;
+    const queries = new Set([30607, 30611, 19305, 19306]);
     const mutations = new Set([30608, 30609, 30610, 30612, 30613, 19307, 19308, 19309, 19310]);
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
-      if (!player || !mutations.has(cmd)) return handler(ctx);
+      if (!player) return handler(ctx);
+      if (queries.has(cmd)) {
+        const session = Object.create(ctx.session), raw = player.read('activity');
+        const activity = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+        session.player = previewPlayer(player, { activity });
+        session.send = (response: number, payload: Record<string, unknown>) => ctx.session.send(response, payload);
+        return handler({ ...ctx, session, reply: session.send });
+      }
+      if (!mutations.has(cmd)) return handler(ctx);
       const session = Object.create(ctx.session);
-      session.send = (response: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(response, payload));
-      try { player.commitMutation(() => {
-        handler({ ...ctx, session });
-        player.afterCommit(() => pushRoleData(ctx.session));
-      }); }
+      let rejected: Record<string, unknown> | undefined;
+      session.send = (response: number, payload: Record<string, unknown>) => {
+        const saved = structuredClone(payload);
+        if (response === cmd && saved.res === 0) { rejected = saved; return; }
+        player.afterCommit(() => ctx.session.send(response, saved));
+      };
+      try {
+        assertCommonActivityAuthority(ctx);
+        player.commitMutation(() => {
+          handler({ ...ctx, session, reply: session.send });
+          if (rejected) throw new ActivityRequestRejected(rejected);
+          player.afterCommit(() => pushRoleData(ctx.session));
+        }); }
       catch (error) {
+        if (error instanceof ActivityRequestRejected) { ctx.session.send(cmd, error.payload); return; }
         ctx.world.log.error(`活动抽奖保存失败 S${cmd}: ${String(error)}`);
         const saved = structuredClone(player.peek<ActivitySave>('activity') ?? {}), now = ctx.world.now();
         const pj = saved.pjsets as PjSave ?? {}, charger = saved.charger as ChargerSave ?? {}, jade = saved.jade as JadeSave ?? {};
