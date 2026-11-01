@@ -39,8 +39,13 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import type { GameData } from '../../data/configLoader.ts';
-import { findHero, getHeroes } from './hero.ts';
+import { findHero, getHeroes, HeroModule } from './hero.ts';
+import { BagModule, StorageType } from './bag.ts';
+import { pushRoleData } from './role.ts';
+import { createHeroRosterProjection } from '../services/heroRosterProjection.ts';
+import { jadeEquipmentPlan, JadeEquipmentError } from '../services/jadeEquipment.ts';
 import type { HeroEntity } from './hero.ts';
+import type { ItemStack } from './initialSave.ts';
 import {
   EquipAttrType,
   addItem,
@@ -48,12 +53,12 @@ import {
   getBag,
   getExattr,
   removeItemById,
+  notifyBagChange,
   setExattr,
   type Exattr,
-  type ItemStack,
 } from '../services/item.ts';
 import { costByDesc } from '../services/rewards.ts';
-import { EQUIP_KIND_CFG, entryAtPos, samePosEntries, swapEquip, takeOffEquip, wearEquip } from '../services/equipSlots.ts';
+import { EQUIP_KIND_CFG, entryAtPos, samePosEntries } from '../services/equipSlots.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 
@@ -73,9 +78,9 @@ export class JadeModule implements GameModule {
   readonly name = 'jade';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S20050, (ctx) => this.onWear(ctx));
-    reg.on(NProto.S20051, (ctx) => this.onTakeOff(ctx));
-    reg.on(NProto.S20052, (ctx) => this.onSwap(ctx));
+    reg.on(NProto.S20050, (ctx) => this.onEquipment(ctx));
+    reg.on(NProto.S20051, (ctx) => this.onEquipment(ctx));
+    reg.on(NProto.S20052, (ctx) => this.onEquipment(ctx));
     reg.on(NProto.S20053, (ctx) => this.onSamePosList(ctx));
     reg.on(NProto.S20054, (ctx) => this.onStrengthen(ctx));
     reg.on(NProto.S20070, (ctx) => this.onAscend(ctx, true));
@@ -87,45 +92,39 @@ export class JadeModule implements GameModule {
 
   /* ------------------------- 穿戴 / 脱下 / 交换 / 列表 ------------------------- */
 
-  private onWear(ctx: GameContext): void {
+  private onEquipment(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const heroId = toNum(ctx.data.hero_id);
-    const pos = toNum(ctx.data.pos);
-    const itemId = toNum(ctx.data.item_id);
-    const hero = findHero(player, heroId);
-    if (!hero) return this.fail(ctx, NProto.R20050, '武将不存在', heroId, pos);
-    const r = wearEquip(player, hero, KIND, pos, itemId, ctx.world.deps.data);
-    if (!r.ok) return this.fail(ctx, NProto.R20050, r.msg ?? '穿戴失败', heroId, pos);
-    ctx.session.send(NProto.R20050, { res: 1, msg: '', hero_id: heroId, pos });
-    ctx.world.log.info(`玉石穿戴 rid=${player.rid} hero=${heroId} pos=${pos} item=${itemId}`);
-  }
-
-  private onTakeOff(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const heroId = toNum(ctx.data.hero_id);
-    const pos = toNum(ctx.data.pos);
-    const hero = findHero(player, heroId);
-    if (!hero) return this.fail(ctx, NProto.R20051, '武将不存在', heroId, pos);
-    const r = takeOffEquip(player, hero, KIND, pos);
-    if (!r.ok) return this.fail(ctx, NProto.R20051, r.msg ?? '脱下失败', heroId, pos);
-    ctx.session.send(NProto.R20051, { res: 1, msg: '', hero_id: heroId, pos });
-    ctx.world.log.info(`玉石脱下 rid=${player.rid} hero=${heroId} pos=${pos}`);
-  }
-
-  private onSwap(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const src = findHero(player, toNum(ctx.data.src_hero_id));
-    const tar = findHero(player, toNum(ctx.data.tar_hero_id));
-    if (!src || !tar) return ctx.session.send(NProto.R20052, { res: 0, msg: '武将不存在' });
-    const r = swapEquip(player, KIND, src, toNum(ctx.data.src_pos), tar, toNum(ctx.data.tar_pos));
-    if (!r.ok) return ctx.session.send(NProto.R20052, { res: 0, msg: r.msg ?? '交换失败' });
-    ctx.session.send(NProto.R20052, { res: 1, msg: '' });
-    ctx.world.log.info(
-      `玉石交换 rid=${player.rid} ${src.id}:${toNum(ctx.data.src_pos)} <-> ${tar.id}:${toNum(ctx.data.tar_pos)}`
-    );
+    try {
+      player.commitMutation(() => {
+        const plan = jadeEquipmentPlan(ctx);
+        player.set('hero', plan.roster);
+        if (plan.bagChanged) player.set('bag', plan.bag);
+        const view = previewPlayer(player), session = Object.create(ctx.session);
+        session.player = view;
+        session.send = (cmd: number, value: Record<string, unknown>) => {
+          const payload = structuredClone(value);
+          player.afterCommit(() => ctx.session.send(cmd, payload));
+        };
+        const data = ctx.world.deps.data, module = new HeroModule(), projection = createHeroRosterProjection(data, view);
+        if (plan.bagChanged) new BagModule().pushChange({ ...ctx, session }, StorageType.backpack);
+        session.send(NProto.R20002, { flag: 1, list: plan.roster.heroes.map(h => module.heroToProto(h, data, view, projection)) });
+        pushRoleData(session);
+        const fields = ctx.cmd === NProto.S20052 ? {} : { hero_id: ctx.data.hero_id, pos: ctx.data.pos };
+        session.send(ctx.cmd, { res: 1, msg: '', ...fields });
+        player.afterCommit(() => {
+          if (plan.bagChanged) notifyBagChange(player);
+          markSystemDirty(player, 'hero');
+          ctx.world.invalidateRank?.();
+          ctx.world.log.info(`玉石装备操作已保存 rid=${player.rid} cmd=${ctx.cmd}`);
+        });
+      });
+    } catch (error) {
+      const wire = (v: unknown, max: number) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max ? v : 0;
+      const fields = ctx.cmd === NProto.S20052 ? {} : { hero_id: wire(ctx.data.hero_id, 0x7fffffff), pos: wire(ctx.data.pos, 127) };
+      ctx.world.log.error(`玉石装备保存失败 rid=${player.rid} cmd=${ctx.cmd}: ${String(error)}`);
+      ctx.session.send(ctx.cmd, { res: 0, msg: error instanceof JadeEquipmentError ? error.message : '玉石操作保存失败，请重试', ...fields });
+    }
   }
 
   /**
