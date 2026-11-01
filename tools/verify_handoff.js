@@ -86,6 +86,8 @@ docs.push('docs/architecture/jade-cultivation-atomic-20261101.md');
 required.push('server/src/game/services/jadeCultivation.ts', 'server/src/game/services/jadeRules.ts',
   'server/tests/jadeCultivationAtomic.test.ts', 'server/tests/playerMutationNotifications.test.ts',
   'server/tools/jadeCultivationBrowserAcceptance.cjs');
+docs.push('docs/reverse/cross-candidates-audit-20261101.md');
+required.push('server/tools/auditCrossCandidates.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
