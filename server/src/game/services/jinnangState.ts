@@ -5,6 +5,7 @@ import { previewPlayer } from './previewPlayer.ts';
 import { schemeInventory } from './jinnangSchemes.ts';
 import type { BagSave } from '../modules/initialSave.ts';
 import type { GameData } from '../../data/configLoader.ts';
+import { highestEquipmentId } from './equipmentIds.ts';
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) => typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
 export class JinnangStateError extends Error {
@@ -21,28 +22,14 @@ export function jinnangWishLimit(data: GameData, quality: number): number {
 /** Called inside the real mutation, so legacy bag creation rolls back on rejection. */
 export function jinnangBag(player: Player): BagSave {
     return player.get<BagSave>('bag', () => {
-        let max = 999;
-        for (const hero of player.read<any>('hero')?.heroes ?? [])
-            for (const [key, rows] of Object.entries(hero))
-                if (key !== 'field_list' && key.endsWith('_list') && Array.isArray(rows))
-                    for (const row of rows)
-                        if (object(row) && integer(row.id, 1, 0x7fffffff))
-                            max = Math.max(max, row.id);
+        const max = Math.max(999, highestEquipmentId(player.read('hero')));
         if (max >= 0x7fffffff)
             throw new JinnangStateError('背包实例编号已满');
         return { next_id: max + 1, items: [] };
     });
 }
 export function splitJinnangId(player: Player, bag: BagSave): number {
-    let max = 0;
-    for (const item of bag.items)
-        max = Math.max(max, item.id);
-    for (const hero of player.read<any>('hero')?.heroes ?? [])
-        for (const [key, rows] of Object.entries(hero))
-            if (key !== 'field_list' && key.endsWith('_list') && Array.isArray(rows))
-                for (const row of rows)
-                    if (object(row) && integer(row.id, 1, 0x7fffffff))
-                        max = Math.max(max, row.id);
+    const max = highestEquipmentId(player.read('hero'), bag);
     if (!integer(bag.next_id, max + 1, 0x7ffffffe))
         throw new JinnangStateError('背包实例编号冲突或已满');
     return bag.next_id++;
@@ -58,9 +45,9 @@ export function queryJinnangSave(player: Player): JinnangSave {
     };
 }
 /** Guard only the modules used by the requested mutation, both SQL and cached state. */
-export function assertJinnangWriteState(ctx: GameContext): void {
+export function assertJinnangWriteState(ctx: GameContext, modules?: readonly ('hero' | 'bag' | 'wallet' | 'jinnang')[]): void {
     const p = ctx.session.player!, repo = ctx.world.deps.repo, data = ctx.world.deps.data;
-    const keys = ctx.cmd === 20037 ? ['jinnang'] : ctx.cmd === 20034 ? ['hero', 'bag', 'wallet', 'jinnang'] : ['hero', 'bag'];
+    const keys = modules ?? (ctx.cmd === 20037 ? ['jinnang'] : ctx.cmd === 20034 ? ['hero', 'bag', 'wallet', 'jinnang'] : ['hero', 'bag']);
     const present = new Set(repo.listModules(p.rid));
     for (const durable of [true, false]) {
         const values: Record<string, any> = {};
@@ -113,3 +100,5 @@ export function assertJinnangWriteState(ctx: GameContext): void {
         }
     }
 }
+
+export { assertJinnangWriteState as assertJinnangState };
