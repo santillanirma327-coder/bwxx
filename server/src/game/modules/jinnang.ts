@@ -31,8 +31,10 @@ import type { GameData } from '../../data/configLoader.ts';
 import type { Player } from '../player.ts';
 import { findHero, getHeroes, HeroModule, type HeroEntity } from './hero.ts';
 import { costByDesc, parseDescriptors } from '../services/rewards.ts';
-import { findItemById, getExattr, setExattr, type Exattr } from '../services/item.ts';
-import { EQUIP_KIND_CFG, entryAtPos, takeOffEquip, wearEquip } from '../services/equipSlots.ts';
+import { findItemById, getExattr, setExattr, notifyBagChange, type Exattr } from '../services/item.ts';
+import { EQUIP_KIND_CFG, entryAtPos } from '../services/equipSlots.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
+import { queryJinnangSave, assertJinnangWriteState, jinnangBag, splitJinnangId, jinnangWishLimit as wishLimit } from '../services/jinnangState.ts';
 import { BagModule, StorageType } from './bag.ts';
 import { pushRoleData } from './role.ts';
 
@@ -68,7 +70,9 @@ export interface JinnangSave {
 }
 
 export function getJinnangSave(player: Player): JinnangSave {
-  return player.get<JinnangSave>('jinnang', () => ({ skills: [], recastDate: '', recastCount: 0 }));
+  const save = player.get<JinnangSave>('jinnang', () => ({ skills: [], recastDate: '', recastCount: 0 }));
+  save.skills ??= []; save.recastDate ??= ''; save.recastCount ??= 0;
+  return save;
 }
 
 interface ItemRow {
@@ -82,15 +86,24 @@ export class JinnangModule implements GameModule {
   readonly name = 'jinnang';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S20030, (ctx) => this.onWear(ctx));
-    reg.on(NProto.S20031, (ctx) => this.onTakeOff(ctx));
-    reg.on(NProto.S20032, (ctx) => this.onSwap(ctx));
+    reg.on(NProto.S20030, (ctx) => this.guardedWrite(ctx, () => this.onWear(ctx)));
+    reg.on(NProto.S20031, (ctx) => this.guardedWrite(ctx, () => this.onTakeOff(ctx)));
+    reg.on(NProto.S20032, (ctx) => this.guardedWrite(ctx, () => this.onSwap(ctx)));
     reg.on(NProto.S20033, (ctx) => this.onSamePosList(ctx));
-    reg.on(NProto.S20034, (ctx) => this.onRecast(ctx));
-    reg.on(NProto.S20035, (ctx) => this.onRecastApply(ctx));
+    reg.on(NProto.S20034, (ctx) => this.guardedWrite(ctx, () => this.onRecast(ctx)));
+    reg.on(NProto.S20035, (ctx) => this.guardedWrite(ctx, () => this.onRecastApply(ctx)));
     reg.on(NProto.S20036, (ctx) => this.onSkillQuery(ctx));
-    reg.on(NProto.S20037, (ctx) => this.onSkillSave(ctx));
+    reg.on(NProto.S20037, (ctx) => this.guardedWrite(ctx, () => this.onSkillSave(ctx)));
     reg.on(NProto.S20038, (ctx) => this.onRecastCost(ctx));
+  }
+
+  private guardedWrite(ctx: GameContext, action: () => void): void {
+    if (!ctx.session.player) return;
+    try { assertJinnangWriteState(ctx); action(); }
+    catch (error) {
+      if (ctx.cmd === NProto.S20037) ctx.session.send(ctx.cmd, { res: 0, msg: String(error), skill_list: [] });
+      else this.fail(ctx, ctx.cmd, String(error));
+    }
   }
 
   /* ------------------------- 穿戴 / 脱下 / 交换 / 列表 ------------------------- */
@@ -101,20 +114,27 @@ export class JinnangModule implements GameModule {
     const heroId = toNum(ctx.data.hero_id);
     const pos = toNum(ctx.data.pos);
     const itemId = toNum(ctx.data.item_id);
-    const hero = findHero(player, heroId);
+    const hero = player.read<{ heroes: HeroEntity[] }>('hero')?.heroes.find(h => h.id === heroId);
     if (!hero) return this.fail(ctx, NProto.R20030, '武将不存在', heroId, pos);
     try {
       player.commitMutation(() => {
+        for (const h of getHeroes(player).heroes) h.jinnang_list ??= [];
         const item = findItemById(player, itemId);
         if (!Number.isSafeInteger(itemId) || !item || item.num < 1 || getHeroes(player).heroes.some(h => h.jinnang_list.some(e => e.id === itemId))) throw Error('没有这件可穿戴锦囊');
         const old = entryAtPos(hero, KIND, pos);
         if (old && findItemById(player, old.id)) throw Error('锦囊实例重复');
         this.validatePlacement(ctx, hero, pos, item.base_id, [{ hero: heroId, pos }]);
-        const r = wearEquip(player, hero, KIND, pos, itemId, ctx.world.deps.data);
-        if (!r.ok) throw Error(r.msg ?? '穿戴失败');
+        const bag = jinnangBag(player), index = bag.items.findIndex(e => e.id === itemId);
+        let chosen = structuredClone(item);
+        if (item.num > 1) { chosen.id = splitJinnangId(player, bag); chosen.num = 1; item.num--; }
+        else bag.items.splice(index, 1);
+        if (old) { const { pos, ...saved } = old; bag.items.push({ ...saved, num: 1, bind: saved.bind ?? 1 }); }
+        const { num, ...saved } = chosen;
+        hero.jinnang_list = [...hero.jinnang_list.filter(e => e.pos !== pos), { ...saved, pos }];
+        player.markDirty('hero'); player.markDirty('bag'); notifyBagChange(player);
+        this.publish(ctx);
       });
     } catch (error) { return this.fail(ctx, NProto.R20030, String(error), heroId, pos); }
-    this.publish(ctx);
     ctx.session.send(NProto.R20030, { res: 1, msg: '', hero_id: heroId, pos });
     ctx.world.log.info(`锦囊穿戴 rid=${player.rid} hero=${heroId} pos=${pos} item=${itemId}`);
   }
@@ -124,18 +144,22 @@ export class JinnangModule implements GameModule {
     if (!player) return;
     const heroId = toNum(ctx.data.hero_id);
     const pos = toNum(ctx.data.pos);
-    const hero = findHero(player, heroId);
+    const hero = player.read<{ heroes: HeroEntity[] }>('hero')?.heroes.find(h => h.id === heroId);
     if (!hero) return this.fail(ctx, NProto.R20031, '武将不存在', heroId, pos);
     try {
       player.commitMutation(() => {
+        for (const h of getHeroes(player).heroes) h.jinnang_list ??= [];
         if (!Number.isSafeInteger(pos) || pos < 1 || pos > 12) throw Error('锦囊位置无效');
-        const entry = entryAtPos(hero, KIND, pos);
-        if (entry && findItemById(player, entry.id)) throw Error('锦囊实例重复');
-        const r = takeOffEquip(player, hero, KIND, pos);
-        if (!r.ok) throw Error(r.msg ?? '脱下失败');
+        const entry = entryAtPos(hero, KIND, pos), bag = jinnangBag(player);
+        if (entry && bag.items.some(e => e.id === entry.id)) throw Error('锦囊实例重复');
+        if (!entry) throw Error('该位置没有锦囊');
+        const { pos: slot, ...saved } = entry;
+        bag.items.push({ ...saved, num: 1, bind: saved.bind ?? 1 });
+        hero.jinnang_list = hero.jinnang_list.filter(e => e.pos !== pos);
+        player.markDirty('hero'); player.markDirty('bag'); notifyBagChange(player);
+        this.publish(ctx);
       });
     } catch (error) { return this.fail(ctx, NProto.R20031, String(error), heroId, pos); }
-    this.publish(ctx);
     ctx.session.send(NProto.R20031, { res: 1, msg: '', hero_id: heroId, pos });
     ctx.world.log.info(`锦囊脱下 rid=${player.rid} hero=${heroId} pos=${pos}`);
   }
@@ -143,12 +167,13 @@ export class JinnangModule implements GameModule {
   private onSwap(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const src = findHero(player, toNum(ctx.data.src_hero_id));
-    const tar = findHero(player, toNum(ctx.data.tar_hero_id));
+    const src = player.read<{ heroes: HeroEntity[] }>('hero')?.heroes.find(h => h.id === toNum(ctx.data.src_hero_id));
+    const tar = player.read<{ heroes: HeroEntity[] }>('hero')?.heroes.find(h => h.id === toNum(ctx.data.tar_hero_id));
     if (!src || !tar) return ctx.session.send(NProto.R20032, { res: 0, msg: '武将不存在' });
     const sp = toNum(ctx.data.src_pos), tp = toNum(ctx.data.tar_pos);
     try {
       player.commitMutation(() => {
+        for (const h of getHeroes(player).heroes) h.jinnang_list ??= [];
         if (![sp, tp].every(p => Number.isSafeInteger(p) && p >= 1 && p <= 12) || (src.id === tar.id && sp === tp)) throw Error('交换位置无效');
         const s = entryAtPos(src, KIND, sp), t = entryAtPos(tar, KIND, tp);
         if (!s && !t) throw Error('没有可交换的锦囊');
@@ -160,9 +185,9 @@ export class JinnangModule implements GameModule {
         if (t) src.jinnang_list.push({ ...t, pos: sp });
         if (s) tar.jinnang_list.push({ ...s, pos: tp });
         player.markDirty('hero');
+        this.publish(ctx);
       });
     } catch (error) { return ctx.session.send(NProto.R20032, { res: 0, msg: String(error) }); }
-    this.publish(ctx);
     ctx.session.send(NProto.R20032, { res: 1, msg: '' });
     ctx.world.log.info(
       `锦囊交换 rid=${player.rid} ${src.id}:${toNum(ctx.data.src_pos)} <-> ${tar.id}:${toNum(ctx.data.tar_pos)}`
@@ -181,13 +206,12 @@ export class JinnangModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const heroId = toNum(ctx.data.hero_id);
-    const save = getHeroes(player);
-    const list = save.heroes.filter(h => h.id !== heroId).flatMap(h => h.jinnang_list.map(e => ({ ...e, hero_id: h.id }))).map((e) => ({
-      base_id: e.base_id,
-      pos: e.pos,
-      hero_id: e.hero_id,
-      hero_name: heroName(ctx.world.deps.data, player, e.hero_id),
-    }));
+    const raw = player.read<any>('hero'), heroes = Array.isArray(raw?.heroes) ? raw.heroes : [];
+    const valid = (v: unknown, max = 0x7fffffff) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= max;
+    const list = heroes.filter((h: any) => h && valid(h.id) && h.id !== heroId && Array.isArray(h.jinnang_list)).flatMap((h: any) => h.jinnang_list.filter((e: any) => e && valid(e.base_id) && valid(e.pos, 12) && jinnangInfo(ctx.world.deps.data, e.base_id)).map((e: any) => ({
+      base_id: e.base_id, pos: e.pos, hero_id: h.id,
+      hero_name: String(ctx.world.deps.data.record<{ name?: string }>('hero_data', 'heroBase', h.base_id)?.name ?? '') || `武将${h.base_id}`,
+    })));
     ctx.session.send(NProto.R20033, { list });
   }
 
@@ -231,9 +255,9 @@ export class JinnangModule implements GameModule {
         setExattr(ex, CAND.att1, pick(attIds)); setExattr(ex, CAND.att2, quality === 4 ? pick(attIds) : 0);
         save.recastProgress ??= {}; save.recastProgress[String(quality)] = lucky ? 0 : count + 1;
         player.markDirty('jinnang'); player.markDirty(type === 1 ? 'bag' : 'hero');
+        this.publish(ctx);
       });
     } catch (error) { return this.fail(ctx, NProto.R20034, String(error), heroId); }
-    this.publish(ctx);
     this.sendRecastCost(ctx, quality);
     ctx.session.send(NProto.R20034, { res: 1, msg: '', hero_id: heroId, item_id: itemId, type });
   }
@@ -257,9 +281,9 @@ export class JinnangModule implements GameModule {
         values.forEach((v, i) => setExattr(ex, 34 + i, v));
         entry.exattr = ex.filter(e => ![30, 31, 32, 33].includes(e.type));
         player.markDirty(type === 1 ? 'bag' : 'hero');
+        this.publish(ctx);
       });
     } catch (error) { return this.fail(ctx, NProto.R20035, String(error), heroId); }
-    this.publish(ctx);
     ctx.session.send(NProto.R20035, { res: 1, msg: '', hero_id: heroId, item_id: itemId, type });
   }
 
@@ -269,8 +293,8 @@ export class JinnangModule implements GameModule {
   private onSkillQuery(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getJinnangSave(player);
-    ctx.session.send(NProto.R20036, { skill_list: save.skills.map((skill_id) => ({ skill_id })) });
+    const save = queryJinnangSave(player), pool = new Set(skillPool(ctx.world.deps.data));
+    ctx.session.send(NProto.R20036, { skill_list: [...new Set(save.skills)].filter(id => pool.has(id)).slice(0, 4).map((skill_id) => ({ skill_id })) });
   }
 
   /**
@@ -283,7 +307,8 @@ export class JinnangModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const data = ctx.world.deps.data;
-    const raw = Array.isArray(ctx.data.skill_list) ? (ctx.data.skill_list as { skill_id?: unknown }[]) : [];
+    if (!Array.isArray(ctx.data.skill_list)) return ctx.session.send(NProto.R20037, { res: 0, msg: '心愿技能数据格式错误', skill_list: [] });
+    const raw = ctx.data.skill_list as { skill_id?: unknown }[];
     const pool = new Set(skillPool(data));
     const picked: number[] = [];
     for (const one of raw) {
@@ -312,7 +337,7 @@ export class JinnangModule implements GameModule {
 
   private sendRecastCost(ctx: GameContext, type: number): void {
     if (![3, 4].includes(type)) return ctx.session.send(NProto.R20038, { type: 0, count: 0, max_count: 0, if_free: 0 });
-    const max = wishLimit(ctx.world.deps.data, type), count = recastProgress(getJinnangSave(ctx.session.player!), type, max);
+    const max = wishLimit(ctx.world.deps.data, type), count = recastProgress(queryJinnangSave(ctx.session.player!), type, max);
     ctx.session.send(NProto.R20038, { type, count, max_count: max, if_free: 0 });
   }
 
@@ -325,7 +350,7 @@ export class JinnangModule implements GameModule {
   /** 20034/20035 type is NSpSilkCt.EType: 1 bag, 2 hero; quality comes from the actual item. */
   private recastEntry(ctx: GameContext, heroId: number, itemId: number, source: number): { base_id: number; exattr?: unknown } {
     const player = ctx.session.player!;
-    if (![1, 2].includes(source) || !Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(heroId)) throw Error('洗炼目标无效');
+    if (![1, 2].includes(source) || !Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 0x7fffffff || !Number.isSafeInteger(heroId) || heroId < 0 || heroId > 0x7fffffff || (source === 2 && heroId === 0)) throw Error('洗炼目标无效');
     const entry = source === 1 ? findItemById(player, itemId) : findHero(player, heroId)?.jinnang_list.find(e => e.id === itemId);
     const data = ctx.world.deps.data, red = Number(data.record<{ value: number }>('base_data', '1', 401)?.value), gold = Number(data.record<{ value: number }>('base_data', '1', 402)?.value);
     if (!entry || ![red, gold].includes(entry.base_id) || (source === 1 && ('num' in entry && entry.num !== 1))) throw Error('没有这件特殊锦囊');
@@ -339,14 +364,18 @@ export class JinnangModule implements GameModule {
   }
 
   private publish(ctx: GameContext): void {
-    new BagModule().pushChange(ctx, StorageType.backpack);
-    const player = ctx.session.player!, module = new HeroModule();
-    ctx.session.send(NProto.R20002, { flag: 1, list: getHeroes(player).heroes.map(h => module.heroToProto(h, ctx.world.deps.data, player)) });
-    pushRoleData(ctx.session);
+    const owner = ctx.session.player!, player = previewPlayer(owner), session = Object.create(ctx.session), module = new HeroModule();
+    session.player = player;
+    session.send = (cmd: number, value: Record<string, unknown>) => { const payload = structuredClone(value); owner.afterCommit(() => ctx.session.send(cmd, payload)); };
+    new BagModule().pushChange({ ...ctx, session }, StorageType.backpack);
+    session.send(NProto.R20002, { flag: 1, list: getHeroes(player).heroes.map(h => module.heroToProto(h, ctx.world.deps.data, player)) });
+    pushRoleData(session);
+    owner.afterCommit(() => ctx.world.invalidateRank?.());
   }
 
   private fail(ctx: GameContext, cmd: number, msg: string, heroId = 0, pos = 0): void {
-    ctx.session.send(cmd, { res: 0, msg, hero_id: heroId, pos, item_id: toNum(ctx.data.item_id), type: toNum(ctx.data.type) });
+    const wire = (value: unknown, max = 0x7fffffff) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max ? value : 0;
+    ctx.session.send(cmd, { res: 0, msg, hero_id: wire(heroId), pos: wire(pos, 127), item_id: wire(ctx.data.item_id), type: wire(ctx.data.type, 127) });
   }
 }
 
@@ -384,13 +413,6 @@ function asExattr(entry: { exattr?: unknown }): Exattr[] {
   return entry.exattr as Exattr[];
 }
 
-function wishLimit(data: GameData, quality: number): number {
-  const text = String(data.record<{ val: unknown }>('hero_jinnang_data', 'costCfg', 'special_wish_count')?.val ?? '');
-  const match = [...text.matchAll(/\{(\d+),(\d+)\}/g)].find(m => Number(m[1]) === quality), max = Number(match?.[2]);
-  if (!Number.isSafeInteger(max) || max <= 0 || max > 127) throw Error('幸运重铸配置无效');
-  return max;
-}
-
 function recastProgress(save: JinnangSave, quality: number, max: number): number {
   const count = Number(save.recastProgress?.[String(quality)] ?? 0);
   return Number.isSafeInteger(count) && count >= 0 && count <= max ? count : 0;
@@ -403,14 +425,6 @@ export function jinnangInfo(data: GameData, baseId: number): { type?: number; fc
 
 export function isJinnangItem(data: GameData, baseId: number): boolean {
   return EQUIP_KIND_CFG.jinnang.groups.includes(Number(data.record<ItemRow>('item_data', 'get_data', baseId)?.group ?? 0));
-}
-
-/** 交换/替换列表里显示的"在谁身上"（客户端只拿来渲染文本） */
-function heroName(data: GameData, player: Player, heroId: number): string {
-  const hero = getHeroes(player).heroes.find((h) => Number(h.id) === Number(heroId));
-  if (!hero) return '';
-  const base = data.record<{ name?: string }>('hero_data', 'heroBase', Number(hero.base_id));
-  return String(base?.name ?? '') || `武将${hero.base_id}`;
 }
 
 function toNum(v: unknown): number {
