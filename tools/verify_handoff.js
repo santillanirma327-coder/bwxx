@@ -82,6 +82,10 @@ required.push('server/tests/jadeSamePosList.test.ts', 'server/tools/jadeCandidat
 docs.push('docs/architecture/jade-equipment-atomic-20261101.md');
 required.push('server/src/game/services/jadeEquipment.ts', 'server/tests/jadeEquipmentAtomic.test.ts',
   'server/tools/jadeEquipmentBrowserAcceptance.cjs');
+docs.push('docs/architecture/jade-cultivation-atomic-20261101.md');
+required.push('server/src/game/services/jadeCultivation.ts', 'server/src/game/services/jadeRules.ts',
+  'server/tests/jadeCultivationAtomic.test.ts', 'server/tests/playerMutationNotifications.test.ts',
+  'server/tools/jadeCultivationBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

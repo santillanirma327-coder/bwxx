@@ -62,14 +62,18 @@ export function onWalletChange(fn: WalletChangeListener): void {
   walletListeners.push(fn);
 }
 
-function notifyWalletChange(player: Player): void {
-  for (const fn of walletListeners) {
-    try {
-      fn(player);
-    } catch {
-      /* 单个监听器出错不影响业务 */
+export function notifyWalletChange(player: Player): void {
+  const notify = () => {
+    for (const fn of walletListeners) {
+      try {
+        fn(player);
+      } catch {
+        /* 单个监听器出错不影响业务 */
+      }
     }
-  }
+  };
+  if (typeof player.afterCommit === 'function') player.afterCommit(notify);
+  else notify();
 }
 
 export function getRes(player: Player, attrId: number): number {

@@ -56,13 +56,17 @@ export function onBagChange(fn: BagChangeListener): void {
  *   改完必须让背包模块把新数据推下去，所以 `hero.ts` 也需要调它。
  */
 export function notifyBagChange(player: Player): void {
-  for (const fn of bagListeners) {
-    try {
-      fn(player);
-    } catch {
-      /* 单个监听器出错不影响业务 */
+  const notify = () => {
+    for (const fn of bagListeners) {
+      try {
+        fn(player);
+      } catch {
+        /* 单个监听器出错不影响业务 */
+      }
     }
-  }
+  };
+  if (typeof player.afterCommit === 'function') player.afterCommit(notify);
+  else notify(); // Compatibility for legacy get/set-only fixtures.
 }
 
 /** 发道具（可叠加的合并到已有格） */
@@ -157,6 +161,17 @@ export const EquipAttrType = {
   ysTlExp: 16,
   /** 玉石阶（升阶星级，1~5） */
   ysRankNum: 17,
+  /** 玉石生效洗炼属性及其候选，对齐原客户端 IEquipAttrType。 */
+  ysAttr1: 20,
+  ysAttr2: 21,
+  ysAttr3: 22,
+  ysAttr4: 23,
+  ysAttr5: 24,
+  ysAttr1_t: 25,
+  ysAttr2_t: 26,
+  ysAttr3_t: 27,
+  ysAttr4_t: 28,
+  ysAttr5_t: 29,
 } as const;
 
 export type Exattr = { type: number; target: number; value: number; desc: string };
