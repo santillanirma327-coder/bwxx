@@ -94,6 +94,9 @@ required.push('server/src/game/services/sealMutation.ts', 'server/tests/sealAtom
 docs.push('docs/architecture/jinnang-boundaries-20261101.md');
 required.push('server/src/game/services/jinnangState.ts', 'server/tests/jinnangReadBoundaries.test.ts',
   'server/tools/jinnangBoundaryBrowserAcceptance.cjs');
+docs.push('docs/architecture/jinnang-scheme-boundaries-20261102.md');
+required.push('server/src/game/services/equipmentIds.ts', 'server/src/game/services/jinnangSchemeState.ts',
+  'server/tests/jinnangSchemeBoundaries.test.ts', 'server/tools/jinnangSchemeBoundaryBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

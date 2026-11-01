@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import { highestEquipmentId } from './equipmentIds.ts';
 import type {GameData} from '../../data/configLoader.ts';
 import type {Player} from '../player.ts';
 import type {HeroEntity,HeroSave,EquipEntry} from '../modules/hero.ts';
@@ -15,7 +16,8 @@ export interface SchemeSave{version:1;limit:number;nextId:number;schemes:Jinnang
 export function schemeBounds(data:GameData):{initial:number;max:number}{const initial=schemeInt(data.record<any>('base_data','1',301)?.value,1,20),max=schemeInt(data.record<any>('base_data','1',302)?.value,initial,20);return{initial,max};}
 export function schemeName(v:unknown):string{if(typeof v!=='string'||!v.trim()||[...v].length>SCHEME_LOCAL.nameMaxCodePoints||/[\x00-\x1f\x7f<>]/u.test(v))throw new SchemeError('方案名称需为1～'+SCHEME_LOCAL.nameMaxCodePoints+'字且不能包含控制符或标签');return v.trim();}
 export function schemeState(data:GameData,p:Player):SchemeSave{
- const {initial,max}=schemeBounds(data),s=p.read<SchemeSave>('jinnangSchemes');if(!s)return{version:1,limit:initial,nextId:1,schemes:[]};
+ const {initial,max}=schemeBounds(data),s=p.read<SchemeSave>('jinnangSchemes');if(s===undefined)return{version:1,limit:initial,nextId:1,schemes:[]};
+ if(!s||typeof s!=='object'||Array.isArray(s))throw new SchemeError('方案存档异常');
  if(s.version!==1||!Array.isArray(s.schemes)||s.schemes.length>schemeInt(s.limit,initial,max))throw new SchemeError('方案存档异常');schemeInt(s.nextId);const ids=new Set<number>();
  for(const row of s.schemes){schemeInt(row.id);if(ids.has(row.id)||row.id>=s.nextId||schemeName(row.name)!==row.name||typeof row.time!=='string'||row.time.length>32||!Array.isArray(row.slots)||!row.slots.length||row.slots.length>10)throw new SchemeError('方案存档异常');ids.add(row.id);const items=new Set(),positions=new Set();for(const e of row.slots){schemeInt(e.id);schemeInt(e.pos,1,10);if(items.has(e.id)||positions.has(e.pos))throw new SchemeError('方案物品重复');items.add(e.id);positions.add(e.pos);}}
  return s;
@@ -34,7 +36,11 @@ export interface OwnedSilk{entry:EquipEntry|ItemStack;hero?:HeroEntity;pos:numbe
  * ⚠️ 上限的**权威算法**是 `hero.ts` 的 `heroCapacity(player)`，不是这个字段 ✓
  */
 export function schemeInventory(data:GameData,p:Player):{roster:HeroSave;bag:BagSave;owned:Map<number,OwnedSilk>}{
- const roster=p.read<HeroSave>('hero')??{heroes:[],next_id:1,max_num:100,buy_count:0},bag=p.read<BagSave>('bag')??{next_id:1000,items:[]};
+ const rawRoster=p.read<HeroSave>('hero'),rawBag=p.read<BagSave>('bag');
+ if(rawRoster!==undefined&&(!rawRoster||typeof rawRoster!=='object'||Array.isArray(rawRoster))||rawBag!==undefined&&(!rawBag||typeof rawBag!=='object'||Array.isArray(rawBag)))throw new SchemeError('锦囊物品存档异常');
+ let roster=rawRoster??{heroes:[],next_id:1,max_num:100,buy_count:0};
+ if(Array.isArray(roster.heroes)&&roster.heroes.some(h=>h&&h.jinnang_list===undefined))roster={...roster,heroes:roster.heroes.map(h=>h&&h.jinnang_list===undefined?{...h,jinnang_list:[]}:h)};
+ let bag=rawBag;if(bag===undefined){const high=Math.max(999,highestEquipmentId(roster));if(high>=0x7fffffff)throw new SchemeError('背包实例编号已满');bag={next_id:high+1,items:[]};}
  if(!Array.isArray(roster.heroes)||!Array.isArray(bag.items))throw new SchemeError('锦囊物品存档异常');
  const owned=new Map<number,OwnedSilk>(),bagIds=new Set<number>(),other=new Set<number>(),heroIds=new Set<number>();
  const validEntry=(e:EquipEntry|ItemStack)=>{schemeInt(e.id);schemeInt(e.base_id);if(e.bind!==undefined&&e.bind!==0&&e.bind!==1||e.lev!==undefined&&(!Number.isSafeInteger(e.lev)||e.lev<0||e.lev>0x7fffffff)||e.exattr!==undefined&&(!Array.isArray(e.exattr)||e.exattr.length>100))throw new SchemeError('锦囊实例属性异常');for(const a of (e.exattr??[])as any[]){if(!a||typeof a!=='object'||!Number.isSafeInteger(a.type)||a.type<1||a.type>0x7fffffff||!Number.isSafeInteger(a.value)||Math.abs(a.value)>0x7fffffff||a.target!==undefined&&(!Number.isSafeInteger(a.target)||Math.abs(a.target)>0x7fffffff)||a.desc!==undefined&&(typeof a.desc!=='string'||a.desc.length>4096))throw new SchemeError('锦囊附加属性异常');}};
@@ -59,9 +65,9 @@ export function schemeEquipPlan(data:GameData,p:Player,heroId:unknown,slots:Sche
  for(const slot of slots){schemeInt(slot.id);schemeInt(slot.pos,1,10);const o=inv.owned.get(slot.id);if(!o||!schemeNormal(data,o)||chosen.has(slot.id)||bases.has(o.entry.base_id)||positions.has(slot.pos))throw new SchemeError('方案锦囊已失效或重复');chosen.add(slot.id);bases.add(o.entry.base_id);positions.add(slot.pos);sources.push(o);}
  const removed=h.jinnang_list.filter(e=>removeSpecial||e.pos<=10);for(const r of roster.heroes)r.jinnang_list=r.jinnang_list.filter(e=>!chosen.has(e.id)&&!(r.id===h.id&&(removeSpecial||e.pos<=10)));
  for(const old of removed)if(!chosen.has(old.id)){const {pos,...entry}=old;bag.items.push({...entry,num:1,bind:old.bind??1});}
- const occupied=new Set<number>([...inv.owned.keys(),...bag.items.map(e=>e.id)]);for(const r of roster.heroes)for(const [key,list]of Object.entries(r))if(key.endsWith('_list')&&Array.isArray(list))for(const e of list)if(e?.id>0)occupied.add(e.id);
- const updated:SchemeSlot[]=[];
- for(let n=0;n<slots.length;n++){const slot=slots[n],o=sources[n];let entry=structuredClone(o.entry);if(!o.hero){const i=bag.items.findIndex(i=>i.id===slot.id),item=bag.items[i];if(!item)throw new SchemeError('锦囊背包归属异常');if(item.num>1){schemeInt(bag.next_id);if(occupied.has(bag.next_id)||bag.next_id===0x7fffffff)throw new SchemeError('背包实例编号冲突或已满');item.num--;entry={...item,id:bag.next_id++,num:1};occupied.add(entry.id);}else bag.items.splice(i,1);}
+ const occupied=new Set<number>([...inv.owned.keys(),...bag.items.map(e=>e.id)]);for(const r of roster.heroes)for(const [key,list]of Object.entries(r))if(key!=='field_list'&&key.endsWith('_list')&&Array.isArray(list))for(const e of list)if(e?.id>0)occupied.add(e.id);
+ const updated:SchemeSlot[]=[];let splitFloor:number|undefined;
+ for(let n=0;n<slots.length;n++){const slot=slots[n],o=sources[n];let entry=structuredClone(o.entry);if(!o.hero){const i=bag.items.findIndex(i=>i.id===slot.id),item=bag.items[i];if(!item)throw new SchemeError('锦囊背包归属异常');if(item.num>1){splitFloor??=highestEquipmentId(inv.roster,inv.bag);schemeInt(bag.next_id);if(bag.next_id<=splitFloor||occupied.has(bag.next_id)||bag.next_id===0x7fffffff)throw new SchemeError('背包实例编号冲突或已满');item.num--;entry={...item,id:bag.next_id++,num:1};occupied.add(entry.id);}else bag.items.splice(i,1);}
   const {num,...gear}=entry as ItemStack;h.jinnang_list.push({...gear,bind:entry.bind??1,pos:slot.pos});updated.push({id:entry.id,pos:slot.pos});}
  for(const e of h.jinnang_list.filter(e=>e.pos<=10))validateJinnangPlacement(data,p,h,e.pos,e.base_id,[{hero:h.id,pos:e.pos}],roster.heroes);
  return{roster,bag,slots:updated};
