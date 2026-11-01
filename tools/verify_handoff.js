@@ -79,6 +79,9 @@ required.push('server/src/game/services/activityCommonState.ts', 'server/tests/a
   'server/tests/siegeGmClock.test.ts', 'server/tools/activityBoundaryBrowserAcceptance.cjs');
 docs.push('docs/architecture/jade-candidates-20261101.md');
 required.push('server/tests/jadeSamePosList.test.ts', 'server/tools/jadeCandidatesBrowserAcceptance.cjs');
+docs.push('docs/architecture/jade-equipment-atomic-20261101.md');
+required.push('server/src/game/services/jadeEquipment.ts', 'server/tests/jadeEquipmentAtomic.test.ts',
+  'server/tools/jadeEquipmentBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {
