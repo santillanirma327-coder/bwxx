@@ -40,6 +40,7 @@ const suites = {
   '--welfare-query': { ports: [20160,20161], directory: 'welfare-query', tool: 'welfareRejectionBrowserAcceptance.cjs', env: () => ({WELFARE_BAD_STATE: '1',WELFARE_QUERY_AUDIT:'1'}) },
   '--welfare-dependency': { ports: [20160,20161], directory: 'welfare-dependency', tool: 'welfareRejectionBrowserAcceptance.cjs', env: () => ({WELFARE_BAD_STATE:'1',WELFARE_QUERY_AUDIT:'1',WELFARE_DEPENDENCY_AUDIT:'1'}) },
   '--recharge-state': { ports: [20160,20161], directory: 'recharge-state', tool: 'welfareRejectionBrowserAcceptance.cjs', env: () => ({WELFARE_BAD_STATE:'1',WELFARE_QUERY_AUDIT:'1',WELFARE_DEPENDENCY_AUDIT:'1',RECHARGE_STATE_AUDIT:'1'}) },
+  '--privilege': { ports: [20160,20161], directory: 'privilege-settlement', tool: 'welfareRejectionBrowserAcceptance.cjs', env: () => ({PRIVILEGE_AUDIT:'1',RECHARGE_STATE_AUDIT:'1',WELFARE_QUERY_AUDIT:'1'}) },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },
   '--jinnang-boundaries': { ports: [20120,20121], directory: 'jinnang-boundaries', tool: 'jinnangBoundaryBrowserAcceptance.cjs' },

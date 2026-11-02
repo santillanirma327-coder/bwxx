@@ -3,7 +3,7 @@ const {chromium, settings} = require('./browserRuntime.cjs');
 async function main() {
   const rt = settings(), cold = process.argv.includes('--cold');
   assert.equal(rt.origin, 'http://127.0.0.1:20160'); assert.equal(process.env.WS_PORT, '20161');
-  assert.ok(/\/runtime-verification\/(welfare-(rejection|durable|query|dependency)|recharge-state)\//.test(rt.dbFile.replaceAll('\\','/')));
+  assert.ok(/\/runtime-verification\/(welfare-(rejection|durable|query|dependency)|recharge-state|privilege-settlement)\//.test(rt.dbFile.replaceAll('\\','/')));
   const {Db} = await import('../src/db/db.ts'), {Repo} = await import('../src/db/repo.ts'), {Player} = await import('../src/game/player.ts');
   const {createHero} = await import('../src/game/modules/hero.ts'), {decode, ByteReader} = await import('../src/net/codec.ts');
   const recv = JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
@@ -66,6 +66,28 @@ async function main() {
       assert.equal((await ask(12302,{type:1,reward_id:1})).res,0);assert.deepEqual(records(),before);
       assert.equal((await ask(12302,{type:0,reward_id:999999})).res,0);assert.deepEqual(records(),before);
       report.checks.push('Native first-charge reward succeeds once;12301 and duplicate/unknown product preserve exact SQL without manufacturing payment');
+    }
+    if(process.env.PRIVILEGE_AUDIT==='1'){
+      const open=async()=>{
+        for(let i=0;i<4;i++){await page.waitForTimeout(500);await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi);if(v?.visible)v.closeGetAwardUi();});}
+        await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});RechargeCtrl.gInst().showRechargeView(RechargeConst.tabType.privilegeShop);});
+        await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.rechargeHallUi)?.m_pageGroup?.[RechargeConst.tabType.privilegeShop]?.listCollection?.length>=7);
+      };
+      const select=async id=>{
+        await page.evaluate(id=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rechargeHallUi).m_pageGroup[RechargeConst.tabType.privilegeShop],i=v.listCollection.source.findIndex(r=>r.id===id);v.list.validateNow();let r=v.list.getVirtualElementAt(i);r.validateNow();const p=v.content.viewport;p.scrollV=Math.min(Math.max(0,r.y),Math.max(0,p.contentHeight-p.height));v.list.validateNow();globalThis.__privCard=v.list.getVirtualElementAt(i);},id);
+        await page.waitForTimeout(500);
+      };
+      const click=async key=>{const point=await page.evaluate(key=>{const b=__privCard[key],r=b.getTransformedBounds(b.stage),c=document.querySelector('canvas').getBoundingClientRect();if(!b.visible)throw Error('Privilege button hidden');return{x:c.left+(r.x+r.width/2)*c.width/b.stage.stageWidth,y:c.top+(r.y+r.height/2)*c.height/b.stage.stageHeight};},key);await page.mouse.click(point.x,point.y);};
+      if(!cold){
+        await open();await select(71);let start=report.packets.length;await click('buyBtn');assert.equal((await wait(start,12302)).res,1);assert.equal((await wait(start,31002)).gift_id,71);
+        await open();await select(101);start=report.packets.length;await click('buyBtnGroup');assert.equal((await wait(start,31002)).res,1);
+        const s=state();assert.equal(s.recharge.privilege['101'],2147483647);assert.equal(s.recharge.privilege_bought['71'],1);assert.equal(s.recharge.privilege_bought['101'],1);
+        report.checks.push('Original privilege card71 cash button delivers30-yuan entitlement and rewards; original card101 gold button charges980 and persists permanent entitlement');
+      }
+      const before=state();assert.equal((await ask(31002,{gift_id:71})).res,0);assert.deepEqual(state(),before);assert.equal((await ask(12302,{type:0,reward_id:71})).res,0);assert.deepEqual(state(),before);assert.equal((await ask(31002,{gift_id:101})).res,0);assert.deepEqual(state(),before);
+      await open();await select(101);assert.equal(await page.evaluate(()=>__privCard.buyBtnGroup.visible),false);await page.screenshot({path:path.join(output,cold?'04-cold-permanent-privilege.png':'03-permanent-privilege.png')});
+      const raw=()=>dbCall((repo,db)=>db.get('SELECT data,updated_at FROM role_module WHERE rid=? AND module=?',fixture.rid,'recharge'));const sql=raw();await ask(31001);assert.deepEqual(raw(),sql);
+      report.checks.push('Permanent native card hides its purchase button; forged free route, paid quota repeat and permanent repeat refuse without any SQL economic change;31001 is read-only');
     }
     const stable=state();
     for(const [cmd,data] of [[30102,{}],[30103,{}],[30104,{}],[30107,{card_id:103002}],[30114,{fund_id:999}],[30117,{gift_id:999}],[30119,{gift_id:999}],[12304,{reward_id:99999}]]) {
