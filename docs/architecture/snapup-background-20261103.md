@@ -22,6 +22,8 @@ snapup-background-probe/probe-1793653773017/report.json三份独立内存SQLite�
 
 完整4676/0、592619.4578ms，无取消/跳过，snapup-background-full01.log；完整运行期间仅修验收工具，运行时和测试内容未变。业务提交8ed5ea2与最终原生工具一致。
 
+主线合并9f6db42，运行时/测试/工具与验收分支树一致；合并后546/0、11345.6843ms，snapup-background-merged.log。随后发布主线及实施分支。
+
 全部证据在server/data/runtime-verification；Windows/Node24.22.1，测试/浏览器共享affinity3、Idle。20390/20391及20150/20151已核无监听；正式9000/9001、玩家数据、系统时钟和备份不动，持续目标active。
 
 下一项：welfare-reward-overflow-probe/probe-1793655000527/report.json四份独立SQLite，30107/月卡、30114/成长基金和12304/超值基金在元宝4294967295上仍成功并持久写成超上限；30102当前第1天不奖励元宝则保持。只是有界问题探针，不代表其他奖励全有问题，也不是修复验收。
