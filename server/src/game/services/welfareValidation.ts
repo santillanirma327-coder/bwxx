@@ -1,4 +1,5 @@
 import type { GameContext } from '../types.ts';
+import { assertSnapupSave } from './snapupValidation.ts';
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 export class WelfareStateError extends Error {}
@@ -32,6 +33,9 @@ export function assertWelfareSave(raw: unknown): void {
   if (raw === undefined) return;
   const fail = () => { throw new WelfareStateError('福利存档异常，请联系管理员修复'); };
   if (!object(raw)) return fail();
+  // The shared welfare row also owns snap-up weekly quota evidence. Apply the
+  // existing domain rule on every save, not just requests and week rollover.
+  try { assertSnapupSave(raw); } catch { return fail(); }
   for (const key of ['contDays', 'accDays']) if (raw[key] !== undefined && !integer(raw[key])) fail();
   for (const key of ['contAwardGot', 'accAwardGot', 'crgAwardGot', 'premiumGot', 'fundPurchased'])
     if (raw[key] !== undefined && (!Array.isArray(raw[key]) || raw[key].some((v: unknown) => !integer(v)))) fail();

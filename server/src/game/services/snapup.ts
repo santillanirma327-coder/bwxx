@@ -1,12 +1,10 @@
 import type { GameContext } from '../types.ts';
 import type { GameData } from '../../data/configLoader.ts';
+import { assertWelfareSave } from './welfareValidation.ts';
 const DAY = 86400;
 type Row = Record<string, unknown>;
-const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
-export function snapupWeekStart(now: number): number {
-  const day = Math.floor((now + 28800) / DAY), weekday = (new Date(day * DAY * 1000).getUTCDay() + 6) % 7;
-  return (day - weekday) * DAY - 28800;
-}
+import { snapupWeekStart, assertSnapupSave } from './snapupValidation.ts';
+export { snapupWeekStart, assertSnapupSave } from './snapupValidation.ts';
 /** Matches NetMgr.getTheServerDay and the client's last matching band/level filter. */
 export function snapupOfferRows(data: GameData, level: number, opened: number, now: number): Row[] {
   if (!Number.isSafeInteger(opened) || opened <= 0) return [];
@@ -21,16 +19,13 @@ export function snapupOfferRows(data: GameData, level: number, opened: number, n
     || !Number.isSafeInteger(r.lev) || Number(r.lev) < 0 || !Number.isSafeInteger(r.purchase_time) || Number(r.purchase_time) <= 0)) throw Error('礼包抢购商品配置异常');
   return rows.filter((r): r is Row => !!r && level >= Number(r.lev));
 }
-export function assertSnapupSave(raw: unknown): void {
-  if (raw === undefined) return;
-  if (!object(raw) || raw.giftBought !== undefined && (!object(raw.giftBought)
-    || Object.values(raw.giftBought).some(v => typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0))
-    || raw.snapupWeek !== undefined && (!Number.isSafeInteger(raw.snapupWeek) || raw.snapupWeek < 0 || snapupWeekStart(raw.snapupWeek) !== raw.snapupWeek))
-    throw Error('礼包购买记录异常');
-}
 /** Retain the pending view while refusing unreadable existing SQL; no factories or dirty marks. */
 export function readSnapupState(ctx: GameContext): Record<string, any> {
-  const p = ctx.session.player!, repo = ctx.world.deps.repo, durable = repo.loadModule<unknown>(p.rid, 'welfare', undefined);
+  const p = ctx.session.player!, repo = ctx.world.deps.repo;
+  // Use the complete shared-row validator so a later ordinary welfare read
+  // cannot replace quota protection, or quota reads weaken other claim checks.
+  repo.setModuleValidator('welfare', assertWelfareSave);
+  const durable = repo.loadModule<unknown>(p.rid, 'welfare', undefined);
   if (durable === undefined && repo.listModules(p.rid).includes('welfare')) throw Error('礼包持久存档无法读取');
   assertSnapupSave(durable); const pending = p.read('welfare'); assertSnapupSave(pending); return pending ?? {};
 }

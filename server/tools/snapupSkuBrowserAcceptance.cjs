@@ -1,4 +1,4 @@
-// Original gift cards and simulated-charge route; isolated open time, actual IPC same-DB restart.
+// Original gift cards and gold-product route; isolated open time, actual IPC same-DB restart.
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
@@ -19,7 +19,7 @@ async function main() {
       const account = 'snapup_' + mode + '_' + stamp, a = repo.findOrCreateAccount({ account, zoneId: 1 });
       const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: mode === 'main' ? '抢购验收' : mode, lev: mode === 'low-level' ? 94 : 220, career: 1, sex: 1, realm: 1, gold: 0 }));
       p.set('hero', { heroes: [createHero(105010, 1, 100, 6)], next_id: 2, max_num: 100, buy_count: 0 }); p.set('formation', { pos: { 1: 1 } });
-      p.set('bag', { next_id: 1000, items: [] }); p.set('wallet', { res: {} });
+      p.set('bag', { next_id: 1000, items: [] }); p.set('wallet', { res: { '-3': 20000 } });
       const save = getSave(p); save.giftBought = { 11: 7, 46: mode === 'low-level' ? 0 : 2, 49: 3 };
       if (mode !== 'legacy') save.snapupWeek = week + (mode === 'future-week' ? 7 * 86400 : -7 * 86400);
       p.markDirty('welfare'); p.flush(true); roles.push({ account, rid: p.rid, mode });
@@ -36,6 +36,7 @@ async function main() {
   async function login() {
     if (page) { report.nativeErrors.push(...await page.evaluate(() => globalThis.__snapErrors || [])); await page.close(); }
     page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    page.setDefaultTimeout(120000);
     page.on('pageerror', e => report.errors.push(e.stack || e.message)); page.on('requestfailed', r => report.failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
     page.on('websocket', ws => { assert.equal(new URL(ws.url()).port, process.env.WS_PORT); ws.on('framereceived', f => { if (typeof f.payload === 'string') return; const b = Buffer.from(f.payload), cmd = b.readUInt16LE(4); if ([12302, 19002, 19026, 19027, 17021].includes(cmd)) report.packets.push({ cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) }); }); });
@@ -52,7 +53,12 @@ async function main() {
   }
   async function buy(sku, rowId, name) {
     await open(); await card(sku); assert.equal(await page.evaluate(() => __snapCard.buyBtn.enabled), true);
+    const before=state(),product=data.record('charge_data','product',sku);
     const start = report.packets.length; await click('__snapCard.buyBtn'); assert.equal((await wait(start, 12302)).res, 1);
+    const expectedGold=Object.values(data.record('activity_gift_snap_up_data','2',rowId).award).filter(d=>d.label==='item'&&d.base_id===2).reduce((n,d)=>n+d.num,0);
+    assert.equal(state().wallet.res[RES_ATTR.gold]-before.wallet.res[RES_ATTR.gold],-product.price*10+expectedGold);
+    const credit=s=>({money:s.wallet.res[RES_ATTR.money]??0,daily:s.wallet.res[RES_ATTR.every_day_charge]??0,total:s.recharge.total_yuan,days:s.welfare.chargeDays});
+    assert.deepEqual(credit(state()),credit(before));
     const expected = Object.values(data.record('activity_gift_snap_up_data', '2', rowId).award).map(d => ({ base_id: d.base_id, num: d.num })).sort((a, b) => a.base_id - b.base_id);
     const popup = await wait(start, 17021); assert.deepEqual([...popup.list].sort((a, b) => a.base_id - b.base_id), expected);
     const pushed = await wait(start, 19027); assert.equal(pushed.shop_id, sku); assert.equal(state().welfare.giftBought[String(sku)], pushed.num);
@@ -62,13 +68,13 @@ async function main() {
   try {
     await login(); const opening = await page.evaluate(() => ({ day: NetMgr.gInst().getTheServerDay(), opened: NetMgr.gInst().open_time })); assert.equal(opening.day, 150);
     const list = (await ask(19002)).activity_list.filter(r => r.activity_id === 5); assert.equal(list.length, 1); const panel = await ask(19026, { activity_id: 5 }); assert.equal(panel.start_time, fixture.week); assert.equal(panel.end_time, list[0].end_time);
-    if (cold) { assert.deepEqual(state(), fixture.state); await open(); await card(46); assert.equal(await page.evaluate(() => __snapCard.buyBtn.enabled), false); assert.equal(await page.evaluate(() => __snapCard.buyBtn.label), '已售完'); await shot('06-cold-original-sold-out'); report.checks.push('Actual IPC restart restores exact SKU46=2/211=1/201=1, weekly epoch, cash1182 and real rewards; original card46 is sold out'); }
+    if (cold) { assert.deepEqual(state(), fixture.state); await open(); await card(46); assert.equal(await page.evaluate(() => __snapCard.buyBtn.enabled), false); assert.equal(await page.evaluate(() => __snapCard.buyBtn.label), '已售完'); await shot('06-cold-original-sold-out'); report.checks.push('Actual IPC restart restores exact SKU46=2/211=1/201=1, weekly epoch, gold debit, unchanged cash and real rewards; original card46 is sold out'); }
     else {
       assert.equal(state().welfare.snapupWeek, fixture.week); assert.equal(state().welfare.giftBought['46'], undefined); assert.equal(state().welfare.giftBought['49'], undefined); assert.equal(state().welfare.giftBought['11'], 7);
       report.checks.push('Real login resets only previous-week snap-up counts and retains unrelated gift11=7; original activity row and query share Monday UTC+8 week');
       await buy(46, 100006, '01-real-sku46'); await buy(211, 100020, '02-real-same-price-sku211'); await buy(201, 100011, '03-real-day150-sku201'); await buy(46, 100006, '04-real-second-sku46');
-      const saved = state(); assert.equal(saved.recharge.total_yuan, 1182); assert.equal(saved.welfare.giftBought['46'], 2); assert.equal(saved.welfare.giftBought['211'], 1); assert.equal(saved.welfare.giftBought['201'], 1); assert.equal(saved.welfare.giftBought['44'], undefined);
-      report.checks.push('Four actual original-card mouse purchases use real local recharge route, deliver distinct same328-yuan SKUs and day150 jade variant with exact original reward popups and SKU-specific quota pushes');
+      const saved = state(); assert.equal(saved.recharge.total_yuan, 0); assert.equal(saved.welfare.giftBought['46'], 2); assert.equal(saved.welfare.giftBought['211'], 1); assert.equal(saved.welfare.giftBought['201'], 1); assert.equal(saved.welfare.giftBought['44'], undefined);
+      report.checks.push('Four actual original-card mouse purchases pay exact gold costs without cash credit, deliver distinct same-price SKUs and day150 jade variant with original reward popups and SKU-specific quota pushes');
       await open(); await card(46); await page.waitForFunction(() => __snapCard.buyBtn.enabled === false && __snapCard.buyBtn.label === '已售完'); await shot('05-real-weekly-limit'); fixture.state = state();
     }
     const stable = state(); assert.equal((await ask(12302, { type: 0, reward_id: 46 })).res, 0); assert.deepEqual(state(), stable); report.checks.push('Server rejects a direct third SKU46 purchase with exact cash, rewards, week and ownership unchanged');
