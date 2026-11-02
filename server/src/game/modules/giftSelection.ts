@@ -7,6 +7,7 @@ import {pushGainPopup} from '../services/rewards.ts';
 import {ErrorCode} from '../../core/errorCode.ts';
 import {BagModule,StorageType} from './bag.ts';
 import {pushRoleData} from './role.ts';
+import {assertEconomicState} from '../services/welfareValidation.ts';
 class GiftError extends Error {
  code:number;
  constructor(message:string,code:number=ErrorCode.BAD_PARAM){super(message);this.code=code;}
@@ -54,6 +55,7 @@ export class GiftSelectionModule implements GameModule {
   const original=ctx.session,session=Object.create(original);
   session.send=(cmd:number,value:Record<string,unknown>)=>{const copy=structuredClone(value);p.afterCommit(()=>original.send(cmd,copy));};ctx={...ctx,session};
   try{p.commitMutation(()=>{
+   assertEconomicState(ctx,['bag','wallet']);
    const q=plan(ctx);
    if(!removeItemById(p,q.id,q.times))throw new GiftError('礼包数量已改变');
    if(q.label){if(!addByLabel(p,q.label,q.amount))throw new GiftError('礼包资源未支持');}
