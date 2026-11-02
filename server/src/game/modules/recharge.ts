@@ -208,20 +208,23 @@ export class RechargeModule implements GameModule {
         ctx.session.send(NProto.R12302, {res: 0, msg: '本服已关闭客户端模拟充值', reward_id: Number(ctx.data.reward_id ?? 0)});
         return;
       }
-      if (cmd !== NProto.S12302 || !player) return handler(ctx);
+      if (![NProto.S12302, NProto.S31002].includes(cmd) || !player) return handler(ctx);
       const session = Object.create(ctx.session);
       session.send = (response: number, payload: Record<string, unknown>) => {
         const copy = structuredClone(payload);
-        if (response === NProto.R12302 && copy.res === 0) throw new RechargeRejection(copy);
+        if (response === cmd && copy.res === 0) throw new RechargeRejection(copy);
         player.afterCommit(() => ctx.session.send(response, copy));
       };
-      try { player.commitMutation(() => {
+      try {
+        if (cmd === NProto.S31002) assertEconomicState(ctx, ['wallet', 'bag', 'recharge']);
+        player.commitMutation(() => {
         handler({ ...ctx, session });
         player.afterCommit(() => pushRoleData(ctx.session));
       }); } catch (error) {
-        if (error instanceof RechargeRejection) { ctx.session.send(NProto.R12302, error.payload); return; }
+        if (error instanceof RechargeRejection) { ctx.session.send(cmd, error.payload); return; }
         ctx.world.log.error(`充值发货保存失败: ${String(error)}`);
-        ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
+        if (cmd === NProto.S31002) ctx.session.send(NProto.R31002, {res: 0, msg: '特权保存失败，请重试', gift_id: Number(ctx.data.gift_id ?? 0), expire_date: 0});
+        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
     registerSystemPush('vipAttributes', session => syncVipAttributes(session, {force: true}));
@@ -423,6 +426,10 @@ export class RechargeModule implements GameModule {
       validateFundPurchase(ctx, player, rewardId);
     }
     validateChargeGiftPurchase(ctx, player, Number(product.type ?? 0), rewardId, price, quantity);
+    if (Number(product.type) === 7) {
+      if (quantity !== 1) throw new WelfarePurchaseError('特权商品每次只能购买一份');
+      this.onBuyPrivilege(ctx, rewardId, true, true);
+    }
     const mineOrderGrant = rewardId === 1303 ? purchaseMineOrder(ctx, quantity) : undefined;
     const mingzhaoOrderGrant = rewardId === 1306 ? purchaseMingzhaoOrder(ctx, quantity) : undefined;
     if (totalGold > 0) addRes(player, ResType.gold, totalGold);
@@ -456,7 +463,9 @@ export class RechargeModule implements GameModule {
      */
     const extra: { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } = { items: [], assets: [] };
     for (let i = 0; i < quantity; i++) {
-      const got = mineOrderGrant ?? mingzhaoOrderGrant ?? deliverChargeProduct(ctx, player, Number(product.type ?? 0), rewardId, price);
+      const got = mineOrderGrant ?? mingzhaoOrderGrant ?? (Number(product.type) === 7
+        ? this.onBuyPrivilege(ctx, rewardId, true)!
+        : deliverChargeProduct(ctx, player, Number(product.type ?? 0), rewardId, price));
       extra.items.push(...got.items); extra.assets.push(...got.assets);
     }
     const includedCards = Number(product.type) === 8
@@ -899,8 +908,13 @@ export class RechargeModule implements GameModule {
   private onPrivilegeList(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getRechargeSave(player);
-    const now = Math.floor(Date.now() / 1000);
+    let save: ReturnType<typeof getRechargeSave>;
+    try {
+      assertEconomicState(ctx, ['recharge']); save = getRechargeSave(previewPlayer(player));
+      if (Object.values(save.privilege).some(expiry => expiry > 2147483647)) throw Error('特权期限超出协议范围');
+    }
+    catch (error) { ctx.world.log.error(`特权查询失败: ${String(error)}`); ctx.session.send(NProto.R31001, {privilege_list: []}); return; }
+    const now = ctx.world.now();
     const list = Object.entries(save.privilege)
       .filter(([, exp]) => exp > now)
       .map(([giftId, exp]) => ({ gift_id: Number(giftId), expire_date: exp }));
@@ -936,25 +950,36 @@ export class RechargeModule implements GameModule {
    *    **`day=0`（永久）被 `Math.max(1,…)` 硬抬成 1 天** →
    *    101/102 这两个"永久"特权变成"可以无限买的 1 天特权"。
    */
-  private onBuyPrivilege(ctx: GameContext): void {
+  private onBuyPrivilege(ctx: GameContext, productId?: number, paid = false, validateOnly = false): {items: {base_id: number; num: number}[]; assets: {label: string; num: number}[]} | undefined {
     const player = ctx.session.player;
     if (!player) return;
     const data = ctx.world.deps.data;
     const save = getRechargeSave(player);
-    const giftId = Number(ctx.data.gift_id ?? 0);
+    const giftId = productId ?? Number(ctx.data.gift_id ?? 0);
+    const fail = (msg: string, expiry = 0): undefined => {
+      if (paid) throw new WelfarePurchaseError(msg);
+      ctx.session.send(NProto.R31002, {res: 0, msg, gift_id: giftId, expire_date: expiry});
+      return undefined;
+    };
     const row = data.record<Record<string, unknown>>('privilege_data', '1', giftId);
     if (!row) {
-      ctx.session.send(NProto.R31002, { res: 0, msg: '特权不存在', gift_id: giftId, expire_date: 0 });
-      return;
+      return fail('特权不存在');
     }
 
-    const now = Math.floor(Date.now() / 1000);
-    const day = Math.max(0, Number(row.day ?? 0));
-    const limit = Math.max(0, Number(row.limit ?? 0));
+    const now = ctx.world.now();
+    const day = Number(row.day), limit = Number(row.limit), level = Number(row.lev);
+    if (row.loss === '' && !paid) return fail('该特权需通过充值商品购买');
+    if (paid && row.loss !== '') return fail('该特权不属于充值商品');
+    if (!Number.isSafeInteger(giftId) || giftId <= 0 || !Number.isSafeInteger(now) || now <= 0
+      || !Number.isSafeInteger(day) || day < 0 || !Number.isSafeInteger(limit) || limit < 0
+      || !Number.isSafeInteger(level) || level < 1) return fail('特权配置或参数异常');
+    if (player.lev < level) return fail(`等级未达到 ${level}`);
     const isPermanent = day <= 0;
     const boughtKey = String(giftId);
     const boughtSoFar = save.privilege_bought?.[boughtKey] ?? 0;
     const curExpire = Number(save.privilege[boughtKey] ?? 0);
+    const expiry = isPermanent ? 2147483647 : Math.max(now, curExpire) + day * 86400;
+    if (!Number.isSafeInteger(expiry) || expiry > 2147483647 || expiry < now || !Number.isSafeInteger(boughtSoFar + 1)) return fail('特权期限或次数超出范围');
 
     /**
      * 限购判定。
@@ -975,10 +1000,10 @@ export class RechargeModule implements GameModule {
       const msg = isPermanent && limit === 0
         ? '该礼包永久限购一次，已经购买过了'
         : `本期限购 ${limit} 次已买满`;
-      ctx.session.send(NProto.R31002, { res: 0, msg, gift_id: giftId, expire_date: curExpire });
       ctx.world.log.warn(`购买特权被拒 rid=${player.rid} ${String(row.name ?? '')}(${giftId}) —— ${msg}`);
-      return;
+      return fail(msg, curExpire);
     }
+    if (validateOnly) return {items: [], assets: []};
 
     /** 消耗 `loss`（一般是元宝）；没写 loss 就免费送（私服便利） */
     const loss = row.loss;
@@ -997,15 +1022,13 @@ export class RechargeModule implements GameModule {
      *
      * 所以这里直接用 int32 上限，语义就是"永久"。
      */
-    const PERMANENT = 2147483647; // int32 max ≈ 2038-01-19，表示"永久"
-    const base = Math.max(now, curExpire);
-    save.privilege[boughtKey] = isPermanent ? PERMANENT : base + day * 86400;
+    save.privilege[boughtKey] = expiry;
     save.privilege_bought ??= {};
     save.privilege_bought[boughtKey] = boughtSoFar + 1;
     if (day > 0) save.privilege_bought[`${giftId}#${bucket}`] = boughtThisPeriod + 1;
     player.markDirty('recharge');
     markSystemDirty(player, 'recharge');
-    if (row.award) grantByDesc(player, row.award);
+    const got = row.award ? grantByDesc(player, row.award) : {items: [], assets: []};
     ctx.session.send(NProto.R31002, {
       res: 1,
       msg: '',
@@ -1017,6 +1040,7 @@ export class RechargeModule implements GameModule {
       `购买特权 rid=${player.rid} ${String(row.name ?? '')}(${giftId}) ` +
         `${isPermanent ? '永久' : day + ' 天'}（第 ${boughtSoFar + 1} 次）`
     );
+    return got;
   }
 }
 
