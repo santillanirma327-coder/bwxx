@@ -86,10 +86,11 @@ export function assertWelfareState(ctx: GameContext, dependencies: readonly Depe
 export function assertEconomicState(ctx: GameContext, dependencies: readonly Dependency[]): void {
   const p = ctx.session.player!, repo = ctx.world.deps.repo;
   for (const key of new Set(dependencies)) {
-    // Recharge also holds permanent reward/privilege/VIP evidence and mutable
-    // task counters. Preserve the existing schema on every later save path,
-    // including timer, disconnect and transactions from other domains.
-    if (key === 'recharge') repo.setModuleValidator('recharge', value => assertDependency('recharge', value));
+    // Keep the exact existing dependency schema on every later save path.
+    // Register before reading: a rejected query/login must still protect SQL
+    // from healthy pending on timer, disconnect and cross-domain commits.
+    // The callback captures only the module key, never a player or session.
+    repo.setModuleValidator(key, value => assertDependency(key, value));
     const durable = repo.loadModule<unknown>(p.rid, key, undefined);
     if (durable === undefined && repo.listModules(p.rid).includes(key)) throw new WelfareStateError(`福利相关${key}持久存档无法读取`);
     assertDependency(key, durable);
