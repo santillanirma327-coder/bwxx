@@ -91,6 +91,7 @@ import { RES_ATTR } from '../services/attrs.ts';
 import { pushRoleData } from './role.ts';
 import { RechargeModule, getRechargeSave } from './recharge.ts';
 import { snapupPanel } from '../services/snapup.ts';
+import { assertWelfareState, WelfareStateError } from '../services/welfareValidation.ts';
 
 /* ------------------------- 模块 ------------------------- */
 
@@ -113,6 +114,7 @@ export class WelfareModule implements GameModule {
       player.afterCommit(() => ctx.session.send(cmd, payload));
     };
     try {
+      assertWelfareState(ctx);
       player.commitMutation(() => {
         action({ ...ctx, session });
         player.markDirty('welfare');
@@ -121,8 +123,18 @@ export class WelfareModule implements GameModule {
     } catch (error) {
       if (error instanceof WelfareRejection) { ctx.session.send(error.cmd, error.payload); return; }
       ctx.world.log.error(`福利结算保存失败: ${String(error)}`);
+      if (error instanceof WelfareStateError) {
+        const closed: Record<number, Record<string, unknown>> = {
+          30101: {cont_cycle: 1, cont_days: 0, is_cont_award: 1, is_sign: 1, acc_cycle: 1, acc_days: 0, charge_time: 0, is_crg_award: 1},
+          30105: {card_list: []},
+          30108: {is_reward: 1, week_cycle: 0, month_cycle: 0, week_rtime: 0, month_rtime: 0, gift_list: [], day_cycle: 0, day_package_id: 0, day_pkg_price: 0, day_pkg_old_price: 0, advance_cycle: 0, advance_rtime: 0},
+          30112: {grade: 1, fund_list: []}, 30116: {gift_list: [], is_test: 0, end_time: 0}, 30118: {gift_list: []},
+          12303: {fund_list: [], card_list: [], buy_start_time: 0, buy_end_time: 0, status: 0},
+        };
+        if (closed[ctx.cmd]) { ctx.session.send(ctx.cmd, closed[ctx.cmd]); return; }
+      }
       if ([30102, 30103, 30104, 30107, 30114, 30115, 30117, 30119, 12304].includes(ctx.cmd))
-        ctx.session.send(ctx.cmd, { res: 0, msg: '领奖保存失败，请重试', card_id: Number(ctx.data.card_id ?? 0),
+        ctx.session.send(ctx.cmd, { res: 0, msg: error instanceof WelfareStateError ? error.message : '领奖保存失败，请重试', card_id: Number(ctx.data.card_id ?? 0),
           fund_id: Number(ctx.data.fund_id ?? 0), reward_id: Number(ctx.data.reward_id ?? 0),
           gift_id: Number(ctx.data.gift_id ?? 0), reward_all: 0, buy_times: 0 });
     }
