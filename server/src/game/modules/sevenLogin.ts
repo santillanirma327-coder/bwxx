@@ -12,11 +12,20 @@ function age(ctx:GameContext):number {
  if(!Number.isSafeInteger(born)||born<=0||!Number.isSafeInteger(now)||now<born)throw Error('角色注册时间或服务器时间异常');
  return Math.min(127,1+(dayStart(now)-dayStart(born))/86400);
 }
+function assertSave(value:unknown):void{
+ if(value===undefined)return;
+ const raw=value as SevenLoginSave;
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.claimed)||raw.claimed.some(n=>!Number.isInteger(n)||n<1||n>7)||new Set(raw.claimed).size!==raw.claimed.length)throw Error('七日登录领取记录异常');
+}
 function claimed(ctx:GameContext):number[]{
- const p=ctx.session.player!,repo=ctx.world.deps.repo,durable=repo.loadModule<SevenLoginSave>(p.rid,'sevenLogin',undefined);
+ const p=ctx.session.player!,repo=ctx.world.deps.repo;
+ // Install before any read can fail; background and unrelated saves must apply
+ // the same checks to real SQL and pending state, including after a refusal.
+ repo.setModuleValidator('sevenLogin',assertSave);
+ const durable=repo.loadModule<SevenLoginSave>(p.rid,'sevenLogin',undefined);
  if(durable===undefined&&repo.listModules(p.rid).includes('sevenLogin'))throw Error('七日登录持久记录无法读取');
  const raw=p.read<SevenLoginSave>('sevenLogin');
- for(const value of [durable,raw])if(value!==undefined&&(!value||Array.isArray(value)||!Array.isArray(value.claimed)||value.claimed.some(n=>!Number.isInteger(n)||n<1||n>7)||new Set(value.claimed).size!==value.claimed.length))throw Error('七日登录领取记录异常');
+ for(const value of [durable,raw])assertSave(value);
  return [...(raw?.claimed??[])].sort((a,b)=>a-b);
 }
 function gift(ctx:GameContext,day:number){
@@ -30,7 +39,7 @@ export class SevenLoginModule implements GameModule {
  readonly name='sevenLogin';
  register(reg:ModuleRegistrar){reg.on(30801,ctx=>this.info(ctx));reg.on(30802,ctx=>this.claim(ctx));}
  onEnter(ctx:GameContext){this.info(ctx);}
- private info(ctx:GameContext){if(!ctx.session.player)return;try{ctx.session.send(30801,{day:age(ctx),day_list:claimed(ctx).map(day=>({day})),is_new:0});}
+ private info(ctx:GameContext){if(!ctx.session.player)return;try{const days=claimed(ctx);ctx.session.send(30801,{day:age(ctx),day_list:days.map(day=>({day})),is_new:0});}
   catch(error){ctx.world.log.error('七日登录查询失败 rid='+ctx.session.player.rid+': '+String(error));ctx.session.send(30801,{day:0,day_list:[],is_new:0});}}
  private claim(ctx:GameContext){const p=ctx.session.player;if(!p)return;const original=ctx.session,day=ctx.data.day;
   const fail=(msg:string)=>original.send(30802,{res:0,msg,day:Number.isInteger(day)&&Number(day)>=0&&Number(day)<=255?day:0});
