@@ -39,6 +39,7 @@ import { LuoyangGiftError, observeLuoyangGiftProgress } from '../services/luoyan
 import {LimitedMarketsError} from '../services/limitedMarkets.ts';
 import {LimitedOfferGiftError} from '../services/limitedOfferGifts.ts';
 import {ArtifactOfferError,validateArtifactOfferPurchase} from '../services/artifactOffers.ts';
+import {FashionJadeOfferError} from '../services/fashionJadeOffers.ts';
 import {JingzhouChamberError} from '../services/jingzhouChamber.ts';
 /**
  * 充值 + VIP + 特权商城 —— 协议 123xx / 124xx / 310xx。
@@ -246,7 +247,7 @@ export class RechargeModule implements GameModule {
         if (error instanceof RechargeRejection) { ctx.session.send(cmd, error.payload); return; }
         ctx.world.log.error(`充值发货保存失败: ${String(error)}`);
         if (cmd === NProto.S31002) ctx.session.send(NProto.R31002, {res: 0, msg: '特权保存失败，请重试', gift_id: Number(ctx.data.gift_id ?? 0), expire_date: 0});
-        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError || error instanceof LimitedGiftError || error instanceof LuoyangGiftError || error instanceof MazeOrderError || error instanceof JingzhouChamberError || error instanceof LimitedMarketsError || error instanceof LimitedOfferGiftError || error instanceof ArtifactOfferError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
+        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError || error instanceof LimitedGiftError || error instanceof LuoyangGiftError || error instanceof MazeOrderError || error instanceof JingzhouChamberError || error instanceof LimitedMarketsError || error instanceof LimitedOfferGiftError || error instanceof ArtifactOfferError || error instanceof FashionJadeOfferError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
     registerSystemPush('vipAttributes', session => syncVipAttributes(session, {force: true}));

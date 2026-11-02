@@ -57,6 +57,7 @@ const suites = {
   '--limited-markets': { ports: [20310,20311], directory: 'limited-markets', tool: 'limitedMarketsBrowserAcceptance.cjs' },
   '--limited-offer-gifts': { ports: [20320,20321], directory: 'limited-offer-gifts', tool: 'limitedOfferGiftsBrowserAcceptance.cjs' },
   '--artifact-offers': { ports: [20330,20331], directory: 'artifact-offers', tool: 'artifactOffersBrowserAcceptance.cjs' },
+  '--fashion-jade-offers': { ports: [20340,20341], directory: 'fashion-jade-offers', tool: 'fashionJadeOffersBrowserAcceptance.cjs' },
   '--seven-login-state': { ports: [20180,20181], directory: 'seven-login-state', tool: 'sevenLoginBrowserAcceptance.cjs' },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },

@@ -37,6 +37,8 @@ const CONNECTED = {
   12: '限时商市 → `activity_data#2` type8的87期rules，奖励取#3；原生19031/19032，精确SKU/等级/限购',
   14: '限时好礼 → activity_data#2 type10的435期单商品rules，奖励取#3；原生19035/19038，精确价格/等级/限购',
   15: '神器特惠 → activity_data#2 type26的76期，原生19076/19077；按原期次3280/1280元宝，80级及原限购',
+  18: '时装特惠 → activity_data#2 type30的47期，原生19083/19084；原奖励/英雄皮肤，缺静态战报隐藏按钮',
+  23: '玉石雕琢礼 → activity_data#2 type41的1期，原生19091/19092；125级、原期限及限购',
   21: '奇珍宝阁 → `activity_data#2` type39的52期rules，奖励取#3；原生19301/19302，保留type8历史归属',
   16: '荆州商会 → `activity_data#2` activity_id2701/type27 的399期rules，奖励取#3；原生19074/19075，原开闭期与限购',
   19: '洛阳商队 → `luoyang_data#luoyang_basic`，31601/31602真实资格与限时窗口',
@@ -95,7 +97,7 @@ lines.push('');
 lines.push('> 由 `tools/charge_type_map.js` 生成，**不要手改**。');
 lines.push('>');
 lines.push('> 当前按真实已接路由列示；未接入类型在共享购买入口拒绝，不发空礼包，也不增加充值。');
-lines.push('> 12档普通充值、187个元宝商品路由、93个待接入商品；路由数量不替代各SKU资格及验收，原历史活动不会自动重开。');
+lines.push('> 12档普通充值、189个元宝商品路由、91个待接入商品；路由数量不替代各SKU资格及验收，原历史活动不会自动重开。');
 lines.push('');
 lines.push('## 关联方式（从客户端代码确认）');
 lines.push('');
