@@ -22,4 +22,4 @@ node tools/runOptimizationAcceptance.cjs --seven-login-state
 
 下一批：在线礼包30110/30111。独立内存SQLite探针online-gift-boundary-probe.log已复现查询建档及查询/非法档位拒绝提交无关pending；后续单独修复，不能将在线计时结算改成离线累计。
 
-业务提交1d1acdb；发布与合并复验结果后续补录。
+业务1d1acdb、分支文档4b1f32b、主线合并c20345a。合并后源码/测试/工具与最终被测分支差异为空；server目录相关305/0，4788.6502ms，seven-login-state-merged.log。一次误从仓库根目录启动专项因相对配置路径ENOENT失败，改按文档server目录运行后通过，未更改业务。
