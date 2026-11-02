@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [全商品元宝支付](../architecture/gold-product-payment-20261102.md) | 新支付规则、106个原完整商品、174个待补闭环及分批验收进度 |
 | [未接入商品购买可用性](../architecture/charge-product-availability-20261102.md) | 141个未实现SKU默认拒绝、精确保留1303/1306凭证及原生/真实冷恢复 |
 | [洛阳商队未接入商品与候选审查](../architecture/luoyang-unavailable-20261102.md) | type19虚假成功拒绝、16SKU/原充值控制器/冷恢复及候选10份SQLite审查 |
 | [seven-goal-candidate-audit-20261102.md](seven-goal-candidate-audit-20261102.md) | 七日目标309xx候选14份SQLite、错误塔源领奖/真实招募计数、三类先成功后保存及周期待核；保持未注册 |

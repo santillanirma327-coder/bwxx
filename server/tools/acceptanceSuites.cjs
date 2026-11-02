@@ -47,6 +47,7 @@ const suites = {
   '--online-gift-background': { ports: [20210,20211], directory: 'online-gift-background', tool: 'onlineGiftBackgroundBrowserAcceptance.cjs' },
   '--luoyang-unavailable': { ports: [20220,20221], directory: 'luoyang-unavailable', tool: 'luoyangUnavailableBrowserAcceptance.cjs' },
   '--charge-availability': { ports: [20230,20231], directory: 'charge-availability', tool: 'luoyangUnavailableBrowserAcceptance.cjs', env: () => ({CHARGE_AVAILABILITY_AUDIT:'1'}) },
+  '--gold-products': { ports: [20240,20241], directory: 'gold-products', tool: 'goldProductsBrowserAcceptance.cjs' },
   '--seven-login-state': { ports: [20180,20181], directory: 'seven-login-state', tool: 'sevenLoginBrowserAcceptance.cjs' },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },
