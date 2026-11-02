@@ -4,6 +4,7 @@ import {parseDescriptors,grantByDesc,pushGainPopup} from '../services/rewards.ts
 import {labelToAttr} from '../services/attrs.ts';
 import {pushRoleData} from './role.ts';
 import {BagModule,StorageType} from './bag.ts';
+import {assertEconomicState} from '../services/welfareValidation.ts';
 interface SevenLoginSave {claimed:number[]}
 const dayStart=(t:number)=>Math.floor((t+28800)/86400)*86400-28800;
 function age(ctx:GameContext):number {
@@ -12,9 +13,11 @@ function age(ctx:GameContext):number {
  return Math.min(127,1+(dayStart(now)-dayStart(born))/86400);
 }
 function claimed(ctx:GameContext):number[]{
- const raw=ctx.session.player!.read<SevenLoginSave>('sevenLogin');if(raw===undefined)return [];
- if(!raw||!Array.isArray(raw.claimed)||raw.claimed.some(n=>!Number.isInteger(n)||n<1||n>7)||new Set(raw.claimed).size!==raw.claimed.length)throw Error('七日登录领取记录异常');
- return [...raw.claimed].sort((a,b)=>a-b);
+ const p=ctx.session.player!,repo=ctx.world.deps.repo,durable=repo.loadModule<SevenLoginSave>(p.rid,'sevenLogin',undefined);
+ if(durable===undefined&&repo.listModules(p.rid).includes('sevenLogin'))throw Error('七日登录持久记录无法读取');
+ const raw=p.read<SevenLoginSave>('sevenLogin');
+ for(const value of [durable,raw])if(value!==undefined&&(!value||Array.isArray(value)||!Array.isArray(value.claimed)||value.claimed.some(n=>!Number.isInteger(n)||n<1||n>7)||new Set(value.claimed).size!==value.claimed.length))throw Error('七日登录领取记录异常');
+ return [...(raw?.claimed??[])].sort((a,b)=>a-b);
 }
 function gift(ctx:GameContext,day:number){
  const row=ctx.world.deps.data.record<any>('seven_day_login_data','1',day),raw=row?.award,entries=raw&&typeof raw==='object'?('type'in raw?[raw]:Object.values(raw)):[],plan=parseDescriptors(raw);
@@ -33,9 +36,9 @@ export class SevenLoginModule implements GameModule {
   const fail=(msg:string)=>original.send(30802,{res:0,msg,day:Number.isInteger(day)&&Number(day)>=0&&Number(day)<=255?day:0});
   if(!Number.isInteger(day)||Number(day)<1||Number(day)>7)return fail('奖励天数无效');
   const session=Object.create(original);session.send=(cmd:number,value:Record<string,unknown>)=>{const copy=structuredClone(value);p.afterCommit(()=>original.send(cmd,copy));};ctx={...ctx,session};
-  try{p.commitMutation(()=>{const days=claimed(ctx);if(days.includes(Number(day)))throw Error('该天奖励已领取');if(Number(day)>age(ctx))throw Error('还没到领取时间');
+  try{assertEconomicState(ctx,['wallet','bag']);p.commitMutation(()=>{const days=claimed(ctx);if(days.includes(Number(day)))throw Error('该天奖励已领取');if(Number(day)>age(ctx))throw Error('还没到领取时间');
     const plan=gift(ctx,Number(day)),got=grantByDesc(p,plan);if(got.items.length+got.assets.length!==plan.length)throw Error('登录奖励发放不完整');
-    p.set('sevenLogin',{claimed:[...days,Number(day)].sort((a,b)=>a-b)});pushRoleData(ctx.session);ctx.session.send(17000,new BagModule().payload(p,StorageType.backpack));ctx.session.send(30802,{res:1,msg:'',day});this.info(ctx);pushGainPopup(ctx.session,got);
+    p.set('sevenLogin',{...p.read<SevenLoginSave>('sevenLogin'),claimed:[...days,Number(day)].sort((a,b)=>a-b)});pushRoleData(ctx.session);ctx.session.send(17000,new BagModule().payload(p,StorageType.backpack));ctx.session.send(30802,{res:1,msg:'',day});this.info(ctx);pushGainPopup(ctx.session,got);
    });}
   catch(error){ctx.world.log.error('七日登录领奖失败 rid='+p.rid+': '+String(error));fail(error instanceof Error&&!/SQL|sqlite|database|write/i.test(error.message)?error.message:'奖励保存失败，请重试');}
  }
