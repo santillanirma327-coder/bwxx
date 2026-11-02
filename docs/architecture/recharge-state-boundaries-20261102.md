@@ -27,3 +27,5 @@ node tools/runOptimizationAcceptance.cjs --recharge-state
 最终完整3687/0/0跳过（158287.4985ms），日志recharge-state-full.log。原生正常9项/实际冷9项通过，NATIVE_OK；日志recharge-state-native.log，目录recharge-state/optimization-1793589798450。首充实际成功一次、冷重复拒绝，四经济模块恢复一致；坏wallet/recharge概况关闭且不改SQL。两张月卡已领取截图已实看，页面/资源错误0。
 
 业务01c6a84；提交前fetch协作者仍ac98e01。
+
+主线合并2a5a8f8；合并后运行时/测试/工具与被测分支差异为空，相关349/0（5873.3844ms），日志recharge-state-merged.log。
