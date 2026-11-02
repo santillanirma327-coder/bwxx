@@ -45,7 +45,7 @@ async function main() {
     p.set('hero', {heroes: [], next_id: 1, max_num: 100, buy_count: 0});
     p.set('wallet', {res: {'-3': 100000}}); p.set('bag', {items: [], next_id: 1000}); p.flush(true);
     const packets = [], world = {deps: {...WORLD_DEPS(data), repo}, now: () => now,
-      log: {info() {}, warn() {}, error() {}}, getOnline: () => undefined, forEachOnline() {}, invalidateRank() {}, modules: []};
+      log: {info() {}, warn() {}, error() {}}, getOnline: () => undefined, forEachOnline() {}, broadcast() {return 0;}, invalidateRank() {}, modules: []};
     const session = {player: p, world, send(cmd, value) {
       encodeFrame(cmd, schemas[cmd], value, {fillDefaults: false});
       packets.push({cmd, value: structuredClone(value)});

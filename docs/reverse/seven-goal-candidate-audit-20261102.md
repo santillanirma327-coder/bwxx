@@ -49,3 +49,7 @@
 主线运行时未变，完整3831/0沿用89ac144已验结果，不把本审查冒充新一轮全量或玩法通过。接续独立核对洛阳商队19074、真实type19商品与限购/进度来源，复核剩余活动/跨服候选；正式端口、数据库、时钟及备份保持。
 
 相关现有回归`node --test --test-concurrency=1 tests/recruitEconomy.test.ts tests/trialRanking.test.ts tests/sevenLoginState.test.ts tests/sevenLogin.test.ts`为54/0、0跳过、11710.9414ms，seven-goal-candidate-related.log；stderr空。工具与相关检查均Idle、亲和性3，共享两逻辑核心预算。
+
+合并首轮实际战将十连随机出现高星公告，隔离world遗漏broadcast接口产生“结算已保存，但通知失败”；补空世界返回0的广播接口后复验，不把这个夹具适配问题算作候选缺陷，也不修改候选业务。首轮seven-goal-candidate-merged.log/.err保留；最终结果另记在发布段。
+
+发布：审查950a12e、合并d763d67；最终工具补齐上述环境接口，seven-goal-candidate-merged-final.log及audit-1793605275612再次完整复现11项问题、2项正确行为与3项规则/配置观察，14份新SQLite。stderr仅三条预期写后故障；生产源码和现有测试相对89ac144差异为空。发布文档提交在此之后，远端引用以最终ls-remote核对为准。
