@@ -31,7 +31,7 @@ export {
 import { VIP_MAX } from '../services/vipAttributes.ts';
 import { syncVipAttributes } from '../services/vipAttributeSync.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
-import { assertEconomicState } from '../services/welfareValidation.ts';
+import { assertEconomicState, assertEconomicRewardState, WelfareStateError } from '../services/welfareValidation.ts';
 import { assertVipState } from '../services/vipStateValidation.ts';
 import { payProductGold } from '../services/productPayment.ts';
 import { LimitedGiftError } from '../services/limitedGifts.ts';
@@ -247,8 +247,8 @@ export class RechargeModule implements GameModule {
       }); } catch (error) {
         if (error instanceof RechargeRejection) { ctx.session.send(cmd, error.payload); return; }
         ctx.world.log.error(`充值发货保存失败: ${String(error)}`);
-        if (cmd === NProto.S31002) ctx.session.send(NProto.R31002, {res: 0, msg: '特权保存失败，请重试', gift_id: Number(ctx.data.gift_id ?? 0), expire_date: 0});
-        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError || error instanceof LimitedGiftError || error instanceof LuoyangGiftError || error instanceof MazeOrderError || error instanceof JingzhouChamberError || error instanceof LimitedMarketsError || error instanceof LimitedOfferGiftError || error instanceof ArtifactOfferError || error instanceof FashionJadeOfferError || error instanceof ShuTreasureGiftError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
+        if (cmd === NProto.S31002) ctx.session.send(NProto.R31002, {res: 0, msg: error instanceof WelfareStateError ? error.message : '特权保存失败，请重试', gift_id: Number(ctx.data.gift_id ?? 0), expire_date: 0});
+        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfareStateError || error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError || error instanceof LimitedGiftError || error instanceof LuoyangGiftError || error instanceof MazeOrderError || error instanceof JingzhouChamberError || error instanceof LimitedMarketsError || error instanceof LimitedOfferGiftError || error instanceof ArtifactOfferError || error instanceof FashionJadeOfferError || error instanceof ShuTreasureGiftError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
     registerSystemPush('vipAttributes', session => syncVipAttributes(session, {force: true}));
@@ -448,6 +448,7 @@ export class RechargeModule implements GameModule {
       validateFundPurchase(ctx, player, rewardId);
     }
     validateChargeGiftPurchase(ctx, player, Number(product.type ?? 0), rewardId, price, quantity);
+    const balances = { ...player.peek<{res: Record<string, number>}>('wallet')?.res };
     if (Number(product.type) === 7) {
       if (quantity !== 1) throw new WelfarePurchaseError('特权商品每次只能购买一份');
       this.onBuyPrivilege(ctx, rewardId, true, true);
@@ -502,6 +503,7 @@ export class RechargeModule implements GameModule {
         this.pushVipAttr(ctx);
       }
     }
+    assertEconomicRewardState(ctx, balances);
     ctx.session.send(NProto.R12302, { res: 1, msg: '', reward_id: rewardId });
     /**
      * ★ 弹「恭喜获得」：元宝 + 商品自带的道具/资源。
@@ -611,7 +613,9 @@ export class RechargeModule implements GameModule {
       if (allowed.slice(0, allowed.indexOf(wantId)).some(id => !save.reward_his.includes(id))) return fail('请先领取前一天奖励');
     }
 
+    const balances = { ...player.peek<{res: Record<string, number>}>('wallet')?.res };
     const got = row.award ? grantByDesc(player, row.award) : { items: [], assets: [] };
+    assertEconomicRewardState(ctx, balances);
     save.reward_his.push(wantId);
     if (chargeType === 3) save.is_reward_dfc = 1;
     player.markDirty('recharge');
@@ -1034,6 +1038,7 @@ export class RechargeModule implements GameModule {
     if (validateOnly) return {items: [], assets: []};
 
     /** 消耗 `loss`（一般是元宝）；没写 loss 就免费送（私服便利） */
+    const balances = { ...player.peek<{res: Record<string, number>}>('wallet')?.res };
     const loss = row.loss;
     if (loss !== undefined && loss !== '' && !costByDescSafe(player, loss)) {
       ctx.session.send(NProto.R31002, { res: 0, msg: '元宝不足', gift_id: giftId, expire_date: 0 });
@@ -1057,6 +1062,7 @@ export class RechargeModule implements GameModule {
     player.markDirty('recharge');
     markSystemDirty(player, 'recharge');
     const got = row.award ? grantByDesc(player, row.award) : {items: [], assets: []};
+    assertEconomicRewardState(ctx, balances);
     ctx.session.send(NProto.R31002, {
       res: 1,
       msg: '',

@@ -5,18 +5,18 @@ const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'ob
 const integer = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 export class WelfareStateError extends Error {}
 
-/** Reward postconditions run inside WelfareModule's transaction, before SQL or notifications.
+/** Economic reward postconditions run inside the owning transaction, before SQL or notifications.
  * 12011 uses uint32 resources except exp (int64). Do not retroactively reject an
  * unchanged legacy balance; repeated descriptors/aliases share the final balance.
  */
-export function assertWelfareRewardState(ctx: GameContext, previous: Readonly<Record<string, number>>): void {
+export function assertEconomicRewardState(ctx: GameContext, previous: Readonly<Record<string, number>>): void {
   const player = ctx.session.player!;
   const wallet = player.peek<{res: Record<string, number>}>('wallet');
   assertDependency('wallet', wallet);
   assertDependency('bag', player.peek('bag'));
   for (const [attr, value] of Object.entries(wallet?.res ?? {})) {
     if (value !== (previous[attr] ?? 0) && Number(attr) !== RES_ATTR.exp && value > 0xffffffff)
-      throw new WelfareStateError('福利奖励资源超出上限，请先使用部分资源后重试');
+      throw new WelfareStateError('奖励资源超出上限，请先使用部分资源后重试');
   }
 }
 type Dependency = 'wallet' | 'bag' | 'recharge';
