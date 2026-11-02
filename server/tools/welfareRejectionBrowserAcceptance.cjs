@@ -1,0 +1,65 @@
+const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
+const {chromium, settings} = require('./browserRuntime.cjs');
+async function main() {
+  const rt = settings(), cold = process.argv.includes('--cold');
+  assert.equal(rt.origin, 'http://127.0.0.1:20160'); assert.equal(process.env.WS_PORT, '20161');
+  assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/welfare-rejection/'));
+  const {Db} = await import('../src/db/db.ts'), {Repo} = await import('../src/db/repo.ts'), {Player} = await import('../src/game/player.ts');
+  const {createHero} = await import('../src/game/modules/hero.ts'), {decode, ByteReader} = await import('../src/net/codec.ts');
+  const recv = JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
+  const output = path.join(rt.outputRoot, 'welfare-browser-' + Date.now()); await fs.mkdir(output,{recursive:true});
+  const fixtureFile = path.join(rt.outputRoot,'fixture.json');
+  const dbCall = fn => { const db = new Db(rt.dbFile); try { return fn(new Repo(db)); } finally { db.close(); } };
+  const fixture = cold ? JSON.parse(await fs.readFile(fixtureFile,'utf8')) : dbCall(repo => {
+    assert.equal(repo.allRoles(1).length,0); const account = 'welfare_boundary_' + Date.now(), a = repo.findOrCreateAccount({account,zoneId:1});
+    const p = new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'福利拒绝验收',lev:180,career:1,sex:1,realm:1,gold:0}));
+    p.set('hero',{heroes:[createHero(105010,1,100,5)],next_id:2,max_num:100,buy_count:0}); p.set('formation',{pos:{1:1}});
+    p.set('wallet',{res:{}}); p.set('bag',{items:[],next_id:1000}); p.flush(true); return {account,rid:p.rid};
+  });
+  const state = () => dbCall(repo => Object.fromEntries(['welfare','recharge','wallet','bag'].map(k => [k,repo.loadModule(fixture.rid,k,null)])));
+  const report = {cold,checks:[],errors:[],resources:[],packets:[]};
+  const browser = await chromium.launch({headless:true}); let page;
+  try {
+    page = await browser.newPage({viewport:{width:900,height:1000}});
+    page.on('pageerror',e=>report.errors.push(String(e))); page.on('requestfailed',r=>report.resources.push(r.url()));
+    page.on('response',r=>{if(r.status()>=400)report.resources.push(r.url()+':'+r.status());});
+    page.on('websocket',ws=>ws.on('framereceived',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if(recv[cmd])report.packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});}));
+    const wait = async(start,cmd)=>{for(let i=0;i<400;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd);if(p)return p.data;await page.waitForTimeout(50);}throw Error('Missing '+cmd);};
+    const ask = async(cmd,data={})=>{const start=report.packets.length;await page.evaluate(({cmd,data})=>NetMgr.gInst().sendMsg(cmd,data),{cmd,data});return wait(start,cmd);};
+    await page.goto(rt.origin+'/index.html'); await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
+    await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),fixture.account); await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);
+    await page.evaluate(()=>LoginCtrl.gInst().connectServer()); await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
+    await ask(30101); await ask(30105); await ask(12301); await ask(30108);
+    if(cold) { assert.deepEqual(state(),fixture.state); report.checks.push('Actual same-DB restart restores welfare/recharge/wallet/bag exactly'); }
+    else {
+      assert.equal((await ask(30102)).res,1);
+      let start=report.packets.length; await page.evaluate(()=>RechargeCtrl.gInst().rechargeMoney(81)); assert.equal((await wait(start,12302)).res,1);
+      await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});WelfareCtrl.gInst().openWelfareUi(1);});
+      await page.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.welfareUi)?.m_pageGroup?.[1],i=WelfareCtrl.gInst().getCurlModel().getMonthCardList().findIndex(c=>c.month_id===103002)+1;return v?.['getBtn'+i]?.label==='领取';});
+      start=report.packets.length;
+      await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.welfareUi).m_pageGroup[1],i=WelfareCtrl.gInst().getCurlModel().getMonthCardList().findIndex(c=>c.month_id===103002)+1;v.btnClick({currentTarget:v['getBtn'+i]});});
+      assert.equal((await wait(start,30107)).res,1); assert.ok((await wait(start,17021)).list.length>0);
+      await page.waitForTimeout(1200); await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi);if(v)v.closeGetAwardUi();});
+      assert.equal((await ask(30104)).res,1);
+      report.checks.push('Original recharge route and native month-card claim still grant rewards successfully; sign-in and paid extra sign claim also succeed');
+    }
+    const stable=state();
+    for(const [cmd,data] of [[30102,{}],[30103,{}],[30104,{}],[30107,{card_id:103002}],[30114,{fund_id:999}],[30117,{gift_id:999}],[30119,{gift_id:999}],[12304,{reward_id:99999}]]) {
+      assert.equal((await ask(cmd,data)).res,0); assert.deepEqual(state(),stable);
+    }
+    // Payment81 qualifies the daily18 reward; claim once, then verify that duplicate rejection preserves it.
+    if(!cold) assert.equal((await ask(30115)).res,1);
+    const daily=state();assert.equal((await ask(30115)).res,0);assert.deepEqual(state(),daily);
+    report.checks.push('Nine actual native rejection protocols preserve exact durable rewards, claim markers and money');
+    for(let i=0;i<5;i++){await page.waitForTimeout(700);await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi);if(v?.visible)v.closeGetAwardUi();});}
+    await ask(30105);
+    await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});WelfareCtrl.gInst().openWelfareUi(1);});
+    await page.waitForFunction(()=>{const pop=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi),v=ViewMgr.gInst().getViewByName(ViewConst.welfareUi)?.m_pageGroup?.[1],i=WelfareCtrl.gInst().getCurlModel().getMonthCardList().findIndex(c=>c.month_id===103002)+1;return !pop?.visible&&v?.['getBtn'+i]?.label==='已领取';});
+    await page.waitForTimeout(500);await page.screenshot({path:path.join(output,cold?'02-cold-card.png':'01-claimed-card.png')});
+    if(!cold){fixture.state=state();await fs.writeFile(fixtureFile,JSON.stringify(fixture));}
+    assert.deepEqual(report.errors,[]);assert.deepEqual(report.resources,[]);report.passed=true;
+  } catch(e){report.passed=false;report.failure=e.stack||String(e);process.exitCode=1;await page?.screenshot({path:path.join(output,'failure.png')}).catch(()=>{});}
+  finally {try {await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,(_,v)=>typeof v==='bigint'?v.toString():v,2));} finally {await browser.close();}}
+  console.log(JSON.stringify({output,passed:report.passed,checks:report.checks,failure:report.failure}));
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

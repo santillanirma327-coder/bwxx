@@ -94,6 +94,12 @@ import { snapupPanel } from '../services/snapup.ts';
 
 /* ------------------------- 模块 ------------------------- */
 
+class WelfareRejection extends Error {
+  readonly cmd: number;
+  readonly payload: Record<string, unknown>;
+  constructor(cmd: number, payload: Record<string, unknown>) { super('Welfare request rejected'); this.cmd = cmd; this.payload = payload; }
+}
+
 export class WelfareModule implements GameModule {
   readonly name = 'welfare';
 
@@ -101,7 +107,11 @@ export class WelfareModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const session = Object.create(ctx.session);
-    session.send = (cmd: number, data: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(cmd, data));
+    session.send = (cmd: number, data: Record<string, unknown>) => {
+      const payload = structuredClone(data);
+      if (cmd === ctx.cmd && payload.res === 0) throw new WelfareRejection(cmd, payload);
+      player.afterCommit(() => ctx.session.send(cmd, payload));
+    };
     try {
       player.commitMutation(() => {
         action({ ...ctx, session });
@@ -109,6 +119,7 @@ export class WelfareModule implements GameModule {
         player.afterCommit(() => pushRoleData(ctx.session));
       });
     } catch (error) {
+      if (error instanceof WelfareRejection) { ctx.session.send(error.cmd, error.payload); return; }
       ctx.world.log.error(`福利结算保存失败: ${String(error)}`);
       if ([30102, 30103, 30104, 30107, 30114, 30115, 30117, 30119, 12304].includes(ctx.cmd))
         ctx.session.send(ctx.cmd, { res: 0, msg: '领奖保存失败，请重试', card_id: Number(ctx.data.card_id ?? 0),
