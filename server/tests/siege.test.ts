@@ -118,6 +118,7 @@ function mkSession(rid: number, name: string, lev: number, gold = 0) {
       void module;
     },
     peek: <T>(module: string): T | undefined => repo.loadModule<T | undefined>(rid, module, undefined),
+    read: <T>(module: string): T | undefined => repo.loadModule<T | undefined>(rid, module, undefined),
     // Legacy happy-path fixture; rollback is covered with real Player/SQLite in siegeCombat.test.ts.
     commitMutation: <T>(action: () => T): T => repo.transaction(action),
     afterCommit: (action: () => void): void => action(),

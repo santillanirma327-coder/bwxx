@@ -51,6 +51,7 @@ const suites = {
   '--limited-gifts': { ports: [20250,20251], directory: 'limited-gifts', tool: 'limitedGiftsBrowserAcceptance.cjs' },
   '--luoyang-gifts': { ports: [20260,20261], directory: 'luoyang-gifts', tool: 'luoyangGiftsBrowserAcceptance.cjs' },
   '--maze-order': { ports: [20270,20271], directory: 'maze-order', tool: 'mazeOrderBrowserAcceptance.cjs' },
+  '--siege-order': { ports: [20280,20281], directory: 'siege-order', tool: 'siegeOrderBrowserAcceptance.cjs' },
   '--seven-login-state': { ports: [20180,20181], directory: 'seven-login-state', tool: 'sevenLoginBrowserAcceptance.cjs' },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },
