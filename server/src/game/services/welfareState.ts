@@ -293,7 +293,7 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 
 /** Resolve the exact displayed SKU before any cash, VIP or reward mutation. */
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
-  assertWelfareState(ctx);
+  assertWelfareState(ctx, ['wallet', 'bag', 'recharge']);
   if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
     try { validateSkinShopCharge(ctx, player, productId, quantity); }

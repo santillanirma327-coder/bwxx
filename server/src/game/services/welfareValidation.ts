@@ -2,6 +2,31 @@ import type { GameContext } from '../types.ts';
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 export class WelfareStateError extends Error {}
+type Dependency = 'wallet' | 'bag' | 'recharge';
+function assertDependency(key: Dependency, raw: unknown): void {
+  if (raw === undefined) return;
+  const fail = () => { throw new WelfareStateError(`福利相关${key}存档异常，请联系管理员修复`); };
+  if (!object(raw)) return fail();
+  if (key === 'wallet' && (!object(raw.res) || Object.values(raw.res).some(v => !integer(v)))) fail();
+  if (key === 'bag') {
+    if (!Array.isArray(raw.items) || !integer(raw.next_id) || raw.next_id < 1) return fail();
+    const ids = new Set<number>();
+    for (const item of raw.items) {
+      if (!object(item) || !integer(item.id) || item.id < 1 || item.id >= raw.next_id || ids.has(item.id)
+        || !integer(item.base_id) || item.base_id < 1 || !integer(item.num) || item.num < 1 || item.num > 0xffffffff) fail();
+      ids.add(item.id);
+    }
+  }
+  if (key === 'recharge') {
+    for (const field of ['total_yuan', 'six_time', 'hundred_time', 'vip_ach_lev']) if (raw[field] !== undefined && !integer(raw[field])) fail();
+    if (raw.is_reward_dfc !== undefined && raw.is_reward_dfc !== 0 && raw.is_reward_dfc !== 1) fail();
+    if (raw.daily_date !== undefined && typeof raw.daily_date !== 'string') fail();
+    for (const field of ['reward_his', 'gift_bought', 'task_taken', 'vip_gift_bought'])
+      if (raw[field] !== undefined && (!Array.isArray(raw[field]) || raw[field].some((v: unknown) => !integer(v)))) fail();
+    for (const field of ['privilege', 'privilege_bought', 'vip_cum'])
+      if (raw[field] !== undefined && (!object(raw[field]) || Object.values(raw[field]).some(v => !integer(v)))) fail();
+  }
+}
 /** Missing legacy fields remain valid; existing malformed claim evidence must never become defaults. */
 export function assertWelfareSave(raw: unknown): void {
   if (raw === undefined) return;
@@ -24,10 +49,16 @@ export function assertWelfareSave(raw: unknown): void {
   if (raw.giftPeriodKeys !== undefined && (!object(raw.giftPeriodKeys) || Object.values(raw.giftPeriodKeys).some(v => typeof v !== 'string'))) fail();
 }
 /** Inspect SQL independently of a legitimate pending view, before defaults or reward mutations. */
-export function assertWelfareState(ctx: GameContext): void {
+export function assertWelfareState(ctx: GameContext, dependencies: readonly Dependency[] = []): void {
   const p = ctx.session.player!, repo = ctx.world.deps.repo;
   const durable = repo.loadModule<unknown>(p.rid, 'welfare', undefined);
   if (durable === undefined && repo.listModules(p.rid).includes('welfare')) throw new WelfareStateError('福利持久存档无法读取，请联系管理员修复');
   assertWelfareSave(durable);
   assertWelfareSave(p.read('welfare'));
+  for (const key of new Set(dependencies)) {
+    const durable = repo.loadModule<unknown>(p.rid, key, undefined);
+    if (durable === undefined && repo.listModules(p.rid).includes(key)) throw new WelfareStateError(`福利相关${key}持久存档无法读取`);
+    assertDependency(key, durable);
+    assertDependency(key, p.read(key));
+  }
 }

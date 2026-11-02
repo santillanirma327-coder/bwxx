@@ -3,7 +3,7 @@ const {chromium, settings} = require('./browserRuntime.cjs');
 async function main() {
   const rt = settings(), cold = process.argv.includes('--cold');
   assert.equal(rt.origin, 'http://127.0.0.1:20160'); assert.equal(process.env.WS_PORT, '20161');
-  assert.ok(/\/runtime-verification\/welfare-(rejection|durable|query)\//.test(rt.dbFile.replaceAll('\\','/')));
+  assert.ok(/\/runtime-verification\/welfare-(rejection|durable|query|dependency)\//.test(rt.dbFile.replaceAll('\\','/')));
   const {Db} = await import('../src/db/db.ts'), {Repo} = await import('../src/db/repo.ts'), {Player} = await import('../src/game/player.ts');
   const {createHero} = await import('../src/game/modules/hero.ts'), {decode, ByteReader} = await import('../src/net/codec.ts');
   const recv = JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
@@ -73,6 +73,20 @@ async function main() {
     await page.waitForFunction(()=>{const pop=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi),v=ViewMgr.gInst().getViewByName(ViewConst.welfareUi)?.m_pageGroup?.[1],i=WelfareCtrl.gInst().getCurlModel().getMonthCardList().findIndex(c=>c.month_id===103002)+1;return !pop?.visible&&v?.['getBtn'+i]?.label==='已领取';});
     await page.waitForTimeout(500);await page.screenshot({path:path.join(output,cold?'02-cold-card.png':'01-claimed-card.png')});
     if(!cold){fixture.state=state();await fs.writeFile(fixtureFile,JSON.stringify(fixture));}
+    if(process.env.WELFARE_DEPENDENCY_AUDIT==='1'){
+      const records=()=>dbCall((repo,db)=>db.all('SELECT module,data,updated_at FROM role_module WHERE rid=? AND module IN (?,?,?,?) ORDER BY module',fixture.rid,'welfare','wallet','bag','recharge'));
+      for(const key of ['wallet','bag','recharge']){
+        const saved=records().find(r=>r.module===key);assert.ok(saved);
+        try{
+          dbCall((repo,db)=>db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?','{broken',fixture.rid,key));const before=records();
+          assert.equal((await ask(12302,{type:0,reward_id:1})).res,0);assert.deepEqual(records(),before);
+          if(key!=='recharge')assert.equal((await ask(12304,{reward_id:1})).res,0);
+          else assert.ok((await ask(30105)).card_list.length);
+          assert.deepEqual(records(),before);
+        }finally{dbCall((repo,db)=>db.run('UPDATE role_module SET data=?,updated_at=? WHERE rid=? AND module=?',saved.data,saved.updated_at,fixture.rid,key));}
+        report.checks.push('Online corrupt '+key+' SQL blocks real payment without changing money or rewards; test restores only its injected record');
+      }
+    }
     for(const role of fixture.bad||[]){
       await login(role.account);
       const raw=()=>dbCall((repo,db)=>db.get('SELECT data,updated_at FROM role_module WHERE rid=? AND module=?',role.rid,'welfare'));
