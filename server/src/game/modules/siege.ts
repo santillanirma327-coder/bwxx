@@ -25,6 +25,7 @@ import {
   type SiegeOrderSave,
   type SiegeRoleSave,
   day0,
+  siegeCalendar,
   seasonActive,
   marchOpen,
   cityCfg,
@@ -155,18 +156,36 @@ import { addRes, costRes, getRes } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 
 import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
+import {previewPlayer} from '../services/previewPlayer.ts';
+import {assertEconomicState} from '../services/welfareValidation.ts';
+import {assertSiegeOrderState,SiegeOrderStateError} from '../services/siegeOrderState.ts';
 
 import { buildLooks, pushRoleData } from './role.ts';
+class SiegeOrderRejection extends Error{
+  readonly payload:Record<string,unknown>;
+  constructor(payload:Record<string,unknown>){super('霸业战令请求被拒绝');this.payload=payload;}
+}
 /* ==================================================================== */
 /* 模块主体                                                              */
 /* ==================================================================== */
 
 export class SiegeModule implements GameModule {
   readonly name = 'siege';
+  private readonly orderMutations=new WeakSet<GameContext>();
+
+  onEnter(ctx:GameContext):void{
+    if(!ctx.session.player)return;
+    // The native client opens31901 before31881; protect its save before either request.
+    try{assertSiegeOrderState(ctx);}
+    catch(error){ctx.world.log.error('霸业战令登录存档校验失败: '+String(error));}
+  }
 
   register(reg: ModuleRegistrar): void {
     const registrar = reg;
-    reg = { on: (cmd, handler) => registrar.on(cmd, ctx => { refreshSiege(ctx.world); return handler(ctx); }) };
+    reg = { on: (cmd, handler) => registrar.on(cmd, ctx => {
+      if([31881,31882,31886,31887,31888,31889,31890,31891,31892].includes(cmd))return this.orderRequest({...ctx,cmd},handler);
+      refreshSiege(ctx.world);return handler(ctx);
+    }) };
     // ---- 攻城主玩法 ----
     reg.on(NProto.S31901, (ctx) => this.onBase(ctx));
     reg.on(NProto.S31902, (ctx) => this.onCityInfo(ctx));
@@ -241,12 +260,12 @@ export class SiegeModule implements GameModule {
       });
     }
 
-    const lt = new Date(now * 1000);
-    const openTime = day0(lt.getFullYear(), lt.getMonth() + 1, 1);
-    const endTime = day0(lt.getFullYear(), lt.getMonth() + 1, 26); // 25 号 24:00
-    const hour = lt.getHours();
+    const lt = siegeCalendar(now);
+    const openTime = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, 1);
+    const endTime = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, 26); // 25 号 24:00
+    const hour = lt.getUTCHours();
     const status = hour >= 8 && hour < 22 ? 1 : 2; // 1=行军布阵 2=夜间战斗
-    const dayStart = day0(lt.getFullYear(), lt.getMonth() + 1, lt.getDate());
+    const dayStart = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, lt.getUTCDate());
     const battleSTime = hour < 22 ? dayStart + 22 * 3600 : dayStart + 86400 + 22 * 3600;
 
     const leaderRid = realm ? g.leaders[String(realm)] ?? 0 : 0;
@@ -962,7 +981,47 @@ export class SiegeModule implements GameModule {
 
   /* ------------------------- 结算领奖 ------------------------- */
 
+  /** Snapshot before defaults or rollover; only successful writes may publish or persist. */
+  private orderRequest(ctx:GameContext,handler:(ctx:GameContext)=>unknown):void{
+    const player=ctx.session.player;if(!player)return;
+    const readOnly=ctx.cmd===31881||ctx.cmd===31882,session=Object.create(ctx.session);
+    try{
+      assertSiegeOrderState(ctx);
+      if(readOnly){session.player=previewPlayer(player);handler({...ctx,session});return;}
+      if(player.lev<OPEN_LEV)throw new SiegeOrderStateError('80级开启霸业战令');
+      if(!seasonActive(ctx.world.now()))throw new SiegeOrderStateError('本期霸业战令已结束');
+      if(ctx.cmd===31886)assertEconomicState(ctx,['wallet']);
+      else if(ctx.cmd===31889)assertEconomicState(ctx,['wallet','bag']);
+      session.send=(cmd:number,payload:Record<string,unknown>)=>{
+        const copy=structuredClone(payload);
+        if(cmd===ctx.cmd&&copy.res===0)throw new SiegeOrderRejection(copy);
+        player.afterCommit(()=>ctx.session.send(cmd,copy));
+      };
+      const transactional={...ctx,session};this.orderMutations.add(transactional);
+      try{player.commitMutation(()=>{
+        handler(transactional);
+        if([31886,31887,31888,31890,31891,31892].includes(ctx.cmd)){
+          // The native success handlers only show errors. Refresh claims before the level event rebuilds rows.
+          this.onOrderTasks(transactional);this.onOrderInfo(transactional);
+        }
+      });}
+      finally{this.orderMutations.delete(transactional);}
+    }catch(error){
+      if(error instanceof SiegeOrderRejection){ctx.session.send(ctx.cmd,error.payload);return;}
+      ctx.world.log.error('霸业战令请求失败: '+String(error));
+      if(readOnly){
+        ctx.session.send(ctx.cmd,ctx.cmd===31881?{id:0,start_time:0,end_time:0,status:0,lev:0,exp:0,is_adv:0,is_reward_week:0,week_end_time:0,daily_end_time:0,lev_award_list:[]}
+          :{id:0,status:0,lev:0,is_adv:0,lev_award:[],week_tasks:[],month_tasks:[],daily_tasks:[]});return;
+      }
+      const key=ctx.cmd===31886?'num':ctx.cmd===31889?'lev':ctx.cmd>=31890?'id':undefined;
+      const value=key?ctx.data[key]:0,max=key==='num'?65535:key==='lev'?32767:2147483647;
+      ctx.session.send(ctx.cmd,{res:0,msg:error instanceof SiegeOrderStateError?error.message:'战令保存失败，请重试',
+        ...(key?{[key]:Number.isSafeInteger(value)&&Number(value)>=0&&Number(value)<=max?value:0}:{})});
+    }
+  }
+
   private commitReward(ctx: GameContext, cmd: number, action: () => void, fields: Record<string, unknown> = {}): boolean {
+    if(this.orderMutations.has(ctx)){action();return true;}
     try { ctx.session.player!.commitMutation(action); return true; }
     catch {
       ctx.session.send(cmd, { res: 0, msg: '奖励保存失败，请重试', ...fields });
@@ -1047,19 +1106,19 @@ export class SiegeModule implements GameModule {
   private onOrderInfo(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    loadGlobal(ctx.world.deps.repo, ctx.world.now());
+
     const o = getSiegeSave(player, ctx.world.now()).order;
     const now = ctx.world.now();
-    const lt = new Date(now * 1000);
-    const start = day0(lt.getFullYear(), lt.getMonth() + 1, 1);
-    const end = day0(lt.getFullYear(), lt.getMonth() + 1, 26);
-    const weekEnd = Math.min(end, day0(lt.getFullYear(), lt.getMonth() + 1, Math.floor((lt.getDate() - 1) / 5) * 5 + 6));
-    const dailyEnd = day0(lt.getFullYear(), lt.getMonth() + 1, lt.getDate()) + 86400;
+    const lt = siegeCalendar(now);
+    const start = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, 1);
+    const end = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, 26);
+    const weekEnd = Math.min(end, day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, Math.floor((lt.getUTCDate() - 1) / 5) * 5 + 6));
+    const dailyEnd = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, lt.getUTCDate()) + 86400;
     ctx.session.send(NProto.R31881, {
       id: ORDER_ID,
       start_time: start,
       end_time: end,
-      status: 1,
+      status: player.lev>=OPEN_LEV&&seasonActive(ctx.world.now())?1:0,
       lev: o.lev,
       exp: o.exp,
       is_adv: o.is_adv,
@@ -1074,7 +1133,7 @@ export class SiegeModule implements GameModule {
   private onOrderTasks(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    loadGlobal(ctx.world.deps.repo, ctx.world.now());
+
     const o = getSiegeSave(player, ctx.world.now()).order;
     const cfg = orderCfg(ctx.world.deps.data);
     const levAwardRows = Array.from({ length: ORDER_MAX_LEV }, (_, i) => i + 1)
@@ -1086,7 +1145,7 @@ export class SiegeModule implements GameModule {
       }));
     ctx.session.send(NProto.R31882, {
       id: ORDER_ID,
-      status: 1,
+      status: player.lev>=OPEN_LEV&&seasonActive(ctx.world.now())?1:0,
       lev: o.lev,
       is_adv: o.is_adv,
       lev_award: levAwardRows,
@@ -1142,7 +1201,7 @@ export class SiegeModule implements GameModule {
   private claimTask(ctx: GameContext, group: 'daily' | 'week' | 'month'): void {
     const player = ctx.session.player;
     if (!player) return;
-    loadGlobal(ctx.world.deps.repo, ctx.world.now());
+
     const rs = getSiegeSave(player, ctx.world.now());
     const o = rs.order;
     const cfg = orderCfg(ctx.world.deps.data);
@@ -1183,7 +1242,7 @@ export class SiegeModule implements GameModule {
   private onOrderLevAward(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    loadGlobal(ctx.world.deps.repo, ctx.world.now());
+
     const o = getSiegeSave(player, ctx.world.now()).order;
     const lev = toNum(ctx.data.lev);
     if (!Number.isSafeInteger(lev) || lev < 1 || lev > ORDER_MAX_LEV || lev > o.lev) {
@@ -1224,7 +1283,7 @@ export class SiegeModule implements GameModule {
   private onOrderClaimAll(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    loadGlobal(ctx.world.deps.repo, ctx.world.now());
+
     const o = getSiegeSave(player, ctx.world.now()).order;
     const cfg = orderCfg(ctx.world.deps.data);
     let total = 0;
@@ -1292,9 +1351,9 @@ export class SiegeModule implements GameModule {
     const actId = toNum(ctx.data.activity_id);
     if (actId !== ACTIVITY_ID) return;
     const now = ctx.world.now();
-    const lt = new Date(now * 1000);
-    const start = day0(lt.getFullYear(), lt.getMonth() + 1, 1);
-    const end = day0(lt.getFullYear(), lt.getMonth() + 1, 26);
+    const lt = siegeCalendar(now);
+    const start = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, 1);
+    const end = day0(lt.getUTCFullYear(), lt.getUTCMonth() + 1, 26);
     const { taskList, finishNum, progressList } = this.actView(getSiegeSave(player, ctx.world.now()));
     ctx.session.send(NProto.R19410, {
       activity_id: actId,

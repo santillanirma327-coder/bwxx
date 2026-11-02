@@ -182,46 +182,48 @@ export interface SiegeRoleSave {
   order: SiegeOrderSave;
 }
 
-/* ------------------------- 时间工具（本地时间，对齐 Python time.localtime） ------------------------- */
+/* ------------------------- 北京时间游戏日历（不依赖部署机器时区） ------------------------- */
 
-/** 当天 0 点（秒）。y/m/d 为本地日历，m 是 1~12 */
+export function siegeCalendar(now:number):Date{return new Date((now+8*3600)*1000);}
+
+/** 北京时间当天 0 点（秒），m 是 1~12。 */
 export function day0(y: number, m: number, d: number): number {
-  return Math.floor(new Date(y, m - 1, d).getTime() / 1000);
+  return Date.UTC(y,m-1,d)/1000-8*3600;
 }
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** 'YYYY-MM-DD'（本地） */
+/** 'YYYY-MM-DD'（北京时间） */
 function todayKey(now: number): string {
-  const d = new Date(now * 1000);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const d = siegeCalendar(now);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
-/** 'YYYY-MM'（本地） */
+/** 'YYYY-MM'（北京时间） */
 function monthKey(now: number): string {
-  const d = new Date(now * 1000);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+  const d = siegeCalendar(now);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
 }
 
 function fiveDayKey(now: number): string {
-  return `${monthKey(now)}-${Math.floor((new Date(now * 1000).getDate() - 1) / 5) + 1}`;
+  return `${monthKey(now)}-${Math.floor((siegeCalendar(now).getUTCDate() - 1) / 5) + 1}`;
 }
 
-export function seasonActive(now: number): boolean { return new Date(now * 1000).getDate() <= 25; }
+export function seasonActive(now: number): boolean { return siegeCalendar(now).getUTCDate() <= 25; }
 
 export function marchOpen(now: number): boolean {
-  const hour = new Date(now * 1000).getHours();
+  const hour = siegeCalendar(now).getUTCHours();
   return seasonActive(now) && hour >= 8 && hour < 22;
 }
 
 /** 当前结算周期 -> {key, settleTs}。结算点: 每月 8/16/25 号 24:00（=次日 0 点） */
 function periodOf(now: number): { key: string; settleTs: number } {
-  const lt = new Date(now * 1000);
-  const y = lt.getFullYear();
-  const m = lt.getMonth() + 1;
-  const d = lt.getDate();
+  const lt = siegeCalendar(now);
+  const y = lt.getUTCFullYear();
+  const m = lt.getUTCMonth() + 1;
+  const d = lt.getUTCDate();
   if (d <= 8) return { key: `${y}-${pad2(m)}-1`, settleTs: day0(y, m, 9) };
   if (d <= 16) return { key: `${y}-${pad2(m)}-2`, settleTs: day0(y, m, 17) };
   if (d <= 25) return { key: `${y}-${pad2(m)}-3`, settleTs: day0(y, m, 26) };
