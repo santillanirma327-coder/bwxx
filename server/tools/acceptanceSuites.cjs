@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--choice-reward-bounds': { ports: [20440,20441], directory: 'choice-reward-bounds', tool: 'choiceRewardBoundsBrowserAcceptance.cjs' },
   '--economy-background-wallet': { ports: [20420,20421], directory: 'economy-background-wallet', tool: 'economyBackgroundBrowserAcceptance.cjs', env: () => ({ECONOMY_BACKGROUND_KEY:'wallet'}) },
   '--economy-background-bag': { ports: [20430,20431], directory: 'economy-background-bag', tool: 'economyBackgroundBrowserAcceptance.cjs', env: () => ({ECONOMY_BACKGROUND_KEY:'bag'}) },
   '--recharge-reward-bounds': { ports: [20410,20411], directory: 'recharge-reward-bounds', tool: 'rechargeRewardBoundsBrowserAcceptance.cjs' },

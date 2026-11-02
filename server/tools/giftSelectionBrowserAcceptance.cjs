@@ -40,6 +40,9 @@ async function main(){
   // Native startup persists its render scale after entering the scene. Wait for
   // that real settings write before comparing all module SQL around rejections.
   for(let i=0;i<400;i++){if(dbCall(repo=>repo.loadModule(role.rid,'systemSettings',{})).rfScale!==undefined)break;if(i===399)throw Error('Native render settings did not finish saving');await page.waitForTimeout(50)}
+  // The native renderer may submit a second scale update after the first one.
+  // Let startup finish before asserting exact SQL timestamps during refusals.
+  await page.waitForTimeout(3000);
   if(cold){
    assert.deepEqual(state(),saved.state);await page.waitForFunction(items=>items.every(i=>{const got=BackpackCtrl.gInst().GetItemById(i.id);return got?.base_id===i.base_id&&got.quantity===i.num&&got.lev===(i.lev??0)}),saved.state.bag.items);assert.equal(await page.evaluate(()=>Number(RoleCtrl.gInst().getRoleInfo().coin?.dataNum??RoleCtrl.gInst().getRoleInfo().coin)),5000000);
    for(const args of [{id:role.fragment,select_id:100040,num:2},{id:role.resource,select_id:4,num:2},{id:0,select_id:100040,num:1}])assert.equal((await ask(17037,args)).res,0);

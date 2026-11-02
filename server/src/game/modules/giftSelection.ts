@@ -7,7 +7,7 @@ import {pushGainPopup} from '../services/rewards.ts';
 import {ErrorCode} from '../../core/errorCode.ts';
 import {BagModule,StorageType} from './bag.ts';
 import {pushRoleData} from './role.ts';
-import {assertEconomicState} from '../services/welfareValidation.ts';
+import {assertEconomicState,assertEconomicRewardState} from '../services/welfareValidation.ts';
 class GiftError extends Error {
  code:number;
  constructor(message:string,code:number=ErrorCode.BAD_PARAM){super(message);this.code=code;}
@@ -56,10 +56,12 @@ export class GiftSelectionModule implements GameModule {
   session.send=(cmd:number,value:Record<string,unknown>)=>{const copy=structuredClone(value);p.afterCommit(()=>original.send(cmd,copy));};ctx={...ctx,session};
   try{p.commitMutation(()=>{
    assertEconomicState(ctx,['bag','wallet']);
+   const previous={...(p.peek<{res:Record<string,number>}>('wallet')?.res??{})};
    const q=plan(ctx);
    if(!removeItemById(p,q.id,q.times))throw new GiftError('礼包数量已改变');
    if(q.label){if(!addByLabel(p,q.label,q.amount))throw new GiftError('礼包资源未支持');}
    else{const item=addEquipItem(p,q.selected,[],0,q.bind);item.num=q.amount;}
+   assertEconomicRewardState(ctx,previous);
    pushRoleData(ctx.session);
    ctx.session.send(17000,new BagModule().payload(p,StorageType.backpack));
    ctx.session.send(17037,{res:1,code:0});
