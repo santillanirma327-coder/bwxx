@@ -7,6 +7,7 @@ import { grantByDesc, parseDescriptors, pushGainPopup } from './rewards.ts';
 import { markSystemDirty } from './systemSync.ts';
 import { snapupWeekStart, snapupOfferRows, readSnapupState, assertSnapupSave } from './snapup.ts';
 import { assertWelfareState } from './welfareValidation.ts';
+import { validateLimitedGiftPurchase, deliverLimitedGift } from './limitedGifts.ts';
 
 
 /* ------------------------- 天数工具 ------------------------- */
@@ -295,13 +296,13 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
   // The caravan panel and its SKU fulfillment are not registered on this server yet.
   if (chargeType === 19) throw new WelfarePurchaseError('洛阳商队尚未开放，暂不支持购买');
-  if (chargeType === 10 || chargeType === 11) throw new WelfarePurchaseError('限时礼包购买尚未开放');
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   // These two exact SKUs have independent entitlement fulfillment in recharge.ts.
   const independent = chargeType === 20 && productId === 1303 || chargeType === 40 && productId === 1306;
   if (giftType === undefined && ![0,4,5,7,8,10,11,34].includes(chargeType) && !independent)
     throw new WelfarePurchaseError('该充值商品尚未开放，暂不支持购买');
   assertWelfareState(ctx, ['wallet', 'bag', 'recharge']);
+  if (chargeType === 10 || chargeType === 11) {validateLimitedGiftPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
     try { validateSkinShopCharge(ctx, player, productId, quantity); }
@@ -578,6 +579,7 @@ export function deliverChargeProduct(
   price: number
 ): { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } {
   if (chargeType === 34) return deliverSkinShopCharge(ctx, player, productId);
+  if (chargeType === 10 || chargeType === 11) return deliverLimitedGift(ctx, productId);
   const save = getSave(player);
   const result = {
     items: [] as { base_id: number; num: number }[],
@@ -656,33 +658,6 @@ export function deliverChargeProduct(
     markSystemDirty(player, 'welfare');
     ctx.world.log.info(
       `充值发货: 礼包抢购 rid=${player.rid} product=${productId} gift=${gid} ¥${price} → 道具${got.items.length}种/资源${got.assets.length}种`
-    );
-    return result;
-  }
-
-  /**
-   * ⑤ **限时礼包**（`charge_data.type=10` 五星养成礼 / `type=11` 级数礼包）
-   *
-   * 内容在 `charge_time_limit_gift_data#1`，用 **`charge_id` == `charge_data.id`** 直接对上：
-   *
-   * | charge type | 商品 | charge_time_limit 的 gift_id | 表里 type 列 |
-   * |---|---|---|---|
-   * | 10 | 五星~十星养成礼 | 1~6 | 1 |
-   * | 11 | 18~150 级礼包 | 7~17 | 2 |
-   */
-  if (chargeType === 10 || chargeType === 11) {
-    const row = ctx.world.deps.data
-      .records<Row>('charge_time_limit_gift_data', '1')
-      .find((r) => Number(r.charge_id) === productId);
-    if (!row) {
-      ctx.world.log.warn(`充值发货: 限时礼包找不到 charge_id=${productId}（看 charge_time_limit_gift_data#1）`);
-      return result;
-    }
-    const got = row.award ? grantByDesc(player, row.award) : { items: [], assets: [] };
-    result.items.push(...got.items);
-    result.assets.push(...got.assets);
-    ctx.world.log.info(
-      `充值发货: 限时礼包 rid=${player.rid} charge_id=${productId} gift=${row.gift_id} ¥${price} → 道具${got.items.length}种/资源${got.assets.length}种`
     );
     return result;
   }
