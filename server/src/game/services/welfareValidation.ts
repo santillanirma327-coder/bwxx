@@ -51,6 +51,11 @@ export function assertWelfareSave(raw: unknown): void {
 /** Inspect SQL independently of a legitimate pending view, before defaults or reward mutations. */
 export function assertWelfareState(ctx: GameContext, dependencies: readonly Dependency[] = []): void {
   const p = ctx.session.player!, repo = ctx.world.deps.repo;
+  // Register before reading SQL: even a refused login/query must not leave a
+  // healthy pending copy able to overwrite malformed evidence on a later tick,
+  // disconnect, unrelated transaction or detached-player save.
+  // The callback retains no player/session and preserves supported legacy fields.
+  repo.setModuleValidator('welfare', assertWelfareSave);
   const durable = repo.loadModule<unknown>(p.rid, 'welfare', undefined);
   if (durable === undefined && repo.listModules(p.rid).includes('welfare')) throw new WelfareStateError('福利持久存档无法读取，请联系管理员修复');
   assertWelfareSave(durable);
