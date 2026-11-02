@@ -15,6 +15,7 @@ import { addItems } from '../services/item.ts';
 /** ★★ 「恭喜获得」弹窗 + 资源 attr id 反查 label */
 import { pushGainPopup } from '../services/rewards.ts';
 import { attrName, resourceLabelOfItem, RES_ITEM_BASE_ID } from '../services/attrs.ts';
+import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 
 /** 客户端邮件状态: status 0=未读 1=已读; attach_status 0=未领取 1=已领取 */
 const CLAIM_FLAG = 2;
@@ -83,6 +84,8 @@ export class MailModule implements GameModule {
     /** ★ 汇总本次领取的所有附件，**最后只弹一次**「恭喜获得」 */
     const all = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     try { player.commitMutation(() => {
+      assertEconomicState(ctx, ['wallet', 'bag']);
+      const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
       for (const id of ids) {
         const m = repo.getMail(id, player.rid);
         if (!m || (m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0) continue;
@@ -90,6 +93,7 @@ export class MailModule implements GameModule {
         all.items.push(...got.items); all.assets.push(...got.assets);
         repo.updateMailStatus(id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
+      assertEconomicRewardState(ctx, previous);
     }); } catch (error) {
       ctx.world.log.error(`邮件领奖保存失败 rid=${player.rid}: ${String(error)}`);
       ctx.reply(NProto.R16004, { code: 0 }); return;
@@ -109,12 +113,15 @@ export class MailModule implements GameModule {
     const all = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     let count = 0;
     try { player.commitMutation(() => {
+      assertEconomicState(ctx, ['wallet', 'bag']);
+      const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
       for (const m of rows) {
         if ((m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0 || !hasAttach(this.parseAttach(m))) continue;
         const got = this.grant(player, this.parseAttach(m));
         all.items.push(...got.items); all.assets.push(...got.assets); count++;
         repo.updateMailStatus(m.id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
+      assertEconomicRewardState(ctx, previous);
     }); } catch (error) {
       ctx.world.log.error(`邮件批量领奖保存失败 rid=${player.rid}: ${String(error)}`);
       ctx.reply(NProto.R16007, { error_code: 2 }); return;
