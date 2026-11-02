@@ -23,6 +23,8 @@ assertEconomicState在读取recharge前注册Repo保存守卫，复用assertDepe
 
 首轮完整4634/0、498927.4543ms，recharge-background-full01.log。运行中修正上述测试SQL注入并新增2项后，最终完整4636/0、394146.875ms，无取消/跳过，recharge-background-full-final.log；最终完整启动后没有再改运行时、测试或工具。
 
+主线合并9d265d7，运行时/测试/工具与验收分支树一致；合并后514/0、12093.2697ms，recharge-background-merged.log。随后发布主线及实施分支。
+
 全部证据位于server/data/runtime-verification。Windows/Node24.22.1，测试与浏览器共享affinity3、Idle。20380/20381、29730/29731、20240/20241已核无监听。正式9000/9001、玩家数据、时钟和备份不动；持续目标active。
 
 下一项已预审：snapup-background-probe/probe-1793653773017/report.json三份独立SQLite，真实WelfareModule.onEnter后分别注入字符串、负数和非周一起点snapupWeek。19026均安全关闭，但后台flush仍true并覆盖SQL；仅是问题复现，尚未修复或原生验收。
