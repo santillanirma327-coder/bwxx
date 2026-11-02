@@ -98,6 +98,7 @@ export interface CreateRoleInput {
 
 export class Repo {
   private db: Db;
+  private moduleValidators = new Map<string, (value: unknown) => void>();
 
   constructor(db: Db) {
     this.db = db;
@@ -222,7 +223,24 @@ export class Repo {
     return values;
   }
 
+  /** Domain modules opt in without coupling persistence to game rules or sessions. */
+  setModuleValidator(module: string, validate: (value: unknown) => void): void {
+    this.moduleValidators.set(module, validate);
+  }
+
   saveModule(rid: number, module: string, data: unknown): void {
+    const validate = this.moduleValidators.get(module);
+    if (validate) {
+      // Inspect SQL independently of the caller's legitimate pending cache.
+      const existing = this.db.get<{data: string}>('SELECT data FROM role_module WHERE rid = ? AND module = ?', rid, module);
+      if (existing) {
+        let durable: unknown;
+        try { durable = JSON.parse(existing.data); }
+        catch { throw Error(`持久存档无法读取: ${module}`); }
+        validate(durable);
+      }
+      validate(data);
+    }
     const now = Math.floor(Date.now() / 1000);
     this.db.run(
       `INSERT INTO role_module(rid, module, data, updated_at) VALUES (?, ?, ?, ?)

@@ -12,7 +12,7 @@ interface OlGiftSave {
   version?: number; legacyClaimed?: number[];
 }
 interface Tier { id: number; needTime: number; award: unknown }
-const connected = new WeakMap<Player, { at: number; max: number }>();
+const connected = new WeakMap<Player, { at: number; max: number; valid: ReadonlySet<number> }>();
 
 function ladderOf(ctx: GameContext): Tier[] {
   let total = 0;
@@ -21,26 +21,33 @@ function ladderOf(ctx: GameContext): Tier[] {
     .map(row => ({ id: Number(row.id), needTime: total += Math.max(0, Number(row.ol_time)), award: row.award }));
 }
 class OnlineGiftRefusal extends Error {}
-function assertState(ctx: GameContext): void {
-  const p=ctx.session.player!,repo=ctx.world.deps.repo,raw=repo.loadModule<unknown>(p.rid,'olGift',undefined);
-  if(raw===undefined&&repo.listModules(p.rid).includes('olGift'))throw Error('在线礼包持久记录无法读取');
-  const valid=new Set(ladderOf(ctx).map(row=>row.id));
-  for(const value of [raw,p.read<any>('olGift')]){
-    if(value===undefined)continue;
+function assertSave(value: unknown, valid: ReadonlySet<number>): void {
+    if(value===undefined)return;
     const v=value as any;
     if(!v||typeof v!=='object'||Array.isArray(v))throw Error('在线礼包存档异常');
     for(const k of ['loginTime','onlineTime','lastTick'])if(v[k]!==undefined&&(!Number.isSafeInteger(v[k])||v[k]<0))throw Error('在线礼包时间异常');
     for(const k of ['claimed','legacyClaimed'])if(v[k]!==undefined&&(!Array.isArray(v[k])||v[k].some((id:unknown)=>!Number.isSafeInteger(id))))throw Error('在线礼包领取记录异常');
     if(v.version===2&&(!Array.isArray(v.claimed)||new Set(v.claimed).size!==v.claimed.length||v.claimed.some((id:number)=>!valid.has(id))||['loginTime','onlineTime','lastTick'].some(k=>v[k]===undefined)))throw Error('在线礼包领取记录异常');
-  }
+}
+function assertState(ctx: GameContext): void {
+  const p=ctx.session.player!,repo=ctx.world.deps.repo,valid=new Set(ladderOf(ctx).map(row=>row.id));
+  // The closure retains only immutable tier IDs, never a player or session.
+  repo.setModuleValidator('olGift',value=>assertSave(value,valid));
+  const raw=repo.loadModule<unknown>(p.rid,'olGift',undefined);
+  if(raw===undefined&&repo.listModules(p.rid).includes('olGift'))throw Error('在线礼包持久记录无法读取');
+  assertSave(raw,valid);
+  assertSave(p.read('olGift'),valid);
 }
 function saveOf(player: Player, now: number): OlGiftSave {
   return player.get<OlGiftSave>('olGift', () => ({ loginTime: now, onlineTime: 0, lastTick: now, claimed: [], version: 2 }));
 }
 /** Persist only actually connected time; old lastTick must never count offline time. */
-export function settleOnlineGift(player: Player, now: number, disconnect = false): void {
+export function settleOnlineGift(player: Player, now: number, disconnect = false): boolean {
   const active = connected.get(player);
-  if (active) {
+  if (!active) return true;
+  try {
+    if (!Number.isSafeInteger(now) || now < 0) return false;
+    assertSave(player.read('olGift'), active.valid);
     const save = saveOf(player, now), delta = Math.max(0, Math.floor(now - active.at));
     if (delta > 0) {
       if (save.onlineTime < active.max) {
@@ -49,6 +56,12 @@ export function settleOnlineGift(player: Player, now: number, disconnect = false
       }
       active.at = now;
     }
+    return true;
+  } catch {
+    // Preserve malformed pending evidence; the guarded save will report failure.
+    return false;
+  } finally {
+    // Retained failed saves must never keep a live anchor through offline time.
     if (disconnect) connected.delete(player);
   }
 }
@@ -56,13 +69,16 @@ function initialize(ctx: GameContext): OlGiftSave {
   const player = ctx.session.player!, now = ctx.world.now(), rows = ladderOf(ctx);
   const max = rows.at(-1)?.needTime ?? 0, save = saveOf(player, now);
   if (save.version !== 2) {
+    // Missing legacy timestamps begin at observation, never at an offline tick.
+    save.loginTime ??= now;
+    save.lastTick ??= now;
     const valid = new Set(rows.map(row => row.id));
     save.legacyClaimed = [...new Set([...(save.legacyClaimed ?? []), ...(save.claimed ?? []).filter(id => !valid.has(id))])];
     save.claimed = [...new Set((save.claimed ?? []).filter(id => valid.has(id)))].sort((a, b) => a - b);
     save.onlineTime = Math.min(max, Math.max(0, Math.floor(Number(save.onlineTime) || 0)));
     save.version = 2; player.markDirty('olGift');
   }
-  if (!connected.has(player)) connected.set(player, { at: now, max });
+  if (!connected.has(player)) connected.set(player, { at: now, max, valid: new Set(rows.map(row=>row.id)) });
   settleOnlineGift(player, now);
   return save;
 }
