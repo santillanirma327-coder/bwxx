@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const root = path.resolve(__dirname, '..');
 const products = Object.values(JSON.parse(fs.readFileSync(path.join(root,'data/config/config/charge_data.json'),'utf8')).product);
 const handlers = {1:'welfare/gift100',2:'welfare/gift101',3:'welfare/gift102',4:'snapup/exact-sku',5:'welfare/growth-fund',7:'recharge/privilege',
-  8:'welfare/premium-fund-and-card',9:'welfare/gift103',10:'limitedGifts/cultivation',11:'limitedGifts/level',32:'welfare/gift104',34:'dsoSkin/exact-sku'};
+  8:'welfare/premium-fund-and-card',9:'welfare/gift103',10:'limitedGifts/cultivation',11:'limitedGifts/level',19:'luoyangGifts/native31601',32:'welfare/gift104',34:'dsoSkin/exact-sku'};
 const ids = new Set();
 const entries = products.map(p => {
   assert.ok(Number.isSafeInteger(p.id)&&p.id>0&&!ids.has(p.id)); ids.add(p.id);

@@ -8,6 +8,7 @@ import { markSystemDirty } from './systemSync.ts';
 import { snapupWeekStart, snapupOfferRows, readSnapupState, assertSnapupSave } from './snapup.ts';
 import { assertWelfareState } from './welfareValidation.ts';
 import { validateLimitedGiftPurchase, deliverLimitedGift } from './limitedGifts.ts';
+import { validateLuoyangGiftPurchase, deliverLuoyangGift } from './luoyangGifts.ts';
 
 
 /* ------------------------- 天数工具 ------------------------- */
@@ -295,14 +296,14 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 /** Resolve the exact displayed SKU before any cash, VIP or reward mutation. */
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
   // The caravan panel and its SKU fulfillment are not registered on this server yet.
-  if (chargeType === 19) throw new WelfarePurchaseError('洛阳商队尚未开放，暂不支持购买');
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   // These two exact SKUs have independent entitlement fulfillment in recharge.ts.
   const independent = chargeType === 20 && productId === 1303 || chargeType === 40 && productId === 1306;
-  if (giftType === undefined && ![0,4,5,7,8,10,11,34].includes(chargeType) && !independent)
+  if (giftType === undefined && ![0,4,5,7,8,10,11,19,34].includes(chargeType) && !independent)
     throw new WelfarePurchaseError('该充值商品尚未开放，暂不支持购买');
   assertWelfareState(ctx, ['wallet', 'bag', 'recharge']);
   if (chargeType === 10 || chargeType === 11) {validateLimitedGiftPurchase(ctx, productId, quantity); return [];}
+  if (chargeType === 19) {validateLuoyangGiftPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
     try { validateSkinShopCharge(ctx, player, productId, quantity); }
@@ -580,6 +581,7 @@ export function deliverChargeProduct(
 ): { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } {
   if (chargeType === 34) return deliverSkinShopCharge(ctx, player, productId);
   if (chargeType === 10 || chargeType === 11) return deliverLimitedGift(ctx, productId);
+  if (chargeType === 19) return deliverLuoyangGift(ctx, productId);
   const save = getSave(player);
   const result = {
     items: [] as { base_id: number; num: number }[],
