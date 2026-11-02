@@ -19,6 +19,8 @@
 
 完整4598/0、445164.3805ms，无取消/跳过，日志seven-login-background-full01.log；完整启动后未改运行时/测试/工具。文档本地链接26个与控制字符/diff检查通过，自建20370/20371及20180/20181已无监听。
 
+主线合并b862b7b，运行时/测试/工具与验收分支树一致；合并后397/0、8463.8024ms，日志seven-login-background-merged.log。随后发布主线和实施分支，持续目标保持active。
+
 全部证据位于server/data/runtime-verification。Windows/Node24.22.1，测试和浏览器共用两核affinity3、Idle。正式9000/9001、正式玩家数据、时钟和备份不动。持续目标active，合并后继续下一批充值/VIP后台保护。
 
 下一项预审：recharge-background-probe/probe-1793652476531/report.json的三份独立内存SQLite，真实RechargeModule.onEnter后用健康pending分别遮蔽{broken/null/负VIP累计字段，flush均返回true并覆盖SQL。仅是问题复现，不是修复或原生验收；充值/VIP后台保护另分支处理。
