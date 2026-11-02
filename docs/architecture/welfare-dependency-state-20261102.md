@@ -25,3 +25,5 @@ node tools/runOptimizationAcceptance.cjs --welfare-dependency
 完整3664/0/0跳过（136898.0974ms），日志welfare-dependency-full.log。
 
 业务0e2140b；原生正常8项/实际冷8项通过，NATIVE_OK，日志welfare-dependency-native.log，目录welfare-dependency/optimization-1793589364383。正常/冷月卡已领取截图已实看，页面/资源错误0。提交前fetch协作者仍ac98e01。
+
+主线合并379b203；合并后运行时/测试/工具与被测分支差异为空，相关303/0（3937.1876ms），日志welfare-dependency-merged.log。
