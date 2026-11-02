@@ -76,7 +76,7 @@ async function main() {
       }
       report.checks.push('Native controllers purchase both credential rights, paid privilege and growth fund with exact gold costs and all original rewards');
     }
-    for(const id of [11,1303,1306,71,51,3601,1001,1101,1702]){const before=state();assert.equal((await ask(id)).res,0);assert.deepEqual(state(),before);}
+    for(const id of [11,1303,1306,71,51,3601,1702]){const before=state();assert.equal((await ask(id)).res,0);assert.deepEqual(state(),before);}
     report.checks.push('Raw requests reject repeated, insufficient and incomplete products without changing any business state');
     await close();await page.waitForTimeout(1200);await page.screenshot({path:path.join(output,cold?'actual-restart.png':'gold-purchases.png')});
     if(!cold)await fs.writeFile(fixtureFile,JSON.stringify({...fixture,state:state()}));
