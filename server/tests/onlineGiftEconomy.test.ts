@@ -25,7 +25,7 @@ function fixture() {
   } };
   const module = new OlGiftModule(); module.register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world, reply: session.send }); return packets.findLast(p => p.cmd === cmd)?.data; };
-  getWallet(player); getBag(player); call(30110); player.flush(true);
+  getWallet(player); getBag(player); module.onEnter({cmd:0,data:{},session,world} as any); player.flush(true);
   const state = (p = player) => Object.fromEntries(['olGift', 'wallet', 'bag'].map(k => [k, structuredClone(p.get(k, () => ({})))]));
   return { db, repo, data, packets, call, state, get player() { return player; },
     advance: (seconds: number) => now += seconds, now: () => now,
@@ -84,10 +84,10 @@ test('connection settlement persists online seconds while days offline never unl
 test('old guessed online gift IDs are retained for audit but never count as real native claims', () => {
   const f = fixture(); try {
     settleOnlineGift(f.player, f.now(), true);
-    f.player.set('olGift', { loginTime: 0, lastTick: 0, onlineTime: 100, claimed: [1, 1, 0, 999999, 100001] });
-    const info = f.call(30110); assert.deepEqual(info.reward_id_list, [{ id: 100001 }]);
+    f.player.set('olGift', { loginTime: 0, lastTick: 0, onlineTime: 100, claimed: [1, 1, 0, 999999, 100001] }); f.player.flush(true);
+    const before=f.state(); const info = f.call(30110); assert.deepEqual(f.state(),before); assert.deepEqual(info.reward_id_list, [{ id: 100001 }]);
     assert.equal(info.ol_gift_id, 100002); assert.equal(info.online_time, 100);
-    assert.deepEqual(f.state().olGift.legacyClaimed, [1, 0, 999999]);
+    assert.equal(f.state().olGift.legacyClaimed, undefined); // Query projects migration without changing the real legacy save.
     assert.equal(f.call(30111, { ol_gift_id: 100001 }).res, 0);
     assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
