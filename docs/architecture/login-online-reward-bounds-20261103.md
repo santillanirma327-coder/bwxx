@@ -14,7 +14,7 @@
 - 完整5045/0（675131.454ms），login-online-reward-bounds-full01.log；启动后运行时与46项测试未改。
 - 七日20450/20451专库原按钮满额拒绝/26秒后台，消费200后完整第1天原奖，另角色逆序真鼠标领完原七天；在线20460/20461专库原格子满额拒绝/26秒后台，消费350后逐格真鼠标领完十二档，分别真正停服同库重启。
 
-证据均在server/data/runtime-verification，Windows/Node24.22.1，测试与浏览器共享affinity3、Idle。业务1520aed，等待主线合并回归和远端核实；持续目标active。
+证据均在server/data/runtime-verification，Windows/Node24.22.1，测试与浏览器共享affinity3、Idle。业务1520aed，主线合并74d4d4e且树一致；合并后1101/0（24093.9753ms），login-online-reward-bounds-merged.log；文档/资源785项0失败；持续目标active。
 
 ## 原客户端验收
 
