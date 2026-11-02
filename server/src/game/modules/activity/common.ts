@@ -26,6 +26,7 @@ import { eastHanTerm,eastHanOpen } from '../../services/eastHanTreasure.ts';
 import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRecruit.ts';
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
 import { artifactChooseTerm,artifactChooseOpen } from '../../services/artifactChoose.ts';
+import {chamberActivityEntries} from '../../services/jingzhouChamber.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
 import { previewPlayer } from '../../services/previewPlayer.ts';
 import { assertCommonActivitySave, assertCommonActivityAuthority, ActivityCommonSaveError, ActivityRequestRejected } from '../../services/activityCommonState.ts';
@@ -280,7 +281,7 @@ export class ActivityCommonModule implements GameModule {
         const term=artifactChooseTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
           close_time:term.end+1,status:artifactChooseOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
-      })(), ...shuoyueListEntries(ctx), ...snapupActivityEntries(ctx)],
+      })(), ...shuoyueListEntries(ctx), ...snapupActivityEntries(ctx), ...chamberActivityEntries(ctx)],
     });
   }
 

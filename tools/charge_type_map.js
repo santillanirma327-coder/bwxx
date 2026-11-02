@@ -1,7 +1,7 @@
 /**
  * 生成「`charge_data.type` → 内容表」映射报告。
  *
- * 用途：`deliverChargeProduct()` 已接 11 种 type，剩下 26 种没接。这个工具把
+ * 用途：维护当前已接路由与尚待接入商品的来源。这个工具把
  * **每种 type 该去哪张表取内容**查清楚并写成报告，方便逐个接。
  *
  * 关联方式（从客户端代码确认，**不是**按 `charge_data.type` 分发）：
@@ -29,24 +29,25 @@ const CONNECTED = {
   3: '每月礼包 → `welfare_data#3` (gift_type 102)',
   4: '礼包抢购 → `activity_gift_snap_up_data#2`',
   5: '成长基金 → `welfare_data#5/#6`',
+  7: '特权 → `privilege_data#1`，共享12302真实付费发货；31002只保留元宝特权',
   8: '超值基金 → `charge_fund_data#1` → 月卡',
   9: '成长礼包 → `welfare_data#3` (gift_type 103)',
   10: '养成礼 → `charge_time_limit_gift_data#1` (type=1)',
   11: '级数礼包 → `charge_time_limit_gift_data#1` (type=2)',
+  16: '荆州商会 → `activity_data#2` activity_id2701/type27 的399期rules，奖励取#3；原生19074/19075，原开闭期与限购',
+  19: '洛阳商队 → `luoyang_data#luoyang_basic`，31601/31602真实资格与限时窗口',
+  20: '玉矿1303 → `jade_mine_order_data#yszlinfo`，独立凭证权益',
+  22: '秘境1304 → `maze_order_data#order_days/#order_award`，三期双轨领奖',
   32: '进阶特惠 → `welfare_data#3` (gift_type 104)',
+  34: '时装商城 → 精确SKU与原活动时装奖励',
+  40: '冥沼1306 → `rune_order_data#order_days`，独立凭证权益',
 };
 
 /** 已查实的「未接 type → 表」映射（本工具查出来的，含依据） */
 const FOUND = {
-  7: { table: 'privilege_data#1', by: '名字完全一致（招贤令/快速战斗/九州秘境/搜寻神器/玉石开采礼包），且 `id` 就是 charge_data 的 id', note: '**已由 `recharge.ts` 的特权商店处理**（`S31002`），只是没走 `deliverChargeProduct`' },
   13: { table: 'war_order_data#2', by: '`charge_id` 外键', note: '战令；同族还有 duan_war_order_data / jade_mine_order_data / maze_order_data / rune_order_data / siege_order_data' },
-  16: { table: 'activity_tax_data', by: '⚠️ **推测**：`activity_data#2` 里 `activity_id=3` 叫「税金征收」，与"荆州商会"未必是同一活动', note: '**未复核通过，接之前必须先确认**。表结构：`#2` 任务 `{id,type,name,value,client_value,award}`' },
   17: { table: 'duan_war_order_data#phase', by: '`charge_id` 外键', note: '段位赛战令' },
-  19: { table: 'luoyang_data#luoyang_basic', by: '`charge_id` 外键（16 行全覆盖）', note: '字段最全：`gift_id/charge_id/origin/discount/price/limit/condition/time/award/name`' },
-  20: { table: 'jade_mine_order_data#yszlinfo', by: '`charge_id` 外键', note: '天工之证（玉矿战令）' },
-  22: { table: 'maze_order_data#order_days', by: '`charge_id` 外键', note: '单骑之证' },
   35: { table: 'siege_order_data#2', by: '`charge_id` 外键', note: '霸业之证' },
-  40: { table: 'rune_order_data#order_days', by: '`charge_id` 外键', note: '冥沼凭证' },
 };
 
 const charge = JSON.parse(fs.readFileSync(path.join(CFG, 'charge_data.json'), 'utf8'));
@@ -89,8 +90,8 @@ lines.push('# `charge_data.type` → 内容表 映射');
 lines.push('');
 lines.push('> 由 `tools/charge_type_map.js` 生成，**不要手改**。');
 lines.push('>');
-lines.push('> 服务端 `deliverChargeProduct()` 已接 11 种 type，其余 26 种买了只加');
-lines.push('> 元宝 + 累计充值 + VIP，**礼包内容不发**。这张表说明每种该去哪取内容。');
+lines.push('> 当前按真实已接路由列示；未接入类型在共享购买入口拒绝，不发空礼包，也不增加充值。');
+lines.push('> 12档普通充值、143个元宝商品路由、137个待接入商品；路由数量不替代各SKU资格及验收，原历史活动不会自动重开。');
 lines.push('');
 lines.push('## 关联方式（从客户端代码确认）');
 lines.push('');
@@ -108,13 +109,13 @@ lines.push('   c.client_value = parseInt(d[0]); c.id = parseInt(d[1]);');
 lines.push('   c.award = this.getRewardDataByKey(c.id).award;');
 lines.push('   ```');
 lines.push('');
-lines.push('## ① 已接（11 种）');
+lines.push(`## ① 已接（${Object.keys(CONNECTED).length} 种）`);
 lines.push('');
 lines.push('| type | 内容来源 |');
 lines.push('|---|---|');
 for (const [t, how] of Object.entries(CONNECTED)) lines.push(`| ${t} | ${how} |`);
 lines.push('');
-lines.push('## ② 已查明来源、但没接（9 种）');
+lines.push(`## ② 已查明来源、但没接（${Object.keys(FOUND).length} 种）`);
 lines.push('');
 lines.push('| type | 商品 | 档数 | 内容表 | 依据 | 复核 | 说明 |');
 lines.push('|---|---|---|---|---|---|---|');
@@ -126,7 +127,7 @@ for (const [t, spec] of Object.entries(FOUND)) {
   );
 }
 lines.push('');
-lines.push('## ③ 来源未定位（17 种）');
+lines.push(`## ③ 来源待核（${Object.keys(byType).filter(t=>!CONNECTED[t]&&!FOUND[t]).length} 种）`);
 lines.push('');
 lines.push('| type | 商品 | 档数 | 价格 | 线索 |');
 lines.push('|---|---|---|---|---|');
@@ -159,17 +160,13 @@ for (const t of Object.keys(byType).map(Number).sort((a, b) => a - b)) {
 lines.push('');
 lines.push('## ④ 建议的接入顺序');
 lines.push('');
-lines.push('**不要按 type 顺序做。** 这 26 种不是一个功能，而是**26 个独立活动面板**，');
-lines.push('各自有协议段 + 经济模型。建议按"表最全、价值最高"排：');
+lines.push('各商品族有独立活动协议、资格与周期，不能只找到同价奖励就开放。后续按完整原配置及真实依赖推进：');
 lines.push('');
-lines.push('1. **`type=19` 洛阳商队** —— `luoyang_data#luoyang_basic` 字段最全');
-lines.push('   （`price/limit/condition/time/award/name` 都有），16 档一次接完');
-lines.push('2. **战令族**（`13/17/20/22/35/40`）—— 五张表**结构同构**');
-lines.push('   （`term_id/charge_id/buy_preview/preview`），可以抽一个通用战令实现');
-lines.push('3. **`type=12 限时商市`** —— 走 `activity_data#2.type=8` + `rules`，需先实现活动框架');
+lines.push('1. **`type=12 限时商市`** —— `activity_data#2.type=8`原规则与#3奖励；先核旧/新规则形状、实际开闭期及限购。');
+lines.push('2. **剩余战令1301/1302/1305** —— 分别核等级奖励表及真实段位赛任务来源；1301/1305缺原等级奖励表，不能从预览倒推逐级奖励。');
+lines.push('3. **其余商品** —— 核真实面板、活动期次、选择资格及原奖励；已有原开闭期者不凭空新增循环。');
 lines.push('');
-lines.push('> ⚠️ 战令族的 `buy_preview` / `preview` 是**两级奖励预览**，');
-lines.push('>   与 `grow_gift_data` 的 `show_price/original_price/present_price` 不是一套，别混。');
+lines.push('> `buy_preview`与`preview`的用途必须逐凭证核实，不能替代缺失的等级奖励表。荆州商会原表399期在2021年已结束，当前日期保持关闭。');
 
 fs.writeFileSync(OUT, lines.join('\n'));
 console.log(`已写 ${path.relative(WS, OUT)}（${lines.length} 行）`);
