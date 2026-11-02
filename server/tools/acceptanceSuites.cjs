@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--snapup-background': { ports: [20390,20391], directory: 'snapup-background', tool: 'snapupBackgroundBrowserAcceptance.cjs', env: stamp => ({ OPEN_TIME: String(Math.floor(stamp / 1000) - 149 * 86400) }) },
   '--recharge-background': { ports: [20380,20381], directory: 'recharge-background', tool: 'rechargeBackgroundBrowserAcceptance.cjs' },
   '--seven-login-background': { ports: [20370,20371], directory: 'seven-login-background', tool: 'sevenLoginBackgroundBrowserAcceptance.cjs' },
   '--welfare-background': { ports: [20360,20361], directory: 'welfare-background', tool: 'welfareBackgroundBrowserAcceptance.cjs' },
