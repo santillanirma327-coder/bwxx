@@ -44,3 +44,7 @@ node tools/runOptimizationAcceptance.cjs --charge-availability
 已实看正常supported-topup-reward.png和冷actual-restart-rejected.png；普通66数字有批量拒绝提示叠加遮挡，冷后2626余额和未开放提示可见。金额和权益由协议/SQL验证，不宣称完整弹窗无遮挡或主城场景视觉通过。
 
 测试与验收共用两逻辑核心预算，Node Idle；全量单工作进程亲和性1，其余亲和性3。正式实例、数据库、游戏时钟和既有备份未改。下一批核对已实现类型中的限时养成/级数礼包type10/11资格、限购和精确SKU，继续处理主线明确缺口。
+
+## 合并复验
+
+工具/文档5932ffe、主线合并2862f30。合并后相对5932ffe的运行时/测试/工具差异为空；相关269/0、0跳过、4395.4794ms，charge-availability-merged.log，stderr空。修改文档486个本地链接检查无缺失；最终文档提交随后推送，并以ls-remote核实main。
