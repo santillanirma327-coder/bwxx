@@ -554,7 +554,8 @@ export class GmModule implements GameModule {
         new RechargeModule().register({ on: (cmd, handler) => {
           if (cmd === NProto.S12302) handler({ ...ctx, cmd, data: { type: 0, reward_id: productId }, session });
         } });
-        return result?.res === 1 ? `商品 ${productId} 充值发货成功` : String(result?.msg ?? '充值发货失败');
+        const topup = Number(ctx.world.deps.data.record<Record<string, unknown>>('charge_data', 'product', productId)?.type) === 0;
+        return result?.res === 1 ? `商品 ${productId} ${topup ? '充值发货' : '元宝购买'}成功` : String(result?.msg ?? '商品结算失败');
       }
       case '清空背包': {
         const bag = getBag(player);

@@ -197,7 +197,7 @@ export class BagModule implements GameModule {
       session.send = (cmd: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(cmd, payload));
       try { player.commitMutation(() => {
         if (!removeItemById(player, instanceId, use)) throw Error('充值卡数量不足');
-        if (!new RechargeModule().deliverProduct({ ...ctx, session }, Number((cfg.effect as Record<string, unknown>).charge), use))
+        if (!new RechargeModule().redeemChargeCard({ ...ctx, session }, Number((cfg.effect as Record<string, unknown>).charge), use))
           throw Error('充值卡商品发货失败');
         player.afterCommit(() => { this.pushChange(ctx, StorageType.backpack); pushRoleData(ctx.session); });
       }); } catch (error) {

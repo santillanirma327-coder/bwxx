@@ -20,8 +20,9 @@ function fixture(cmd=30102) {
   const session:any={player:p,world,send(cmd:number,payload:any){encodeFrame(cmd,schemas[cmd],payload,{fillDefaults:false});packets.push({cmd,payload:structuredClone(payload)});}};
   const welfare=new WelfareModule();welfare.register({on:(cmd,h)=>handlers.set(cmd,h)});new RechargeModule().register({on:(cmd,h)=>handlers.set(cmd,h)});
   const invoke=(cmd:number,args:any={})=>{packets.length=0;handlers.get(cmd)({cmd,data:args,session,world});return packets.find(p=>p.cmd===cmd)?.payload;};
-  p.set('wallet',{res:{}});p.set('bag',{items:[],next_id:1000});welfare.onEnter({cmd:0,data:{},session,world} as any);
+  p.set('wallet',{res:{'-3':10000}});p.set('bag',{items:[],next_id:1000});welfare.onEnter({cmd:0,data:{},session,world} as any);
   assert.equal(invoke(12302,{reward_id:81}).res,1);assert.equal(invoke(12302,{reward_id:51}).res,1);
+  assert.equal(invoke(12302,{reward_id:4}).res,1); // Cash-only claim fixtures require an actual ordinary topup.
   const w=getSave(p);w.contDays=3;w.accDays=3;w.lastSignDay=cmd===30102?'2026-11-01':'2026-11-02';p.markDirty('welfare');p.flush(true);packets.length=0;
   const snapshot=()=>({sql:db.all('SELECT * FROM role_module ORDER BY module'),dirty:p.dirtyCount,row:structuredClone(p.row),cache:structuredClone(['welfare','wallet','bag','recharge','unrelated'].map(k=>[k,p.peek(k)]))});
   return {db,repo,p,packets,invoke,snapshot};

@@ -12,7 +12,7 @@ function fixture(day = 10, lev = 220) {
   const db = new Db(':memory:'), repo = new Repo(db), data = new GameData('data/config'); let now = Date.parse('2026-11-02T12:00:00+08:00') / 1000;
   const a = repo.findOrCreateAccount({ account: 'snapup-sku', zoneId: 1 });
   const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: 'SnapSku', lev, career: 1, sex: 1, realm: 1, gold: 0 }));
-  p.set('wallet', { res: {} }); p.set('bag', { next_id: 1000, items: [] });
+  p.set('wallet', { res: {'-3': 100000} }); p.set('bag', { next_id: 1000, items: [] });
   const packets: any[] = [], handlers = new Map<number, any>();
   const world: any = { deps: { ...WORLD_DEPS(data), repo, config: { zoneId: 1, publicHost: '127.0.0.1', openTime: now - (day - 1) * 86400 } }, now: () => now, log: { info() {}, warn() {}, error() {} } };
   const session: any = { player: p, world, send: (cmd: number, value: any) => packets.push({ cmd, data: structuredClone(value) }) };
@@ -70,7 +70,7 @@ test('snapup exact SKU delivery and cash history roll back on real partial SQL f
     f.repo.saveModule = (...args) => { save(...args); if (++writes === 2) throw Error('snapup-after-two-sql'); };
     assert.equal(f.buy(46).res, 0); assert.equal(writes, 2); assert.deepEqual(f.state(), before); assert.deepEqual(f.packets.map(v => v.cmd), [12302]);
     f.repo.saveModule = save; assert.equal(f.buy(46).res, 1);
-    assert.equal(f.repo.loadModule<any>(f.p.rid, 'welfare', null).giftBought['46'], 1); assert.equal(f.repo.loadModule<any>(f.p.rid, 'recharge', null).total_yuan, 328);
+    assert.equal(f.repo.loadModule<any>(f.p.rid, 'welfare', null).giftBought['46'], 1); assert.equal(f.repo.loadModule<any>(f.p.rid, 'recharge', null)?.total_yuan ?? 0, 0);
   } finally { f.db.close(); }
 });
 test('configured snapup weekly quota rejects the third SKU46 without cash, VIP, metadata or popup changes', () => {
@@ -82,7 +82,7 @@ test('configured snapup weekly quota rejects the third SKU46 without cash, VIP, 
 test('snapup batch purchase validates the whole quota before any payment and advances each exact unit once', () => {
   const f = fixture(); try {
     const before = f.state(); assert.throws(() => f.many(46, 3), /本周购买上限/); assert.deepEqual(f.state(), before); assert.deepEqual(f.packets, []);
-    assert.equal(f.many(46, 2), true); assert.equal(f.repo.loadModule<any>(f.p.rid, 'recharge', null).total_yuan, 656);
+    assert.equal(f.many(46, 2), true); assert.equal(f.repo.loadModule<any>(f.p.rid, 'recharge', null)?.total_yuan ?? 0, 0);
     assert.equal(f.repo.loadModule<any>(f.p.rid, 'welfare', null).giftBought['46'], 2);
     assert.deepEqual(f.packets.filter(v => v.cmd === 19027).map(v => v.data.num), [1, 2]);
   } finally { f.db.close(); }
@@ -111,7 +111,7 @@ test('failed cross-week snapup charge restores the previous week/counts and retr
     f.setNow('2026-11-09T00:00:00+08:00'); const save = f.repo.saveModule.bind(f.repo); let writes = 0;
     f.repo.saveModule = (...args) => { save(...args); if (++writes === 2) throw Error('snapup-week-reset-partial-sql'); };
     assert.equal(f.buy(46).res, 0); assert.deepEqual(f.state(), before); assert.deepEqual(f.packets.map(v => v.cmd), [12302]);
-    f.repo.saveModule = save; assert.equal(f.buy(46).res, 1); assert.equal(f.p.read<any>('welfare').giftBought['46'], 1); assert.equal(f.p.read<any>('recharge').total_yuan, 984);
+    f.repo.saveModule = save; assert.equal(f.buy(46).res, 1); assert.equal(f.p.read<any>('welfare').giftBought['46'], 1); assert.equal(f.p.read<any>('recharge')?.total_yuan ?? 0, 0);
   } finally { f.db.close(); }
 });
 test('snapup query creates no missing welfare and does not submit unrelated pending', () => {

@@ -68,9 +68,10 @@ test('future unknown types and unimplemented variants of supported pass types fa
 
 for (const id of [1303,1306]) test(`implemented independent pass SKU ${id} still grants exact rights and gold durably once`, t => {
   const f = fixture(t), product = data.record<any>('charge_data', 'product', id)!;
+  f.p.read<any>('wallet').res[String(RES_ATTR.gold)] = Number(product.price) * 10; f.p.markDirty('wallet'); f.p.flush(true);
   assert.equal(f.call(product.type, id)?.res, 1);
   assert.equal(getRes(f.p, RES_ATTR.gold), Number(product.gift) + Number(product.gold));
-  assert.equal(getRes(f.p, RES_ATTR.money), Number(product.price));
+  assert.equal(getRes(f.p, RES_ATTR.money), 0);
   if (id === 1303) assert.equal(f.p.read<any>('jadeMine').order.is_adv, 1);
   else assert.equal(f.p.read<any>('mingzhao').zlAdv, 1);
   const cold = new Player(f.repo, f.repo.getRole(f.p.rid)!);

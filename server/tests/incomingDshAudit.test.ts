@@ -79,7 +79,8 @@ test('fractional shop quantities reject without converting them into charges or 
  const f=fixture(t);grantByDesc(f.p,[{type:'gain',label:'item',base_id:86,num:1000}]);assert.ok(f.p.flush(true));const before=f.state();assert.equal(f.call(19433,{shop_id:1,num:1.5}).res,0);assert.deepEqual(f.state(),before);
 });
 test('an advertised skin SKU delivers both exact variants within the original recharge transaction and rejects a second purchase',t=>{
- const f=fixture(t);f.call(19336);const offer=f.packets.find(p=>p.cmd===19336)!.data.skin_list[0],before=f.state(),save=f.repo.saveModule.bind(f.repo);
+ const funded=fixture(t);funded.p.set('wallet',{res:{'-3':1280}});assert.ok(funded.p.flush(true));
+ const f=funded;f.call(19336);const offer=f.packets.find(p=>p.cmd===19336)!.data.skin_list[0],before=f.state(),save=f.repo.saveModule.bind(f.repo);
  f.repo.saveModule=(...args)=>{save(...args);throw Error('after actual skin SQL');};assert.equal(f.call(12302,{reward_id:offer.gift_id}).res,0);assert.deepEqual(f.state(),before);assert.deepEqual(f.packets.map(p=>p.cmd),[12302]);f.repo.saveModule=save;
  assert.equal(f.call(12302,{reward_id:offer.gift_id}).res,1);for(const item of offer.items)assert.equal(countItem(f.p,item.base_id),item.quantity);f.cold();const committed=f.state();assert.equal(f.call(12302,{reward_id:offer.gift_id}).res,0);assert.deepEqual(f.state(),committed);assert.equal(f.call(19336).skin_list.find((r:any)=>r.gift_id===offer.gift_id).is_buy,0);
 });

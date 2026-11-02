@@ -88,9 +88,9 @@ test('mining points unlock exact ordinary order tier once; advanced purchase gra
     const base=Number(row.award[0].base_id),initial=countItem(f.player,base);
     f.call(20112,{count:1});assert.equal(f.last(20112).res,1);assert.equal(countItem(f.player,base),initial+row.award[0].num);
     assert.deepEqual(f.save().order.normal,[1]);f.call(20112,{count:1});assert.equal(f.last(20112).res,0);
-    const gold=getRes(f.player,RES_ATTR.gold);f.call(12302,{type:20,reward_id:1303});assert.equal(f.last(12302).res,1);
-    assert.equal(getRes(f.player,RES_ATTR.gold)-gold,1280);assert.equal(f.save().order.is_adv,1);
-    assert.equal(getRes(f.player,RES_ATTR.every_day_charge),128);assert.equal(getRechargeSave(f.player).total_yuan,128);
+    addRes(f.player,RES_ATTR.gold,1280);const gold=getRes(f.player,RES_ATTR.gold);f.call(12302,{type:20,reward_id:1303});assert.equal(f.last(12302).res,1);
+    assert.equal(getRes(f.player,RES_ATTR.gold)-gold,0);assert.equal(f.save().order.is_adv,1);
+    assert.equal(getRes(f.player,RES_ATTR.every_day_charge),0);assert.equal(getRechargeSave(f.player).total_yuan,0);
     f.call(20112,{count:1});assert.equal(f.last(20112).res,1);assert.deepEqual(f.save().order.advanced,[1]);
     const before=f.snapshot();f.call(12302,{type:20,reward_id:1303});assert.equal(f.last(12302).res,0);assert.deepEqual(f.snapshot(),before);
     f.call(20112,{count:1});assert.equal(f.last(20112).res,0);assert.deepEqual(f.snapshot(),before);assert.deepEqual(f.snapshot(f.reload()),before);
@@ -122,7 +122,7 @@ for(const cmd of [17057,20102,20103,20104,20105,20106,20112,12302])test(`jade mi
     if([20103,20104,20106].includes(cmd)){f.start(1,4000002);if(cmd!==20103)f.world.now=()=>f.save().slots[0].end_time;}
     if(cmd===20112){f.save().order.count=10;payload={count:10};}
     if(cmd===20103)f.save().freeSpeedUsed=true;
-    if(cmd===12302)payload={type:20,reward_id:1303};
+    if(cmd===12302){addRes(f.player,RES_ATTR.gold,1280);payload={type:20,reward_id:1303};}
     if(cmd===17057){addRes(f.player,RES_ATTR.coin,100000);payload={base_id:4000001,num:2};}
     f.player.markDirty('jadeMine');f.player.flush(true);const before=f.snapshot();
     const original=f.repo.saveModule.bind(f.repo);let writes=0;
