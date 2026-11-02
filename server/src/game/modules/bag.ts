@@ -39,6 +39,7 @@ import { sendBagError } from './error.ts';
 import { useAnimalSoul } from './animalSoul.ts';
 import {atticEntries,ATTIC_LOCAL} from '../services/heroAtticState.ts';
 import { methodBalance } from '../services/heroMethodState.ts';
+import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 
 /** 仓库类型: 与客户端 Storagetype 对齐 */
 export const StorageType = {
@@ -179,11 +180,18 @@ export class BagModule implements GameModule {
     if (!Number.isSafeInteger(instanceId) || instanceId <= 0 || !Number.isSafeInteger(quantity) || quantity <= 0) {
       sendBagError(ctx, ErrorCode.BAD_PARAM); return;
     }
-    const item = findItemById(player, instanceId);
+    // Resolve the route without populating the live cold cache. Reads inside
+    // the ordinary-use transaction are restored with the rest of a failed use.
+    let item: ItemStack | undefined;
+    try {
+      const bag=player.peek<{items:ItemStack[]}>('bag')
+        ?? ctx.world.deps.repo.loadModule<{items:ItemStack[]}|undefined>(player.rid,'bag',undefined);
+      if(bag!==undefined&&(!Array.isArray(bag?.items)))throw Error('背包存档异常');
+      item=bag?.items.find(i=>i?.id===instanceId);
+    } catch { sendBagError(ctx, ErrorCode.BAD_PARAM); return; }
     if (!item) {
       /** 道具实例不存在: R17099 弹「物品不存在」（背包通用错误通道） */
       sendBagError(ctx, ErrorCode.ITEM_MISSING);
-      this.pushChange(ctx, StorageType.backpack);
       return;
     }
 
@@ -192,6 +200,7 @@ export class BagModule implements GameModule {
     const use = quantity;
     if (Number(cfg.group) === 34) { useAnimalSoul(ctx); return; }
     if (isOrdinaryConsumable(cfg)) { this.useOrdinaryConsumable(ctx, instanceId, use); return; }
+    item=findItemById(player,instanceId)!;
     if (cfg.effect && typeof cfg.effect === 'object' && 'charge' in cfg.effect) {
       const session = Object.create(ctx.session);
       session.send = (cmd: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(cmd, payload));
@@ -229,6 +238,8 @@ export class BagModule implements GameModule {
     ctx = { ...ctx, session };
     try {
       player.commitMutation(() => {
+        assertEconomicState(ctx, ['wallet','bag']);
+        const previous={...(player.peek<{res:Record<string,number>}>('wallet')?.res??{})};
         const plan = consumablePlan(ctx, id, quantity), rewards = plan.rewards;
         if (!removeItemById(player, id, quantity)) throw Error('道具数量已改变');
         for (const reward of rewards) {
@@ -236,6 +247,7 @@ export class BagModule implements GameModule {
           else { const item = addEquipItem(player, reward.base_id, [], 0, reward.bind); item.num = reward.num; }
         }
         if (plan.random) player.set('randomGifts', plan.random);
+        assertEconomicRewardState(ctx, previous);
         pushRoleData(ctx.session); this.pushChange(ctx, StorageType.backpack);
         pushGainPopup(ctx.session, { items: rewards.map(r => ({ base_id: r.base_id, num: r.num })) });
       });

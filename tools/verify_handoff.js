@@ -104,6 +104,8 @@ required.push('server/src/game/services/travelState.ts', 'server/tests/travelSta
   'server/tools/travelStateBoundaryBrowserAcceptance.cjs');
 docs.push('docs/reverse/deseno-candidate-audit-20261102.md');
 required.push('server/tools/auditDesenoCandidate.cjs');
+docs.push('docs/architecture/consumable-durable-state-20261103.md');
+required.push('server/tests/consumableDurableState.test.ts', 'server/tools/consumableDurableStateBrowserAcceptance.cjs');
 const failures = [];
 let checked = 0;
 for (const file of [...docs, ...required]) {

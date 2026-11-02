@@ -9,6 +9,19 @@ import {ErrorCode} from '../../core/errorCode.ts';
 export const RANDOM_GIFT_LOCAL=JSON.parse(readFileSync(new URL('../../../data/local-gameplay/random-gifts.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')) as {probabilityPolicy:string;maxRandomDrawsPerUse:number;maxNestedDepth:number;virtualPoolIds:number[]};
 if(RANDOM_GIFT_LOCAL.probabilityPolicy!=='uniform-original-rows-with-replacement'||!Number.isSafeInteger(RANDOM_GIFT_LOCAL.maxRandomDrawsPerUse)||RANDOM_GIFT_LOCAL.maxRandomDrawsPerUse<1||!Number.isSafeInteger(RANDOM_GIFT_LOCAL.maxNestedDepth)||RANDOM_GIFT_LOCAL.maxNestedDepth<1||!Array.isArray(RANDOM_GIFT_LOCAL.virtualPoolIds))throw Error('Invalid local random gift policy');
 export interface RandomGiftState {version:1;seed:string;draws:number}
+function assertRandomGiftSave(value:unknown):void {
+ if(value===undefined)return;
+ const saved=value as RandomGiftState;
+ if(!saved||typeof saved!=='object'||Array.isArray(saved)||saved.version!==1||typeof saved.seed!=='string'||!/^([0-9a-f]{64})$/.test(saved.seed)||!Number.isSafeInteger(saved.draws)||saved.draws<0)throw new ConsumableError('礼包抽取存档无效');
+}
+function randomGiftState(ctx:GameContext):RandomGiftState|undefined {
+ const player=ctx.session.player!,repo=ctx.world.deps.repo;
+ // Register before reading, so even a refused use protects later background saves.
+ repo.setModuleValidator('randomGifts',assertRandomGiftSave);
+ const durable=repo.loadModule<unknown>(player.rid,'randomGifts',undefined);
+ if(durable===undefined&&repo.listModules(player.rid).includes('randomGifts'))throw new ConsumableError('礼包抽取持久存档无法读取');
+ assertRandomGiftSave(durable);const saved=player.read<RandomGiftState>('randomGifts');assertRandomGiftSave(saved);return saved;
+}
 type Node={kind:'leaf';reward:ConsumableReward;maxDraws:0}|{kind:'all'|'one';children:{node:Node;times:number}[];maxDraws:number};
 function integer(value:unknown,min=1,max=0x7fffffff):number{if(typeof value!=='number'||!Number.isSafeInteger(value)||value<min||value>max)throw new ConsumableError('礼包数量或配置无效');return value;}
 function tree(ctx:GameContext,bid:number,path:number[]=[]):Node {
@@ -31,8 +44,7 @@ export function giftRewardsPlan(ctx:GameContext,bid:number,quantity:number):{rew
  const root=tree(ctx,bid),budget=integer(root.maxDraws*quantity,0,Number.MAX_SAFE_INTEGER);
  if(budget>RANDOM_GIFT_LOCAL.maxRandomDrawsPerUse)throw new ConsumableError('单次随机礼包数量超出本地上限',ErrorCode.LIMIT_REACHED);
  let random:RandomGiftState|undefined;
- if(budget){const saved=ctx.session.player!.read<RandomGiftState>('randomGifts');
-  if(saved!==undefined&&(!saved||saved.version!==1||typeof saved.seed!=='string'||!/^([0-9a-f]{64})$/.test(saved.seed)||!Number.isSafeInteger(saved.draws)||saved.draws<0))throw new ConsumableError('礼包抽取存档无效');
+ if(budget){const saved=randomGiftState(ctx);
   random=saved?{...saved}:{version:1,seed:randomBytes(32).toString('hex'),draws:0};integer(random.draws+budget,0,Number.MAX_SAFE_INTEGER);
  }
  const rewards:ConsumableReward[]=[];
