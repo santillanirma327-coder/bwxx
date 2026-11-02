@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--seven-login-background': { ports: [20370,20371], directory: 'seven-login-background', tool: 'sevenLoginBackgroundBrowserAcceptance.cjs' },
   '--welfare-background': { ports: [20360,20361], directory: 'welfare-background', tool: 'welfareBackgroundBrowserAcceptance.cjs' },
   '--shu-treasure-gift': { ports: [20350,20351], directory: 'shu-treasure-gift', tool: 'shuTreasureGiftBrowserAcceptance.cjs' },
   '': { ports: [29780, 29781], directory: 'hangup-stage-award-audit', tool: 'hangupStageBrowserAcceptance.cjs' },
