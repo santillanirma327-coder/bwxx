@@ -34,6 +34,8 @@
 - 最终相关509/0，27950.5031ms，日志`limited-markets-related-final02.log`；目录/朔月最终124/0，3640.4293ms，日志`limited-markets-directory-final02.log`。首次全量4352/1，发现只读player属性不兼容并已修复；下一轮因新补null坏档保护而主动停止，不记通过；最终全量4355/0，396260.4247ms，日志`limited-markets-full03.log`。
 - 原元宝商品正常4组/真正同库重启2组通过，页面及资源错误0，目录`server/data/runtime-verification/gold-products/optimization-1793641401123`，日志`limited-markets-gold-regression.log`；普通充值、独立凭证、特权与成长基金保留。全部自建验收端口已关闭；发布提交与合并记录另补。
 
+业务提交`a998ded`，验收文档`5810b5c`，主线合并`6bd0676`；合并树与已验工作分支完全一致。合并后相关509/0，30139.3701ms，日志`server/data/runtime-verification/limited-markets-merged.log`。随后发布主线及实施分支，继续限时好礼type14。
+
 复现均在server目录，后台共享CPU affinity3及Idle优先级：
 
 ```powershell
