@@ -1,5 +1,7 @@
 # 在线礼包查询、拒绝与持久边界（2026-11-02）
 
+后续已完成后台计时/断线保存及附带事务保护：业务bb3de45，相关132/0、完整3831/0、原生功能正常5/真正停服同库重启1通过，见[在线计时保存验收](online-gift-background-20261102.md)。以下为前一批查询/领取边界的历史范围。
+
 负责人Codex；基线40d3e8b；分支codex/online-gift-boundaries-20261102；持续目标active。
 
 原客户端CGCtrl/CGUi使用30110/30111，奖励及累计时长来自welfare_data#4十二档。本批独立SQLite探针复现查询建档且提交无关pending、非法档位拒绝也提交pending；新增最初15项在基线上全部失败，online-gift-boundaries-baseline.log保留。后补实际连续查询/定时结算不丢时长及旧档合法领奖迁移两项。
