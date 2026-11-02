@@ -3,6 +3,7 @@ import type { GameModule } from '../types.ts';
 import { LoginModule } from './login.ts';
 import { RoleModule } from './role.ts';
 import { LimitedGiftsModule } from './limitedGifts.ts';
+import { LuoyangGiftsModule } from './luoyangGifts.ts';
 /** ★ 新手/功能引导（`11201`/`11202`） */
 import { GuideModule } from './guide.ts';
 /** ★ 将军府（招贤纳士 / 武将置换 `303xx`） */
@@ -212,6 +213,7 @@ export function createModules(): GameModule[] {
   new BossModule(),
   new WelfareModule(),
   new LimitedGiftsModule(),
+  new LuoyangGiftsModule(),
   /** ★ 单骑救主（`19201~19208`）—— 进场必须让它主动推 `R19201`，否则城市按钮不出现 */
   new ActBsModule(),
   /** ★ 攻城略地（`31901~31928`，Python 独有模块移植 MIGRATE-3.2）*/

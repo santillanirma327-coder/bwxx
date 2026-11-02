@@ -29,6 +29,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import {observeLimitedGiftProgress} from '../services/limitedGifts.ts';
+import {observeLuoyangGiftProgress} from '../services/luoyangGifts.ts';
 import type { Session } from '../session.ts';
 import { swordUnlocked } from '../services/swordState.ts';
 import { dragonUnlocked } from '../services/dragonArenaState.ts';
@@ -473,6 +474,7 @@ export function grantRoleExp(ctx: GameContext, exp: number, notify = true): { le
   if (leveled) {
     player.updateRole({ lev: player.row.lev });
     observeLimitedGiftProgress(ctx);
+    observeLuoyangGiftProgress(ctx);
     if (notify) ctx.session.send(NProto.R12075, { old_lev: oldLev, new_lev: player.row.lev });
     const gold = expGoldFor(data, oldLev, player.row.lev);
     if (gold > 0) addRes(player, RES_ATTR.coin, gold);

@@ -735,6 +735,7 @@ export class DungeonModule implements GameModule {
           h.count += 1;
           if (firstTime) h.first_time = ctx.world.now();
           save.his[String(dungeonId)] = h;
+          if (type === 1) observeLuoyangGiftProgress(ctx);
           player.afterCommit(() => markSystemDirty(player, 'achieve'));
         }
         if (countsAttempt && (type !== JIUZHOU_TYPE || won)) save.todayPass[String(type)] = (save.todayPass[String(type)] ?? 0) + 1;
@@ -1683,3 +1684,4 @@ export class DungeonModule implements GameModule {
   }
 
 }
+import {observeLuoyangGiftProgress} from '../services/luoyangGifts.ts';
