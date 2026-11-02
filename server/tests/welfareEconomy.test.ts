@@ -27,7 +27,7 @@ function fixture() {
   new WelfareModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   new RechargeModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world, reply: session.send }); return packets.findLast(p => p.cmd === cmd)?.data; };
-  getWallet(player); getBag(player); new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any); new RechargeModule().onEnter({cmd: 0, data: {}, session, world} as any); call(30101); call(30105); call(12301); player.flush(true);
+  getWallet(player).res[String(RES_ATTR.gold)] = 100000; player.markDirty('wallet'); getBag(player); new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any); new RechargeModule().onEnter({cmd: 0, data: {}, session, world} as any); call(30101); call(30105); call(12301); player.flush(true);
   const state = (subject = player) => Object.fromEntries(['welfare', 'wallet', 'bag', 'recharge'].map(k => [k, structuredClone(subject.get(k, () => ({})))]));
   return { db, repo, data, player, call, packets, state, enterRecharge: () => new RechargeModule().onEnter({cmd: 0, data: {}, session, world} as any), enter: () => new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any), reload: () => state(new Player(repo, repo.getRole(player.rid)!)),
     setNow: (date: string) => now = Date.parse(date) / 1000 };
@@ -38,6 +38,7 @@ for (const [cmd, args] of [[30102, {}], [30103, {}], [30104, {}], [30107, { card
   test(`welfare ${cmd} commits reward and marker together, discards success packets on failed durable write`, () => {
     const f = fixture(); try {
       f.call(12302, { type: 8, reward_id: 81 }); f.call(12302, { type: 0, reward_id: 51 });
+      if (cmd === 30104 || cmd === 30115) f.call(12302, {reward_id: 4});
       const w: any = f.player.get('welfare', () => ({})); w.contDays = 3; w.accDays = 3; w.lastSignDay = '2026-10-21';
       if (cmd === 30102) { w.lastSignDay = '2026-10-20'; w.contDays = 2; }
       f.player.markDirty('welfare'); f.player.flush(true);
@@ -59,9 +60,9 @@ test('month cards reset at Shanghai midnight without a preceding query; renewal 
     const gold = getRes(f.player, RES_ATTR.gold);
     assert.equal(f.call(12302, { type: 8, reward_id: 81 }).res, 1);
     assert.equal(f.call(30107, { card_id: 103002 }).res, 0);
-    assert.equal(getRes(f.player, RES_ATTR.gold), gold + 1280);
+    assert.equal(getRes(f.player, RES_ATTR.gold), gold);
     f.setNow('2026-10-22T00:00:00+08:00'); assert.equal(f.call(30107, { card_id: 103002 }).res, 1);
-    assert.equal(getRes(f.player, RES_ATTR.gold), gold + 1480);
+    assert.equal(getRes(f.player, RES_ATTR.gold), gold + 200);
     f.setNow('2026-10-21T23:59:59+08:00'); assert.equal(f.call(30107, { card_id: 103002 }).res, 0);
     f.setNow('2026-10-22T00:00:00+08:00'); assert.equal(f.call(30107, { card_id: 103002 }).res, 0);
     assert.deepEqual(f.reload(), f.state());
@@ -109,17 +110,18 @@ test('expired month cards require fresh progress; querying old lifetime recharge
   } finally { f.db.close(); }
 });
 
-test('premium product includes one supreme month only while qualifying its real payment for the other card', () => {
+test('gold premium product includes its own supreme month without qualifying another card', () => {
   const f = fixture(); try {
     assert.equal(f.call(12302, { reward_id: 81 }).res, 1);
     const now = Date.parse('2026-10-21T23:59:59+08:00') / 1000;
     const cards = f.call(30105).card_list;
-    for (const card of cards) { assert.equal(card.buy_times, 1); assert.equal(card.expire, now + 30 * 86400); }
+    const own = cards.find((c: any) => c.card_id === 103002); assert.equal(own.buy_times, 1); assert.equal(own.expire, now + 30 * 86400);
+    assert.equal(cards.find((c: any) => c.card_id === 103001).buy_times, 0);
     assert.equal(f.call(30107, { card_id: 103002 }).res, 1);
     assert.equal(f.call(12302, { reward_id: 81 }).res, 1);
     const renewed = f.call(30105).card_list;
     assert.equal(renewed.find((c: any) => c.card_id === 103002).expire, now + 60 * 86400);
-    assert.equal(renewed.find((c: any) => c.card_id === 103001).expire, now + 30 * 86400);
+    assert.equal(renewed.find((c: any) => c.card_id === 103001).expire, 0);
     assert.equal(f.call(30107, { card_id: 103002 }).res, 0);
     assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
@@ -207,7 +209,7 @@ test('paid welfare gifts resolve exact alternate weekly and monthly SKUs rather 
     assert.equal(f.state().bag.items.filter((i: any) => i.base_id === 2000158).reduce((n: number, i: any) => n + i.num, 0), 1);
     assert.equal(f.call(12302, { reward_id: 10003 }).res, 1);
     assert.equal(f.state().welfare.giftBought['10003'], 1);
-    assert.equal(f.state().recharge.total_yuan, 228);
+    assert.equal(f.state().recharge.total_yuan, 0);
     assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
 });
@@ -223,14 +225,14 @@ test('daily gift chooses the actual long-term reward row and rejects duplicate p
   } finally { f.db.close(); }
 });
 
-test('daily all-purchase charges the configured 18 yuan and grants each remaining required SKU atomically', () => {
+test('daily all-purchase costs 180 gold and grants all exact SKUs atomically without paid credit', () => {
   const f = fixture(); try {
     const info = f.call(30108); assert.equal(info.day_package_id, 16); assert.equal(info.day_pkg_price, 18); assert.equal(info.day_pkg_old_price, 19);
     assert.ok(info.week_rtime > Date.parse('2026-10-21T23:59:59+08:00') / 1000);
     assert.ok(info.month_rtime > info.week_rtime);
     assert.equal(f.call(12302, { reward_id: 16 }).res, 1);
     assert.deepEqual(f.state().welfare.giftBought, { '11': 1, '12': 1, '13': 1 });
-    assert.equal(f.state().recharge.total_yuan, 18); assert.equal(getRes(f.player, RES_ATTR.gold), 380);
+    assert.equal(f.state().recharge.total_yuan, 0); assert.equal(getRes(f.player, RES_ATTR.gold), 100200);
     const before = f.state(); assert.equal(f.call(12302, { reward_id: 16 }).res, 0); assert.deepEqual(f.state(), before);
     f.setNow('2026-10-22T00:00:00+08:00'); assert.equal(f.call(12302, { reward_id: 11 }).res, 1);
     const partial = f.state(); assert.equal(f.call(12302, { reward_id: 16 }).res, 0); assert.deepEqual(f.state(), partial);
@@ -272,7 +274,7 @@ test('gift cash VIP wallet contents and period counts roll back after a durable 
     assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
     assert.deepEqual({ ...f.repo.getRole(f.player.rid) }, row); assert.deepEqual(f.packets.map(p => p.cmd), [12302]);
     f.repo.transaction = transaction; assert.equal(f.call(12302, { reward_id: 16 }).res, 1);
-    assert.equal(f.state().recharge.total_yuan, 18); assert.deepEqual(f.reload(), f.state());
+    assert.equal(f.state().recharge.total_yuan, 0); assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
 });
 
@@ -284,13 +286,15 @@ test('sign recharge bonus repeats the exact current signed cell once for any amo
     assert.equal(f.call(30102).res, 1); assert.equal(f.call(30101).is_crg_award, 0);
     assert.equal(f.call(30104).res, 0);
     assert.equal(f.call(12302, { reward_id: 11 }).res, 1);
+    assert.equal(f.call(30104).res, 0); assert.equal(f.call(12302, {reward_id: 1}).res, 1);
     const gold = getRes(f.player, RES_ATTR.gold), activity = structuredClone(f.player.get('activity', () => ({})));
     assert.equal(f.call(30104).res, 1); assert.equal(getRes(f.player, RES_ATTR.gold), gold + 200);
     assert.equal(f.call(30101).is_crg_award, 1); assert.equal(f.call(30104).res, 0);
     assert.deepEqual(f.player.get('activity', () => ({})), activity);
     f.setNow('2026-10-22T00:00:00+08:00'); assert.equal(f.call(30104).res, 0);
     assert.equal(f.call(30102).res, 1); assert.equal(f.call(30104).res, 0);
-    assert.equal(f.call(12302, { reward_id: 11 }).res, 1); assert.equal(f.call(30104).res, 1);
+    assert.equal(f.call(12302, { reward_id: 11 }).res, 1); assert.equal(f.call(30104).res, 0);
+    assert.equal(f.call(12302, {reward_id: 1}).res, 1); assert.equal(f.call(30104).res, 1);
     f.setNow('2026-10-21T23:59:59+08:00'); assert.equal(f.call(30104).res, 0);
     f.setNow('2026-10-22T12:00:00+08:00'); assert.equal(f.call(30104).res, 0);
     assert.deepEqual(f.reload(), f.state());
@@ -303,7 +307,7 @@ test('premium fund sends real activation fields and day one; later rewards need 
     assert.equal(f.call(12304, { reward_id: 1 }).res, 0); f.call(12302, { reward_id: 81 });
     info = f.call(12303); const fund = info.fund_list.find((r: any) => r.id === 81);
     assert.equal(fund.fund_status, 1); assert.equal(fund.day, 1); assert.ok(fund.active_time > 0); assert.ok(fund.expire_time > fund.active_time);
-    assert.deepEqual(info.card_list.map((c: any) => c.id).sort(), [103001, 103002]); assert.equal(f.call(12304, { reward_id: 1 }).res, 1);
+    assert.deepEqual(info.card_list.map((c: any) => c.id).sort(), [103002]); assert.equal(f.call(12304, { reward_id: 1 }).res, 1);
     assert.equal(f.call(12304, { reward_id: 2 }).res, 0);
     f.setNow('2026-10-23T00:00:00+08:00'); assert.equal(f.call(12303).fund_list.find((r: any) => r.id === 81).day, 3);
     assert.equal(f.call(12304, { reward_id: 3 }).res, 0); assert.equal(f.call(12304, { reward_id: 2 }).res, 1);
@@ -315,7 +319,7 @@ test('growth fund requires its exact purchased stage, sends grade as a stage and
   const f = fixture(); try {
     assert.deepEqual(f.call(30112), { grade: 1, fund_list: [] });
     assert.equal(f.call(30114, { fund_id: 1 }).res, 0); assert.equal(f.call(30115).res, 0);
-    assert.equal(getRes(f.player, RES_ATTR.gold), 0);
+    assert.equal(getRes(f.player, RES_ATTR.gold), 100000);
     assert.equal(f.call(12302, { reward_id: 52 }).res, 0); assert.equal(f.call(12302, { reward_id: 51 }).res, 1);
     assert.equal(f.call(30112).fund_list.length, 6); const before = f.state();
     assert.equal(f.call(12302, { reward_id: 51 }).res, 0); assert.deepEqual(f.state(), before);

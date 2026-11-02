@@ -32,6 +32,7 @@ import { syncVipAttributes } from '../services/vipAttributeSync.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { assertEconomicState } from '../services/welfareValidation.ts';
 import { assertVipState } from '../services/vipStateValidation.ts';
+import { payProductGold } from '../services/productPayment.ts';
 /**
  * 充值 + VIP + 特权商城 —— 协议 123xx / 124xx / 310xx。
  *
@@ -215,7 +216,10 @@ export class RechargeModule implements GameModule {
           return;
         }
       }
-      if (cmd === NProto.S12302 && ctx.world.deps.config.simulatedChargeMode === 'disabled' && !this.firstAwardRequest(ctx)) {
+      const requestedProduct = cmd === NProto.S12302
+        ? ctx.world.deps.data.record<Record<string, unknown>>('charge_data', 'product', Number(ctx.data.reward_id)) : undefined;
+      if (cmd === NProto.S12302 && ctx.world.deps.config.simulatedChargeMode === 'disabled'
+        && Number(requestedProduct?.type) === 0 && !this.firstAwardRequest(ctx)) {
         ctx.session.send(NProto.R12302, {res: 0, msg: '本服已关闭客户端模拟充值', reward_id: Number(ctx.data.reward_id ?? 0)});
         return;
       }
@@ -338,10 +342,8 @@ export class RechargeModule implements GameModule {
   }
 
   /**
-   * 执行充值（`S12302 { type, reward_id }`）。
-   *
-   * ★ 这是**私服**，没有真实支付渠道，所以「充值」= 直接按商品配置发放元宝，
-   *   并累计 `total_yuan`（用于算 VIP 等级）。客户端面板上的每个商品按钮都会走这里。
+   * Shared12302 entry: first-charge claims are resolved before product IDs.
+   * Ordinary products remain topups; all other supported products spend gold.
    */
   private firstAwardRequest(ctx: GameContext): boolean {
     const row = ctx.world.deps.data.records<Record<string, unknown>>('charge_first_acc_data', '1')
@@ -353,7 +355,6 @@ export class RechargeModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const data = ctx.world.deps.data;
-    const save = rollRechargeDay(ctx);
     const rewardId = Number(ctx.data.reward_id ?? 0);
     const chargeType = Number(ctx.data.type ?? 0);
 
@@ -405,6 +406,7 @@ export class RechargeModule implements GameModule {
       .map((x) => Number(x.trim()))
       .filter((n) => n > 0);
     if (fcRow && fcIds.includes(rewardId)) {
+      rollRechargeDay(ctx);
       this.onFirstChargeAward(ctx, player, chargeType, rewardId);
       return;
     }
@@ -415,7 +417,7 @@ export class RechargeModule implements GameModule {
   deliverProduct(ctx: GameContext, rewardId: number, quantity = 1): boolean {
     const player = ctx.session.player;
     if (!player) return false;
-    const data = ctx.world.deps.data, save = rollRechargeDay(ctx);
+    const data = ctx.world.deps.data;
     const product = data.record<Record<string, unknown>>('charge_data', 'product', rewardId);
     if (!product) {
       ctx.session.send(NProto.R12302, { res: 0, msg: '商品不存在', reward_id: rewardId });
@@ -441,29 +443,22 @@ export class RechargeModule implements GameModule {
       if (quantity !== 1) throw new WelfarePurchaseError('特权商品每次只能购买一份');
       this.onBuyPrivilege(ctx, rewardId, true, true);
     }
+    const topup = Number(product.type) === 0;
+    const goldCost = topup ? 0 : payProductGold(player, price, quantity);
     const mineOrderGrant = rewardId === 1303 ? purchaseMineOrder(ctx, quantity) : undefined;
     const mingzhaoOrderGrant = rewardId === 1306 ? purchaseMingzhaoOrder(ctx, quantity) : undefined;
     if (totalGold > 0) addRes(player, ResType.gold, totalGold);
-    /**
-     * ★★ **累计充值金额 —— 必须同时加到 `money` 资源上。**
-     *
-     * 客户端读的是 **`roleInfo.money`**（`role.ts` 的 `pushRoleData`：
-     * `money: getRes(player, RES_ATTR.money)`），而不是 `recharge` 存档的 `total_yuan`。
-     *
-     * 原来只加 `save.total_yuan`，**从来没加 `money`** → 客户端里累计充值永远是 0 →
-     * 成长礼包面板 `getGrowGiftList(money)` 的 `t >= show_price` 全不满足 →
-     * 界面显示「累计充值0元」、什么都买不了（用户实测反馈）。
-     *
-     * `every_day_charge`（当日累计充值）同理，签到/充值奖励要用。
-     * （`bag.ts` 用充值卡时**两件都加了**，这里漏了 —— 两条路要对齐。）
-     */
-    addRes(player, RES_ATTR.money, price * quantity);
-    addRes(player, RES_ATTR.every_day_charge, price * quantity);
-    save.total_yuan += price * quantity;
-    for (const [threshold, key] of [[6, 'six_time'], [100, 'hundred_time']] as const)
-      if (save.total_yuan >= threshold && !save[key]) save[key] = ctx.world.now();
-    player.markDirty('recharge');
-    markSystemDirty(player, 'recharge');
+    /** Only ordinary topups/cards contribute paid amounts, daily charge and cash-derived VIP. */
+    if (topup) {
+      const save = rollRechargeDay(ctx);
+      addRes(player, RES_ATTR.money, price * quantity);
+      addRes(player, RES_ATTR.every_day_charge, price * quantity);
+      save.total_yuan += price * quantity;
+      for (const [threshold, key] of [[6, 'six_time'], [100, 'hundred_time']] as const)
+        if (save.total_yuan >= threshold && !save[key]) save[key] = ctx.world.now();
+      player.markDirty('recharge');
+      markSystemDirty(player, 'recharge');
+    }
 
     /**
      * ★★ **充值发货 + 「恭喜获得」弹窗**（用户要求：买了就直接进包、看得见）。
@@ -479,18 +474,21 @@ export class RechargeModule implements GameModule {
         : deliverChargeProduct(ctx, player, Number(product.type ?? 0), rewardId, price));
       extra.items.push(...got.items); extra.assets.push(...got.assets);
     }
-    const includedCards = Number(product.type) === 8
-      ? data.records<Record<string, unknown>>('charge_fund_data', '1').filter(row => Number(row.price) === price).map(row => Number(row.month_id)) : [];
-    applyMonthCardCharge(ctx, player, price * quantity, includedCards);
-    /** 记录"今天充值了"（累计充值天数奖励 `30104` 用） */
-    noteChargeDay(player, ctx.world.now());
-    recordActivityCharge(ctx, price);
+    if (!topup && (!Number.isSafeInteger(getRes(player, RES_ATTR.gold)) || getRes(player, RES_ATTR.gold) > 0xffffffff))
+      throw new WelfarePurchaseError('商品奖励元宝超出上限');
+    if (topup) {
+      applyMonthCardCharge(ctx, player, price * quantity);
+      noteChargeDay(player, ctx.world.now());
+      recordActivityCharge(ctx, price * quantity);
+    }
 
     /** VIP 等级可能提升 -> 推送角色数据（客户端读 `vip_lev`） */
-    const lv = vipLevelOf(save);
-    if (setVipLevel(player, lv)) {
-      syncAchLev(player, save);
-      this.pushVipAttr(ctx);
+    if (topup) {
+      const save = getRechargeSave(player), lv = vipLevelOf(save);
+      if (setVipLevel(player, lv)) {
+        syncAchLev(player, save);
+        this.pushVipAttr(ctx);
+      }
     }
     ctx.session.send(NProto.R12302, { res: 1, msg: '', reward_id: rewardId });
     /**
@@ -503,11 +501,18 @@ export class RechargeModule implements GameModule {
     );
     this.pushInfo(ctx);
     player.afterCommit(() => ctx.world.log.info(
-      `充值 rid=${player.rid} ${String(product.name ?? '')} ¥${price} → 元宝+${totalGold}` +
+      `${topup ? '充值' : '元宝购买'} rid=${player.rid} ${String(product.name ?? '')} ${topup ? '¥' + price * quantity : '消耗' + goldCost + '元宝'} → 元宝+${totalGold}` +
         `${extra.items.length || extra.assets.length ? ` 道具${extra.items.length}种/资源${extra.assets.length}种` : ''}` +
-        `，累计 ¥${save.total_yuan}，VIP${lv}`
+        `，累计 ¥${getRechargeSave(previewPlayer(player)).total_yuan}，VIP${vipLevel(player)}`
     ));
     return true;
+  }
+
+  /** Item redemption is a separate trusted entry; cards can only reference ordinary topups. */
+  redeemChargeCard(ctx: GameContext, productId: number, quantity: number): boolean {
+    if (Number(ctx.world.deps.data.record<Record<string, unknown>>('charge_data', 'product', productId)?.type) !== 0)
+      throw new WelfarePurchaseError('充值卡商品配置异常');
+    return this.deliverProduct(ctx, productId, quantity);
   }
 
   /**

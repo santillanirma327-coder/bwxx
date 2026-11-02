@@ -11,13 +11,14 @@ import { MailModule } from '../src/game/modules/mail.ts';
 import { getByLabel, getWallet } from '../src/game/services/wallet.ts';
 import { getBag, countItem } from '../src/game/services/item.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
+import { RES_ATTR } from '../src/game/services/attrs.ts';
 
 const data = new GameData('data/config'), start = Date.parse('2026-10-19T12:00:00+08:00') / 1000, duration = 35 * 86400;
 function fixture(t: TestContext, exp = 3, lev = 220) {
   const db = new Db(':memory:'), repo = new Repo(db); t.after(() => db.close());
   const a = repo.findOrCreateAccount({ account: 'mz-order', zoneId: 1 });
   const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: 'Credential', lev, career: 0, sex: 1, realm: 0, gold: 0 }));
-  getMingzhaoSave(p).zlExp = exp; p.markDirty('mingzhao'); getRechargeSave(p); getWallet(p); getBag(p); p.flush(true);
+  getMingzhaoSave(p).zlExp = exp; p.markDirty('mingzhao'); getRechargeSave(p); getWallet(p).res[String(RES_ATTR.gold)] = 1280; p.markDirty('wallet'); getBag(p); p.flush(true);
   const world = new World({ ...WORLD_DEPS(data), repo } as never); let time = start; world.now = () => time;
   const packets: any[] = [], logs: string[] = [], handlers = new Map<number, any>();
   world.log.info = (message: string) => { logs.push(message); }; world.log.error = () => {};
@@ -70,10 +71,10 @@ test('expired paid pass mails both unpaid lanes but never invents unearned highe
   f.call(16004, { id: mail.id }); assert.equal(getByLabel(f.cold(), 'nether_fruit'), 4200); assert.equal(countItem(f.cold(), 20000039), 1); assert.equal(countItem(f.cold(), 90), 10);
 });
 
-test('1306 uses configured local simulated fulfillment once: 1280 gold, rights and activation gifts with 128 cumulative charge', t => {
+test('1306 pays and returns 1280 gold once, grants rights and activation gifts without cumulative charge', t => {
   const f = fixture(t); f.call(20920);
   f.onSend((cmd, value) => { if (cmd === 12302 && value.res === 1) { assert.equal(getMingzhaoSave(f.cold()).zlAdv, 1); assert.equal(getByLabel(f.cold(), 'gold'), 1280); } });
-  assert.equal(f.buy().res, 1); assert.equal(getByLabel(f.p, 'money'), 128); assert.equal(getRechargeSave(f.p).total_yuan, 128);
+  assert.equal(f.buy().res, 1); assert.equal(getByLabel(f.p, 'money'), 0); assert.equal(getRechargeSave(f.p).total_yuan, 0);
   assert.equal(countItem(f.p, 90), 10); assert.equal(countItem(f.p, 20000039), 1); assert.equal(f.call(20920).is_adv, 1);
   const before = snapshot(f.p); assert.equal(f.buy().res, 0); assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before);
 });
@@ -126,7 +127,7 @@ test('skipped epochs settle only the observed one, while backwards time cannot c
 test('fully claimed earned lanes produce no expiry mail and new paid rights can be bought only in the new epoch', t => {
   const f = fixture(t, 0); f.call(20920); f.buy(); f.call(20922, { exp: 0 }); f.now(start + duration);
   assert.equal(f.call(20920).is_adv, 0); assert.equal(f.mails().length, 0); assert.equal(f.buy().res, 1);
-  assert.equal(getByLabel(f.cold(), 'gold'), 2560); assert.equal(getRechargeSave(f.cold()).total_yuan, 256);
+  assert.equal(getByLabel(f.cold(), 'gold'), 1280); assert.equal(getRechargeSave(f.cold()).total_yuan, 0);
 });
 
 test('invalid or overflowing cycle data preserves legacy progress instead of resetting or mailing it', t => {

@@ -295,6 +295,7 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
   // The caravan panel and its SKU fulfillment are not registered on this server yet.
   if (chargeType === 19) throw new WelfarePurchaseError('洛阳商队尚未开放，暂不支持购买');
+  if (chargeType === 10 || chargeType === 11) throw new WelfarePurchaseError('限时礼包购买尚未开放');
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   // These two exact SKUs have independent entitlement fulfillment in recharge.ts.
   const independent = chargeType === 20 && productId === 1303 || chargeType === 40 && productId === 1306;
