@@ -37,7 +37,7 @@ function fixture() {
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world, reply: session.send }); return packets.findLast(p => p.cmd === cmd)?.data; };
   getActivitySave(player); getBag(player); getWallet(player); player.flush(true);
   const state = (subject = player) => structuredClone({ activity: getActivitySave(subject), wallet: getWallet(subject), bag: getBag(subject) });
-  return { db, repo, data, player, world, call, packets, state, reload: () => state(new Player(repo, repo.getRole(player.rid)!)), setNow: (date: string) => now = seconds(date) };
+  return { db, repo, data, player, world, call, packets, state, enterRecharge: () => new RechargeModule().onEnter({cmd:0,data:{},world,session} as any), reload: () => state(new Player(repo, repo.getRole(player.rid)!)), setNow: (date: string) => now = seconds(date) };
 }
 
 for (const [cmd, args] of [[19012, { lev: 15 }], [19103, { id: 100001 }], [31502, { id: 1 }], [19331, { task_id: 1 }]] as const) {
@@ -121,7 +121,7 @@ test('only a qualifying single payment counts a Shanghai day; opening the panel,
 
 test('recharge rewards, VIP, money and qualifying activity day roll back together on database failure', () => {
   const f = fixture(); try {
-    f.call(19101); f.call(12301); f.player.flush(true);
+    f.call(19101); f.enterRecharge(); f.call(12301); f.player.flush(true);
     const before = f.state(), row = structuredClone(f.player.row), recharge = structuredClone(f.player.get('recharge', () => ({})));
     const transaction = f.repo.transaction.bind(f.repo);
     f.repo.transaction = action => transaction(() => { action(); throw Error('recharge-write-failure'); });
@@ -223,7 +223,7 @@ test('daily eighteen-yuan reward resets at Shanghai midnight without retaining y
     assert.equal(f.call(12302, { type: 3, reward_id: 7 }).res, 1); assert.equal(f.call(12301).is_reward_dfc, 1);
     assert.equal(f.call(12302, { type: 3, reward_id: 7 }).res, 0);
     f.setNow('2026-10-24T00:00:00+08:00');
-    assert.equal(f.call(12301).is_reward_dfc, 0); assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 0);
+    assert.equal(f.call(12301).is_reward_dfc, 0); assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 30);
     assert.equal(f.call(12302, { type: 3, reward_id: 7 }).res, 0);
     assert.equal(f.call(12302, { type: 0, reward_id: 1 }).res, 1);
     assert.equal(f.call(12302, { type: 3, reward_id: 7 }).res, 0);
@@ -245,8 +245,9 @@ test('six-yuan three-day rewards unlock from cumulative payment timestamp and re
     assert.equal(f.call(12302, { type: 1, reward_id: 1 }).res, 1);
     assert.equal(f.call(12302, { type: 1, reward_id: 2 }).res, 0);
     f.setNow('2026-11-01T00:00:00+08:00'); assert.equal(f.call(12301).six_time, unlocked);
-    assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 0);
+    assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 30);
     assert.equal(f.call(12302, { type: 1, reward_id: 2 }).res, 1);
+    assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 0);
     assert.equal(f.call(12302, { type: 1, reward_id: 3 }).res, 0);
     f.setNow('2026-11-02T00:00:00+08:00'); assert.equal(f.call(12302, { type: 1, reward_id: 3 }).res, 1);
     assert.equal(f.call(12302, { type: 1, reward_id: 3 }).res, 0);
@@ -254,16 +255,17 @@ test('six-yuan three-day rewards unlock from cumulative payment timestamp and re
   } finally { f.db.close(); }
 });
 
-test('midnight state-query failure preserves yesterday amount and claim until durable retry', () => {
+test('midnight query stays read-only when storage fails, while login reset remains atomic and retryable', () => {
   const f = fixture(); try {
     assert.equal(f.call(12302, { type: 0, reward_id: 2 }).res, 1);
     assert.equal(f.call(12302, { type: 3, reward_id: 7 }).res, 1);
     const before = f.state(), transaction = f.repo.transaction.bind(f.repo);
     f.setNow('2026-10-25T00:00:00+08:00');
     f.repo.transaction = action => transaction(() => { action(); throw Error('midnight-save-failure'); });
-    assert.equal(f.call(12301).is_reward_dfc, 1); assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
+    assert.equal(f.call(12301).is_reward_dfc, 0); assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
     assert.deepEqual(f.packets.map(p => p.cmd), [12301]);
-    f.repo.transaction = transaction; assert.equal(f.call(12301).is_reward_dfc, 0);
+    f.enterRecharge(); assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
+    f.repo.transaction = transaction; f.enterRecharge(); assert.equal(f.call(12301).is_reward_dfc, 0);
     assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 0); assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
 });

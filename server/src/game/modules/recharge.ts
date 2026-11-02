@@ -30,6 +30,7 @@ export {
 import { VIP_MAX } from '../services/vipAttributes.ts';
 import { syncVipAttributes } from '../services/vipAttributeSync.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import { assertEconomicState } from '../services/welfareValidation.ts';
 /**
  * 充值 + VIP + 特权商城 —— 协议 123xx / 124xx / 310xx。
  *
@@ -191,6 +192,11 @@ import { pushRoleData } from './role.ts';
  */
 import { clearedEndlessFloors } from '../services/progress.ts';
 
+class RechargeRejection extends Error {
+  readonly payload: Record<string, unknown>;
+  constructor(payload: Record<string, unknown>) { super('Recharge request rejected'); this.payload = payload; }
+}
+
 export class RechargeModule implements GameModule {
   readonly name = 'recharge';
 
@@ -202,19 +208,20 @@ export class RechargeModule implements GameModule {
         ctx.session.send(NProto.R12302, {res: 0, msg: '本服已关闭客户端模拟充值', reward_id: Number(ctx.data.reward_id ?? 0)});
         return;
       }
-      if (![NProto.S12301, NProto.S12302].includes(cmd) || !player) return handler(ctx);
+      if (cmd !== NProto.S12302 || !player) return handler(ctx);
       const session = Object.create(ctx.session);
-      session.send = (response: number, payload: Record<string, unknown>) => player.afterCommit(() => ctx.session.send(response, payload));
+      session.send = (response: number, payload: Record<string, unknown>) => {
+        const copy = structuredClone(payload);
+        if (response === NProto.R12302 && copy.res === 0) throw new RechargeRejection(copy);
+        player.afterCommit(() => ctx.session.send(response, copy));
+      };
       try { player.commitMutation(() => {
         handler({ ...ctx, session });
         player.afterCommit(() => pushRoleData(ctx.session));
       }); } catch (error) {
+        if (error instanceof RechargeRejection) { ctx.session.send(NProto.R12302, error.payload); return; }
         ctx.world.log.error(`充值发货保存失败: ${String(error)}`);
-        if (cmd === NProto.S12301) {
-          const saved = getRechargeSave(player);
-          ctx.session.send(NProto.R12301, { reward_his: saved.reward_his.map(reward_id => ({ reward_id })),
-            is_reward_dfc: saved.is_reward_dfc, six_time: saved.six_time, hundred_time: saved.hundred_time });
-        } else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
+        ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
     registerSystemPush('vipAttributes', session => syncVipAttributes(session, {force: true}));
@@ -298,8 +305,16 @@ export class RechargeModule implements GameModule {
   private pushInfo(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = rollRechargeDay(ctx);
-    pushRoleData(ctx.session);
+    let save: ReturnType<typeof rollRechargeDay>;
+    try {
+      assertEconomicState(ctx, ['wallet', 'recharge']);
+      const session = Object.create(ctx.session); session.player = previewPlayer(player);
+      save = rollRechargeDay({ ...ctx, session });
+    } catch (error) {
+      ctx.world.log.error(`充值概况查询失败: ${String(error)}`);
+      ctx.session.send(NProto.R12301, {reward_his: [], is_reward_dfc: 1, six_time: 0, hundred_time: 0});
+      return;
+    }
     ctx.session.send(NProto.R12301, {
       reward_his: save.reward_his.map((id) => ({ reward_id: id })),
       is_reward_dfc: save.is_reward_dfc,
@@ -513,6 +528,7 @@ export class RechargeModule implements GameModule {
     chargeType: number,
     rewardId: number
   ): void {
+    assertEconomicState(ctx, ['wallet', 'bag', 'recharge']);
     const data = ctx.world.deps.data;
     const save = getRechargeSave(player);
     const cfgRow = data
