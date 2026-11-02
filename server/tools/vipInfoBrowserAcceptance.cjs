@@ -42,7 +42,7 @@ async function main(){
       await owner.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.vipUi);return v?.vipInfo?.num===0&&!v.activationBtn.visible;});
       await shot(owner,(cold?'cold-':'normal-')+'bad-'+key+'-zero-of-four');
      }
-     assert.equal((await request(12403,{task_id:key==='hero'?29:16})).res,0);
+     assert.equal((await request(12403,{task_id:key==='hero'?42:16})).res,0);
      if(key==='recharge')assert.equal((await request(12405,{vip_lev:3})).res,0);
      assert.deepEqual(records(),before);
     }finally{dbCall((repo,db)=>db.run('UPDATE role_module SET data=?,updated_at=? WHERE rid=? AND module=?',original.data,original.updated_at,fixture.owner.rid,key));}
