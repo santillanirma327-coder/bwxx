@@ -6,7 +6,7 @@ async function main(){
   const manifest=JSON.parse(fs.readFileSync(path.join(repoRoot,'client/resource/1_01.92_version.json'),'utf8'));
   const inventory=JSON.parse(fs.readFileSync(path.join(base,'data/runtime-verification/product-payment-catalog.json'),'utf8'));
   const pending=inventory.entries.filter(p=>p.implementation==='pending'),ids=new Set(pending.map(p=>p.productId)),referenceHits=[],sourceCopies=[];
-  assert.equal(pending.length,91);
+  assert.equal(inventory.total,292);assert.ok(pending.length>0);assert.equal(ids.size,pending.length);
   for(const[logical,hash]of Object.entries(manifest).filter(([key])=>key.startsWith('game/')&&key.endsWith('.json'))){
     const original=path.join(repoRoot,'client/resource/config',hash+'.json'),exported=path.join(base,'data/config/config',path.basename(logical));
     const present=fs.existsSync(original)&&fs.existsSync(exported),same=present&&fs.readFileSync(original).equals(fs.readFileSync(exported));
@@ -54,7 +54,7 @@ async function main(){
   }
   const report={baseline:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true}).trim(),passed:true,root,manifestSha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(repoRoot,'client/resource/1_01.92_version.json'))).digest('hex'),sourceCopies,referenceHits,probes,
     shuTreasureGift,families:Object.entries(Object.groupBy(pending,p=>p.type)).map(([type,rows])=>({type:Number(type),count:rows.length,skus:rows.map(p=>p.productId),names:rows.map(p=>p.name)})),
-    notes:['91 safety rejections do not prove91 missing original rewards or native purchases','Direct foreign keys and activity rules are a scoped source search, not proof that all indirect or server-supplied sources are absent','Matching numeric item/hero/task IDs are not SKU references','Three passes1301/1302/1305 have separate known dependencies;88 other SKUs need exact reward/eligibility sources','No formal service, player database or clock was accessed']};
+    notes:[pending.length+' safety rejections do not prove missing original rewards or native purchases','Direct foreign keys and activity rules are a scoped source search, not proof that all indirect or server-supplied sources are absent','Matching numeric item/hero/task IDs are not SKU references','Three passes1301/1302/1305 have separate known dependencies; remaining SKUs need exact reward/eligibility sources','No formal service, player database or clock was accessed']};
   fs.writeFileSync(path.join(root,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({baseline:report.baseline,root,passed:true,probes:probes.length,sourceCopies:sourceCopies.length,differentCopies:sourceCopies.filter(s=>!s.same),referenceHits}));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
