@@ -25,3 +25,5 @@ node tools/runOptimizationAcceptance.cjs --welfare-durable
 原生最终正常4项/实际冷4项通过，NATIVE_OK；日志welfare-durable-native-final.log，目录welfare-durable/optimization-1793588445042。正常精确发奖及冷恢复四模块相等，坏JSON/null原始data和updated_at均保持。冷月卡已领取截图已实看，原拒绝提示可见；页面/资源错误0。
 
 业务9b8f0e6；最终完整3556/0/0跳过（134224.1109ms），日志welfare-durable-release-full.log，包含最终60项新增测试。
+
+主线合并4704e03，合并后运行时/测试/工具与被测分支差异为空；合并相关195/0（3848.315ms），日志welfare-durable-merged.log。fetch协作者仍ac98e01。
