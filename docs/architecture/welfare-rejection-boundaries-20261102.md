@@ -23,3 +23,5 @@ node tools/runOptimizationAcceptance.cjs --welfare-rejection
 最终原生正常2项/实际冷2项通过，NATIVE_OK，日志welfare-rejection-native-release.log；证据目录welfare-rejection/optimization-1793587982562。实际原客户端支付81、签到、额外签到及月卡原领取按钮成功；九种重复/无资格请求保持SQL经济和标记不变，冷恢复welfare/recharge/wallet/bag逐字段相等。正常和冷截图均已实看：月卡已领取，正常拒绝提示可见；页面/资源错误0。报告文件写失败也会finally关闭浏览器，node --check通过。
 
 业务48f7c12；原生工具最终输出清理修改只涉及finally关闭浏览器，运行时与完整回归一致。
+
+合并d35b99c后代码与被测分支运行时差异为空；合并相关135/0（3023.6476ms），日志welfare-rejection-merged.log。协作者fetch仍ac98e01。持续目标不随本批发布结束，下一批福利坏SQL保护。
