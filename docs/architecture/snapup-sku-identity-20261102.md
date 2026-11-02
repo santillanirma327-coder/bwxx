@@ -25,3 +25,5 @@ node tools/runOptimizationAcceptance.cjs --snapup-sku
 接续最终复跑：相关116/0（983.5707ms），完整3477/0/0跳过（158249.9322ms），日志为 snapup-sku-resume-focused.log / snapup-sku-resume-full.log。原客户端正常6项/冷5项通过，NATIVE_OK；新证据目录 snapup-sku-identity/optimization-1793587348815，日志 snapup-sku-resume-native.log。冷截图06-cold-original-sold-out.png已实看，原生2/2已售完与另一同价商品1/3正确。两轮页面、原生派发及资源请求错误检查通过。以上只证明本机隔离验收，不代表正式实例已部署。
 
 业务提交：`478ae22`。接续前fetch核实 origin/main 为96ada3b，协作者仍ac98e01；未引入其他候选。
+
+主线合并 `fc77c64`；合并后运行时与被测工作分支差异为空，server目录复验116/0（1859.9637ms），日志snapup-sku-merged-tests.log。首次误从仓库根运行导致相对配置路径失败，已改按文档从server运行通过；该轮不计入业务回归结论。
