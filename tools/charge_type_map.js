@@ -151,7 +151,7 @@ const nameHint = {
   34: '时装商城 —— `shop_data` / `item_data` 有同名',
   36: '定制礼包 —— `activity_data#2` 同名',
   37: '结盟礼包 —— 疑与军团/结盟活动相关',
-  38: '寻龙盘礼包 —— 3804精确关联activity.type35蜀道古藏5期、原查询19233；其余6SKU仍待原奖励和资格依据',
+  38: '寻龙盘礼包 —— 仅3804已接activity.type35原5期、19233独立礼包与元宝事务；其余6SKU仍待原奖励和资格依据',
   39: '专属升星礼包 —— 疑与武将升星相关',
 };
 for (const t of Object.keys(byType).map(Number).sort((a, b) => a - b)) {
