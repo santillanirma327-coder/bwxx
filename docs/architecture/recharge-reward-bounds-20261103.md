@@ -26,3 +26,5 @@
 - 原元宝商品套件正常4/真正冷2通过，gold-products/optimization-1793657119457，recharge-reward-bounds-gold-regression.log。原礼包真鼠标、充值与元宝区别、凭证及特权原奖励/限购均保留。
 
 提交前fetch：main仍09dc60b，协作者ff23084；20410/20411、20240/20241已无监听。继续现有计划审查下一真实缺口，不把其余商品资料缺失记为功能完成。
+
+主线合并5f0acc7，分支与主线树一致；合并后675/0，16000.1579ms，recharge-reward-bounds-merged.log。文档/资源776项0失败；随后推送主线及实施分支并核对远端。
