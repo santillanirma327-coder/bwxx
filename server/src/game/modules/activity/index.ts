@@ -9,7 +9,7 @@
  *
  * 协议号清单与 Python 对照见《活动系统协议清单.md》。
  */
-import type { GameModule, ModuleRegistrar } from '../../types.ts';
+import type { GameContext, GameModule, ModuleRegistrar } from '../../types.ts';
 import { ActivityCommonModule } from './common.ts';
 import { ActivityDrawModule } from './draw.ts';
 import { MazeModule } from './secret.ts';
@@ -28,6 +28,10 @@ export class ActivityModule implements GameModule {
 
   constructor() {
     this.subs = [new ActivityCommonModule(), new ActivityDrawModule(), new MazeModule(), new ElrModule(), new QuickActivityModule(), new ArtifactPavilionModule(), new LimitedRecruitModule(), new EastHanTreasureModule(), new NewHeroRecruitModule(), new HeroChooseRecruitModule(), new ArtifactChooseModule()];
+  }
+
+  onEnter(ctx: GameContext): void {
+    this.subs.find(m => m.name === 'maze')?.onEnter?.(ctx);
   }
 
   register(reg: ModuleRegistrar): void {
