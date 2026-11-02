@@ -587,9 +587,10 @@ export function track(rs: SiegeRoleSave, ttype: string, n = 1): void {
     for (const grp of ['daily', 'week', 'month'] as const) {
       o[grp].embattle = (o[grp].embattle ?? 0) + n;
     }
-  } else if (ttype === 'exploit') {
+  } else if (ttype === 'exploit' || ttype === 'spend_exploit') {
+    const key = ttype === 'exploit' ? 'gain_military_exploit' : 'loss_military_exploit';
     for (const grp of ['daily', 'week', 'month'] as const) {
-      o[grp].gain_military_exploit = (o[grp].gain_military_exploit ?? 0) + n;
+      o[grp][key] = (o[grp][key] ?? 0) + n;
     }
   } else if (ttype === 'occupy') {
     // n = 城池等级

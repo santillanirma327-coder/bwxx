@@ -40,8 +40,8 @@ async function main(){
     assert.equal(f.call(31911,valid).res,1);const first=f.order();
     for(let i=0;i<4;i++)assert.equal(f.call(31911,valid).res,1);
     const after=f.order(),reply=f.call(31891,{id:1001});
-    report.observations.push({name:'resending an identical valid formation counts every successful save',first:first.week.embattle,after:after.week.embattle,reply,
-      ruleLimit:'config says complete5 formations; whether identical edits count needs an explicit server policy'});
+    finding('resending an identical valid formation counts every successful save',after.week.embattle>first.week.embattle,
+      {first:first.week.embattle,after:after.week.embattle,reply});
   });
   await probe(f=>{
     assert.equal(f.call(31911,valid).res,1);assert.equal(f.call(31914,{type:41,city_id:f.realm}).res,1);const first=f.order();

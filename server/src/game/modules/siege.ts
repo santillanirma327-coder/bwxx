@@ -152,7 +152,7 @@ import { equippedArtifactsOf } from './artifact.ts';
 import { enemyUnitsFromBriefs, makeBattleRecord, ourUnits, type BattleRecord } from '../services/battle.ts';
 import { unitBossId, unitHeroes } from '../services/units.ts';
 import { heroFightCapacity } from '../services/fighting.ts';
-import { addRes, costRes, getRes } from '../services/wallet.ts';
+import { addRes, costRes, getRes, setResourceMutationObserver } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 
 import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
@@ -175,14 +175,30 @@ export class SiegeModule implements GameModule {
 
   onEnter(ctx:GameContext):void{
     if(!ctx.session.player)return;
+    this.bindResourceProgress(ctx);
     // The native client opens31901 before31881; protect its save before either request.
     try{assertSiegeOrderState(ctx);}
     catch(error){ctx.world.log.error('霸业战令登录存档校验失败: '+String(error));}
   }
 
+  private bindResourceProgress(ctx:GameContext):void{
+    const player=ctx.session.player;if(!player)return;
+    const session=Object.create(ctx.session);session.player=player;
+    const context={...ctx,session};
+    setResourceMutationObserver(player,'siege-order',(attr,delta)=>{
+      if(attr!==RES_ATTR.military_exploit||player.lev<OPEN_LEV||!seasonActive(ctx.world.now()))return;
+      if(!Number.isSafeInteger(delta))throw new SiegeOrderStateError('军功变动无效');
+      assertSiegeOrderState(context);
+      track(getSiegeSave(player,ctx.world.now()),delta>0?'exploit':'spend_exploit',Math.abs(delta));
+      player.markDirty('siege');
+      player.afterCommit(()=>this.orderRequest({...context,cmd:31882},c=>this.onOrderTasks(c)));
+    });
+  }
+
   register(reg: ModuleRegistrar): void {
     const registrar = reg;
     reg = { on: (cmd, handler) => registrar.on(cmd, ctx => {
+      this.bindResourceProgress(ctx);
       if([31881,31882,31886,31887,31888,31889,31890,31891,31892].includes(cmd))return this.orderRequest({...ctx,cmd},handler);
       refreshSiege(ctx.world);return handler(ctx);
     }) };
@@ -577,6 +593,7 @@ export class SiegeModule implements GameModule {
       return;
     }
     const types = new Set<number>();
+    let changedFormation = false;
     for (const item of list) {
       const t = toNum(item.type);
       if (!(EMB_TYPES as readonly number[]).includes(t) || types.has(t)) {
@@ -607,6 +624,8 @@ export class SiegeModule implements GameModule {
       }
       if(heroLinkConflict(ctx.world.deps.data,player,Object.values(pos))){ctx.session.send(NProto.R31911,{res:0,msg:'羁绊链接的武将不可同时上阵'});return;}
       const team = rs.emb[String(t)] ?? { city_id: 0, pos: {} };
+      if (Object.keys(pos).length > 0 && (Object.keys(team.pos).length !== Object.keys(pos).length ||
+          Object.keys(pos).some(key => team.pos[key] !== pos[key]))) changedFormation = true;
       team.pos = pos;
       // Placement is a separate S31914 action; editing cannot move a team around its checks.
       rs.emb[String(t)] = team;
@@ -618,7 +637,7 @@ export class SiegeModule implements GameModule {
         assigned.add(hid);
       }
     }
-    if (seasonActive(ctx.world.now())) track(rs, 'embattle');
+    if (changedFormation && seasonActive(ctx.world.now())) track(rs, 'embattle');
     try { player.commitMutation(() => {
       for (const type of types) rs.emb[String(type)].snapshot = this.snapshot(ctx, rs.emb[String(type)]);
       player.set('siege', rs); persistGlobal(ctx.world.deps.repo, g);
@@ -709,7 +728,6 @@ export class SiegeModule implements GameModule {
       if (Number(type) !== t && Object.values(other.pos).some(id => heroIds.includes(id))) return failRes('同一武将不能同时加入多支队伍');
     }
     rs.emb[String(t)].city_id = cid;
-    track(rs, 'embattle');
 
     let dmg = 0;
     try {
@@ -800,7 +818,6 @@ export class SiegeModule implements GameModule {
     const exploit = dmg > 0 ? Math.max(10, Math.trunc(dmg / 10000) * 10) : 0;
     addRes(player, RES_ATTR.military_exploit, exploit);
     track(rs, 'combat');
-    track(rs, 'exploit', exploit);
     trackDmg(rs, dmg);
 
     // 占领判定: 总伤害最高阵营
