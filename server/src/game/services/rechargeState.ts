@@ -5,6 +5,7 @@ import type { GameContext } from '../types.ts';
 import { addRes, costRes, getRes, ResType } from './wallet.ts';
 import { RES_ATTR } from './attrs.ts';
 import { markSystemDirty } from './systemSync.ts';
+import { assertEconomicState } from './welfareValidation.ts';
 
 
 /** VIP 等级上限（`vip_data#1` 共 14 档，0~13） */
@@ -158,6 +159,7 @@ function chargeDate(now: number): string {
 }
 
 export function rollRechargeDay(ctx: GameContext): RechargeSave {
+  assertEconomicState(ctx, ['wallet', 'recharge']);
   const player = ctx.session.player!, save = getRechargeSave(player), today = chargeDate(ctx.world.now());
   if (!save.daily_date || save.daily_date < today) {
     const amount = getRes(player, RES_ATTR.every_day_charge);

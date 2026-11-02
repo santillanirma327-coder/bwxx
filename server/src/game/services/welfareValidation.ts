@@ -55,6 +55,11 @@ export function assertWelfareState(ctx: GameContext, dependencies: readonly Depe
   if (durable === undefined && repo.listModules(p.rid).includes('welfare')) throw new WelfareStateError('福利持久存档无法读取，请联系管理员修复');
   assertWelfareSave(durable);
   assertWelfareSave(p.read('welfare'));
+  assertEconomicState(ctx, dependencies);
+}
+/** Independent economic-module checks shared by welfare and recharge entry points. */
+export function assertEconomicState(ctx: GameContext, dependencies: readonly Dependency[]): void {
+  const p = ctx.session.player!, repo = ctx.world.deps.repo;
   for (const key of new Set(dependencies)) {
     const durable = repo.loadModule<unknown>(p.rid, key, undefined);
     if (durable === undefined && repo.listModules(p.rid).includes(key)) throw new WelfareStateError(`福利相关${key}持久存档无法读取`);

@@ -27,9 +27,9 @@ function fixture() {
   new WelfareModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   new RechargeModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world, reply: session.send }); return packets.findLast(p => p.cmd === cmd)?.data; };
-  getWallet(player); getBag(player); new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any); call(30101); call(30105); call(12301); player.flush(true);
+  getWallet(player); getBag(player); new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any); new RechargeModule().onEnter({cmd: 0, data: {}, session, world} as any); call(30101); call(30105); call(12301); player.flush(true);
   const state = (subject = player) => Object.fromEntries(['welfare', 'wallet', 'bag', 'recharge'].map(k => [k, structuredClone(subject.get(k, () => ({})))]));
-  return { db, repo, data, player, call, packets, state, enter: () => new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any), reload: () => state(new Player(repo, repo.getRole(player.rid)!)),
+  return { db, repo, data, player, call, packets, state, enterRecharge: () => new RechargeModule().onEnter({cmd: 0, data: {}, session, world} as any), enter: () => new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any), reload: () => state(new Player(repo, repo.getRole(player.rid)!)),
     setNow: (date: string) => now = Date.parse(date) / 1000 };
 }
 
@@ -336,7 +336,7 @@ test('30115 native daily gift button claims the eighteen-yuan reward once and ne
     assert.deepEqual(f.state().welfare.funds, {}); assert.equal(f.call(30115).res, 0);
     f.setNow('2026-10-22T00:00:00+08:00'); const before = f.state(); assert.equal(f.call(30115).res, 0);
     assert.deepEqual(f.state(), before); // Refusal cannot commit the new-day repair.
-    f.call(12301); // The normal recharge observation still performs its daily rollover.
+    f.enterRecharge(); // Login still persists the daily rollover; queries only project it.
     assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 0); assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
 });

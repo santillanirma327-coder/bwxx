@@ -3,7 +3,7 @@ const {chromium, settings} = require('./browserRuntime.cjs');
 async function main() {
   const rt = settings(), cold = process.argv.includes('--cold');
   assert.equal(rt.origin, 'http://127.0.0.1:20160'); assert.equal(process.env.WS_PORT, '20161');
-  assert.ok(/\/runtime-verification\/welfare-(rejection|durable|query|dependency)\//.test(rt.dbFile.replaceAll('\\','/')));
+  assert.ok(/\/runtime-verification\/(welfare-(rejection|durable|query|dependency)|recharge-state)\//.test(rt.dbFile.replaceAll('\\','/')));
   const {Db} = await import('../src/db/db.ts'), {Repo} = await import('../src/db/repo.ts'), {Player} = await import('../src/game/player.ts');
   const {createHero} = await import('../src/game/modules/hero.ts'), {decode, ByteReader} = await import('../src/net/codec.ts');
   const recv = JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
@@ -59,6 +59,14 @@ async function main() {
       assert.equal((await ask(30104)).res,1);
       report.checks.push('Original recharge route and native month-card claim still grant rewards successfully; sign-in and paid extra sign claim also succeed');
     }
+    if(process.env.RECHARGE_STATE_AUDIT==='1'){
+      if(!cold)assert.equal((await ask(12302,{type:1,reward_id:1})).res,1);
+      const records=()=>dbCall((repo,db)=>db.all('SELECT module,data,updated_at FROM role_module WHERE rid=? AND module IN (?,?) ORDER BY module',fixture.rid,'wallet','recharge'));
+      const before=records();await ask(12301);assert.deepEqual(records(),before);
+      assert.equal((await ask(12302,{type:1,reward_id:1})).res,0);assert.deepEqual(records(),before);
+      assert.equal((await ask(12302,{type:0,reward_id:999999})).res,0);assert.deepEqual(records(),before);
+      report.checks.push('Native first-charge reward succeeds once;12301 and duplicate/unknown product preserve exact SQL without manufacturing payment');
+    }
     const stable=state();
     for(const [cmd,data] of [[30102,{}],[30103,{}],[30104,{}],[30107,{card_id:103002}],[30114,{fund_id:999}],[30117,{gift_id:999}],[30119,{gift_id:999}],[12304,{reward_id:99999}]]) {
       assert.equal((await ask(cmd,data)).res,0); assert.deepEqual(state(),stable);
@@ -79,6 +87,9 @@ async function main() {
         const saved=records().find(r=>r.module===key);assert.ok(saved);
         try{
           dbCall((repo,db)=>db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?','{broken',fixture.rid,key));const before=records();
+          if(process.env.RECHARGE_STATE_AUDIT==='1'&&key!=='bag'){
+            const info=await ask(12301);assert.deepEqual(info.reward_his,[]);assert.equal(info.six_time,0);assert.deepEqual(records(),before);
+          }
           assert.equal((await ask(12302,{type:0,reward_id:1})).res,0);assert.deepEqual(records(),before);
           if(key!=='recharge')assert.equal((await ask(12304,{reward_id:1})).res,0);
           else assert.ok((await ask(30105)).card_list.length);
