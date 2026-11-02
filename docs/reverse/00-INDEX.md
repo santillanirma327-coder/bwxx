@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [洛阳16个礼包真实入口](../architecture/luoyang-real-gifts-20261102.md) | 31601/31602、全部16原面板点击/冷恢复、原资格与元宝支付；19074保持另案 |
 | [限时养成、等级礼包](../architecture/limited-gifts-20261102.md) | 17SKU真实触发、固定期限、一次限购、元宝支付和原生入口/冷恢复 |
 | [全商品元宝支付](../architecture/gold-product-payment-20261102.md) | 新支付规则、106个原完整商品、174个待补闭环及分批验收进度 |
 | [未接入商品购买可用性](../architecture/charge-product-availability-20261102.md) | 141个未实现SKU默认拒绝、精确保留1303/1306凭证及原生/真实冷恢复 |
