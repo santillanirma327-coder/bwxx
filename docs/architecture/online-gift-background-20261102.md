@@ -35,3 +35,7 @@ node tools/runOptimizationAcceptance.cjs --online-gift-background
 ## 后续
 
 按持续计划重新fetch协作者增量，继续主线明确缺口和已有活动/跨服候选审查。后续模块是否注册存档写入规则，需要各自独立规则和验证，不将本批olGift保护外推为全项目坏档保护完成。
+
+## 合并复验
+
+工具/文档3078e8c、主线合并95b6eda。合并后运行时、测试和验收工具相对3078e8c差异为空；相关132/0、0跳过、10306.64ms，online-background-merged.log，stderr空。最终文档发布提交在合并之后，推送后ls-remote核对远端main。
