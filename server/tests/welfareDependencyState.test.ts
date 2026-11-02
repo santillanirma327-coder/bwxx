@@ -35,7 +35,9 @@ for(const [cmd,key] of [[30108,'wallet'],[30108,'recharge'],[30116,'wallet'],[30
   const f=fixture();try {f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?','{broken',f.p.rid,key);const before=f.snapshot();assert.deepEqual(f.invoke(cmd).gift_list,[]);assert.deepEqual(f.snapshot(),before);}finally{f.db.close();}
 });
 for(const [key,bad] of [['wallet',{res:{'-3':-1}}],['wallet',{res:{'-3':'1'}}],['bag',{next_id:1,items:[{id:1,base_id:1002,num:1}]}],['bag',{next_id:3,items:[{id:1,base_id:1002,num:1},{id:1,base_id:1003,num:1}]}],['recharge',{reward_his:'bad'}],['recharge',{total_yuan:-1}]] as const)test(`malformed ${key} economic state cannot be normalized by eligible welfare settlement`,()=>{
-  const f=fixture(30115);try {f.repo.saveModule(f.p.rid,key,bad);const before=f.snapshot();assert.equal(f.invoke(30115).res,0);assert.deepEqual(f.snapshot(),before);}finally{f.db.close();}
+  // Inject damaged durable evidence below Repo: its save guard must reject new
+  // malformed recharge records before a request can ever observe them.
+  const f=fixture(30115);try {f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?',JSON.stringify(bad),f.p.rid,key);const before=f.snapshot();assert.equal(f.invoke(30115).res,0);assert.deepEqual(f.snapshot(),before);}finally{f.db.close();}
 });
 test('legitimate pending balances supply the reward transaction and preserve existing bag metadata',()=>{
   const f=fixture();try {const bag=f.p.read<any>('bag');bag.items.push({id:bag.next_id++,base_id:1002,num:2,bind:1,metadata:{keep:'complete'}});f.p.markDirty('bag');f.p.read<any>('wallet').res['-3']=777;f.p.markDirty('wallet');assert.equal(f.invoke(30102).res,1);assert.deepEqual(f.repo.loadModule<any>(f.p.rid,'bag',null).items.find((v:any)=>v.metadata)?.metadata,{keep:'complete'});}finally{f.db.close();}
