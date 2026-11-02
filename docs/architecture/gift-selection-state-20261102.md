@@ -38,3 +38,7 @@ node tools/runOptimizationAcceptance.cjs --gift-selection-state
 该缺口仍待修复，不属于本批 17037 的完成声明。下一批先确定保存前保护和断线锚点策略，再补失败重试、保留合法 pending、不累计离线时长与真实重启验收；本工具用于复现与审查，不把发现缺陷记为验收通过。
 
 远端协作者分支 fetch 后仍为 origin/dsh/merge-ours-20261028 的 ac98e01，无新增待合增量；既有蜀道、通用活动与跨服候选继续沿用独立审查记录。
+
+## 合并复验
+
+文档/审查工具提交4df0261，主线合并b5380c8。合并后运行时、测试与本批原生验收工具相对业务924141f差异为空；相关79/0、0跳过、3763.9437ms，日志`gift-selection-state-merged.log`，stderr空。主线文档发布提交在此合并之后；远端以最终ls-remote核对为准。

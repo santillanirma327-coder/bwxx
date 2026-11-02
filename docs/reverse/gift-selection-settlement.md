@@ -1,6 +1,6 @@
 # 背包自选礼包结算与原生验收
 
-2026-11-02 补充持久 bag/wallet 与 pending 保护：业务924141f，相关79/0、完整3796/0、原生正常6/真正停服同库重启1通过；本次新增坏SQL缓存遮蔽与原生鼠标验收，见[最新边界记录](../architecture/gift-selection-state-20261102.md)。以下为原始实现的历史记录。
+2026-11-02 补充持久 bag/wallet 与 pending 保护：业务924141f、合并b5380c8，相关及合并79/0、完整3796/0、原生正常6/真正停服同库重启1通过；本次新增坏SQL缓存遮蔽与原生鼠标验收，见[最新边界记录](../architecture/gift-selection-state-20261102.md)。以下为原始实现的历史记录。
 
 2026-10-26，负责人Codex，独立分支codex/gift-selection-audit-20261026，基于主线3c0caba，业务0f7629b。新增GiftSelectionModule注册17037；完整550处理器、0重复、静态候选213。
 
