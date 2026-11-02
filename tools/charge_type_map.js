@@ -34,6 +34,8 @@ const CONNECTED = {
   9: '成长礼包 → `welfare_data#3` (gift_type 103)',
   10: '养成礼 → `charge_time_limit_gift_data#1` (type=1)',
   11: '级数礼包 → `charge_time_limit_gift_data#1` (type=2)',
+  12: '限时商市 → `activity_data#2` type8的87期rules，奖励取#3；原生19031/19032，精确SKU/等级/限购',
+  21: '奇珍宝阁 → `activity_data#2` type39的52期rules，奖励取#3；原生19301/19302，保留type8历史归属',
   16: '荆州商会 → `activity_data#2` activity_id2701/type27 的399期rules，奖励取#3；原生19074/19075，原开闭期与限购',
   19: '洛阳商队 → `luoyang_data#luoyang_basic`，31601/31602真实资格与限时窗口',
   20: '玉矿1303 → `jade_mine_order_data#yszlinfo`，独立凭证权益',
@@ -133,11 +135,9 @@ lines.push('| type | 商品 | 档数 | 价格 | 线索 |');
 lines.push('|---|---|---|---|---|');
 const nameHint = {
   6: '武将礼包 —— 疑与 `hero_attic_data`（武将阁）相关',
-  12: '限时商市 —— `activity_data#2` 有同名活动（type=8），`rules` 里嵌商品 id',
   14: '限时好礼 —— `activity_data#2` 同名',
   15: '神器特惠 —— `activity_data#2` 同名',
   18: '时装礼包 —— 疑与 `hero_skin_data` / `shop_data` 相关',
-  21: '珍奇宝阁 —— 疑与 `activity_exchange_data` 相关',
   23: '玉石雕琢礼 —— `activity_data#2` 同名',
   24: '超值礼包 —— 疑与 `grow_gift_data` / `op_lev_award_data` 相关',
   25: '限时新装 —— 时装类',
