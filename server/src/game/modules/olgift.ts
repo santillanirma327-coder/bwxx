@@ -5,7 +5,7 @@ import type { Player } from '../player.ts';
 import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
 import { pushRoleData } from './role.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
-import { assertEconomicState } from '../services/welfareValidation.ts';
+import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 
 interface OlGiftSave {
   loginTime: number; onlineTime: number; lastTick: number; claimed: number[];
@@ -128,7 +128,9 @@ export class OlGiftModule implements GameModule {
     if (save.claimed.includes(id)) return fail('该奖励已领取');
     if (rows.find(row => !save.claimed.includes(row.id))?.id !== id) return fail('请先领取前一档奖励');
     if (save.onlineTime < tier.needTime) return fail('在线时间不足');
+    const previous = {...(player.peek<{res:Record<string,number>}>('wallet')?.res ?? {})};
     const got = grantByDesc(player, tier.award);
+    assertEconomicRewardState(ctx, previous);
     save.claimed.push(id); player.markDirty('olGift');
     player.afterCommit(() => {
       ctx.session.send(NProto.R30111, { res: 1, msg: '', ol_gift_id: id });
