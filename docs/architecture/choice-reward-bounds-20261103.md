@@ -14,7 +14,7 @@
 - 完整4999/0（468558.1793ms），choice-reward-bounds-full01.log；最终相关930/0（31192.5873ms），choice-reward-bounds-related-final.log；运行时和144项在完整启动后未再改。
 - 新原生20440/20441专库及客户端覆盖，保留原碎片/阵营武器真鼠标选择和完整实例；材料原checkbox/确认满额拒绝、26秒后台保持，真实消费5000000后完整原奖精确到uint32，再验重入与真正停服同库冷恢复。
 
-证据均在server/data/runtime-verification。Windows/Node24.22.1，测试/浏览器共享affinity3、Idle；业务42f3ca1，等待主线合并回归与远端核实，持续目标active。
+证据均在server/data/runtime-verification。Windows/Node24.22.1，测试/浏览器共享affinity3、Idle；业务42f3ca1，主线合并43369ef且树一致；合并后930/0（19331.7636ms），choice-reward-bounds-merged.log；文档/资源782项0失败，持续目标active。
 
 ## 原客户端证据
 
@@ -22,3 +22,5 @@
 - 实看满额拒绝图与真正冷启动背包图：原铜钱显示“大于42亿”，原材料列表和checkbox保留，聊天浮钮正常。满额沿原通道提示“系统繁忙，请稍后尝试”；本批不扩展客户端协议。
 - 原自选旧套件正常6/真正冷1通过，gift-selection/optimization-1793659144074，choice-reward-bounds-old-regression02.log。首轮仅systemSettings二次显示缩放保存造成updated_at变化，旧验收补启动3秒等待后完整通过，原全SQL/通知断言未放松；失败日志仍保留。
 - 下一批七日登录30802与在线礼包30111已用两份独立SQLite复现满额元宝仍返回成功并写4294967495/4294967345，原领取记录一并写入；见login-online-reward-probe/probe-1793659082571/report.json，尚未改这两条运行时。
+
+20440/20441与20200/20201已无监听，提交前fetch主线仍de1ac42；发布主线及实施分支后核对远端引用。
