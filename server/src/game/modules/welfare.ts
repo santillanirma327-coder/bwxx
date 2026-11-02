@@ -115,7 +115,15 @@ export class WelfareModule implements GameModule {
       player.afterCommit(() => ctx.session.send(cmd, payload));
     };
     try {
-      assertWelfareState(ctx);
+      const dependencies: ('wallet' | 'bag' | 'recharge')[] = [];
+      if (readOnly) {
+        if (ctx.cmd === 30108) dependencies.push('wallet', 'recharge');
+        else if ([30116, 30118].includes(ctx.cmd)) dependencies.push('wallet');
+      } else if ([30102, 30103, 30104, 30107, 30114, 30115, 30117, 30119, 12304].includes(ctx.cmd)) {
+        dependencies.push('wallet', 'bag');
+        if ([30104, 30115].includes(ctx.cmd)) dependencies.push('recharge');
+      }
+      assertWelfareState(ctx, dependencies);
       if (readOnly) {
         session.player = previewPlayer(player);
         session.send = (cmd: number, payload: Record<string, unknown>) => ctx.session.send(cmd, payload);
