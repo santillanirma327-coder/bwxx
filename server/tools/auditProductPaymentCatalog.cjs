@@ -10,7 +10,7 @@ const entries = products.map(p => {
   assert.ok(Number.isSafeInteger(p.id)&&p.id>0&&!ids.has(p.id)); ids.add(p.id);
   assert.ok(Number.isSafeInteger(p.price)&&p.price>0&&Number.isSafeInteger(p.price*10));
   if(p.type===0)assert.equal(p.gold,p.price*10);
-  const handler = p.type===20&&p.id===1303 ? 'jadeMine/order' : p.type===40&&p.id===1306 ? 'mingzhao/order' : handlers[p.type];
+  const handler = p.type===20&&p.id===1303 ? 'jadeMine/order' : p.type===22&&p.id===1304 ? 'maze/order' : p.type===40&&p.id===1306 ? 'mingzhao/order' : handlers[p.type];
   return {productId:p.id,type:p.type,name:p.name,priceYuan:p.price,costGold:p.type===0?0:p.price*10,
     payment:p.type===0?'ordinary-topup':'gold',implementation:p.type===0?'ordinary-topup':handler?'implemented':p.type===10||p.type===11?'limited-eligibility-pending':'pending',
     handler:handler??null};

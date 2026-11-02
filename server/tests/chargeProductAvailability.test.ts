@@ -14,9 +14,9 @@ import {WORLD_DEPS} from '../tools/testEnv.ts';
 
 const data = new GameData('data/config'), schemas = JSON.parse(fs.readFileSync('data/protocol/recv.json', 'utf8'));
 // Reviewed from actual fulfillment call sites, including partially fulfilled passes.
-const deferred = new Set([6,12,13,14,15,16,17,18,21,22,23,24,25,26,27,33,35,36,37,38,39]);
+const deferred = new Set([6,12,13,14,15,16,17,18,21,23,24,25,26,27,33,35,36,37,38,39]);
 const products = data.records<any>('charge_data', 'product').filter(row => deferred.has(Number(row.type)));
-assert.equal(products.length, 141);
+assert.equal(products.length, 140);
 
 function fixture(t: TestContext) {
   const db = new Db(':memory:'), repo = new Repo(db); t.after(() => db.close());

@@ -28,6 +28,7 @@
  *
  * 存档 `role_module['maze']`（与 Python `role['maze']` 同形，见 `_mz` 重置体）。
  */
+import {assertMazeOrderStorage, recordMazeOrderExperience, ensureMazeOrder, mazeOrderPayload, claimMazeOrder, type MazeOrderSave} from '../../services/mazeOrder.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../../types.ts';
 import { NProto } from '../../../protocol/consts.ts';
 import type { Player } from '../../../player.ts';
@@ -66,7 +67,7 @@ export interface MazeSave {
   pub: Record<string, HeroEntity[]>;
   shop: Record<string, number>;
   shop_shelves?: Record<string, MazeShopGood[]>;
-  zl: { exp: number; awards: number[]; term_id?: number; end_time?: number };
+  zl: MazeOrderSave;
   hp: Record<string, number>;
   rent_pos: Record<string, number>;
   pending?: { index: number; heroes: number[]; enemy_hp: Record<string, number> };
@@ -104,6 +105,7 @@ function mzResetTime(ctx: GameContext): number {
 
 /** 存档访问 + 新一轮重置（Python `_mz`） */
 export function getMaze(ctx: GameContext, player: Player): MazeSave {
+  assertMazeOrderStorage(ctx, player);
   const mz = player.get<MazeSave>('maze', () => ({ reset_time: 0 }) as unknown as MazeSave);
   const rt = mzResetTime(ctx);
   if (mz.reset_time !== rt) {
@@ -136,21 +138,6 @@ export function getMaze(ctx: GameContext, player: Player): MazeSave {
   }
   mz.hp ??= {}; mz.rent_pos ??= {}; mz.total_pass ??= 0; mz.max_fc ??= 0;
   mz.wins ??= 0; mz.relic_wins ??= {}; mz.potions ??= 0;
-  if (player.lev >= mzBase(ctx, 'worder_cond')) {
-    const terms = Object.values(ctx.world.deps.data.sheet<{ term_id: number; days: number }>('maze_order_data', 'order_days'))
-      .sort((a, b) => a.term_id - b.term_id);
-    let current = terms.find(t => t.term_id === mz.zl.term_id) ?? terms[0];
-    if (current && !mz.zl.end_time) {
-      mz.zl.term_id = current.term_id;
-      mz.zl.end_time = ctx.world.now() + current.days * 86400;
-      player.markDirty('maze');
-    }
-    while (current && mz.zl.end_time! <= ctx.world.now()) {
-      current = terms.find(t => t.term_id > current!.term_id) ?? terms.at(-1);
-      mz.zl = { term_id: current!.term_id, end_time: mz.zl.end_time! + Math.max(1, current!.days) * 86400, exp: 0, awards: [] };
-      player.markDirty('maze');
-    }
-  }
   if (!mz.relic_acquired_wins) {
     mz.relic_acquired_wins = Object.fromEntries(Object.entries(mz.relics).map(([id, count]) =>
       [id, Array(count).fill(mz.relic_wins[id] ?? mz.wins)]));
@@ -600,7 +587,7 @@ export class MazeModule implements GameModule {
       ev.relics = fighting ? relicOptions(ctx, mz, ev) : [];
       ev.status = ev.relics.length > 0 ? 2 : 3;
       if (ev.status === 3) mz.index = eventPositions(mz).indexOf(idx) + 6;
-      mz.zl.exp += 10;
+      mz.zl = recordMazeOrderExperience(ctx, mz.zl, 10);
       player.markDirty('maze');
     })) return;
     ctx.session.send(NProto.R20205, { res: 1, msg: '' });
@@ -787,7 +774,7 @@ export class MazeModule implements GameModule {
           [...heroes].sort((a, b) => heroHp(mz, a.id) - heroHp(mz, b.id) || a.id - b.id)[0];
         mz.hp[target.id] = 10000;
       }
-      ev.status = 3; mz.index = eventPositions(mz).indexOf(idx) + 6; mz.zl.exp += 10;
+      ev.status = 3; mz.index = eventPositions(mz).indexOf(idx) + 6; mz.zl = recordMazeOrderExperience(ctx, mz.zl, 10);
       player.markDirty('maze');
     })) return;
     ctx.session.send(NProto.R20215, { res: 1, msg: '' });
@@ -880,57 +867,32 @@ export class MazeModule implements GameModule {
 
   /* ---- 秘境战令（20230/20232） ---- */
 
-  private zlRows(ctx: GameContext): { value: number; award: unknown }[] {
-    const term = getMaze(ctx, ctx.session.player!).zl.term_id ?? 1;
-    return Object.values(ctx.world.deps.data.sheet<{ term_id?: unknown; value?: unknown; award?: unknown }>('maze_order_data', 'order_award'))
-      .filter((r) => Number(r.term_id ?? 0) === term)
-      .map((r) => ({ value: Math.trunc(Number(r.value ?? 0)), award: r.award }))
-      .sort((a, b) => a.value - b.value);
+  onEnter(ctx: GameContext): void {
+    if (!ctx.session.player) return;
+    try {ensureMazeOrder(ctx);}
+    catch(error) {ctx.world.log.error('秘境战令登录保存失败: '+String(error));}
   }
 
-  /** 秘境战令: term_id=1, 经验按事件结算累计, 未充值 is_adv=0 */
   private onOrder(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const mz = getMaze(ctx, player);
-    const opened = player.lev >= mzBase(ctx, 'worder_cond') ? 1 : 0;
-    ctx.session.send(NProto.R20230, {
-      id: mz.zl.term_id ?? 1,
-      end_time: mz.zl.end_time ?? 0,
-      status: opened,
-      exp: mz.zl.exp,
-      is_adv: 0,
-      count_award: this.zlRows(ctx).map((r) => ({
-        exp: r.value,
-        is_reward: mz.zl.awards.includes(r.value) ? 1 : 0,
-        is_adv_reward: 0,
-      })),
-    });
+    if (!ctx.session.player) return;
+    try {ctx.session.send(NProto.R20230, mazeOrderPayload(ctx));}
+    catch (error) {
+      ctx.world.log.error('秘境战令读取失败: '+String(error));
+      ctx.session.send(NProto.R20230, {id:0,end_time:0,status:0,exp:0,is_adv:0,count_award:[]});
+    }
   }
 
-  /** 领取战令经验档位奖励（免费档 award; 进阶档 award2 需充值未开放） */
   private onOrderAward(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
-    const mz = getMaze(ctx, player);
-    const val = Number(ctx.data.exp);
-    const fail = (msg: string) => ctx.session.send(NProto.R20232, { res: 0, msg, exp: Number.isInteger(val) ? val : 0 });
-    if (player.lev < mzBase(ctx, 'worder_cond')) return fail('秘境战令尚未开放');
-    if (!Number.isInteger(val) || val < 0) return fail('奖励档位无效');
-    const row = this.zlRows(ctx).find((r) => r.value === val);
-    if (!row) return fail('奖励不存在');
-    if (mz.zl.awards.includes(val)) return fail('奖励已领取');
-    if (mz.zl.exp < val) return fail('战令经验不足');
-    const pairs = gainDisplay(row.award);
-    if (!this.commit(ctx, NProto.R20232, () => {
-      const acc = newGrantAcc();
-      grantPairsCtx(ctx, player, pairs, acc);
-      mz.zl.awards.push(val);
-      player.markDirty('maze');
-      player.afterCommit(() => popupPairs(ctx, pairs));
-    }, { exp: val })) return;
-    ctx.session.send(NProto.R20232, { res: 1, msg: '', exp: val });
-    ctx.session.send(NProto.R20231, { exp_award: this.zlRows(ctx).map(r => ({ exp: r.value,
-      is_reward: mz.zl.awards.includes(r.value) ? 1 : 0, is_adv_reward: 0 })) });
+    const player=ctx.session.player;if(!player)return;
+    const value=ctx.data.exp;
+    try {
+      player.commitMutation(()=>{
+        claimMazeOrder(ctx,value);
+        player.afterCommit(()=>ctx.session.send(NProto.R20232,{res:1,msg:'',exp:value}));
+      });
+    } catch(error) {
+      ctx.world.log.error('秘境战令结算失败: '+String(error));
+      ctx.session.send(NProto.R20232,{res:0,msg:error instanceof Error?error.message:'保存失败，请重试',exp:Number.isSafeInteger(value)?value:0});
+    }
   }
 }

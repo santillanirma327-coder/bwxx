@@ -1,3 +1,4 @@
+import {MazeOrderError} from '../services/mazeOrder.ts';
 // Domain helpers live in rechargeState; these re-exports preserve existing callers.
 import {
   getRechargeSave,
@@ -241,7 +242,7 @@ export class RechargeModule implements GameModule {
         if (error instanceof RechargeRejection) { ctx.session.send(cmd, error.payload); return; }
         ctx.world.log.error(`充值发货保存失败: ${String(error)}`);
         if (cmd === NProto.S31002) ctx.session.send(NProto.R31002, {res: 0, msg: '特权保存失败，请重试', gift_id: Number(ctx.data.gift_id ?? 0), expire_date: 0});
-        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError || error instanceof LimitedGiftError || error instanceof LuoyangGiftError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
+        else ctx.session.send(NProto.R12302, { res: 0, msg: error instanceof WelfarePurchaseError || error instanceof MingzhaoOrderError || error instanceof LimitedGiftError || error instanceof LuoyangGiftError || error instanceof MazeOrderError ? error.message : '发货保存失败，请重试', reward_id: Number(ctx.data.reward_id ?? 0) });
       }
     }) };
     registerSystemPush('vipAttributes', session => syncVipAttributes(session, {force: true}));

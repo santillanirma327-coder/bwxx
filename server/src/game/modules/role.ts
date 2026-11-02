@@ -1,3 +1,4 @@
+import {prepareMazeOrder} from '../services/mazeOrder.ts';
 import {vipAttrFlat} from '../services/vipAttributes.ts';
 import {titleAttrFlat} from '../services/titleAttributes.ts';
 import {effectiveCurrentLooks} from '../services/lookExpiry.ts';
@@ -475,6 +476,7 @@ export function grantRoleExp(ctx: GameContext, exp: number, notify = true): { le
     player.updateRole({ lev: player.row.lev });
     observeLimitedGiftProgress(ctx);
     observeLuoyangGiftProgress(ctx);
+    prepareMazeOrder(ctx);
     if (notify) ctx.session.send(NProto.R12075, { old_lev: oldLev, new_lev: player.row.lev });
     const gold = expGoldFor(data, oldLev, player.row.lev);
     if (gold > 0) addRes(player, RES_ATTR.coin, gold);
