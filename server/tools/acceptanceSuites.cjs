@@ -37,6 +37,7 @@ const suites = {
   '--snapup-sku': { ports: [20150,20151], directory: 'snapup-sku-identity', tool: 'snapupSkuBrowserAcceptance.cjs', env: stamp => ({ OPEN_TIME: String(Math.floor(stamp / 1000) - 149 * 86400) }) },
   '--welfare-rejection': { ports: [20160,20161], directory: 'welfare-rejection', tool: 'welfareRejectionBrowserAcceptance.cjs' },
   '--welfare-durable': { ports: [20160,20161], directory: 'welfare-durable', tool: 'welfareRejectionBrowserAcceptance.cjs', env: () => ({WELFARE_BAD_STATE: '1'}) },
+  '--welfare-query': { ports: [20160,20161], directory: 'welfare-query', tool: 'welfareRejectionBrowserAcceptance.cjs', env: () => ({WELFARE_BAD_STATE: '1',WELFARE_QUERY_AUDIT:'1'}) },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },
   '--jinnang-boundaries': { ports: [20120,20121], directory: 'jinnang-boundaries', tool: 'jinnangBoundaryBrowserAcceptance.cjs' },

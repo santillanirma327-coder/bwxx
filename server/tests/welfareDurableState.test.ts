@@ -44,6 +44,8 @@ test('legacy absent welfare fields and millisecond card expiry retain their exis
   const f=fixture();try {
     f.p.set('welfare',{cards:[{cardId:103002,expire:Date.parse('2026-11-10T12:00:00+08:00'),isAward:1,charge:128,buyTimes:1}]});f.p.flush(true);
     const card=f.invoke(30105).card_list.find((c:any)=>c.card_id===103002);assert.equal(card.expire,Date.parse('2026-11-10T12:00:00+08:00')/1000);assert.equal(card.is_award,1);
-    assert.equal(f.invoke(30107,{card_id:103002}).res,0);assert.equal(f.repo.loadModule<any>(f.p.rid,'welfare',null).cards[0].expire,card.expire);
+    assert.equal(f.invoke(30107,{card_id:103002}).res,0);assert.equal(f.repo.loadModule<any>(f.p.rid,'welfare',null).cards[0].expire,card.expire*1000);
+    new WelfareModule().onEnter({cmd:0,data:{},session:f.session,world:f.session.world} as any);
+    assert.equal(f.repo.loadModule<any>(f.p.rid,'welfare',null).cards[0].expire,card.expire);
   }finally{f.db.close();}
 });

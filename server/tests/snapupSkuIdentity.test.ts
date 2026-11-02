@@ -18,7 +18,7 @@ function fixture(day = 10, lev = 220) {
   const session: any = { player: p, world, send: (cmd: number, value: any) => packets.push({ cmd, data: structuredClone(value) }) };
   for (const module of [new WelfareModule(), new RechargeModule(), new ActivityCommonModule()]) module.register({ on: (cmd, fn) => handlers.set(cmd, fn) });
   const invoke = (cmd: number, args = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, world, session }); return packets.find(v => v.cmd === cmd)?.data; };
-  invoke(30101); invoke(30105); invoke(12301); p.flush(true);
+  new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any); invoke(30101); invoke(30105); invoke(12301); p.flush(true);
   const buy = (id: number) => invoke(12302, { type: 0, reward_id: id });
   const many = (id: number, quantity: number) => {
     packets.length = 0; const txSession = Object.create(session);
@@ -101,7 +101,7 @@ test('undated legacy snapup counts retain their first observed week and reset ne
   const f = fixture(); try {
     const save = f.p.read<any>('welfare'); delete save.snapupWeek; save.giftBought['46'] = 2; save.giftBought['11'] = 7; f.p.markDirty('welfare'); f.p.flush(true);
     const before = f.state(); assert.equal(f.buy(46).res, 0); assert.deepEqual(f.state(), before);
-    f.invoke(30101); assert.equal(f.repo.loadModule<any>(f.p.rid, 'welfare', null).snapupWeek, Date.parse('2026-11-02T00:00:00+08:00') / 1000); assert.equal(f.p.read<any>('welfare').giftBought['46'], 2);
+    new WelfareModule().onEnter({cmd: 0, data: {}, session: f.session, world: f.world} as any); assert.equal(f.repo.loadModule<any>(f.p.rid, 'welfare', null).snapupWeek, Date.parse('2026-11-02T00:00:00+08:00') / 1000); assert.equal(f.p.read<any>('welfare').giftBought['46'], 2);
     f.setNow('2026-11-09T00:00:00+08:00'); assert.equal(f.buy(46).res, 1); assert.equal(f.p.read<any>('welfare').giftBought['46'], 1); assert.equal(f.p.read<any>('welfare').giftBought['11'], 7);
   } finally { f.db.close(); }
 });

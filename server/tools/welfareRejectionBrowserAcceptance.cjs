@@ -3,7 +3,7 @@ const {chromium, settings} = require('./browserRuntime.cjs');
 async function main() {
   const rt = settings(), cold = process.argv.includes('--cold');
   assert.equal(rt.origin, 'http://127.0.0.1:20160'); assert.equal(process.env.WS_PORT, '20161');
-  assert.ok(/\/runtime-verification\/welfare-(rejection|durable)\//.test(rt.dbFile.replaceAll('\\','/')));
+  assert.ok(/\/runtime-verification\/welfare-(rejection|durable|query)\//.test(rt.dbFile.replaceAll('\\','/')));
   const {Db} = await import('../src/db/db.ts'), {Repo} = await import('../src/db/repo.ts'), {Player} = await import('../src/game/player.ts');
   const {createHero} = await import('../src/game/modules/hero.ts'), {decode, ByteReader} = await import('../src/net/codec.ts');
   const recv = JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
@@ -40,6 +40,11 @@ async function main() {
       await page.evaluate(()=>LoginCtrl.gInst().connectServer()); await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
     };
     await login(fixture.account);
+    if(process.env.WELFARE_QUERY_AUDIT==='1'){
+      const raw=()=>dbCall((repo,db)=>db.get('SELECT data,updated_at FROM role_module WHERE rid=? AND module=?',fixture.rid,'welfare'));
+      const before=raw();for(const cmd of [30101,30105,30108,30112,30116,30118,12303])await ask(cmd);
+      assert.deepEqual(raw(),before);report.checks.push('Seven original welfare query requests preserve exact SQL data and updated_at after real login');
+    }
     await ask(30101); await ask(30105); await ask(12301); await ask(30108);
     if(cold) { assert.deepEqual(state(),fixture.state); report.checks.push('Actual same-DB restart restores welfare/recharge/wallet/bag exactly'); }
     else {

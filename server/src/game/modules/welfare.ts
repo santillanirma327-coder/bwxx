@@ -92,6 +92,7 @@ import { pushRoleData } from './role.ts';
 import { RechargeModule, getRechargeSave } from './recharge.ts';
 import { snapupPanel } from '../services/snapup.ts';
 import { assertWelfareState, WelfareStateError } from '../services/welfareValidation.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 /* ------------------------- 模块 ------------------------- */
 
@@ -104,7 +105,7 @@ class WelfareRejection extends Error {
 export class WelfareModule implements GameModule {
   readonly name = 'welfare';
 
-  private settle(ctx: GameContext, action: (ctx: GameContext) => void): void {
+  private settle(ctx: GameContext, action: (ctx: GameContext) => void, readOnly = false): void {
     const player = ctx.session.player;
     if (!player) return;
     const session = Object.create(ctx.session);
@@ -115,6 +116,12 @@ export class WelfareModule implements GameModule {
     };
     try {
       assertWelfareState(ctx);
+      if (readOnly) {
+        session.player = previewPlayer(player);
+        session.send = (cmd: number, payload: Record<string, unknown>) => ctx.session.send(cmd, payload);
+        action({ ...ctx, session, reply: session.send });
+        return;
+      }
       player.commitMutation(() => {
         action({ ...ctx, session });
         player.markDirty('welfare');
@@ -148,10 +155,11 @@ export class WelfareModule implements GameModule {
       try { ctx.session.send(NProto.R19026, snapupPanel(ctx, id)); }
       catch (error) { ctx.world.log.error('礼包抢购查询失败: ' + String(error)); ctx.session.send(NProto.R19026, { activity_id: id, start_time: 0, end_time: 0, buy_list: [] }); }
     });
-    reg = { on: (cmd, handler) => base.on(cmd, ctx => this.settle(ctx, handler)) };
+    const queries = new Set([30101, 30105, 30108, 30112, 30116, 30118, 12303]);
+    reg = { on: (cmd, handler) => base.on(cmd, ctx => this.settle(ctx, handler, queries.has(cmd))) };
     registerSystemPush('welfare', (session) => {
       const ctx = qctx(session);
-      this.settle(ctx, tx => { this.pushSignIn(tx); this.pushCards(tx); });
+      this.settle(ctx, tx => { this.pushSignIn(tx); this.pushCards(tx); }, true);
     });
 
     /* 每日签到 */
@@ -206,7 +214,10 @@ export class WelfareModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     /** 进场把签到/月卡状态推一遍，客户端红点才不会错 */
-    this.settle(ctx, tx => { this.pushSignIn(tx); this.pushCards(tx); });
+    this.settle(ctx, tx => {
+      rollGiftPeriods(tx, player, getSave(player));
+      this.pushSignIn(tx); this.pushCards(tx);
+    });
   }
 
   /* ==================== 每日签到（30101~30104） ==================== */
