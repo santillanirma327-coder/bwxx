@@ -25,3 +25,5 @@ node tools/runOptimizationAcceptance.cjs --privilege
 下一批继续VIP其余入口的坏SQL保护及协作者候选。正式实例/存档、时钟、备份不动，长期稳定性暂缓。
 
 业务4f9b103；最终完整3714/0/0跳过（151016.783ms），日志privilege-release-full.log。原生正常6项/实际冷5项通过，NATIVE_OK，日志privilege-native.log，目录privilege-settlement/optimization-1793590480266。两张永久礼包原界面截图已实看，原购买按钮隐藏；正常图在当日18元奖领取前、冷图在已保存最终状态后，顶栏差额对应后续正常领奖，冷四模块与最终fixture逐字段一致。页面/资源错误0。fetch协作者仍ac98e01。
+
+主线合并797c5ea；合并后运行时/测试/工具与被测分支差异为空，相关395/0（6766.388ms），日志privilege-merged.log。
