@@ -13,6 +13,7 @@ import { validateLuoyangGiftPurchase, deliverLuoyangGift } from './luoyangGifts.
 import {validateMarketPurchase,deliverMarketProduct} from './limitedMarkets.ts';
 import {validateLimitedOfferPurchase,deliverLimitedOfferProduct} from './limitedOfferGifts.ts';
 import {validateArtifactOfferPurchase,deliverArtifactOffer} from './artifactOffers.ts';
+import {validateFashionJadePurchase,deliverFashionJadeOffer} from './fashionJadeOffers.ts';
 import {validateChamberPurchase,deliverChamberProduct} from './jingzhouChamber.ts';
 
 
@@ -303,7 +304,7 @@ export function validateChargeGiftPurchase(ctx: GameContext, player: Player, cha
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   // These two exact SKUs have independent entitlement fulfillment in recharge.ts.
   const independent = chargeType === 20 && productId === 1303 || chargeType === 40 && productId === 1306;
-  if (giftType === undefined && ![0,4,5,7,8,10,11,12,14,15,16,19,21,22,34].includes(chargeType) && !independent)
+  if (giftType === undefined && ![0,4,5,7,8,10,11,12,14,15,16,18,19,21,22,23,34].includes(chargeType) && !independent)
     throw new WelfarePurchaseError('该充值商品尚未开放，暂不支持购买');
   assertWelfareState(ctx, ['wallet', 'bag', 'recharge']);
   if (chargeType === 10 || chargeType === 11) {validateLimitedGiftPurchase(ctx, productId, quantity); return [];}
@@ -312,6 +313,7 @@ export function validateChargeGiftPurchase(ctx: GameContext, player: Player, cha
   if (chargeType === 12 || chargeType === 21) {validateMarketPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 14) {validateLimitedOfferPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 15) {validateArtifactOfferPurchase(ctx, productId, quantity); return [];}
+  if (chargeType === 18 || chargeType === 23) {validateFashionJadePurchase(ctx, productId, quantity); return [];}
   if (chargeType === 16) {validateChamberPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
@@ -595,6 +597,7 @@ export function deliverChargeProduct(
   if (chargeType === 12 || chargeType === 21) return deliverMarketProduct(ctx, productId);
   if (chargeType === 14) return deliverLimitedOfferProduct(ctx, productId);
   if (chargeType === 15) return deliverArtifactOffer(ctx, productId);
+  if (chargeType === 18 || chargeType === 23) return deliverFashionJadeOffer(ctx, productId);
   if (chargeType === 16) return deliverChamberProduct(ctx, productId);
   const save = getSave(player);
   const result = {
