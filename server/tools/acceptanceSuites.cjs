@@ -56,6 +56,7 @@ const suites = {
   '--jingzhou-chamber': { ports: [20300,20301], directory: 'jingzhou-chamber', tool: 'jingzhouChamberBrowserAcceptance.cjs' },
   '--limited-markets': { ports: [20310,20311], directory: 'limited-markets', tool: 'limitedMarketsBrowserAcceptance.cjs' },
   '--limited-offer-gifts': { ports: [20320,20321], directory: 'limited-offer-gifts', tool: 'limitedOfferGiftsBrowserAcceptance.cjs' },
+  '--artifact-offers': { ports: [20330,20331], directory: 'artifact-offers', tool: 'artifactOffersBrowserAcceptance.cjs' },
   '--seven-login-state': { ports: [20180,20181], directory: 'seven-login-state', tool: 'sevenLoginBrowserAcceptance.cjs' },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },
