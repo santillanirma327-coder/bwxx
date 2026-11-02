@@ -25,3 +25,5 @@ node tools/runOptimizationAcceptance.cjs --welfare-query
 最终完整3574/0/0跳过（166822.7944ms），日志welfare-query-full.log。原生正常5项/实际冷5项通过，NATIVE_OK；日志welfare-query-native.log，目录welfare-query/optimization-1793588893592。两轮七查询前后福利data及updated_at完全相等；成功充值/领取、重复拒绝、坏JSON/null保护及冷四模块恢复保持。两张月卡已领取截图已实看，页面/资源错误0。
 
 业务13b877c；提交前fetch协作者仍ac98e01，未引入其他候选。
+
+主线合并da11ecf；合并后运行时、测试及工具与被测分支差异为空，相关213/0（3931.8957ms），日志welfare-query-merged.log。
