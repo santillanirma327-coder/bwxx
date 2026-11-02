@@ -27,9 +27,9 @@ function fixture() {
   new WelfareModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   new RechargeModule().register({ on: (cmd, handler) => handlers.set(cmd, handler) });
   const call = (cmd: number, args: any = {}) => { packets.length = 0; handlers.get(cmd)({ cmd, data: args, session, world, reply: session.send }); return packets.findLast(p => p.cmd === cmd)?.data; };
-  getWallet(player); getBag(player); call(30101); call(30105); call(12301); player.flush(true);
+  getWallet(player); getBag(player); new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any); call(30101); call(30105); call(12301); player.flush(true);
   const state = (subject = player) => Object.fromEntries(['welfare', 'wallet', 'bag', 'recharge'].map(k => [k, structuredClone(subject.get(k, () => ({})))]));
-  return { db, repo, data, player, call, packets, state, reload: () => state(new Player(repo, repo.getRole(player.rid)!)),
+  return { db, repo, data, player, call, packets, state, enter: () => new WelfareModule().onEnter({cmd: 0, data: {}, session, world} as any), reload: () => state(new Player(repo, repo.getRole(player.rid)!)),
     setNow: (date: string) => now = Date.parse(date) / 1000 };
 }
 
@@ -129,6 +129,7 @@ test('legacy claimed month card has no invented old date; expiration and unowned
   const f = fixture(); try {
     f.player.set('welfare', { cards: [{ cardId: 103002, expire: Date.parse('2026-10-23T00:00:00+08:00') / 1000, isAward: 1, charge: 98, buyTimes: 1 }] });
     assert.equal(f.call(30105).card_list.find((c: any) => c.card_id === 103002).is_award, 1);
+    f.enter(); // Login anchors this undated legacy claim; panel queries remain read-only.
     assert.equal(f.call(30107, { card_id: 103002 }).res, 0);
     f.setNow('2026-10-22T00:00:00+08:00'); assert.equal(f.call(30107, { card_id: 103002 }).res, 1);
     f.setNow('2026-10-23T00:00:01+08:00'); assert.equal(f.call(30107, { card_id: 103002 }).res, 0);
@@ -175,7 +176,9 @@ test('continuous sign rewards use only the current cycle and exact day three or 
     assert.equal(f.call(30103).res, 1); assert.deepEqual(w.contAwardGot, [7]);
     assert.equal(getRes(f.player, RES_ATTR.coin), coin7 + 2000000);
     Object.assign(w, { contDays: 8, contAwardGot: [] }); f.player.markDirty('welfare');
+    const durable = f.reload();
     assert.equal(f.call(30101).is_cont_award, 1); assert.equal(f.call(30103).res, 0);
+    assert.deepEqual(f.reload(), durable); assert.equal(f.player.flush(true), true);
     assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
 });
