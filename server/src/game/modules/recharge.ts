@@ -31,6 +31,7 @@ import { VIP_MAX } from '../services/vipAttributes.ts';
 import { syncVipAttributes } from '../services/vipAttributeSync.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { assertEconomicState } from '../services/welfareValidation.ts';
+import { assertVipState } from '../services/vipStateValidation.ts';
 /**
  * 充值 + VIP + 特权商城 —— 协议 123xx / 124xx / 310xx。
  *
@@ -204,6 +205,16 @@ export class RechargeModule implements GameModule {
     const base = reg;
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
+      if (player && [NProto.S12401, NProto.S12403, NProto.S12405].includes(cmd)) {
+        try { assertVipState(ctx); return handler(ctx); }
+        catch (error) {
+          ctx.world.log.error(`VIP存档校验失败: ${String(error)}`);
+          if (cmd === NProto.S12401) ctx.session.send(NProto.R12401, {vip_lv: vipLevel(player),
+            task_list: vipTaskIdsOf(ctx.world.deps.data, vipLevel(player)).map(task_id => ({task_id, progress: 0, status: 0})), buy_list: []});
+          else ctx.session.send(cmd, {res: 0, msg: '官职存档异常，请联系管理员修复', task_id: Number(ctx.data.task_id ?? 0), vip_lev: vipLevel(player)});
+          return;
+        }
+      }
       if (cmd === NProto.S12302 && ctx.world.deps.config.simulatedChargeMode === 'disabled' && !this.firstAwardRequest(ctx)) {
         ctx.session.send(NProto.R12302, {res: 0, msg: '本服已关闭客户端模拟充值', reward_id: Number(ctx.data.reward_id ?? 0)});
         return;

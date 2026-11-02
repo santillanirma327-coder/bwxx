@@ -30,6 +30,25 @@ async function main(){
    const before=snapshot(),sent=report.sent.length,start=report.packets.length;await owner.waitForFunction(()=>{function walk(o){if(o instanceof VipItem&&o.info?.task_id===41&&o.getBtn?.visible)return o;for(let i=0;i<(o?.numChildren||0);i++){const v=walk(o.getChildAt(i));if(v)return v;}}const item=walk(ViewMgr.gInst().getViewByName(ViewConst.vipUi));if(item)globalThis.__vipTask=item;return !!item;});await mouse(owner,'__vipTask.getBtn');assert.equal((await wait(start,'owner',12403)).res,1);await owner.waitForFunction(()=>RoleCtrl.gInst().getRoleInfo().vip_lev===2&&HeroCtrl.gInst().heroScmdDt[1].fc===61654);const save=stored(fixture.owner);assert.equal(save.row.vip_lev,2);assert.equal(save.recharge.vip_ach_lev,2);assert.equal(save.wallet.res['-3'],130);assert.ok(save.recharge.task_taken.includes(41));assert.ok(report.packets.slice(start).some(p=>p.key==='viewer'&&p.cmd===11801&&p.data.list.some(r=>Number(r.id)===fixture.owner.rid&&r.fc===61654)));assert.equal(report.sent.slice(sent).filter(p=>p.key==='viewer'&&p.cmd===11801).length,0);assert.deepEqual(snapshot(),before);await shot(owner,'02-original-legal-claim-and-mirror-sync');await checkReads(owner,'owner',2,[3,16,29,42]);report.checks.push('The real current normal-floor reward mouse button still commits30 gold, taken marker, VIP2 and mirror2 once; native heroes and friend power61654 update, observer SQL/graph stays unchanged, and subsequent reads stay pure');
   }
   await checkReads(viewer,'viewer',13,[]);assert.equal(stored(fixture.viewer).recharge.vip_ach_lev,0);await shot(viewer,cold?'05-cold-legacy-mirror-kept':'03-original-max-level-read-only');report.checks.push('Maximum VIP13 with old mirror0 remains at its real authority, omits all tasks and preserves the old module through repeated real queries without migration or a default save');
+  if(process.env.VIP_DURABLE_AUDIT==='1'){
+   const request=async(cmd,args={})=>{const start=report.packets.length;await owner.evaluate(({cmd,args})=>NetMgr.gInst().sendMsg(cmd,args),{cmd,args});return wait(start,'owner',cmd);};
+   const records=()=>dbCall((repo,db)=>({rows:db.all('SELECT module,data,updated_at FROM role_module WHERE rid=? ORDER BY module',fixture.owner.rid),role:repo.getRole(fixture.owner.rid)}));
+   for(const key of ['recharge','wallet','hero']){
+    const original=records().rows.find(r=>r.module===key);assert.ok(original);
+    try{
+     dbCall((repo,db)=>db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?','{broken',fixture.owner.rid,key));const before=records();
+     if(key!=='wallet'){
+      const panel=await request(12401);assert.equal(panel.task_list.length,4);assert.ok(panel.task_list.every(r=>r.progress===0&&r.status===0));
+      await owner.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.vipUi);return v?.vipInfo?.num===0&&!v.activationBtn.visible;});
+      await shot(owner,(cold?'cold-':'normal-')+'bad-'+key+'-zero-of-four');
+     }
+     assert.equal((await request(12403,{task_id:key==='hero'?29:16})).res,0);
+     if(key==='recharge')assert.equal((await request(12405,{vip_lev:3})).res,0);
+     assert.deepEqual(records(),before);
+    }finally{dbCall((repo,db)=>db.run('UPDATE role_module SET data=?,updated_at=? WHERE rid=? AND module=?',original.data,original.updated_at,fixture.owner.rid,key));}
+   }
+   await request(12401);report.checks.push('Online bad recharge/wallet/hero SQL cannot be hidden by normal cache: real12401 shows0/4 without activation,12403/12405 refuse and all original SQL/role data stay unchanged');
+  }
   for(const page of pages)report.nativeErrors.push(...await page.evaluate(()=>__lookErrors));assert.deepEqual(report.errors,[]);assert.deepEqual(report.resources,[]);assert.deepEqual(report.nativeErrors,[]);report.passed=true;
  }catch(e){report.passed=false;report.error=e.stack||String(e);process.exitCode=1;for(let i=0;i<pages.length;i++)await shot(pages[i],'failure-'+i).catch(()=>{});}
  finally{await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,(_,v)=>typeof v==='bigint'?String(v):v,2));await browser.close();}console.log(JSON.stringify({output,passed:report.passed,checks:report.checks,error:report.error}));
