@@ -35,3 +35,5 @@
 复现入口：node --test --test-concurrency=1 tests/fashionJadeOffers.test.ts；node tools/verifyFashionJadeOffers.cjs；node tools/runOptimizationAcceptance.cjs --fashion-jade-offers；原元宝回归同入口--gold-products；全量node --test --test-concurrency=1 tests/*.test.ts。
 
 当前292总商品=普通充值12+元宝路由189+待接91，路由数不代表历史活动在当前日期开放。1301/1305缺原逐级奖励、1302需真实段位赛继续单列，剩余88其他商品继续按原面板和配置核实。持续目标active。
+
+业务6841aae、文档4a8d329、主线合并533c91e8cfe8dd908a5b6689295eb14b58233260；合并树与实施分支一致。合并后相关633/0，34383.7226ms，日志server/data/runtime-verification/fashion-jade-offers-merged.log。自建20340/20341及原元宝回归20240/20241已无监听；发布主线及实施分支后继续剩余商品依据审查。
