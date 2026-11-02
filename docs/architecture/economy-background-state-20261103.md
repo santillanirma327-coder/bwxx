@@ -15,7 +15,7 @@
 - 完整4855/0（511638.3706ms），economy-background-full01.log；最终相关746/0（30449.0816ms），economy-background-related-final.log，无跳过或取消。新隔离原生钱包20420/20421、背包20430/20431分别使用专库、客户端覆盖与真正停服同库重启；不接正式端口。
 - 原生固定先真鼠标普通6元充值与首充原奖，再损坏目标持久行并以真实GM获得13资源/道具形成pending；验证26秒后台、顶号拒绝、设置事务拒绝、12秒离线、只恢复注入行后的自动重试与精确总账。
 
-证据均位于server/data/runtime-verification。Windows/Node24.22.1，测试/浏览器共享两核affinity3、Idle。业务723b81a，等待主线合并回归及远端核实；持续目标active。
+证据均位于server/data/runtime-verification。Windows/Node24.22.1，测试/浏览器共享两核affinity3、Idle。业务723b81a，主线合并e4ae235且树一致，合并后746/0（17018.6787ms），economy-background-merged.log；文档/资源779项0失败；持续目标active。
 
 ## 原客户端和回归
 
