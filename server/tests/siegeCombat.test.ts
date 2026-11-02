@@ -293,10 +293,11 @@ test('actual siege damage earns military merit usable in its configured shop wit
     assert.equal(f.last(12011).military_exploit, 4999 + gain);
     assert.ok(f.packets.findIndex(p => p.cmd === 12011) < f.packets.findIndex(p => p.cmd === 31914));
     assert.equal(getRes(f.player, RES_ATTR.exploit), 25000);
-    assert.equal(f.state().order.daily.gain_military_exploit, gain);
+    assert.equal(f.state().order.daily.gain_military_exploit, 4999 + gain);
     f.call(12101, { type: 1601, id: 1601001, num: 1, use_type: 0 });
     assert.equal(f.last(12101).week_buy_count, 1); assert.equal(countItem(f.player, 8001002), 10);
     assert.equal(getRes(f.player, RES_ATTR.military_exploit), 4999 + gain - 5000);
+    assert.equal(f.state().order.week.loss_military_exploit, 5000);
     const loaded = f.reload(); assert.equal(getRes(loaded, RES_ATTR.military_exploit), 4999 + gain - 5000);
     assert.equal(getRes(loaded, RES_ATTR.exploit), 25000); assert.equal(countItem(loaded, 8001002), 10);
   } finally { f.db.close(); }

@@ -57,6 +57,21 @@ export type WalletChangeListener = (player: Player) => void;
 
 const walletListeners: WalletChangeListener[] = [];
 
+type ResourceMutationObserver = (attrId: number, delta: number) => void;
+const resourceObservers = new WeakMap<Player, Map<string, ResourceMutationObserver>>();
+
+/** Synchronous domain progress belongs to the caller's transaction; replacing a key makes binding idempotent. */
+export function setResourceMutationObserver(player: Player, key: string, observer: ResourceMutationObserver): void {
+  let observers = resourceObservers.get(player);
+  if (!observers) { observers = new Map(); resourceObservers.set(player, observers); }
+  observers.set(key, observer);
+}
+
+function observeResourceMutation(player: Player, attrId: number, delta: number): void {
+  if (delta === 0) return;
+  for (const observer of resourceObservers.get(player)?.values() ?? []) observer(attrId, delta);
+}
+
 /** 注册资源变化监听（`role.ts` 用） */
 export function onWalletChange(fn: WalletChangeListener): void {
   walletListeners.push(fn);
@@ -84,7 +99,9 @@ export function getRes(player: Player, attrId: number): number {
 export function addRes(player: Player, attrId: number, value: number): number {
   const w = getWallet(player);
   const key = String(attrId);
-  const cur = Math.trunc(Number(w.res[key] ?? 0)) + Math.trunc(value);
+  const delta = Math.trunc(value);
+  const cur = Math.trunc(Number(w.res[key] ?? 0)) + delta;
+  observeResourceMutation(player, attrId, delta);
   w.res[key] = cur;
   player.markDirty('wallet');
   /** ★ 通知客户端刷新资源栏（否则顶部还显示旧值，要刷新页面才对） */
@@ -101,6 +118,7 @@ export function costRes(player: Player, attrId: number, value: number): boolean 
   const cur = Math.trunc(Number(w.res[key] ?? 0));
   if (!Number.isSafeInteger(cur) || cur < value) return false;
   if (value === 0) return true;
+  observeResourceMutation(player, attrId, -value);
   w.res[key] = cur - value;
   player.markDirty('wallet');
   /** ★ 同 addRes：扣费也要让客户端看到最新余额 */
