@@ -10,6 +10,7 @@ import { snapupWeekStart, snapupOfferRows, readSnapupState, assertSnapupSave } f
 import { assertWelfareState } from './welfareValidation.ts';
 import { validateLimitedGiftPurchase, deliverLimitedGift } from './limitedGifts.ts';
 import { validateLuoyangGiftPurchase, deliverLuoyangGift } from './luoyangGifts.ts';
+import {validateMarketPurchase,deliverMarketProduct} from './limitedMarkets.ts';
 import {validateChamberPurchase,deliverChamberProduct} from './jingzhouChamber.ts';
 
 
@@ -300,12 +301,13 @@ export function validateChargeGiftPurchase(ctx: GameContext, player: Player, cha
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   // These two exact SKUs have independent entitlement fulfillment in recharge.ts.
   const independent = chargeType === 20 && productId === 1303 || chargeType === 40 && productId === 1306;
-  if (giftType === undefined && ![0,4,5,7,8,10,11,16,19,22,34].includes(chargeType) && !independent)
+  if (giftType === undefined && ![0,4,5,7,8,10,11,12,16,19,21,22,34].includes(chargeType) && !independent)
     throw new WelfarePurchaseError('该充值商品尚未开放，暂不支持购买');
   assertWelfareState(ctx, ['wallet', 'bag', 'recharge']);
   if (chargeType === 10 || chargeType === 11) {validateLimitedGiftPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 22) {validateMazeOrderPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 19) {validateLuoyangGiftPurchase(ctx, productId, quantity); return [];}
+  if (chargeType === 12 || chargeType === 21) {validateMarketPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 16) {validateChamberPurchase(ctx, productId, quantity); return [];}
   if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
@@ -586,6 +588,7 @@ export function deliverChargeProduct(
   if (chargeType === 34) return deliverSkinShopCharge(ctx, player, productId);
   if (chargeType === 10 || chargeType === 11) return deliverLimitedGift(ctx, productId);
   if (chargeType === 19) return deliverLuoyangGift(ctx, productId);
+  if (chargeType === 12 || chargeType === 21) return deliverMarketProduct(ctx, productId);
   if (chargeType === 16) return deliverChamberProduct(ctx, productId);
   const save = getSave(player);
   const result = {

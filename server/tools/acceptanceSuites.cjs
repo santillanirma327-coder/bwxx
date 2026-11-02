@@ -54,6 +54,7 @@ const suites = {
   '--siege-order': { ports: [20280,20281], directory: 'siege-order', tool: 'siegeOrderBrowserAcceptance.cjs' },
   '--siege-tasks': { ports: [20290,20291], directory: 'siege-task-sources', tool: 'siegeTaskSourcesBrowserAcceptance.cjs' },
   '--jingzhou-chamber': { ports: [20300,20301], directory: 'jingzhou-chamber', tool: 'jingzhouChamberBrowserAcceptance.cjs' },
+  '--limited-markets': { ports: [20310,20311], directory: 'limited-markets', tool: 'limitedMarketsBrowserAcceptance.cjs' },
   '--seven-login-state': { ports: [20180,20181], directory: 'seven-login-state', tool: 'sevenLoginBrowserAcceptance.cjs' },
   '--travel-state': { ports: [20140,20141], directory: 'travel-state-boundaries', tool: 'travelStateBoundaryBrowserAcceptance.cjs' },
   '--jinnang-scheme-boundaries': { ports: [20130,20131], directory: 'jinnang-scheme-boundaries', tool: 'jinnangSchemeBoundaryBrowserAcceptance.cjs' },

@@ -26,6 +26,7 @@ import { eastHanTerm,eastHanOpen } from '../../services/eastHanTreasure.ts';
 import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRecruit.ts';
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
 import { artifactChooseTerm,artifactChooseOpen } from '../../services/artifactChoose.ts';
+import {marketActivityEntries} from '../../services/limitedMarkets.ts';
 import {chamberActivityEntries} from '../../services/jingzhouChamber.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
 import { previewPlayer } from '../../services/previewPlayer.ts';
@@ -242,8 +243,18 @@ export class ActivityCommonModule implements GameModule {
   /* ---- 19002 活动总表 ---- */
 
   private onList(ctx: GameContext): void {
-    const player = ctx.session.player;
-    if (!player) return;
+    const source = ctx.session.player;
+    if (!source) return;
+    // Directory eligibility helpers may create their own default saves. Project them off-player.
+    const reader = Object.create(source);
+    reader.read = (key: string) => {
+      const value = source.peek(key);
+      return value === undefined ? ctx.world.deps.repo.loadModule(source.rid, key, undefined) : value;
+    };
+    const session = Object.create(ctx.session);
+    const player = previewPlayer(reader);
+    Object.defineProperty(session, 'player', {value: player});
+    ctx = {...ctx, session};
     const now = ctx.world.now();
     ctx.session.send(NProto.R19002, {
       activity_list: [...OPEN_ACTIVITY_IDS.map((aid) => ({
@@ -281,7 +292,7 @@ export class ActivityCommonModule implements GameModule {
         const term=artifactChooseTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
           close_time:term.end+1,status:artifactChooseOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
-      })(), ...shuoyueListEntries(ctx), ...snapupActivityEntries(ctx), ...chamberActivityEntries(ctx)],
+      })(), ...shuoyueListEntries(ctx), ...snapupActivityEntries(ctx), ...chamberActivityEntries(ctx), ...marketActivityEntries(ctx)],
     });
   }
 

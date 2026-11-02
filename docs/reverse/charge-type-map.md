@@ -21,7 +21,7 @@
    c.award = this.getRewardDataByKey(c.id).award;
    ```
 
-## ① 已接（18 种）
+## ① 已接（20 种）
 
 | type | 内容来源 |
 |---|---|
@@ -36,9 +36,11 @@
 | 9 | 成长礼包 → `welfare_data#3` (gift_type 103) |
 | 10 | 养成礼 → `charge_time_limit_gift_data#1` (type=1) |
 | 11 | 级数礼包 → `charge_time_limit_gift_data#1` (type=2) |
+| 12 | 限时商市 → `activity_data#2` type8的87期rules，奖励取#3；原生19031/19032，精确SKU/等级/限购 |
 | 16 | 荆州商会 → `activity_data#2` activity_id2701/type27 的399期rules，奖励取#3；原生19074/19075，原开闭期与限购 |
 | 19 | 洛阳商队 → `luoyang_data#luoyang_basic`，31601/31602真实资格与限时窗口 |
 | 20 | 玉矿1303 → `jade_mine_order_data#yszlinfo`，独立凭证权益 |
+| 21 | 奇珍宝阁 → `activity_data#2` type39的52期rules，奖励取#3；原生19301/19302，保留type8历史归属 |
 | 22 | 秘境1304 → `maze_order_data#order_days/#order_award`，三期双轨领奖 |
 | 32 | 进阶特惠 → `welfare_data#3` (gift_type 104) |
 | 34 | 时装商城 → 精确SKU与原活动时装奖励 |
@@ -52,16 +54,14 @@
 | **17** | 128段位赛战令 | 1 | `duan_war_order_data#phase` | `charge_id` 外键 | ✅ duan_war_order_data#phase charge_id 命中 4 行 | 段位赛战令 |
 | **35** | 霸业之证 | 1 | `siege_order_data#2` | `charge_id` 外键 | ✅ siege_order_data#2 charge_id 命中 3 行 | 霸业之证 |
 
-## ③ 来源待核（16 种）
+## ③ 来源待核（14 种）
 
 | type | 商品 | 档数 | 价格 | 线索 |
 |---|---|---|---|---|
 | 6 | 武将礼包(6元档) | 4 | 6/128/328/648 | 武将礼包 —— 疑与 `hero_attic_data`（武将阁）相关 |
-| 12 | 限时商市(198元档A) | 14 | 198/128/328/648/6/30/68 | 限时商市 —— `activity_data#2` 有同名活动（type=8），`rules` 里嵌商品 id |
 | 14 | 限时好礼 | 16 | 12/128/68/6/198/30/88/328/98/648/448 | 限时好礼 —— `activity_data#2` 同名 |
 | 15 | 神器特惠 | 1 | 128 | 神器特惠 —— `activity_data#2` 同名 |
 | 18 | 时装礼包 | 1 | 198 | 时装礼包 —— 疑与 `hero_skin_data` / `shop_data` 相关 |
-| 21 | 珍奇宝阁(6元档A) | 13 | 6/30/68/128/328/648/198 | 珍奇宝阁 —— 疑与 `activity_exchange_data` 相关 |
 | 23 | 玉石雕琢礼 | 1 | 198 | 玉石雕琢礼 —— `activity_data#2` 同名 |
 | 24 | 超值礼包（30元） | 6 | 30/68/128/198/328/648 | 超值礼包 —— 疑与 `grow_gift_data` / `op_lev_award_data` 相关 |
 | 25 | 限时新装 | 1 | 198 | 限时新装 —— 时装类 |
