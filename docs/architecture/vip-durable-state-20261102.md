@@ -25,3 +25,5 @@ node tools/runOptimizationAcceptance.cjs --vip-durable
 业务40a8416；完整3742/0/0跳过（157999.6892ms），日志vip-durable-full.log。首轮原生正常4项/冷3项通过，NATIVE_OK，日志vip-durable-native.log，目录vip-info-isolation/optimization-1793591046648。正常/冷坏充值0/4截图已实看、激活按钮隐藏。复核发现工具坏hero用例的请求29实际依赖军团计数，现改请求本档真正依赖hero的42并重跑；hero具备资格的领取则由新增单元task27覆盖，工具不冒称42本身满足资格。
 
 最终原生正常4项/实际冷3项通过，NATIVE_OK；日志vip-durable-native-release.log，目录vip-info-isolation/optimization-1793591196731，已含正确hero请求42。最终冷0/4截图已实看；页面、资源及原生分发错误0。运行时代码与完整3742项被测版本一致；协作者fetch仍ac98e01。
+
+主线合并d67ca45；合并后运行时/测试/工具与最终被测分支差异为空，相关160/0（3308.7742ms），日志vip-durable-merged.log。
