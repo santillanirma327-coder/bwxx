@@ -6,6 +6,7 @@ import type { Player } from '../player.ts';
 import { grantByDesc, parseDescriptors, pushGainPopup } from './rewards.ts';
 import { markSystemDirty } from './systemSync.ts';
 import { snapupWeekStart, snapupOfferRows, readSnapupState, assertSnapupSave } from './snapup.ts';
+import { assertWelfareState } from './welfareValidation.ts';
 
 
 /* ------------------------- 天数工具 ------------------------- */
@@ -292,6 +293,7 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 
 /** Resolve the exact displayed SKU before any cash, VIP or reward mutation. */
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
+  assertWelfareState(ctx);
   if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
     try { validateSkinShopCharge(ctx, player, productId, quantity); }

@@ -3,18 +3,26 @@ const {chromium, settings} = require('./browserRuntime.cjs');
 async function main() {
   const rt = settings(), cold = process.argv.includes('--cold');
   assert.equal(rt.origin, 'http://127.0.0.1:20160'); assert.equal(process.env.WS_PORT, '20161');
-  assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/welfare-rejection/'));
+  assert.ok(/\/runtime-verification\/welfare-(rejection|durable)\//.test(rt.dbFile.replaceAll('\\','/')));
   const {Db} = await import('../src/db/db.ts'), {Repo} = await import('../src/db/repo.ts'), {Player} = await import('../src/game/player.ts');
   const {createHero} = await import('../src/game/modules/hero.ts'), {decode, ByteReader} = await import('../src/net/codec.ts');
   const recv = JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
   const output = path.join(rt.outputRoot, 'welfare-browser-' + Date.now()); await fs.mkdir(output,{recursive:true});
   const fixtureFile = path.join(rt.outputRoot,'fixture.json');
-  const dbCall = fn => { const db = new Db(rt.dbFile); try { return fn(new Repo(db)); } finally { db.close(); } };
-  const fixture = cold ? JSON.parse(await fs.readFile(fixtureFile,'utf8')) : dbCall(repo => {
+  const dbCall = fn => { const db = new Db(rt.dbFile); try { return fn(new Repo(db),db); } finally { db.close(); } };
+  const fixture = cold ? JSON.parse(await fs.readFile(fixtureFile,'utf8')) : dbCall((repo,db) => {
     assert.equal(repo.allRoles(1).length,0); const account = 'welfare_boundary_' + Date.now(), a = repo.findOrCreateAccount({account,zoneId:1});
     const p = new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'福利拒绝验收',lev:180,career:1,sex:1,realm:1,gold:0}));
     p.set('hero',{heroes:[createHero(105010,1,100,5)],next_id:2,max_num:100,buy_count:0}); p.set('formation',{pos:{1:1}});
-    p.set('wallet',{res:{}}); p.set('bag',{items:[],next_id:1000}); p.flush(true); return {account,rid:p.rid};
+    p.set('wallet',{res:{}}); p.set('bag',{items:[],next_id:1000}); p.flush(true);
+    const bad=[];
+    if(process.env.WELFARE_BAD_STATE==='1')for(const raw of ['{broken','null']){
+      const name='welfare_bad_'+bad.length+'_'+Date.now(),a=repo.findOrCreateAccount({account:name,zoneId:1});
+      const q=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'福利坏档'+bad.length,lev:180,career:1,sex:1,realm:1,gold:0}));
+      for(const k of ['hero','formation','wallet','bag'])q.set(k,structuredClone(p.read(k)));q.set('welfare',{});q.flush(true);
+      db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?',raw,q.rid,'welfare');bad.push({account:name,rid:q.rid,raw});
+    }
+    return {account,rid:p.rid,bad};
   });
   const state = () => dbCall(repo => Object.fromEntries(['welfare','recharge','wallet','bag'].map(k => [k,repo.loadModule(fixture.rid,k,null)])));
   const report = {cold,checks:[],errors:[],resources:[],packets:[]};
@@ -26,9 +34,12 @@ async function main() {
     page.on('websocket',ws=>ws.on('framereceived',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if(recv[cmd])report.packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});}));
     const wait = async(start,cmd)=>{for(let i=0;i<400;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd);if(p)return p.data;await page.waitForTimeout(50);}throw Error('Missing '+cmd);};
     const ask = async(cmd,data={})=>{const start=report.packets.length;await page.evaluate(({cmd,data})=>NetMgr.gInst().sendMsg(cmd,data),{cmd,data});return wait(start,cmd);};
-    await page.goto(rt.origin+'/index.html'); await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
-    await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),fixture.account); await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);
-    await page.evaluate(()=>LoginCtrl.gInst().connectServer()); await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
+    const login=async account=>{
+      await page.goto(rt.origin+'/index.html'); await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
+      await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),account); await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);
+      await page.evaluate(()=>LoginCtrl.gInst().connectServer()); await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
+    };
+    await login(fixture.account);
     await ask(30101); await ask(30105); await ask(12301); await ask(30108);
     if(cold) { assert.deepEqual(state(),fixture.state); report.checks.push('Actual same-DB restart restores welfare/recharge/wallet/bag exactly'); }
     else {
@@ -57,6 +68,14 @@ async function main() {
     await page.waitForFunction(()=>{const pop=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi),v=ViewMgr.gInst().getViewByName(ViewConst.welfareUi)?.m_pageGroup?.[1],i=WelfareCtrl.gInst().getCurlModel().getMonthCardList().findIndex(c=>c.month_id===103002)+1;return !pop?.visible&&v?.['getBtn'+i]?.label==='已领取';});
     await page.waitForTimeout(500);await page.screenshot({path:path.join(output,cold?'02-cold-card.png':'01-claimed-card.png')});
     if(!cold){fixture.state=state();await fs.writeFile(fixtureFile,JSON.stringify(fixture));}
+    for(const role of fixture.bad||[]){
+      await login(role.account);
+      const raw=()=>dbCall((repo,db)=>db.get('SELECT data,updated_at FROM role_module WHERE rid=? AND module=?',role.rid,'welfare'));
+      assert.equal(raw().data,role.raw);const before=raw();
+      for(const cmd of [30101,30105,30108,30112,30116,30118,12303])await ask(cmd);
+      for(const [cmd,args] of [[30102,{}],[30103,{}],[30104,{}],[30107,{card_id:103002}],[30114,{fund_id:1}],[30115,{}],[30117,{gift_id:999986}],[30119,{gift_id:999986}],[12304,{reward_id:1}],[12302,{type:0,reward_id:1}]])assert.equal((await ask(cmd,args)).res,0);
+      assert.deepEqual(raw(),before);report.checks.push('Bad SQL '+role.raw+' survives actual login, seven queries and ten denied reward/payment requests');
+    }
     assert.deepEqual(report.errors,[]);assert.deepEqual(report.resources,[]);report.passed=true;
   } catch(e){report.passed=false;report.failure=e.stack||String(e);process.exitCode=1;await page?.screenshot({path:path.join(output,'failure.png')}).catch(()=>{});}
   finally {try {await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,(_,v)=>typeof v==='bigint'?v.toString():v,2));} finally {await browser.close();}}
