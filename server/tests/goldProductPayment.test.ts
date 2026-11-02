@@ -118,7 +118,7 @@ test('charge card redemption cannot route a non-topup product through a free set
   assert.deepEqual(f.snapshot(), before);
 });
 
-test('all seventeen incomplete limited gifts remain unavailable until eligibility and quotas are implemented', t => {
+test('all seventeen limited products refuse an uninitialized purchase without inventing activation times', t => {
   const f = fixture(t), rows = f.data.records<any>('charge_data', 'product').filter(r => [10,11].includes(r.type));
   assert.equal(rows.length, 17); const before = f.snapshot();
   for (const row of rows) {assert.equal(f.buy(row.id).res, 0); assert.deepEqual(f.snapshot(), before);}

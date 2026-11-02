@@ -12,7 +12,7 @@ function section(source, name, change) {
   return source.slice(0, start) + patched + source.slice(end);
 }
 function apply(source) {
-  if (source.startsWith(marker)) return source;
+  if (source.includes(marker)) return source;
   source = section(source, 'RechargeCtrl', body => {
     const from = 'e.prototype.rechargeMoney=function(t){var e=PlatformMgr.gInst(),i=e.isOutside();i?e.pay(t):GmCtrl.gInst().send10110Msg("模拟后台充值 "+t)}';
     if (!body.includes(from)) throw Error('Unexpected native payment controller');
