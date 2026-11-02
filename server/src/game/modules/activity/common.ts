@@ -19,6 +19,7 @@ import type { Player } from '../../../player.ts';
 import { gainDisplay, grantPairsCtx, newGrantAcc, popupPairs, type GrantAcc } from './util.ts';
 import { pushRoleData } from '../role.ts';
 import { quickTerm, quickOpen, QUICK_ACTIVITY_ID } from '../../services/quickActivity.ts';
+import { snapupActivityEntries } from '../../services/snapup.ts';
 import { pavilionTerm,pavilionOpen } from '../../services/artifactPavilion.ts';
 import { limitedRecruitTerm,limitedRecruitOpen } from '../../services/limitedRecruit.ts';
 import { eastHanTerm,eastHanOpen } from '../../services/eastHanTreasure.ts';
@@ -279,7 +280,7 @@ export class ActivityCommonModule implements GameModule {
         const term=artifactChooseTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
           close_time:term.end+1,status:artifactChooseOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
-      })(), ...shuoyueListEntries(ctx)],
+      })(), ...shuoyueListEntries(ctx), ...snapupActivityEntries(ctx)],
     });
   }
 

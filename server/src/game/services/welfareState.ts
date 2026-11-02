@@ -3,8 +3,9 @@ import { deliverSkinShopCharge, validateSkinShopCharge } from '../modules/activi
 import type { GameContext } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
-import { grantByDesc, pushGainPopup } from './rewards.ts';
+import { grantByDesc, parseDescriptors, pushGainPopup } from './rewards.ts';
 import { markSystemDirty } from './systemSync.ts';
+import { snapupWeekStart, snapupOfferRows, readSnapupState, assertSnapupSave } from './snapup.ts';
 
 
 /* ------------------------- 天数工具 ------------------------- */
@@ -130,6 +131,8 @@ export interface WelfareSave {
   giftBought: Record<string, number>;
   /** Last observed purchase period per gift type; legacy counts keep their first period. */
   giftPeriodKeys?: Record<string, string>;
+  /** Personal snap-up quota week, Monday 00:00 UTC+8; unrelated gift counts retain their own periods. */
+  snapupWeek?: number;
   /** 成长基金 `fund_id -> {isReach, isReward}` */
   funds: Record<string, { isReach: number; isReward: number }>;
   /** Exact charge_data product IDs, distinct from query-created row placeholders. */
@@ -224,6 +227,7 @@ export function rollover(ctx: GameContext, player: Player, save: WelfareSave): v
     save.dailyKey = today;
     for (const card of save.cards) card.isAward = 0;
   }
+  rollSnapupPeriod(ctx, player, save);
   player.markDirty('welfare');
 }
 
@@ -288,6 +292,7 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 
 /** Resolve the exact displayed SKU before any cash, VIP or reward mutation. */
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
+  if (chargeType === 4) return snapupPurchaseRows(ctx, player, productId, price, quantity);
   if (chargeType === 34) {
     try { validateSkinShopCharge(ctx, player, productId, quantity); }
     catch (error) { throw new WelfarePurchaseError(String((error as Error).message)); }
@@ -312,6 +317,42 @@ export function validateChargeGiftPurchase(ctx: GameContext, player: Player, cha
     if (bought + quantity > Math.max(1, Number(row.purchase_time ?? 1))) throw new WelfarePurchaseError('礼包已达购买上限');
   }
   return exact;
+}
+
+/** The original client selects the last matching open-day band, then its exact gift_id SKU. */
+function snapupPurchaseRows(ctx: GameContext, player: Player, productId: number, price: number, quantity = 1): Row[] {
+  const opened = Number(ctx.world.deps.config.openTime), now = ctx.world.now();
+  if (!Number.isSafeInteger(opened) || opened <= 0) throw new WelfarePurchaseError('礼包抢购开服时间未配置');
+  const rows = snapupOfferRows(ctx.world.deps.data, player.lev, opened, now)
+    .filter(r => Number(r.gift_id) === productId && Number(r.price) === price);
+  if (rows.length !== 1) throw new WelfarePurchaseError('礼包不存在或未达到开放条件');
+  const row = rows[0], descriptors = parseDescriptors(row.award);
+  if (!row.award || typeof row.award !== 'object' || Array.isArray(row.award) || !descriptors.length
+    || descriptors.length !== Object.keys(row.award).length || descriptors.some(d => d.type !== 'gain' || d.label !== 'item'
+      || !Number.isSafeInteger(d.base_id) || Number(d.base_id) <= 0 || !Number.isSafeInteger(d.num) || Number(d.num) <= 0))
+    throw new WelfarePurchaseError('礼包奖励配置异常');
+  try { readSnapupState(ctx); } catch (error) { throw new WelfarePurchaseError(String((error as Error).message)); }
+  const save = getSave(player), week = snapupWeekStart(now);
+  rollSnapupPeriod(ctx, player, save);
+  if (save.snapupWeek! > week) throw new WelfarePurchaseError('服务器日期尚未到礼包购买周');
+  const bought = save.giftBought[String(productId)] ?? 0, limit = Number(row.purchase_time);
+  if (!Number.isSafeInteger(bought) || bought < 0 || !Number.isSafeInteger(limit) || limit <= 0
+    || !Number.isSafeInteger(quantity) || quantity <= 0) throw new WelfarePurchaseError('礼包限购记录或配置异常');
+  if (bought + quantity > limit) throw new WelfarePurchaseError('礼包已达本周购买上限');
+  return rows;
+}
+
+/** Bind undated legacy counts on normal welfare observation; reset only known snap-up SKUs next week. */
+function rollSnapupPeriod(ctx: GameContext, player: Player, save: WelfareSave): void {
+  assertSnapupSave(save);
+  const week = snapupWeekStart(ctx.world.now());
+  if (save.snapupWeek !== undefined && (!Number.isSafeInteger(save.snapupWeek) || save.snapupWeek < 0 || snapupWeekStart(save.snapupWeek) !== save.snapupWeek))
+    throw new WelfarePurchaseError('礼包购买周期存档异常');
+  if (save.snapupWeek === undefined) { save.snapupWeek = week; player.markDirty('welfare'); }
+  else if (save.snapupWeek < week) {
+    for (const row of ctx.world.deps.data.records<Row>('activity_gift_snap_up_data', '2')) delete save.giftBought[String(row.gift_id)];
+    save.snapupWeek = week; player.markDirty('welfare');
+  }
 }
 
 /** `welfare_data#5` 成长基金档位 */
@@ -592,21 +633,16 @@ export function deliverChargeProduct(
    *
    * 内容在 **`activity_gift_snap_up_data#2`**：
    * `{id, activity_id, name, gift_id, gift_type, old_price, price, purchase_time, lev, award}`
-   * 按 `price` 匹配（与 `charge_data.price` 对应）。
+   * 按原客户端开服档、等级和精确gift_id/price匹配，限购按个人北京时间周一重置。
    */
   if (chargeType === 4) {
-    const row = ctx.world.deps.data
-      .records<Row>('activity_gift_snap_up_data', '2')
-      .find((r) => Number(r.price) === price);
-    if (!row) {
-      ctx.world.log.warn(`充值发货: 礼包抢购找不到内容 price=${price}（看 activity_gift_snap_up_data#2）`);
-      return result;
-    }
+    const row = snapupPurchaseRows(ctx, player, productId, price)[0];
     const got = row.award ? grantByDesc(player, row.award) : { items: [], assets: [] };
     result.items.push(...got.items);
     result.assets.push(...got.assets);
     const gid = Number(row.gift_id ?? 0);
     if (gid > 0) save.giftBought[String(gid)] = (save.giftBought[String(gid)] ?? 0) + 1;
+    ctx.session.send(NProto.R19027, { activity_id: 5, shop_id: gid, num: save.giftBought[String(gid)] });
     player.markDirty('welfare');
     markSystemDirty(player, 'welfare');
     ctx.world.log.info(

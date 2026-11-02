@@ -90,6 +90,7 @@ import { getRes, costRes } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 import { pushRoleData } from './role.ts';
 import { RechargeModule, getRechargeSave } from './recharge.ts';
+import { snapupPanel } from '../services/snapup.ts';
 
 /* ------------------------- 模块 ------------------------- */
 
@@ -118,6 +119,12 @@ export class WelfareModule implements GameModule {
 
   register(reg: ModuleRegistrar): void {
     const base = reg;
+    base.on(NProto.S19026, ctx => {
+      if (!ctx.session.player) return;
+      const id = Number.isSafeInteger(ctx.data.activity_id) ? Number(ctx.data.activity_id) : 0;
+      try { ctx.session.send(NProto.R19026, snapupPanel(ctx, id)); }
+      catch (error) { ctx.world.log.error('礼包抢购查询失败: ' + String(error)); ctx.session.send(NProto.R19026, { activity_id: id, start_time: 0, end_time: 0, buy_list: [] }); }
+    });
     reg = { on: (cmd, handler) => base.on(cmd, ctx => this.settle(ctx, handler)) };
     registerSystemPush('welfare', (session) => {
       const ctx = qctx(session);
