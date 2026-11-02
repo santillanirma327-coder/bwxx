@@ -44,7 +44,8 @@
 - 全目录工具`node tools/auditProductPaymentCatalog.cjs`得到292条：普通充值12、原完整商品106、限时待补17、其他待接入157；仅为路由清单，不冒充逐SKU购买验收。
 - 实际命令：`node --test --test-concurrency=1 tests/*.test.ts`、`node tools/runOptimizationAcceptance.cjs --gold-products`；相关测试覆盖新支付、客户端、福利、特权、抢购、两凭证、依赖坏档、皮肤、访问限制和充值边界。
 - 三个新工具语法检查通过；六份入口及实施记录的486个本地Markdown链接有效。原压缩客户端保留CRLF，使用`git -c core.whitespace=cr-at-eol diff --check`检查。
-- 本批通过验收，合并与远端引用核对随后记录；整体280个商品任务仍未完成。
+- 特性记录17223d0，合并19b6fe7；合并后相关454/0，8260.7833ms，日志`gold-payment-merged.log`且stderr为空。运行时、测试、原客户端及工具相较已验特性提交完全一致。
+- 第一批按流程推送主线；整体280个商品任务仍未完成，接续限时礼包17项。
 
 ## 后续执行
 
