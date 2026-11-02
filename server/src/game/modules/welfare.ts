@@ -91,7 +91,7 @@ import { RES_ATTR } from '../services/attrs.ts';
 import { pushRoleData } from './role.ts';
 import { RechargeModule, getRechargeSave } from './recharge.ts';
 import { snapupPanel } from '../services/snapup.ts';
-import { assertWelfareState, WelfareStateError } from '../services/welfareValidation.ts';
+import { assertWelfareState, assertWelfareRewardState, WelfareStateError } from '../services/welfareValidation.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 
 /* ------------------------- 模块 ------------------------- */
@@ -131,7 +131,9 @@ export class WelfareModule implements GameModule {
         return;
       }
       player.commitMutation(() => {
+        const balances = { ...player.peek<{res: Record<string, number>}>('wallet')?.res };
         action({ ...ctx, session });
+        if (dependencies.includes('wallet')) assertWelfareRewardState(ctx, balances);
         player.markDirty('welfare');
         player.afterCommit(() => pushRoleData(ctx.session));
       });
