@@ -163,12 +163,13 @@ test('signing after a missed day gives the highlighted cumulative reward, never 
 
 test('continuous sign rewards use only the current cycle and exact day three or seven', () => {
   const f = fixture(); try {
-    const w: any = f.player.get('welfare', () => ({}));
+    let w: any = f.player.get('welfare', () => ({}));
     Object.assign(w, { contDays: 3, lastSignDay: '2026-10-21' }); f.player.markDirty('welfare');
     const coin = getRes(f.player, RES_ATTR.coin);
     assert.equal(f.call(30103).res, 1);
     assert.equal(getRes(f.player, RES_ATTR.coin), coin + 1000000);
     assert.equal(f.call(30103).res, 0);
+    w = f.player.read('welfare'); // Rejection rolls the cache back to an independent snapshot.
     Object.assign(w, { contDays: 7, contAwardGot: [] }); f.player.markDirty('welfare');
     const coin7 = getRes(f.player, RES_ATTR.coin);
     assert.equal(f.call(30103).res, 1); assert.deepEqual(w.contAwardGot, [7]);
@@ -330,7 +331,9 @@ test('30115 native daily gift button claims the eighteen-yuan reward once and ne
     assert.equal(f.call(30108).is_reward, 0); assert.equal(f.call(30115).res, 1);
     assert.equal(f.call(30108).is_reward, 1); assert.equal(f.call(12302, { type: 3, reward_id: 7 }).res, 0);
     assert.deepEqual(f.state().welfare.funds, {}); assert.equal(f.call(30115).res, 0);
-    f.setNow('2026-10-22T00:00:00+08:00'); assert.equal(f.call(30115).res, 0);
+    f.setNow('2026-10-22T00:00:00+08:00'); const before = f.state(); assert.equal(f.call(30115).res, 0);
+    assert.deepEqual(f.state(), before); // Refusal cannot commit the new-day repair.
+    f.call(12301); // The normal recharge observation still performs its daily rollover.
     assert.equal(getRes(f.player, RES_ATTR.every_day_charge), 0); assert.deepEqual(f.reload(), f.state());
   } finally { f.db.close(); }
 });
