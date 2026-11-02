@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [seven-goal-candidate-audit-20261102.md](seven-goal-candidate-audit-20261102.md) | 七日目标309xx候选14份SQLite、错误塔源领奖/真实招募计数、三类先成功后保存及周期待核；保持未注册 |
 | [服务端权威架构审查](../architecture/server-authoritative.md) | 可信状态原则、账号认证/GM/真实充值缺口及当前规模的单体部署建议 |
 | [HTTP与运行性能审查](http-static-performance.md) | 文件流、gzip缓存、SQL复用、启动基准、完整回归和真实冷登录 |
 | [tax-activity-premerge-audit.md](tax-activity-premerge-audit.md) | 征收活动19021/23迁入前静态审查、真实首周/缺排期、事务和排行风险及新对话验收清单 |
