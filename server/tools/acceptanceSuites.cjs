@@ -4,6 +4,9 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--consumable-durable-state': { ports: [20470,20471], directory: 'consumable-durable-state', tool: 'consumableDurableStateBrowserAcceptance.cjs' },
+  '--random-gift': { ports: [20480,20481], directory: 'random-gift', tool: 'randomGiftBrowserAcceptance.cjs' },
+  '--bag-consumables': { ports: [20490,20491], directory: 'bag-consumables', tool: 'bagConsumablesBrowserAcceptance.cjs' },
   '--seven-login-reward-bounds': { ports: [20450,20451], directory: 'seven-login-reward-bounds', tool: 'sevenLoginRewardBoundsBrowserAcceptance.cjs' },
   '--online-gift-reward-bounds': { ports: [20460,20461], directory: 'online-gift-reward-bounds', tool: 'onlineGiftRewardBoundsBrowserAcceptance.cjs' },
   '--choice-reward-bounds': { ports: [20440,20441], directory: 'choice-reward-bounds', tool: 'choiceRewardBoundsBrowserAcceptance.cjs' },
