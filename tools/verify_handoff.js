@@ -111,6 +111,8 @@ required.push('server/tests/mailRewardBounds.test.ts', 'server/tools/mailRewardB
 const failures = [];
 docs.push('docs/architecture/daily-reward-bounds-20261103.md');
 required.push('server/tests/dailyRewardBounds.test.ts', 'server/tools/dailyRewardBoundsBrowserAcceptance.cjs');
+docs.push('docs/architecture/daily-durable-state-20261103.md');
+required.push('server/src/game/services/dailyTaskValidation.ts', 'server/tests/dailyDurableState.test.ts', 'server/tools/dailyDurableStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
