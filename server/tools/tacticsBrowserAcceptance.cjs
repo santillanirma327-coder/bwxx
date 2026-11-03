@@ -1,10 +1,14 @@
-// Disposable local role on 19000/19001. Never uses a reference-server account.
+// Disposable tactics gameplay and true same-database restart.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require('./browserRuntime.cjs');
+const { chromium, settings } = require('./browserRuntime.cjs');
 
 async function main() {
+  const rt=settings(), cold=process.argv.includes('--cold');
+  assert.equal(rt.origin,'http://127.0.0.1:20710'); assert.equal(process.env.WS_PORT,'20711');
+  assert.ok(rt.dbFile.split(path.sep).includes('tactics-gameplay'));
+  const fixtureFile=path.join(rt.outputRoot,'fixture.json'), saved=cold?JSON.parse(await fs.readFile(fixtureFile,'utf8')):undefined;
   const { WsClient } = await import('../src/net/wsClient.ts');
   const { encodeFrame, decode, ByteReader } = await import('../src/net/codec.ts');
   const { Db } = await import('../src/db/db.ts');
@@ -12,8 +16,8 @@ async function main() {
   const { createHero } = await import('../src/game/modules/hero.ts');
   const send = JSON.parse(await fs.readFile(path.resolve(__dirname, '../data/protocol/send.json')));
   const recv = JSON.parse(await fs.readFile(path.resolve(__dirname, '../data/protocol/recv.json')));
-  const stamp = Date.now(), account = `tactics_native_${stamp}`, origin = 'http://127.0.0.1:19000';
-  const output = path.resolve(__dirname, '../data/runtime-verification', `tactics-browser-${stamp}`);
+  const stamp = Date.now(), account = saved?.account ?? `tactics_native_${stamp}`, origin = rt.origin;
+  const output = path.join(rt.outputRoot, `tactics-browser-${stamp}`);
   await fs.mkdir(output, { recursive: true });
   const report = { account, origin, errors: [], failedRequests: [], checks: [] };
   const packets = [];
@@ -28,15 +32,16 @@ async function main() {
     }
     throw Error(`Missing response ${cmd}`);
   };
-  const client = new WsClient({ url: 'ws://127.0.0.1:19001' }); client.on('message', watch);
+  const client = new WsClient({ url: 'ws://127.0.0.1:20711' }); client.on('message', watch);
   const ask = async (cmd, data = {}) => { const start = packets.length; client.sendBinary(encodeFrame(cmd, send[cmd], data, { fillDefaults: true })); return waitPacket(start, cmd); };
-  let rid;
+  let rid=saved?.rid;
+  if(!cold) {
   try {
     await client.connect(); await ask(10012); await ask(10000, { account, pf: 'release', zoneid: 1 });
     const created = await ask(10004, { realm: 0, career: 0, sex: 1, name: `战${String(stamp).slice(-6)}`, reg_pf: 'release', zone_id: 1 });
     assert.equal(created.code, 1); rid = Number(created.id);
   } finally { client.close(); }
-  const db = new Db(path.resolve(__dirname, '../data/runtime-verification/game.db'));
+  const db = new Db(rt.dbFile);
   try {
     const repo = new Repo(db);
     assert.equal(repo.getRole(rid).account_id, repo.findOrCreateAccount({ account, zoneId: 1 }).id);
@@ -48,6 +53,8 @@ async function main() {
     repo.saveModule(rid, 'wallet', { res: { '-3': 5000 } });
     repo.saveModule(rid, 'tactics', { activated: { '8000101': 1, '8000102': 1, '8000103': 1 }, activeByColor: { '4': 3 }, wear: {}, bookTaken: {} });
   } finally { db.close(); }
+  }
+  const state=()=>{const db=new Db(rt.dbFile);try{const repo=new Repo(db);return Object.fromEntries(['hero','tactics','wallet','bag'].map(key=>[key,repo.loadModule(rid,key,undefined)]));}finally{db.close();}};
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -79,6 +86,14 @@ async function main() {
     report.before = { heroes: await Promise.all([hero(1), hero(2)]), gold: await gold() };
     await page.evaluate(() => TacticsCtrl.gInst().opMain());
     await page.waitForFunction(() => ViewMgr.gInst().viewIsVisible(ViewConst.tacMainUi));
+    if(cold) {
+      assert.deepEqual(state(),saved.state); assert.deepEqual({heroes:await Promise.all([hero(1),hero(2)]),gold:await gold()},saved.after);
+      assert.equal((await nativeAsk(12708)).book_list.find(b=>b.base_id===1).status,2); assert.equal((await nativeAsk(12709,{base_id:1})).res,0);
+      assert.equal((await nativeAsk(12701)).tactics_list.filter(t=>t.status===1).length,4);
+      assert.equal((await nativeAsk(12703,{hero_id:1,pos:2})).res,0);
+      await page.screenshot({path:path.join(output,'actual-cold-tactics-main.png')});
+      assert.deepEqual(state(),saved.state);report.checks.push('Actual server stop and same-database restart retain exact tactics activation, unlocked slots, removals, handbook, wallet and physical inventory without duplicate charges or grants');
+    } else {
     const initial = await nativeAsk(12701); assert.equal(initial.tactics_list.filter(t => t.status === 1).length, 3);
     const red = initial.progress_list.find(p => p.color === 5); assert.equal(red.progress, 2); assert.equal(red.target, 1);
     await page.screenshot({ path: path.join(output, 'tactics-main.png') });
@@ -122,6 +137,9 @@ async function main() {
     assert.equal((await nativeAsk(12708)).book_list.find(b => b.base_id === 1).status, 2);
     assert.equal((await nativeAsk(12701)).tactics_list.filter(t => t.status === 1).length, 4);
     report.checks.push('book grants durable team FC once; activation slots removal and gold survive re-login');
+    await nativeAsk(11102,{content:JSON.stringify({music:true,sound:true,rfScale:1})});
+    await fs.writeFile(fixtureFile,JSON.stringify({account,rid,after:report.after,state:state()}));
+    }
     assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
   } catch (error) { report.failure = error.stack || String(error); report.packetTail = packets.slice(-25); throw error; }
   finally { await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2)); await browser.close(); }

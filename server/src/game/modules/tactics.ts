@@ -29,6 +29,7 @@ import type { HeroEntity } from './hero.ts';
 import { pushRoleData } from './role.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { rememberTacticsSlots } from '../services/achievementProgress.ts';
+import { assertTacticsProgressState } from '../services/tacticsProgressValidation.ts';
 
 /** 战法可穿戴的位置数（每条战法占一个位置） */
 export const TACTICS_MAX_POS = 3;
@@ -45,6 +46,7 @@ export interface TacticsSave {
 }
 
 export function getTacticsSave(player: Player): TacticsSave {
+  assertTacticsProgressState(player);
   const save = player.get<TacticsSave>('tactics', () => ({ activated: {}, activeByColor: {}, wear: {}, bookTaken: {} }));
   for (const key of ['activated', 'activeByColor', 'wear', 'bookTaken'] as const) {
     if (!save[key]) { save[key] = {}; player.markDirty('tactics'); }
