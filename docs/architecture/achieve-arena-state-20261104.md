@@ -32,4 +32,7 @@
 
 `node tools/runOptimizationAcceptance.cjs --arena`正常及真正同库冷恢复均通过，页面/资源错误0；`achieve-arena-old-gameplay-native01.log`，目录`arena-rank/optimization-1793731057610`。原擂台对手/真实挑战、战报重播、统计及移动端布局通过，已实看真正冷恢复统计截图。
 
-旧成就奖励边界`achieve-arena-old-bounds-native01.log`正常5/真正冷1通过，目录`achieve-reward-bounds/optimization-1793731280692`。文档/资源891项0失败。
+旧成就奖励边界`achieve-arena-old-bounds-native01.log`正常5/真正冷1通过，目录`achieve-reward-bounds/optimization-1793731280692`。文档/资源894项0失败。
+## 合并交付
+
+实施分支034de89已发布，主线合并c1de898，server/src、tests及tools树与实施分支一致。合并后相同相关命令1388/0（36470.3425ms），`achieve-arena-merged01.log`；完整7394/0适用于同一运行时代码。最终文档/资源894项0失败。发布主线后核对远端引用；接着执行武将来源批，持续目标保持active。
