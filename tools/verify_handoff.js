@@ -141,6 +141,8 @@ docs.push('docs/architecture/achieve-soul-state-20261104.md');
 required.push('server/tests/achieveSoulState.test.ts', 'server/tools/achieveSoulStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-hero-star-state-20261104.md');
 required.push('server/tests/achieveHeroStarState.test.ts', 'server/tools/achieveHeroStarStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/achieve-tactics-wear-state-20261104.md');
+required.push('server/tests/achieveTacticsWearState.test.ts', 'server/tools/achieveTacticsWearStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
