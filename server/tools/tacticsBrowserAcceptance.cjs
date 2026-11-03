@@ -82,6 +82,17 @@ async function main() {
       return slots && JSON.stringify(slots.map(s => ({ pos: s.pos, base_id: s.base_id })).sort((a, b) => a.pos - b.pos)) === JSON.stringify(expected);
     }, { id, expected });
     const waitGold = expected => page.waitForFunction(expected => { const v = RoleCtrl.gInst().getRoleInfo().gold; return Number(v?.dataNum ?? v) === expected; }, expected);
+    const waitMain = async () => {
+      const reply = await nativeAsk(12701);
+      await page.waitForFunction(reply => {
+        const v=ViewMgr.gInst().getViewByName(ViewConst.tacMainUi),c=TacticsCtrl.gInst();
+        const expected=reply.tactics_list.filter(t=>c.gTacCfg2(t.base_id)?.color===4);
+        return v?.listC?.source?.length===expected.length && v.cp12.numChildren>0 &&
+          v.cp10.text==='已激活：'+expected.filter(t=>t.status===1).length+'/'+expected.length &&
+          expected.every(t=>v.listC.source.some(r=>r.base_id===t.base_id&&r.status===t.status));
+      }, reply);
+      await page.waitForTimeout(800);
+    };
     await login();
     report.before = { heroes: await Promise.all([hero(1), hero(2)]), gold: await gold() };
     await page.evaluate(() => TacticsCtrl.gInst().opMain());
@@ -91,12 +102,12 @@ async function main() {
       assert.equal((await nativeAsk(12708)).book_list.find(b=>b.base_id===1).status,2); assert.equal((await nativeAsk(12709,{base_id:1})).res,0);
       assert.equal((await nativeAsk(12701)).tactics_list.filter(t=>t.status===1).length,4);
       assert.equal((await nativeAsk(12703,{hero_id:1,pos:2})).res,0);
-      await page.screenshot({path:path.join(output,'actual-cold-tactics-main.png')});
+      await waitMain();await page.screenshot({path:path.join(output,'actual-cold-tactics-main.png')});
       assert.deepEqual(state(),saved.state);report.checks.push('Actual server stop and same-database restart retain exact tactics activation, unlocked slots, removals, handbook, wallet and physical inventory without duplicate charges or grants');
     } else {
     const initial = await nativeAsk(12701); assert.equal(initial.tactics_list.filter(t => t.status === 1).length, 3);
     const red = initial.progress_list.find(p => p.color === 5); assert.equal(red.progress, 2); assert.equal(red.target, 1);
-    await page.screenshot({ path: path.join(output, 'tactics-main.png') });
+    await waitMain();await page.screenshot({ path: path.join(output, 'tactics-main.png') });
     const stones = await page.evaluate(() => PropsCtrl.gInst().findGoodsNum(8000900));
     assert.equal((await nativeAsk(12702, { color: 5 })).res, 1);
     await page.waitForFunction(before => PropsCtrl.gInst().findGoodsNum(8000900) === before - 30, stones);
