@@ -36,3 +36,7 @@ runner实际停服后同库重开，登录前注入坏JSON，冷登录/查询/�
 原始SQLite、日志、协议和截图只保留于忽略目录`server/data/runtime-verification`。持续目标active，用户叫停前继续。
 
 完整业务675b869：`node --test --test-concurrency=1 tests/*.test.ts`为6898/0，0跳过/取消，461906.6598ms，`achieve-durable-full01.log`；测试启动后运行时/测试/工具未再修改。文档/资源853项0失败。
+
+## 主线交付
+
+业务675b869、文档0dec2cb已发布实施分支；主线合并f3a6255且运行时/测试/工具树一致。合并后822项相关全部通过（27540.0953ms），`achieve-durable-merged01.log`，最终文档/资源856项0失败。追加本记录后发布主线并核对远端。
