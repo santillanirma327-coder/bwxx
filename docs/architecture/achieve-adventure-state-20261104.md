@@ -37,3 +37,8 @@
 ## 完整复验
 
 业务de9bb9f：node --test --test-concurrency=1 tests/*.test.ts 为7306/0、0跳过/取消（460048.0831ms），achieve-adventure-full01.log；启动后运行时/测试/工具未再修改。主线合并结果随后追加。
+
+
+## 主线交付
+
+业务de9bb9f、文档53dd5fa已发布实施分支，主线合并99b081a且运行时/测试/工具树一致；合并后1258/0（32893.0483ms），achieve-adventure-merged01.log，最终文档/资源886项0失败。追加记录后发布主线并核对远端。
