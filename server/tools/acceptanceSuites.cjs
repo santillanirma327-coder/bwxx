@@ -4,6 +4,8 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--world-dice-gameplay': { ports: [20800,20801], directory: 'world-dice-gameplay', tool: 'worldDiceGameplayBrowserAcceptance.cjs' },
+  '--achieve-dice-state': { ports: [20790,20791], directory: 'achieve-dice-state', tool: 'achieveDiceStateBrowserAcceptance.cjs' },
   '--achieve-hero-tactics-state': { ports: [20780,20781], directory: 'achieve-hero-tactics-state', tool: 'achieveHeroTacticsStateBrowserAcceptance.cjs' },
   '--achieve-tactics-wear-state': { ports: [20770,20771], directory: 'achieve-tactics-wear-state', tool: 'achieveTacticsWearStateBrowserAcceptance.cjs' },
   '--achieve-hero-star-state': { ports: [20760,20761], directory: 'achieve-hero-star-state', tool: 'achieveHeroStarStateBrowserAcceptance.cjs' },

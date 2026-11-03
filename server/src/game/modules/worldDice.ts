@@ -9,6 +9,7 @@ import { RES_ATTR } from '../services/attrs.ts';
 import { registerSystemPush, qctx, markSystemDirty } from '../services/systemSync.ts';
 import { getRechargeSave } from './recharge.ts';
 import { completedDiceRounds } from '../services/worldDiceProgress.ts';
+import { assertWorldDiceProgressState } from '../services/worldDiceProgressValidation.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 
 export interface WorldDiceSave {
@@ -17,6 +18,7 @@ export interface WorldDiceSave {
   completedRounds?: number;
 }
 export function getWorldDiceSave(player: Player): WorldDiceSave {
+  assertWorldDiceProgressState(player);
   return player.get<WorldDiceSave>('worldDice', () => ({ day: '', maze_id: 0, round: 1, index: 1, freeUsed: 0, buyTimes: 0, visited: [], accumulated: {}, completedRounds: 0 }));
 }
 function weighted(raw: unknown): number {
