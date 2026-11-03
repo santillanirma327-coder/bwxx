@@ -21,6 +21,16 @@ test('missing modules and omitted overrides do not invoke structuredClone', t =>
   assert.deepEqual(f.reads, ['absent', 'another']);
 });
 
+test('validated previews check only their detached snapshot without authoritative validation side effects', () => {
+  const f = source(new Map([['module', { n: 5 }]]));
+  f.player.readValidated = () => { throw Error('authoritative SQL validator must not run inside a derived view'); };
+  const p = previewPlayer(f.player), seen: unknown[] = [];
+  const value = p.readValidated<any>('module', raw => seen.push(raw)); value.n = 7;
+  assert.deepEqual(seen, [{ n: 7 }]); assert.deepEqual(f.values.get('module'), { n: 5 });
+  assert.throws(() => p.readValidated('module', () => { throw Error('invalid snapshot'); }), /invalid snapshot/);
+  assert.deepEqual(f.reads, ['module']);
+});
+
 test('a missing module is cached only inside its view and newly saved data is visible to the next view', () => {
   const f = source(), p = previewPlayer(f.player);
   assert.equal(p.read('module'), undefined);

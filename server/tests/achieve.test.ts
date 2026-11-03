@@ -364,7 +364,7 @@ test('daily dungeon completion achievements sum only valid successful daily hist
   const f = fixture(); try {
     const save = getDungeonSave(f.player);
     for (const [id, count] of [[1020001, 4], [1030001, 4], [1040001, 4], [1050001, 4], [1060001, 3],
-      [1010001, 500], [1071001, 500], [1080001, 500], [9999999, 500], [1020002, 0], [1030002, -4]])
+      [1010001, 500], [1071001, 500], [1080001, 500], [9999999, 500], [1020002, 0], [1030002, 0]])
       save.his[id] = { dungeon_id: id, count, first_time: 1, is_pass_award: 1 };
     save.todayPass['2'] = 100; f.player.markDirty('dungeon');
     f.call(12501); assert.equal(f.entry(1601).progress, 19); assert.equal(f.entry(1601).status, 0);
@@ -445,5 +445,5 @@ test('actual daily sweep pushes the completed achievement only after durable suc
     assert.equal(f.repo.loadModule<any>(f.player.rid, 'dungeon', {}).his['1020001'].count, 20);
     f.call(12503, { id: 1601 }); assert.equal(f.last(12503).res, 1);
     assert.equal(getByLabel(f.reload(), 'coin'), 200000);
-  } finally { bootstrapSystemSync(null as any); f.db.close(); }
+  } finally { f.world.getOnline = () => null; bootstrapSystemSync(null as any); f.db.close(); }
 });

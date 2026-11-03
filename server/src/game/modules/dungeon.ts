@@ -139,7 +139,8 @@ function scheduleRefresh(ctx: GameContext, again: (fresh: GameContext) => void):
     setTimeout(() => {
       const session = ctx.world.getOnline(rid);
       if (!session || !session.player) return;
-      again({ ...ctx, session });
+      try { again({ ...ctx, session }); }
+      catch (error) { ctx.world.log.error(`副本延迟面板刷新失败: ${String(error)}`); }
     }, delayMs);
   }
 }
@@ -1499,7 +1500,8 @@ export class DungeonModule implements GameModule {
     setTimeout(() => {
       const online = ctx.world.getOnline(rid);
       if (!online?.player) return;
-      this.pushEndlessPanel({ ...ctx, session: online }, 1);
+      try { this.pushEndlessPanel({ ...ctx, session: online }, 1); }
+      catch (error) { ctx.world.log.error(`试练塔延迟面板刷新失败: ${String(error)}`); }
     }, 8000); });
   }
 

@@ -278,7 +278,8 @@ export class LoginModule implements GameModule {
     session.reconnecting = reconnecting;
     // Re-entering on the same connection must not discard unflushed progress.
     session.player = session.player?.rid === rid ? session.player : world.createPlayer(row);
-    getDungeonSave(session.player, world.now());
+    try { getDungeonSave(session.player, world.now()); }
+    catch (error) { world.log.error(`登录副本日界未更新，保留原档: ${String(error)}`); }
     session.state = SessionState.inGame;
     session.lastUserActivityAt = Date.now();
     const enteringPlayer = session.player, generation = ++session.entryGeneration;

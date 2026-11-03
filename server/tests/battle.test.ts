@@ -54,6 +54,9 @@ function makeCtx(heroes: any[]): { ctx: any; player: any } {
       if (modules[mod] === undefined) modules[mod] = f();
       return modules[mod];
     },
+    readValidated(mod: string, validate: (value: unknown) => void) {
+      validate(modules[mod]); return modules[mod];
+    },
     markDirty() {},
     updateRole() {},
     commitMutation(action: () => any) { return action(); },
