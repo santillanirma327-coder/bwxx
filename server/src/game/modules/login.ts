@@ -16,6 +16,7 @@ import { buildInitialSave } from './initialSave.ts';
 import { settleOnlineGift } from './olgift.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { assertHeroProgressState } from '../services/heroProgressValidation.ts';
+import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 import {verifyLoginTicket, sessionTicketValid} from '../services/accessPolicy.ts';
 
 const NAME_MIN = 2;
@@ -264,6 +265,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录武将存档异常，保留原档: ${String(error)}`);
       reply(rcmd, { code: 0, msg: '武将存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
+    try { assertFormationProgressState(candidate); }
+    catch (error) {
+      world.log.error(`登录编队存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '编队存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
       return;
     }
     if (prev && prev !== session) {
