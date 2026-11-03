@@ -4,6 +4,8 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--hero-material-choice': { ports: [20730,20731], directory: 'hero-material-choice', tool: 'heroMaterialChoiceBrowserAcceptance.cjs' },
+  '--achieve-awakening-state': { ports: [20720,20721], directory: 'achieve-awakening-state', tool: 'achieveAwakeningStateBrowserAcceptance.cjs' },
   '--tactics-gameplay': { ports: [20710,20711], directory: 'tactics-gameplay', tool: 'tacticsBrowserAcceptance.cjs' },
   '--achieve-tactics-state': { ports: [20700,20701], directory: 'achieve-tactics-state', tool: 'achieveTacticsStateBrowserAcceptance.cjs' },
   '--achieve-formation-state': { ports: [20690,20691], directory: 'achieve-formation-state', tool: 'achieveFormationStateBrowserAcceptance.cjs' },

@@ -2,15 +2,16 @@
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
- const rt = settings();
+ const rt = settings(), cold = process.argv.includes('--cold');
  assert.ok(rt.dbFile.replaceAll('\\', '/').includes('/runtime-verification/hero-material-choice/'));
  assert.equal(new URL(rt.origin).hostname, '127.0.0.1');
  const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
  const { createHero } = await import('../src/game/modules/hero.ts'), { addItem } = await import('../src/game/services/item.ts'), { addRes } = await import('../src/game/services/wallet.ts');
  const { decode, ByteReader } = await import('../src/net/codec.ts'), recv = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/recv.json'))), send = JSON.parse(await fs.readFile(path.join(__dirname, '../data/protocol/send.json')));
- const stamp = Date.now(), output = path.join(rt.outputRoot, 'hero-material-choice-browser-' + stamp); await fs.mkdir(output, { recursive: true });
+ const stamp = Date.now(), output = path.join(rt.outputRoot, 'hero-material-choice-browser-' + stamp), fixtureFile=path.join(rt.outputRoot,'fixture.json'); await fs.mkdir(output, { recursive: true });
+ const saved=cold?JSON.parse(await fs.readFile(fixtureFile,'utf8')):undefined;
  const dbCall = fn => { const db = new Db(rt.dbFile); try { return fn(new Repo(db), db) } finally { db.close() } };
- const roles = ['star', 'wake'].map(kind => dbCall(repo => {
+ const roles = saved?.roles ?? ['star', 'wake'].map(kind => dbCall(repo => {
   const account = 'material_' + kind + '_' + stamp, a = repo.findOrCreateAccount({ account, zoneId: 1 });
   const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: '材料' + kind + String(stamp).slice(-3), lev: 150, career: 0, sex: 1, realm: 1, gold: 1000 }));
   const heroes = kind === 'star' ? [createHero(105010, 1, 1, 5), ...[105010, 105090, 105020, 105030, 105040].map((bid, i) => createHero(bid, i + 2, 1, 5))] : [createHero(105010, 1, 1, 10), createHero(105010, 2, 1, 6), createHero(105020, 3, 1, 9)];
@@ -18,7 +19,7 @@ async function main() {
   addRes(p, -2, 100000000); addRes(p, -50, 100000000); addItem(p, 1000050, 50000); assert.ok(p.flush(true));
   return { kind, account, rid: p.rid, materials: heroes.slice(1).map(h => h.id) };
  }));
- const state = role => dbCall(repo => { const p = new Player(repo, repo.getRole(role.rid)); return { hero: p.read('hero'), bag: p.read('bag'), wallet: p.read('wallet') } });
+ const state = role => dbCall(repo => { const p = new Player(repo, repo.getRole(role.rid)); return { hero: p.read('hero'), bag: p.read('bag'), wallet: p.read('wallet'), progress:repo.loadModule(role.rid,'achievementProgress',undefined) } });
  const report = { origin: rt.origin, roles, checks: [], errors: [], nativeErrors: [], failedRequests: [], packets: [], sent: [], refreshes: [] };
  const browser = await chromium.launch({ headless: true }); let page;
  const wait = async (start, cmd) => { for (let n = 0; n < 400; n++) { const packet = report.packets.slice(start).find(p => p.cmd === cmd); if (packet) return packet.data; await page.waitForTimeout(50) } throw Error('Missing ' + cmd) };
@@ -95,6 +96,14 @@ async function main() {
  }
  try {
   for (const role of roles) {
+   if(cold) {
+    await login(role); assert.deepEqual(state(role),role.after); await open(role,true);
+    await page.waitForFunction(kind=>{const h=HeroCtrl.gInst().getHeroDataByHeroId(1);return kind==='star'?h?.star===6:h?.wakeLev===1},role.kind);
+    const cmd=role.kind==='star'?20006:20015,start=report.packets.length;
+    await page.evaluate(({cmd,payload})=>NetMgr.gInst().sendMsg(cmd,payload),{cmd,payload:role.payload});
+    assert.equal((await wait(start,cmd)).res,0);assert.deepEqual(state(role),role.after);await shot(role.kind+'-actual-restart-result');
+    report.checks.push(role.kind+': actual server stop and same-database restart preserve exact growth, consumed materials, original fees and acquisition history; replay cannot charge or grant again');continue;
+   }
    await login(role); const tab = await open(role), before = state(role);
    const count = await page.evaluate(tab => ViewMgr.gInst().getViewByName(ViewConst.heroMainUi).pageG[tab].itemList.length, tab);
    for (let n = 0; n < count; n++) await choose(tab, n, n === count - 1, role.kind);
@@ -114,8 +123,10 @@ async function main() {
    await login(role); assert.deepEqual(state(role), after); await open(role, true);
    await page.waitForFunction(kind => { const h = HeroCtrl.gInst().getHeroDataByHeroId(1); return kind === 'star' ? h?.star === 6 : h?.wakeLev === 1 }, role.kind);
    await shot(role.kind + '-03-cold-result'); assert.deepEqual(state(role), after);
+   role.after=after;role.payload=payload;
    report.checks.push(role.kind + ': cold login restores the same actual growth, consumed IDs, inventory and wallet with no extra payment');
   }
+  if(!cold)await fs.writeFile(fixtureFile,JSON.stringify({roles}));
   report.nativeErrors.push(...await page.evaluate(() => __materialErrors)); assert.deepEqual(report.errors, []); assert.deepEqual(report.nativeErrors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
  } catch (error) {
   report.passed = false; report.error = error.stack || String(error); report.debug = await page?.evaluate(() => ({ hero: HeroCtrl.gInst().getHeroDataByHeroId(1), currentTab: ViewMgr.gInst().getViewByName(ViewConst.heroMainUi)?.cSIdex, choices: [HeroCtrl.gInst().saveCLs1, HeroCtrl.gInst().saveCLs2, HeroCtrl.gInst().saveCLs3], temp: [HeroCtrl.gInst().tempCLs1, HeroCtrl.gInst().tempCLs2, HeroCtrl.gInst().tempCLs3], modal: ViewMgr.gInst().getViewByName(ViewConst.heroChoiceUi)?.data })).catch(() => null); await page?.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {}); process.exitCode = 1;
