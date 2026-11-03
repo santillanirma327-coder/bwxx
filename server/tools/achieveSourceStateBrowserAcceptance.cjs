@@ -5,7 +5,7 @@ const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
   const rt = settings(), cold = process.argv.includes('--cold'), acquisitionAudit = process.env.ACHIEVE_ACQUISITION_AUDIT === '1';
   const sourceKey = acquisitionAudit ? 'achievementProgress' : 'gameplayAchievementProgress', secondaryId = acquisitionAudit ? 1201 : 1701;
-  const secondaryReward = acquisitionAudit ? [{ base_id: 3, num: 10000 }, { base_id: 4, num: 50000 }] : [{ base_id: 1000120, num: 1 }, { base_id: 4, num: 100000 }];
+  const secondaryReward = acquisitionAudit ? [{ base_id: 13, num: 10000 }, { base_id: 4, num: 50000 }] : [{ base_id: 1000120, num: 1 }, { base_id: 4, num: 100000 }];
   const ports = acquisitionAudit ? [20640, 20641] : [20630, 20631];
   assert.equal(rt.origin, 'http://127.0.0.1:' + ports[0]); assert.equal(process.env.WS_PORT, String(ports[1]));
   assert.ok(rt.dbFile.split(path.sep).includes(acquisitionAudit ? 'achieve-acquisition-state' : 'achieve-action-state'));
@@ -54,8 +54,7 @@ async function main() {
     await page.evaluate(() => { ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }); AcvCtrl.gInst().openAcvAct(1); });
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.achieveActUi)?.m_pageGroup?.some(p => p instanceof AcvPage && p.itemCltn?.source?.length));
     await ask(12501); await page.waitForTimeout(900);
-    // Achievement queries still refresh legitimate source snapshots in this batch.
-    // Flush that pre-existing work before measuring a refused reward transaction.
+    // Flush legitimate login work before measuring a refused reward transaction.
     await ask(11102, { content: JSON.stringify({ music: true, sound: true, rfScale: 1 }) });
   }
   async function click(id) {
