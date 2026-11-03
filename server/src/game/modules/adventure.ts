@@ -30,6 +30,7 @@
 import { NProto } from '../../protocol/consts.ts';
 import { randomInt } from 'node:crypto';
 import type { Player } from '../player.ts';
+import { assertAdventureProgressState } from '../services/adventureProgressValidation.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { addItem } from '../services/item.ts';
 import { grantByDesc, parseDescriptors, costByDesc } from '../services/rewards.ts';
@@ -117,6 +118,7 @@ export interface AdvSave {
 }
 
 export function getAdvSave(player: Player): AdvSave {
+  assertAdventureProgressState(player);
   const save = player.get<AdvSave>('adv', () => ({
     layer: 1,
     claimedKills: {},

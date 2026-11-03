@@ -125,6 +125,8 @@ docs.push('docs/architecture/achieve-source-state-20261104.md');
 required.push('server/src/game/services/achievementProgressValidation.ts', 'server/tests/achieveSourceState.test.ts', 'server/tools/achieveSourceStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-dungeon-state-20261104.md');
 required.push('server/src/game/services/dungeonProgressValidation.ts', 'server/tests/achieveDungeonState.test.ts', 'server/tools/achieveDungeonStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/achieve-adventure-state-20261104.md');
+required.push('server/src/game/services/adventureProgressValidation.ts', 'server/tests/achieveAdventureState.test.ts', 'server/tools/achieveAdventureStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
