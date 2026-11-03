@@ -38,3 +38,7 @@
 武将来源最终`achieve-source-acquisition-native02.log`正常5/真正冷1通过，原页面/资源/派发错误均0，目录`achieve-acquisition-state/optimization-1793727333584`。真实武将经验1万/铜钱5万弹窗、冷坏来源零进度及冷修复截图已实看，两项重复拒绝；来源历史/元宝500/铜钱50000/武将经验10000/装备/metadata精确保留。
 
 旧成就奖励边界`achieve-source-old-bounds-native01.log`正常5/真正冷1通过，目录`achieve-reward-bounds/optimization-1793727471856`。主线合并复验及最终文档检查结果随后追加。
+
+## 主线交付
+
+业务91707ae、工具dee15c4/99f6373、文档1463e15已发布实施分支；主线合并f47703e，运行时/测试/工具树与实施分支一致。合并后994/0（29430.6795ms），achieve-source-merged01.log，文档/资源870项0失败。主线发布后核对远端。
