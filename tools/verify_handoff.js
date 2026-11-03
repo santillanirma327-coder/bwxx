@@ -133,6 +133,8 @@ docs.push('docs/architecture/achieve-hero-state-20261104.md');
 docs.push('docs/architecture/achieve-formation-state-20261104.md');
 required.push('server/src/game/services/formationProgressValidation.ts', 'server/tests/achieveFormationState.test.ts', 'server/tools/achieveFormationStateBrowserAcceptance.cjs');
 required.push('server/src/game/services/heroProgressValidation.ts', 'server/tests/achieveHeroState.test.ts', 'server/tools/achieveHeroStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/achieve-tactics-state-20261104.md');
+required.push('server/src/game/services/tacticsProgressValidation.ts', 'server/tests/achieveTacticsState.test.ts', 'server/tools/achieveTacticsStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
