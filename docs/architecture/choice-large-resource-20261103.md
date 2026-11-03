@@ -33,7 +33,7 @@
 
 环境Windows/Node24.22.1，后台共享affinity3/Idle，浏览器逐套执行。原始账号、DB、抓包、日志及截图仅在server/data/runtime-verification本机保留。
 
-文档检查与合并后复验在完成后追加实际结果。
+业务296dd57、文档c2f4d78、主线合并b576d06，运行时/测试/工具树与实施分支一致。合并后相关325/0（3449.7666ms），choice-large-merged01.log；文档/资源817项0失败，choice-large-doc-check01.log。实施分支已发布；追加本合并记录后发布主线并核对远端，继续下一批普通资源包。
 
 ## 下一批独立预审
 
