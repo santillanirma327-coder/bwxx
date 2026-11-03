@@ -41,6 +41,7 @@ import { previewPlayer } from '../services/previewPlayer.ts';
 import { assertAchievementProgressState } from '../services/achievementProgressValidation.ts';
 import { assertDungeonProgressState } from '../services/dungeonProgressValidation.ts';
 import { assertAdventureProgressState } from '../services/adventureProgressValidation.ts';
+import { assertArenaProgressState } from '../services/arenaProgressValidation.ts';
 
 class AchieveRefusal extends Error {}
 
@@ -93,6 +94,7 @@ export class AchieveModule implements GameModule {
     if (!player) return;
     assertDungeonProgressState(player);
     assertAdventureProgressState(player);
+    assertArenaProgressState(player);
     assertAchievementProgressState(player);
     const data = ctx.world.deps.data;
     const save = getAchieveSave(player);
@@ -292,6 +294,7 @@ export class AchieveModule implements GameModule {
       assertAchieveState(player);
       assertDungeonProgressState(player);
       assertAdventureProgressState(player);
+      assertArenaProgressState(player);
       assertAchievementProgressState(player);
       const projected = previewPlayer(player), session = Object.create(ctx.session);
       session.player = projected;

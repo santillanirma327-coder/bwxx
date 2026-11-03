@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--achieve-arena-state': { ports: [20670,20671], directory: 'achieve-arena-state', tool: 'achieveArenaStateBrowserAcceptance.cjs' },
   '--achieve-adventure-state': { ports: [20660,20661], directory: 'achieve-adventure-state', tool: 'achieveAdventureStateBrowserAcceptance.cjs' },
   '--achieve-dungeon-state': { ports: [20650,20651], directory: 'achieve-dungeon-state', tool: 'achieveDungeonStateBrowserAcceptance.cjs' },
   '--achieve-action-state': { ports: [20630,20631], directory: 'achieve-action-state', tool: 'achieveSourceStateBrowserAcceptance.cjs' },
