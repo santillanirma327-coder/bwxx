@@ -14,7 +14,8 @@
 
 - 最终129项附件专项对原40820c0：28通过/101失败，2855.5978ms，mail-attachment-baseline02.log。加载钩子只替换测试进程内原mail.ts源码，未覆盖工作树。
 - 附件129项+旧经济83项+原协议4项共216/0，2224.6863ms，mail-attachment-focused03.log。包括uint32完整上半区、未知配置安全投影、晚失败的整批领奖/删除回滚、合法旧邮件、源JSON保持和精确重试。
-- 完整5348/0、0跳过/取消，438677.7828ms：mail-attachment-full01.log，运行时及216项对应测试启动后未改，业务79d8c41。文档/资源802项0失败，mail-attachment-doc-check02.log。
+- 完整5348/0、0跳过/取消，438677.7828ms：mail-attachment-full01.log，运行时及216项对应测试启动后未改，业务79d8c41。最终文档/资源805项0失败，mail-attachment-doc-check03.log。
+- 文档6edb057、主线合并4c3f451；合并后运行时/测试/工具树与实施分支一致，216/0（1606.4402ms），mail-attachment-merged.log。实施分支已推送，主线合并记录更新后发布并核对远端引用，持续目标保持active。
 
 ## 原客户端
 
