@@ -249,7 +249,7 @@ export class BagModule implements GameModule {
         if (plan.random) player.set('randomGifts', plan.random);
         assertEconomicRewardState(ctx, previous);
         pushRoleData(ctx.session); this.pushChange(ctx, StorageType.backpack);
-        pushGainPopup(ctx.session, { items: rewards.map(r => ({ base_id: r.base_id, num: r.num })) });
+        pushGainPopup(ctx.session, { items: plan.popup });
       });
     } catch (error) {
       ctx.world.log.error('普通道具使用失败 rid=' + player.rid + ': ' + String(error));

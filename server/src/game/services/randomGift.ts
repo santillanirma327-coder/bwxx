@@ -52,8 +52,8 @@ export function giftRewardsPlan(ctx:GameContext,bid:number,quantity:number):{rew
   const n=createHmac('sha256',random!.seed).update('random-gift-v1:'+ctx.session.player!.rid+':'+cursor+':'+attempt).digest().readUInt32BE(0);
   if(n<limit){random!.draws++;return n%size;}
  }throw new ConsumableError('礼包抽取失败，请重试');};
- const visit=(node:Node,times:number)=>{integer(times);if(node.kind==='leaf'){rewards.push({...node.reward,num:integer(node.reward.num*times)});return;}
-  if(node.kind==='all'){for(const child of node.children)visit(child.node,integer(times*child.times));}
+ const visit=(node:Node,times:number)=>{integer(times,1,Number.MAX_SAFE_INTEGER);if(node.kind==='leaf'){rewards.push({...node.reward,num:integer(node.reward.num*times,1,node.reward.label==='exp'?Number.MAX_SAFE_INTEGER:node.reward.label?0xffffffff:0x7fffffff)});return;}
+  if(node.kind==='all'){for(const child of node.children)visit(child.node,integer(times*child.times,1,Number.MAX_SAFE_INTEGER));}
   else for(let n=0;n<times;n++){const child=node.children[draw(node.children.length)];visit(child.node,child.times);}
  };
  visit(root,quantity);return{rewards,...(random?{random}:{})};
