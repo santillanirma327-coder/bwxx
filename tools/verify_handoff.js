@@ -113,6 +113,8 @@ docs.push('docs/architecture/daily-reward-bounds-20261103.md');
 required.push('server/tests/dailyRewardBounds.test.ts', 'server/tools/dailyRewardBoundsBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-durable-state-20261103.md');
 required.push('server/src/game/services/dailyTaskValidation.ts', 'server/tests/dailyDurableState.test.ts', 'server/tools/dailyDurableStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/daily-query-isolation-20261104.md');
+required.push('server/tests/dailyQueryIsolation.test.ts');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
