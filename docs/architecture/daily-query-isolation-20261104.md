@@ -31,3 +31,7 @@
 所有探针、SQLite、日志和截图位于忽略目录`server/data/runtime-verification`。
 
 完整业务f43380b：`node --test --test-concurrency=1 tests/*.test.ts`为6185/0，0跳过/取消，409196.2911ms，`daily-query-full01.log`；启动后运行时/测试/工具未再改动。
+
+## 主线交付
+
+业务f43380b、文档b29af47已推送实施分支；本地合并提交1b1537f。合并后相关专项`daily-query-merged01.log`为253/0（3862.8832ms），工作树与实施分支一致；完整6185/0及841项文档/资源检查0失败已在分支验证。主线推送与远端引用核对随后完成。
