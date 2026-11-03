@@ -15,6 +15,16 @@ export function assertHeroProgressSave(raw: unknown): void {
     }
     const status = (hero as Record<string, unknown>).brave_soul_status;
     if (status !== undefined && status !== 0 && status !== 1) fail();
+    const weapons = (hero as Record<string, unknown>).weapon_list;
+    if (weapons !== undefined) {
+      if (!Array.isArray(weapons)) fail();
+      for (const weapon of weapons as unknown[]) {
+        if (!weapon || typeof weapon !== 'object' || Array.isArray(weapon)) fail();
+        const { pos, id, base_id } = weapon as Record<string, unknown>;
+        if (pos !== 1 || typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0 ||
+            typeof base_id !== 'number' || !Number.isSafeInteger(base_id) || base_id < 0) fail();
+      }
+    }
     const slots = (hero as Record<string, unknown>).tactics_list;
     if (slots !== undefined) {
       if (!Array.isArray(slots)) fail();
