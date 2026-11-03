@@ -119,6 +119,8 @@ docs.push('docs/architecture/achieve-reward-bounds-20261104.md');
 required.push('server/tests/achieveRewardBounds.test.ts', 'server/tools/achieveRewardBoundsBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-durable-state-20261104.md');
 required.push('server/src/game/services/achieveValidation.ts', 'server/tests/achieveDurableState.test.ts', 'server/tools/achieveDurableStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/achieve-query-isolation-20261104.md');
+required.push('server/tests/achieveQueryIsolation.test.ts');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
