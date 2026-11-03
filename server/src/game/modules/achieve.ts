@@ -36,6 +36,7 @@ import { getExattr, EquipAttrType } from '../services/item.ts';
 import type { ItemStack } from './initialSave.ts';
 import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 import { getWallet } from '../services/wallet.ts';
+import { assertAchieveState } from '../services/achieveValidation.ts';
 
 class AchieveRefusal extends Error {}
 
@@ -54,7 +55,10 @@ export interface AchieveSave {
 }
 
 export function getAchieveSave(player: Player): AchieveSave {
-  return player.get<AchieveSave>('achieve', () => ({ entries: {} }));
+  assertAchieveState(player);
+  const save = player.get<AchieveSave>('achieve', () => ({ entries: {} }));
+  save.entries ??= {};
+  return save;
 }
 
 interface AchieveRow {
@@ -75,8 +79,6 @@ export class AchieveModule implements GameModule {
   }
 
   onEnter(ctx: GameContext): void {
-    // 进场先按当前状态刷新一遍（等级/战力类会自动达标）
-    this.refresh(ctx.session.player ?? null, ctx);
     this.pushList(ctx);
   }
 
@@ -274,14 +276,20 @@ export class AchieveModule implements GameModule {
   pushList(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    this.refresh(player, ctx);
-    const save = getAchieveSave(player);
     const data = ctx.world.deps.data;
     const rows = data.records<AchieveRow>('achieve_data', 'achieve');
-    const list = rows.map((row) => {
-      const cur = save.entries[String(row.id)] ?? { progress: 0, status: 0 };
-      return { id: row.id, progress: cur.progress, status: cur.status };
-    });
+    let list: { id: number; progress: number; status: number }[];
+    try {
+      this.refresh(player, ctx);
+      const save = getAchieveSave(player);
+      list = rows.map((row) => {
+        const cur = save.entries[String(row.id)] ?? { progress: 0, status: 0 };
+        return { id: row.id, progress: cur.progress, status: cur.status };
+      });
+    } catch (error) {
+      ctx.world.log.error(`成就列表存档异常 rid=${player.rid}: ${String(error)}`);
+      list = rows.map(row => ({ id: row.id, progress: 0, status: 0 }));
+    }
     ctx.session.send(NProto.R12501, { achieve_list: list });
   }
 

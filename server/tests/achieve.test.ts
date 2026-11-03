@@ -37,6 +37,7 @@ test('endless-floor achievements refresh from saved passed floor records', () =>
   const player: any = {
     rid: 1, lev: 1, row: { rid: 1, lev: 1, vip_lev: 0 },
     get(key: string, init: () => any) { return modules[key] ??= init(); },
+    readValidated(key: string, validate: (value: unknown) => void) { validate(modules[key]); return modules[key]; },
     markDirty() {},
   };
   const ctx: any = { world: { deps: { data } } };
