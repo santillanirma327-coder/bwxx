@@ -147,6 +147,8 @@ docs.push('docs/architecture/achieve-hero-tactics-state-20261104.md');
 required.push('server/tests/achieveHeroTacticsState.test.ts', 'server/tools/achieveHeroTacticsStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-dice-state-20261104.md');
 required.push('server/src/game/services/worldDiceProgressValidation.ts', 'server/tests/achieveDiceState.test.ts', 'server/tools/achieveDiceStateBrowserAcceptance.cjs', 'server/tools/worldDiceGameplayBrowserAcceptance.cjs');
+docs.push('docs/architecture/achieve-attic-state-20261104.md');
+required.push('server/tests/achieveAtticState.test.ts', 'server/tools/achieveAtticStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
