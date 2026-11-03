@@ -19,3 +19,7 @@
 旧云游来源`achieve-attic-state-old-dice-native01.log`正常5项/真正同库重启1项通过，证据`achieve-dice-state/optimization-1793744585112`，日志末尾NATIVE_OK。
 
 已实看5810原奖励弹窗武牌50，以及原武阁真正冷五星面板四项1100/1100、五星和“已达上限”；不是只根据脚本返回值判定画面。完整`achieve-attic-state-full01.log`为8466通过/0失败，468013.8146ms。正式9000/9001、玩家数据、游戏及系统时钟、既有备份未改。
+
+## Git交付
+
+实施分支6016728已推送，主线合并7efadab且server/src、server/tests、server/tools树一致；合并后achieve-attic-state-merged01.log为2904通过/0失败，92396.1689ms。文档/资源967项0失败；发布主线并核对远端后继续好友共享来源。
