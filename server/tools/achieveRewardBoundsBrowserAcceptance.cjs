@@ -50,6 +50,9 @@ async function main() {
     await page.evaluate(() => { ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }); AcvCtrl.gInst().openAcvAct(1); });
     await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.achieveActUi)?.m_pageGroup?.some(p => p instanceof AcvPage && p.itemCltn?.source?.length));
     await ask(12501); await page.waitForTimeout(900);
+    // Achievement queries still refresh legitimate source snapshots in this batch.
+    // Flush that pre-existing work before measuring a refused reward transaction.
+    await ask(11102, { content: JSON.stringify({ music: true, sound: true, rfScale: 1 }) });
   }
   async function click(id) {
     await page.evaluate(id => {
