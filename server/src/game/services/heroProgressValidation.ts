@@ -9,10 +9,12 @@ export function assertHeroProgressSave(raw: unknown): void {
   if (!Array.isArray(heroes)) fail();
   for (const hero of heroes as unknown[]) {
     if (!hero || typeof hero !== 'object' || Array.isArray(hero)) fail();
-    for (const key of ['lev', 'wake_lev']) {
+    for (const key of ['lev', 'wake_lev', 'brave_soul_lev']) {
       const value = (hero as Record<string, unknown>)[key];
       if (value !== undefined && (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)) fail();
     }
+    const status = (hero as Record<string, unknown>).brave_soul_status;
+    if (status !== undefined && status !== 0 && status !== 1) fail();
   }
 }
 
