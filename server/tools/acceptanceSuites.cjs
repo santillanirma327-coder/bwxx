@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--mail-attachment-validation': { ports: [20520,20521], directory: 'mail-attachment-validation', tool: 'mailAttachmentBrowserAcceptance.cjs' },
   '--mail-reward-bounds': { ports: [20500,20501], directory: 'mail-reward-bounds', tool: 'mailRewardBoundsBrowserAcceptance.cjs' },
   '--mail-native-regression': { ports: [20510,20511], directory: 'mail-native-regression', tool: 'mailBrowserAcceptance.cjs' },
   '--consumable-durable-state': { ports: [20470,20471], directory: 'consumable-durable-state', tool: 'consumableDurableStateBrowserAcceptance.cjs' },
