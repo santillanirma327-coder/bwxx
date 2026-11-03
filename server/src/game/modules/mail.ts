@@ -12,10 +12,10 @@ import { NProto } from '../../protocol/consts.ts';
 import type { MailRow } from '../../db/repo.ts';
 import { addAssets, addByLabel } from '../services/wallet.ts';
 import { grantMailItems, prepareMailItem, type MailItemGrant } from '../services/mailItems.ts';
-/** ★★ 「恭喜获得」弹窗 + 资源 attr id 反查 label */
-import { pushGainPopup } from '../services/rewards.ts';
-import { attrName, resourceLabelOfItem, RES_ITEM_BASE_ID, LABEL_ATTR } from '../services/attrs.ts';
+import { pushGainPopup, labelItemId } from '../services/rewards.ts';
+import { resourceLabelOfItem, RES_ITEM_BASE_ID, LABEL_ATTR } from '../services/attrs.ts';
 import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
+import { METHOD_RESOURCES, methodBalance } from '../services/heroMethodState.ts';
 
 /** 客户端邮件状态: status 0=未读 1=已读; attach_status 0=未领取 1=已领取 */
 const CLAIM_FLAG = 2;
@@ -94,6 +94,7 @@ export class MailModule implements GameModule {
         all.items.push(...got.items); all.assets.push(...got.assets);
         repo.updateMailStatus(id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
+      if (all.items.length + all.assets.length > 0x7fff) throw Error('邮件奖励条目超过客户端容量');
       assertEconomicRewardState(ctx, previous);
     }); } catch (error) {
       ctx.world.log.error(`邮件领奖保存失败 rid=${player.rid}: ${String(error)}`);
@@ -124,6 +125,7 @@ export class MailModule implements GameModule {
         all.items.push(...got.items); all.assets.push(...got.assets); count++;
         repo.updateMailStatus(m.id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
+      if (all.items.length + all.assets.length > 0x7fff) throw Error('邮件奖励条目超过客户端容量');
       assertEconomicRewardState(ctx, previous);
     }); } catch (error) {
       ctx.world.log.error(`邮件批量领奖保存失败 rid=${player.rid}: ${String(error)}`);
@@ -165,15 +167,24 @@ export class MailModule implements GameModule {
   ): { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } {
     const player = ctx.session.player!;
     const got = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
+    const methods = Object.entries(METHOD_RESOURCES).map(([base, resource]) => {
+      const baseId = Number(base);
+      const gain = attach.assets.filter(a => String(a.type) === resource.key).reduce((n, a) => n + a.val, 0)
+        + attach.items.filter(i => i.base_id === baseId).reduce((n, i) => n + i.quantity, 0);
+      return {baseId, gain, before: gain ? methodBalance(player, baseId) : 0};
+    });
     if (attach.assets.length) {
       addAssets(player, attach.assets);
-      /**
-       * 附件里的 `assets` 是 `{type, val}`（`type` 是**属性 id**），
-       * 弹窗需要 `{label, num}` —— 这里把 attr id 反查成 label。
-       */
+      // The reward mapper accepts numeric attribute IDs; attrName is not a
+      // configuration label for resources such as horse_soul or ancient_iron.
+      // Mail assets are uint32, while each native popup quantity is int32.
       for (const a of attach.assets) {
-        const label = attrName(Number(a.type));
-        got.assets.push({ label, num: Number(a.val) || 0 });
+        let remaining = a.val;
+        while (remaining > 0) {
+          const num = Math.min(remaining, 0x7fffffff);
+          got.assets.push({ label: String(a.type), num });
+          remaining -= num;
+        }
       }
     }
     if (attach.items.length) {
@@ -185,6 +196,8 @@ export class MailModule implements GameModule {
       }
       grantMailItems(ctx, attach.items.filter(it => !resourceLabelOfItem(it.base_id)));
     }
+    for (const {baseId, gain, before} of methods) if (gain && (before + gain > 0xffffffff || methodBalance(player, baseId) !== before + gain))
+      throw Error('邮件兵法材料合计超限或未完整到账');
     return got;
   }
 
@@ -208,12 +221,13 @@ export class MailModule implements GameModule {
       items = 'items' in raw ? raw.items : [];
       if (!Array.isArray(assets) || !Array.isArray(items)) throw Error('邮件附件列表无效');
     }
+    if (assets.length > 0x7fff || items.length > 0x7fff) throw Error('邮件附件列表超过客户端容量');
     return {
       assets: assets.map(a => {
         if (!object(a) || 'base_id' in a) throw Error('邮件资产条目无效');
         // R16000 assets.val is uint32; physical item quantities remain int32.
         const type = integer(a.type, -0x80000000), val = integer(a.val, 1, 0xffffffff);
-        if (type >= 0 || !Object.values(LABEL_ATTR).includes(type)) throw Error('邮件资源未支持');
+        if (type >= 0 || !Object.values(LABEL_ATTR).includes(type) || !labelItemId(type)) throw Error('邮件资源未支持');
         return { type, val };
       }),
       items: items.map(i => {
@@ -260,7 +274,7 @@ export class MailModule implements GameModule {
       subject: m.title,
       content: m.content,
       // EmailCtrl displays asset.type as an item ID, while durable assets use wallet attribute IDs.
-      assets: attach.assets.map((a) => ({ type: Number(Object.entries(RES_ITEM_BASE_ID).find(([,label])=>label===attrName(Number(a.type)))?.[0]??a.type), val: Number(a.val) })),
+      assets: attach.assets.map(a => ({type: labelItemId(a.type) || a.type, val: a.val})),
       items: attach.items.map((i) => ({
         base_id: Number(i.base_id),
         bind: Number(i.bind ?? 1),
