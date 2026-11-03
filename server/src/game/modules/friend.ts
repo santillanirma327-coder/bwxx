@@ -10,7 +10,7 @@ import { buildLooks, computeFightCapacity, pushRoleData } from './role.ts';
 import { addRes, type WalletSave } from '../services/wallet.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
-import { friendStateKey, type FriendNode, type FriendState } from '../services/friendState.ts';
+import { friendStateKey, readFriendState, assertFriendProgressState, type FriendNode, type FriendState } from '../services/friendState.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
 export { friendStateKey } from '../services/friendState.ts';
@@ -74,9 +74,8 @@ export class FriendModule implements GameModule {
     }
   }
   private load(ctx: GameContext): FriendState {
-    const raw = ctx.world.deps.repo.getGlobal(friendStateKey(ctx.session.player!.row.zone_id));
     const day = new Date((ctx.world.now() + 8 * 3600) * 1000).toISOString().slice(0,10);
-    const state: FriendState = raw ? JSON.parse(raw) : { day, users: {} };
+    const state = readFriendState(ctx.world.deps.repo, ctx.session.player!.row.zone_id) ?? { day, users: {} };
     if (day > state.day) {
       state.day = day;
       for (const user of Object.values(state.users)) { user.given = []; user.accepted = []; user.inbox = []; }
@@ -118,6 +117,7 @@ export class FriendModule implements GameModule {
       player.commitMutation(() => {
         const state = this.load(ctx);
         this.run({ ...ctx,session },state);
+        assertFriendProgressState(state);
         ctx.world.deps.repo.setGlobal(friendStateKey(player.row.zone_id),JSON.stringify(state));
       });
     } catch (error) {
