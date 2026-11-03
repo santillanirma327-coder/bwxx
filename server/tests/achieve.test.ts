@@ -254,10 +254,11 @@ test('real awakening publishes tier achievement only after durable success, roll
   } finally { bootstrapSystemSync(null as any); f.db.close(); }
 });
 
-test('invalid awakening stages and zero or duplicate instance IDs cannot inflate awakening counts', () => {
+test('out-of-config awakening stages and zero or duplicate instance IDs cannot inflate awakening counts', () => {
   const f = fixture(); try {
     const h = createHero(105010, 1, 1, 10); h.wake_lev = 1;
-    f.player.set('hero', { heroes: [h, { ...h }, { ...h, id: 0 }, { ...h, id: 2, wake_lev: 999 }, { ...h, id: 3, wake_lev: -1 }, { ...h, id: 4, wake_lev: 1.5 }], next_id: 5, max_num: 100, buy_count: 0 });
+    // Malformed numeric evidence is rejected as a whole by achieveAwakeningState tests.
+    f.player.set('hero', { heroes: [h, { ...h }, { ...h, id: 0 }, { ...h, id: 2, wake_lev: 999 }], next_id: 3, max_num: 100, buy_count: 0 });
     f.call(12501); assert.equal(f.entry(4901).progress, 1); assert.equal(f.entry(4902).status, 0);
   } finally { f.db.close(); }
 });

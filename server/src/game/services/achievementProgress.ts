@@ -4,6 +4,7 @@ import type { GameData } from '../../data/configLoader.ts';
 import {recordLimitedGiftHero} from './limitedGifts.ts';
 import { assertAcquisitionSave, assertGameplayAchievementSave } from './achievementProgressValidation.ts';
 import { assertTacticsProgressState } from './tacticsProgressValidation.ts';
+import { assertHeroProgressState } from './heroProgressValidation.ts';
 
 interface AcquisitionSave { heroStars: Record<string, number>; heroWakes?: Record<string, number>; tacticsSlots?: string[] }
 
@@ -34,6 +35,7 @@ export function rememberTacticsSlots(player: Player, roster: { id: number; base_
 
 /** One instance counts once at each attained tier, even after later consumption or sacrifice. */
 export function rememberHeroAwakening(player: Player, roster: { id: number; base_id: number; star: number; wake_lev: number }[], data: GameData): Record<string, number> {
+  assertHeroProgressState(player);
   const save = heroAcquisitionProgress(player, roster);
   const wakes = save.heroWakes ??= {};
   let changed = false;
