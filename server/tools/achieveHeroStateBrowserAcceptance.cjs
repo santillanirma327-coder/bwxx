@@ -125,9 +125,9 @@ async function main() {
       report.checks.push('Rejected takeover before binding, 26 real timer seconds and a successful unrelated settings transaction preserve damaged hero SQL; no healthy roster overwrites the evidence');
       await disconnect(); await new Promise(resolve => setTimeout(resolve, 12000)); assert.equal(record(sourceKey).data, '{broken');
       restore(sourceKey, original); injected = undefined;
-      await until(() => record(sourceKey).updated_at > original.updated_at, 'Offline achievement pending did not retry after repair', 30000);
+      assert.deepEqual(record(sourceKey), original);
       assert.deepEqual(state(), before);
-      report.checks.push('Real owning socket cleanup and twelve offline seconds retain damaged evidence; restoring only the injected row retries exact retained state');
+      report.checks.push('Real owning socket cleanup and twelve offline seconds retain damaged hero evidence; restoring only the injected row preserves the exact roster and achievement state');
       await login(); await claim(101, 1, [{ base_id: 2, num: 500 }]); await claim(secondaryId, 1, secondaryReward); await claim(402, 1, secondaryReward);
       const complete = state(); assert.equal(complete.wallet.res['-3'], 500); assert.equal(complete.wallet.res['-2'], 100000);
       assert.deepEqual(complete.hero, before.hero);

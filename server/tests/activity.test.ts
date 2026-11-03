@@ -100,6 +100,11 @@ function mkSession(rid: number, name: string, lev: number) {
     name,
     lev,
     row,
+    readValidated: <T>(module: string, validate: (value: unknown) => void): T | undefined => {
+      const value = repo.loadModule<T | undefined>(rid, module, undefined);
+      validate(value);
+      return value;
+    },
     get: <T>(module: string, factory: () => T): T => {
       const hit = repo.loadModule<T | undefined>(rid, module, undefined);
       if (hit !== undefined) return hit;
