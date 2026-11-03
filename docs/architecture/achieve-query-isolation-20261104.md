@@ -35,3 +35,7 @@
 旧成就奖励上限`achieve-query-old-bounds-native01.log`正常5/真正冷1通过，目录`achieve-reward-bounds/optimization-1793726191199`。最终基线对照43项14通过/29失败；查询投影、原鼠标领奖和冷恢复均已验，完整回归仍待收齐。
 
 完整业务be60eec：`node --test --test-concurrency=1 tests/*.test.ts`为6941/0，0跳过/取消，479932.9215ms，`achieve-query-full01.log`；启动后运行时/测试/工具未再修改。文档/资源859项0失败。
+
+## 主线交付
+
+业务be60eec、文档dad6f75已发布实施分支；主线合并d5b0ce1且运行时/测试/工具树一致。合并后865项相关全部通过（28394.3813ms），`achieve-query-merged01.log`，最终文档/资源862项0失败。追加本记录后发布主线并核对远端。
