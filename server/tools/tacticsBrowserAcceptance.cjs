@@ -91,6 +91,15 @@ async function main() {
           v.cp10.text==='已激活：'+expected.filter(t=>t.status===1).length+'/'+expected.length &&
           expected.every(t=>v.listC.source.some(r=>r.base_id===t.base_id&&r.status===t.status));
       }, reply);
+      await page.waitForFunction(() => {
+        const v=ViewMgr.gInst().getViewByName(ViewConst.tacMainUi);
+        const ready=slot=>{
+          const icon=slot?.m_itemView?.getChildByName('itemGroup')?.getChildByName('upGroup')?.getChildByName('iconImg');
+          return icon?.visible && icon.texture?.textureWidth>0 && icon.texture?.textureHeight>0;
+        };
+        const rows=Array.from({length:v?.cp12?.numChildren??0},(_,i)=>v.cp12.getChildAt(i)).filter(r=>r.data?.item_data);
+        return rows.length>0 && rows.every(r=>ready(r.itemSlot)) && ready(v.itemSlot);
+      });
       await page.waitForTimeout(800);
     };
     await login();
