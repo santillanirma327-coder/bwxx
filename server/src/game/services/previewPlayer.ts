@@ -39,6 +39,12 @@ export function previewPlayer(player: Player, overrides?: Record<string, unknown
   Object.defineProperty(view, 'row', { value: cloneRow(player.row) });
   view.read = read;
   view.peek = read;
+  // Derived previews validate their detached snapshot without another SQL read
+  // or installing a save validator on the authoritative repository. Reward
+  // eligibility callers must validate their real sources before creating a view.
+  view.readValidated = (key: string, validate: (value: unknown) => void) => {
+    const value = read(key); validate(value); return value;
+  };
   // Never inherit the real Player's cache-reading method into a detached view.
   view.readMany = (keys: readonly string[]) => new Map([...new Set(keys)].map(key => [key, read(key)]));
   view.get = (key: string, factory: () => unknown) => {

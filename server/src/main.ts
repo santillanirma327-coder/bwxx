@@ -58,7 +58,10 @@ const registrar: ModuleRegistrar = {
     registry.set(cmd, (gctx) => {
       if (!(gctx.session as Session).acceptsCommands) return;
       const player = (gctx.session as Session).player;
-      if (player) getDungeonSave(player, world.now());
+      if (player) {
+        try { getDungeonSave(player, world.now()); }
+        catch (error) { world.log.error(`副本日界未更新，保留原档: ${String(error)}`); }
+      }
       return handler({
         session: gctx.session as Session,
         cmd: gctx.cmd,

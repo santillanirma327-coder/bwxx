@@ -1,4 +1,5 @@
 import type { Player } from "../player.ts";
+import { assertDungeonProgressState } from './dungeonProgressValidation.ts';
 
 interface HisEntry {
   dungeon_id: number;
@@ -104,6 +105,7 @@ export function isTrialHeroLocked(player: Player, heroId: number): boolean {
 }
 
 function readDungeonSave(player: Player): DungeonSave {
+  assertDungeonProgressState(player);
   const s = player.get<DungeonSave>('dungeon', () => ({
     his: {},
     todayPass: {},

@@ -255,7 +255,9 @@ export class World {
     catch (error) { this.log.error(`攻城指挥者每日更新失败，将重试: ${String(error)}`); }
     for (const s of this.sessions.values()) {
       if (s.player) {
-        getDungeonSave(s.player, this.now()); settleOnlineGift(s.player, this.now());
+        try { getDungeonSave(s.player, this.now()); }
+        catch (error) { this.log.error(`后台副本日界未更新，保留原档: ${String(error)}`); }
+        settleOnlineGift(s.player, this.now());
         if (this.modules.some(m => m.name === 'title')) syncTitleAttributes(s);
         if (this.modules.some(m => m.name === 'recharge')) syncVipAttributes(s);
         if (this.modules.some(m => m.name === 'look')) settleLookExpiry({session: s, world: this, cmd: 0, data: {}, reply() {}});

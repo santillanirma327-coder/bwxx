@@ -39,6 +39,7 @@ import { getWallet } from '../services/wallet.ts';
 import { assertAchieveState } from '../services/achieveValidation.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { assertAchievementProgressState } from '../services/achievementProgressValidation.ts';
+import { assertDungeonProgressState } from '../services/dungeonProgressValidation.ts';
 
 class AchieveRefusal extends Error {}
 
@@ -89,6 +90,7 @@ export class AchieveModule implements GameModule {
   /** 把服务端能自己算的成就进度刷新一遍 */
   private refresh(player: Player | null, ctx: GameContext): void {
     if (!player) return;
+    assertDungeonProgressState(player);
     assertAchievementProgressState(player);
     const data = ctx.world.deps.data;
     const save = getAchieveSave(player);
@@ -286,6 +288,8 @@ export class AchieveModule implements GameModule {
     let list: { id: number; progress: number; status: number }[];
     try {
       assertAchieveState(player);
+      assertDungeonProgressState(player);
+      assertAchievementProgressState(player);
       const projected = previewPlayer(player), session = Object.create(ctx.session);
       session.player = projected;
       this.refresh(projected, { ...ctx, session });

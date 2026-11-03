@@ -97,5 +97,5 @@ test('trial successful wave saves ranking snapshot in same transaction; partial 
     f.repo.saveModule=write;run();assert.equal(getDungeonSave(p).trial.best,5);
     assert.deepEqual(JSON.parse(f.repo.getGlobal(marker)!).entries,[{rid:p.rid,best:5}]);
     const previous=f.repo.getGlobal(marker);f.advance(-86400);p.commitMutation(()=>{getDungeonSave(p).trial.best=7;recordTrialRanking(f.world,p);});assert.equal(f.repo.getGlobal(marker),previous);
-  }finally{f.db.close();}
+  }finally{f.world.onlineByRid.clear();f.db.close();}
 });
