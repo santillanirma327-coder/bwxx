@@ -201,6 +201,17 @@ export function labelItemId(label: string | number): number {
   return RES_ITEM_ID[String(label)] ?? 0;
 }
 
+/** Plan an exact native 17021 quantity before a caller commits any reward.
+ * Each quantity and the non-empty list length are signed int32/int16 on wire.
+ */
+export function splitRewardQuantity(baseId: number, quantity: number): {base_id: number; num: number}[] {
+  if (!Number.isSafeInteger(baseId) || baseId < 1 || baseId > 0x7fffffff
+    || !Number.isSafeInteger(quantity) || quantity < 1) throw new RangeError('奖励编号或数量无效');
+  const count = Math.ceil(quantity / 0x7fffffff);
+  if (count > 0x7fff) throw new RangeError('奖励数量超过客户端显示容量');
+  return Array.from({length: count}, (_, index) => ({base_id: baseId, num: Math.min(0x7fffffff, quantity - index * 0x7fffffff)}));
+}
+
 /* ------------------------------------------------------------------ */
 /* ★★ 通用「恭喜获得」弹窗（协议 17021 notice_type=1）                    */
 /* ------------------------------------------------------------------ */

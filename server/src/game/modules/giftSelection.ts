@@ -3,7 +3,7 @@ import type {GameContext,GameModule,ModuleRegistrar} from '../types.ts';
 import {addEquipItem,removeItemById} from '../services/item.ts';
 import {addByLabel} from '../services/wallet.ts';
 import {labelToAttr,resourceLabelOfItem} from '../services/attrs.ts';
-import {pushGainPopup} from '../services/rewards.ts';
+import {pushGainPopup,splitRewardQuantity} from '../services/rewards.ts';
 import {ErrorCode} from '../../core/errorCode.ts';
 import {BagModule,StorageType} from './bag.ts';
 import {pushRoleData} from './role.ts';
@@ -40,12 +40,16 @@ function plan(ctx:GameContext){
   seen.add(bid);if(bid===selected)pick=option;
  }
  if(!pick)throw new GiftError('请选择本礼包包含的奖励');
- const amount=integer(pick.num*times),label=resourceLabelOfItem(selected);
+ const label=resourceLabelOfItem(selected);
+ // A resource total is not a physical stack quantity. The owning transaction
+ // still enforces the final wallet limit; only real item counts stay int32.
+ const amount=integer(pick.num*times,1,label==='exp'?Number.MAX_SAFE_INTEGER:label?0xffffffff:0x7fffffff);
  if(label){
   const attr=labelToAttr(label);if(attr===undefined)throw new GiftError('礼包资源未支持');
   const wallet=p.read<any>('wallet'),current=wallet?.res?.[String(attr)]??0;integer(current,0,Number.MAX_SAFE_INTEGER);integer(current+amount,0,Number.MAX_SAFE_INTEGER);
  }else if(next===0x7fffffff)throw new GiftError('背包实例序号已满');
- return{id,times,selected,amount,bind:pick.bind,label};
+ const popup=splitRewardQuantity(selected,amount);
+ return{id,times,selected,amount,bind:pick.bind,label,popup};
 }
 export class GiftSelectionModule implements GameModule {
  readonly name='giftSelection';
@@ -65,7 +69,7 @@ export class GiftSelectionModule implements GameModule {
    pushRoleData(ctx.session);
    ctx.session.send(17000,new BagModule().payload(p,StorageType.backpack));
    ctx.session.send(17037,{res:1,code:0});
-   pushGainPopup(ctx.session,{items:q.label?[]:[{base_id:q.selected,num:q.amount}],assets:q.label?[{label:q.label,num:q.amount}]:[]});
+   pushGainPopup(ctx.session,{items:q.popup});
   });}
   catch(error){ctx.world.log.error('自选礼包保存失败 rid='+p.rid+': '+String(error));original.send(17037,{res:0,code:error instanceof GiftError?error.code:2150031});}
  }
