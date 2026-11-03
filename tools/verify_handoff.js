@@ -149,6 +149,7 @@ docs.push('docs/architecture/achieve-dice-state-20261104.md');
 required.push('server/src/game/services/worldDiceProgressValidation.ts', 'server/tests/achieveDiceState.test.ts', 'server/tools/achieveDiceStateBrowserAcceptance.cjs', 'server/tools/worldDiceGameplayBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-attic-state-20261104.md');
 required.push('server/tests/achieveAtticState.test.ts', 'server/tools/achieveAtticStateBrowserAcceptance.cjs');
+required.push('docs/architecture/achieve-friend-state-20261104.md', 'server/tests/achieveFriendState.test.ts', 'server/tools/achieveFriendStateBrowserAcceptance.cjs', 'server/tools/friendGameplayBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
