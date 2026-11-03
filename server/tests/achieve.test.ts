@@ -194,6 +194,8 @@ test('legacy unclaimed level counts are corrected without revoking already claim
     f.call(12501); assert.deepEqual(f.entry(401), { id: 401, progress: 0, status: 0 });
     assert.equal(f.entry(402).status, 2); assert.equal(f.player.peek('arena'), undefined);
     f.call(12503, { id: 401 }); assert.equal(f.last(12503).res, 0);
+    f.player.flush(true); assert.equal(getAchieveSave(f.reload()).snapshot_version, undefined);
+    new AchieveModule().onEnter({ session: f.session, world: f.world } as any);
     f.player.flush(true); assert.equal(getAchieveSave(f.reload()).snapshot_version, 3);
   } finally { f.db.close(); }
 });
@@ -381,7 +383,8 @@ test('Jingzhou achievement reads its independent best instead of normal tower hi
     f.call(12501); assert.equal(f.entry(3401).progress, 99); assert.equal(f.entry(3401).status, 0);
     save.trial.best = 100; f.player.markDirty('dungeon');
     f.call(12501); assert.equal(f.entry(3401).status, 1); assert.equal(f.entry(3402).status, 0);
-    save.trial.best = 0; f.call(12501); assert.equal(f.entry(3401).progress, 100);
+    save.trial.best = 0; f.call(12501); assert.equal(f.entry(3401).progress, 0);
+    save.trial.best = 100; f.player.markDirty('dungeon');
     f.call(12503, { id: 3401 }); assert.equal(f.last(12503).res, 1);
     assert.equal(getByLabel(f.reload(), 'gold'), 200);
   } finally { f.db.close(); }

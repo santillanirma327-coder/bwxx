@@ -37,6 +37,7 @@ import type { ItemStack } from './initialSave.ts';
 import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 import { getWallet } from '../services/wallet.ts';
 import { assertAchieveState } from '../services/achieveValidation.ts';
+import { previewPlayer } from '../services/previewPlayer.ts';
 
 class AchieveRefusal extends Error {}
 
@@ -79,6 +80,8 @@ export class AchieveModule implements GameModule {
   }
 
   onEnter(ctx: GameContext): void {
+    try { this.refresh(ctx.session.player ?? null, ctx); }
+    catch (error) { ctx.world.log.error(`成就登录存档异常: ${String(error)}`); }
     this.pushList(ctx);
   }
 
@@ -280,8 +283,11 @@ export class AchieveModule implements GameModule {
     const rows = data.records<AchieveRow>('achieve_data', 'achieve');
     let list: { id: number; progress: number; status: number }[];
     try {
-      this.refresh(player, ctx);
-      const save = getAchieveSave(player);
+      assertAchieveState(player);
+      const projected = previewPlayer(player), session = Object.create(ctx.session);
+      session.player = projected;
+      this.refresh(projected, { ...ctx, session });
+      const save = getAchieveSave(projected);
       list = rows.map((row) => {
         const cur = save.entries[String(row.id)] ?? { progress: 0, status: 0 };
         return { id: row.id, progress: cur.progress, status: cur.status };

@@ -3,9 +3,10 @@
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
-  const rt = settings(), cold = process.argv.includes('--cold'), MAX = 0xffffffff;
-  assert.equal(rt.origin, 'http://127.0.0.1:20610'); assert.equal(process.env.WS_PORT, '20611');
-  assert.ok(rt.dbFile.split(path.sep).includes('achieve-durable-state'));
+  const rt = settings(), cold = process.argv.includes('--cold'), queryAudit = process.env.ACHIEVE_QUERY_AUDIT === '1';
+  const ports = queryAudit ? [20620, 20621] : [20610, 20611];
+  assert.equal(rt.origin, 'http://127.0.0.1:' + ports[0]); assert.equal(process.env.WS_PORT, String(ports[1]));
+  assert.ok(rt.dbFile.split(path.sep).includes(queryAudit ? 'achieve-query-isolation' : 'achieve-durable-state'));
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts');
   const { Player } = await import('../src/game/player.ts'), { createHero } = await import('../src/game/modules/hero.ts');
   const { addEquipItem } = await import('../src/game/services/item.ts');
@@ -39,7 +40,7 @@ async function main() {
   async function login() {
     await disconnect(); page = await browser.newPage({ viewport: { width: 900, height: 1000 } }); page.setDefaultTimeout(120000);
     page.on('pageerror', e => report.errors.push(e.stack || String(e))); page.on('requestfailed', r => report.resources.push(r.url())); page.on('response', r => { if (r.status() >= 400) report.resources.push(r.url()); });
-    page.on('websocket', ws => { assert.equal(new URL(ws.url()).port, '20611'); for (const [event, schemas, target] of [['framereceived', recv, report.packets], ['framesent', send, report.requests]]) ws.on(event, f => { if (typeof f.payload === 'string') return; const b = Buffer.from(f.payload), cmd = b.readUInt16LE(4); if (schemas[cmd]) target.push({ cmd, data: decode(schemas[cmd], new ByteReader(b.subarray(6))) }); }); });
+    page.on('websocket', ws => { assert.equal(new URL(ws.url()).port, String(ports[1])); for (const [event, schemas, target] of [['framereceived', recv, report.packets], ['framesent', send, report.requests]]) ws.on(event, f => { if (typeof f.payload === 'string') return; const b = Buffer.from(f.payload), cmd = b.readUInt16LE(4); if (schemas[cmd]) target.push({ cmd, data: decode(schemas[cmd], new ByteReader(b.subarray(6))) }); }); });
     await page.goto(rt.origin + '/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(a => LoginCtrl.gInst().startLogin(a), role.account); await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
     await page.evaluate(() => LoginCtrl.gInst().connectServer()); await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo() && HangupCtrl.gInst().m_curStageId > 0);
@@ -86,7 +87,7 @@ async function main() {
   async function takeover() {
     candidate = await browser.newPage({ viewport: { width: 900, height: 1000 } });
     candidate.on('pageerror', e => report.errors.push(e.stack || String(e)));
-    candidate.on('websocket', ws => { assert.equal(new URL(ws.url()).port, '20611'); ws.on('framereceived', f => { if (typeof f.payload === 'string') return; const b = Buffer.from(f.payload), cmd = b.readUInt16LE(4); if (recv[cmd]) report.packets.push({ cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) }); }); });
+    candidate.on('websocket', ws => { assert.equal(new URL(ws.url()).port, String(ports[1])); ws.on('framereceived', f => { if (typeof f.payload === 'string') return; const b = Buffer.from(f.payload), cmd = b.readUInt16LE(4); if (recv[cmd]) report.packets.push({ cmd, data: decode(recv[cmd], new ByteReader(b.subarray(6))) }); }); });
     await candidate.goto(rt.origin + '/index.html'); await candidate.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await candidate.evaluate(a => LoginCtrl.gInst().startLogin(a), role.account); await candidate.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
     const start = report.packets.length; await candidate.evaluate(() => LoginCtrl.gInst().connectServer()); assert.equal((await wait(start, 10006)).code, 0);
@@ -95,6 +96,18 @@ async function main() {
   try {
     if (cold) { injected = { key: 'achieve', original: record('achieve') }; inject('{broken'); }
     await login(); await open();
+    if (queryAudit && !cold) {
+      await ask(10110, { cmd: '设等级 181' });
+      const original = record('achieve'), before = state(); assert.equal(before.achieve.entries['101'].progress, 180);
+      for (let repeat = 0; repeat < 8; repeat++) {
+        const panel = await ask(12501); assert.equal(panel.achieve_list.find(r => r.id === 101).progress, 181);
+        assert.deepEqual(record('achieve'), original); assert.deepEqual(state(), before);
+      }
+      assert.equal((await ask(12503, { id: 999999 })).res, 0); assert.equal((await ask(12503, { id: 401 })).res, 0);
+      await open(); await shot('healthy-original-panel-projects-level181-over-stored180');
+      await page.waitForTimeout(26000); assert.deepEqual(record('achieve'), original); assert.deepEqual(state(), before);
+      report.checks.push('Original panel and eight 12501 queries show actual level181 while achievement SQL stays180; two refusals and 26 real timer seconds leave the full achievement/economic/source ledger unchanged');
+    }
     if (cold) {
       assert.equal(record('achieve').data, '{broken');
       const panel = await ask(12501); assert.equal(panel.achieve_list.length, 397); assert.ok(panel.achieve_list.every(r => r.status === 0 && r.progress === 0));
