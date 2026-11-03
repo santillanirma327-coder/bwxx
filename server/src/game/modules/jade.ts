@@ -65,6 +65,7 @@ import { costByDesc } from '../services/rewards.ts';
 import { EQUIP_KIND_CFG, entryAtPos, samePosEntries } from '../services/equipSlots.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import { assertHeroProgressState } from '../services/heroProgressValidation.ts';
 
 const KIND = 'jade' as const;
 
@@ -173,6 +174,10 @@ export class JadeModule implements GameModule {
    * 并用 `exattr` 读星级(`ysLev`)/提炼(`ysTlLev`)/阶(`ysRankNum`) ⇒ **exattr 必须带全**。
    */
   private onSamePosList(ctx: GameContext): void {
+    if (ctx.session.player) {
+      try { assertHeroProgressState(ctx.session.player); }
+      catch { ctx.session.send(NProto.R20053, { list: [] }); return; }
+    }
     const player = ctx.session.player;
     if (!player) return;
     const heroId = toNum(ctx.data.hero_id);
