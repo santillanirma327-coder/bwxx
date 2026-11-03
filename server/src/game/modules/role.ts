@@ -5,6 +5,7 @@ import {effectiveCurrentLooks} from '../services/lookExpiry.ts';
 import { soulBookFlat } from '../services/soulBookState.ts';
 import { methodBalance } from '../services/heroMethodState.ts';
 import { dgnEffectiveHeroes } from '../services/dgnState.ts';
+import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 /**
  * 角色系统（协议段 120xx）。
  *
@@ -387,6 +388,7 @@ export function combatAttrs(player: Player): { key: number; val: number }[] {
  */
 export function computeFightCapacity(player: Player, data?: GameData | null, positions?: Record<string, number>): number {
   if (!data) return fightCapacity(getRoleSave(player).attrs);
+  assertFormationProgressState(player);
   /** 上阵武将（主阵容 `formation.pos`，`{位置: 武将实例id}`） */
   const formation = player.get<{ pos?: Record<string, number> }>('formation', () => ({ pos: {} }));
   const onField = new Set<number>();

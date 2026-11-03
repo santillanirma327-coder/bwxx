@@ -18,6 +18,7 @@ import { ErrorCode } from '../../core/errorCode.ts';
 import { mazeEmbattle } from './activity/secret.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import {heroLinkConflict} from '../services/heroLinkState.ts';
+import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 
 export interface FormationSave {
   /** 上阵位置 -> 武将实例 id（**主阵容**，`sign = hangup(1)`） */
@@ -39,6 +40,7 @@ export interface FormationSave {
 }
 
 export function getFormation(player: Player): FormationSave {
+  assertFormationProgressState(player);
   return player.get<FormationSave>('formation', () => ({ pos: {} }));
 }
 
@@ -147,6 +149,8 @@ export class FormationModule implements GameModule {
       reject(ErrorCode.BAD_PARAM);
       return;
     }
+    try { assertFormationProgressState(player); }
+    catch { reject(ErrorCode.BAD_PARAM); return; }
     const list = ctx.data.list as { pos?: unknown; id?: unknown }[];
     const owned = new Set(getHeroes(player).heroes.map((h) => h.id));
     const next: Record<string, number> = {};
@@ -217,6 +221,12 @@ export class FormationModule implements GameModule {
   onEnter(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    try { assertFormationProgressState(player); }
+    catch (error) {
+      ctx.world.log.error(`编队登录存档异常，保留原档: ${String(error)}`);
+      ctx.session.send(NProto.R14012, { type: FormationType.base, sign: FormationSign.hangup, pos_list: [], assist_list: [], hp_list: [] });
+      return;
+    }
     const saved=player.read<FormationSave>('formation'),heroes=player.read<{heroes?:{id:number}[]}>('hero')?.heroes??[];
     if((!saved||Object.keys(saved.pos??{}).length===0)&&heroes.length>0){
       const original=ctx.session,session=Object.create(original);
@@ -239,6 +249,12 @@ export class FormationModule implements GameModule {
   private onQuery(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    try { assertFormationProgressState(player); }
+    catch {
+      const byte = (value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 255 ? Number(value) : 0;
+      ctx.session.send(NProto.R14012, { type: byte(Number(ctx.data.type) || FormationType.base), sign: byte(Number(ctx.data.sign) || 0), pos_list: [], assist_list: [], hp_list: [] });
+      return;
+    }
     getDungeonSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     // 客户端只带了 {type, sign}，服务端回同结构 + 站位表
     const type = Number(ctx.data.type) || FormationType.base;
