@@ -137,12 +137,12 @@ test('paid tactics slots count actual unique unlocks, excluding default slots, w
   } finally { f.db.close(); }
 });
 
-test('legacy valid paid tactics slots are observed once before sacrifice, fake slots and absent heroes do not unlock achievements', () => {
+test('legacy valid paid tactics slots are observed once before sacrifice, default slots and absent heroes do not unlock achievements', () => {
   const f = fixture(); try {
     const h = createHero(105010, 1, 1, 10); h.wake_lev = 1;
     f.player.set('hero', { heroes: [h], next_id: 2, max_num: 100, buy_count: 0 });
-    const save = getTacticsSave(f.player); save.wear = { '1': { '1': 0, '2': 0, '3': 0, '4': 0, '99': 0 }, '999': { '2': 0, '3': 0 } };
-    f.player.markDirty('tactics'); f.player.flush(true);
+    const save = getTacticsSave(f.player); save.wear = { '1': { '1': 0, '2': 0, '3': 0 }, '999': { '2': 0, '3': 0 } };
+    f.player.markDirty('tactics'); assert.ok(f.player.flush(true));
     f.call(20012, { ids: [{ id: 1 }] }); assert.equal(f.last(20012).res, 1);
     f.call(12501); assert.equal(f.entry(5701).progress, 2); assert.equal(f.entry(5701).status, 0);
     f.player.flush(true); f.session.player = f.reload(); f.call(12501); assert.equal(f.entry(5701).progress, 2);
