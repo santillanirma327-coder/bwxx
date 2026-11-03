@@ -6,9 +6,11 @@ import { Player } from '../src/game/player.ts';
 import { MailModule } from '../src/game/modules/mail.ts';
 import { getByLabel } from '../src/game/services/wallet.ts';
 import { countItem } from '../src/game/services/item.ts';
+import { GameData } from '../src/data/configLoader.ts';
+const data = new GameData('data/config');
 function fixture(){
  const db=new Db(':memory:'),repo=new Repo(db),a=repo.findOrCreateAccount({account:'mail native protocol',zoneId:1}),player=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'Mail',career:0,sex:1,realm:0,lev:100,gold:0}));
- const packets:{cmd:number;data:any}[]=[],handlers=new Map<number,any>(),world:any={deps:{repo},now:()=>1800000000,log:{error(){},info(){}}},session:any={player,send(cmd:number,data:any){packets.push({cmd,data:structuredClone(data)});}};
+ const packets:{cmd:number;data:any}[]=[],handlers=new Map<number,any>(),world:any={deps:{repo,data},now:()=>1800000000,log:{error(){},info(){}}},session:any={player,send(cmd:number,data:any){packets.push({cmd,data:structuredClone(data)});}};
  new MailModule().register({on:(cmd,h)=>handlers.set(cmd,h)});
  const call=(cmd:number,data={})=>{packets.length=0;handlers.get(cmd)({cmd,data,world,session,reply:session.send});};
  const last=(cmd:number)=>packets.findLast(p=>p.cmd===cmd)?.data;

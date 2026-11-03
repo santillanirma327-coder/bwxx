@@ -14,7 +14,7 @@ import { addAssets, addByLabel } from '../services/wallet.ts';
 import { addItems } from '../services/item.ts';
 /** ★★ 「恭喜获得」弹窗 + 资源 attr id 反查 label */
 import { pushGainPopup } from '../services/rewards.ts';
-import { attrName, resourceLabelOfItem, RES_ITEM_BASE_ID } from '../services/attrs.ts';
+import { attrName, resourceLabelOfItem, RES_ITEM_BASE_ID, LABEL_ATTR } from '../services/attrs.ts';
 import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 
 /** 客户端邮件状态: status 0=未读 1=已读; attach_status 0=未领取 1=已领取 */
@@ -53,7 +53,7 @@ export class MailModule implements GameModule {
     const rows = ctx.world.deps.repo.listMails(player.rid, 100).filter(m=>!m.expire_at||m.expire_at>ctx.world.now());
     ctx.reply(NProto.R16000, {
       sign: 0,
-      mails: rows.map((m) => this.toProto(m, player.name)),
+      mails: rows.map((m) => this.toProto(m, player.name, ctx)),
     });
   }
 
@@ -89,7 +89,8 @@ export class MailModule implements GameModule {
       for (const id of ids) {
         const m = repo.getMail(id, player.rid);
         if (!m || (m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0) continue;
-        const got = this.grant(player, this.parseAttach(m));
+        const attach = this.parseAttach(m); this.validateItems(ctx, attach);
+        const got = this.grant(player, attach);
         all.items.push(...got.items); all.assets.push(...got.assets);
         repo.updateMailStatus(id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
@@ -116,8 +117,10 @@ export class MailModule implements GameModule {
       assertEconomicState(ctx, ['wallet', 'bag']);
       const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
       for (const m of rows) {
-        if ((m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0 || !hasAttach(this.parseAttach(m))) continue;
-        const got = this.grant(player, this.parseAttach(m));
+        if ((m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0) continue;
+        const attach = this.parseAttach(m); this.validateItems(ctx, attach);
+        if (!hasAttach(attach)) continue;
+        const got = this.grant(player, attach);
         all.items.push(...got.items); all.assets.push(...got.assets); count++;
         repo.updateMailStatus(m.id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
@@ -184,18 +187,68 @@ export class MailModule implements GameModule {
   }
 
   private parseAttach(m: MailRow): MailAttach {
-    try {
-      const raw = JSON.parse(m.items || '[]') as unknown;
-      if (Array.isArray(raw)) return { assets: [], items: raw as MailAttach['items'] };
-      const obj = raw as Partial<MailAttach>;
-      return { assets: obj.assets ?? [], items: obj.items ?? [] };
-    } catch {
-      return { assets: [], items: [] };
+    const raw: unknown = JSON.parse(m.items === '' ? '[]' : m.items);
+    const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+    const integer = (v: unknown, min: number, max = 0x7fffffff): number => {
+      if (typeof v !== 'number' && (typeof v !== 'string' || !v.trim())) throw Error('邮件附件数值无效');
+      const n = Number(v);
+      if (!Number.isSafeInteger(n) || n < min || n > max) throw Error('邮件附件数值超限');
+      return n;
+    };
+    let assets: unknown[], items: unknown[];
+    if (Array.isArray(raw)) {
+      // Original sendSystemMail/GM stores assets and items in the same array.
+      assets = raw.filter(v => object(v) && 'type' in v && !('base_id' in v));
+      items = raw.filter(v => !(object(v) && 'type' in v && !('base_id' in v)));
+    } else {
+      if (!object(raw) || !('assets' in raw || 'items' in raw)) throw Error('邮件附件结构无效');
+      assets = 'assets' in raw ? raw.assets : [];
+      items = 'items' in raw ? raw.items : [];
+      if (!Array.isArray(assets) || !Array.isArray(items)) throw Error('邮件附件列表无效');
+    }
+    return {
+      assets: assets.map(a => {
+        if (!object(a) || 'base_id' in a) throw Error('邮件资产条目无效');
+        // R16000 assets.val is uint32; physical item quantities remain int32.
+        const type = integer(a.type, -0x80000000), val = integer(a.val, 1, 0xffffffff);
+        if (type >= 0 || !Object.values(LABEL_ATTR).includes(type)) throw Error('邮件资源未支持');
+        return { type, val };
+      }),
+      items: items.map(i => {
+        if (!object(i) || 'type' in i) throw Error('邮件道具条目无效');
+        const base_id = integer(i.base_id, 1);
+        const quantity = integer(i.quantity === undefined ? (i.num === undefined ? 1 : i.num) : i.quantity, 1);
+        const bind = integer(i.bind === undefined ? 1 : i.bind, 0, 1);
+        if (i.quantity !== undefined && i.num !== undefined && integer(i.num, 1) !== quantity) throw Error('邮件道具数量冲突');
+        if (i.exattr !== undefined && !Array.isArray(i.exattr)) throw Error('邮件道具属性无效');
+        const exattr = i.exattr?.map((a: unknown) => {
+          if (!object(a) || (a.desc !== undefined && typeof a.desc !== 'string')) throw Error('邮件道具属性无效');
+          return {
+            type: integer(a.type, -0x8000, 0x7fff),
+            target: integer(a.target === undefined ? 0 : a.target, -0x80000000),
+            value: integer(a.value === undefined ? 0 : a.value, 0, 0xffffffff),
+            desc: a.desc ?? '',
+          };
+        });
+        if (RES_ITEM_BASE_ID[base_id] && !resourceLabelOfItem(base_id)) throw Error('邮件资源道具未支持');
+        return { base_id, quantity, bind, ...(exattr === undefined ? {} : { exattr }) };
+      }),
+    };
+  }
+
+  private validateItems(ctx: GameContext, attach: MailAttach): void {
+    for (const item of attach.items) {
+      if (resourceLabelOfItem(item.base_id)) continue;
+      if (!ctx.world.deps.data.record('item_data', 'get_data', item.base_id)) throw Error('邮件道具配置缺失');
     }
   }
 
-  private toProto(m: MailRow, toName: string): Record<string, unknown> {
-    const attach = this.parseAttach(m);
+  private toProto(m: MailRow, toName: string, ctx: GameContext): Record<string, unknown> {
+    // Keep damaged evidence visible/readable, never rewrite it as an empty save.
+    // Claim and deletion use the strict parser and refuse the original row.
+    let attach: MailAttach;
+    try { attach = this.parseAttach(m); this.validateItems(ctx, attach); }
+    catch { attach = { assets: [], items: [] }; }
     return {
       id: BigInt(m.id),
       send_time: m.created_at,
@@ -211,7 +264,7 @@ export class MailModule implements GameModule {
       items: attach.items.map((i) => ({
         base_id: Number(i.base_id),
         bind: Number(i.bind ?? 1),
-        quantity: Number(i.quantity ?? i.quantity ?? 1),
+        quantity: i.quantity,
         exattr: Array.isArray(i.exattr) ? i.exattr : [],
       })),
       attach_status: (m.status & CLAIM_FLAG) !== 0 ? 1 : 0,
