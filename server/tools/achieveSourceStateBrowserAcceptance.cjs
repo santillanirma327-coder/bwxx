@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
-  const rt = settings(), cold = process.argv.includes('--cold'), queryAudit = false, acquisitionAudit = process.env.ACHIEVE_ACQUISITION_AUDIT === '1';
+  const rt = settings(), cold = process.argv.includes('--cold'), acquisitionAudit = process.env.ACHIEVE_ACQUISITION_AUDIT === '1';
   const sourceKey = acquisitionAudit ? 'achievementProgress' : 'gameplayAchievementProgress', secondaryId = acquisitionAudit ? 1201 : 1701;
   const secondaryReward = acquisitionAudit ? [{ base_id: 3, num: 10000 }, { base_id: 4, num: 50000 }] : [{ base_id: 1000120, num: 1 }, { base_id: 4, num: 100000 }];
   const ports = acquisitionAudit ? [20640, 20641] : [20630, 20631];
@@ -99,18 +99,6 @@ async function main() {
   try {
     if (cold) { injected = { key: sourceKey, original: record(sourceKey) }; inject('{broken'); }
     await login(); await open();
-    if (queryAudit && !cold) {
-      await ask(10110, { cmd: '设等级 181' });
-      const original = record(sourceKey), before = state(); assert.equal(before.achieve.entries['101'].progress, 180);
-      for (let repeat = 0; repeat < 8; repeat++) {
-        const panel = await ask(12501); assert.equal(panel.achieve_list.find(r => r.id === 101).progress, 181);
-        assert.deepEqual(record(sourceKey), original); assert.deepEqual(state(), before);
-      }
-      assert.equal((await ask(12503, { id: 999999 })).res, 0); assert.equal((await ask(12503, { id: 401 })).res, 0);
-      await open(); await shot('healthy-original-panel-projects-level181-over-stored180');
-      await page.waitForTimeout(26000); assert.deepEqual(record(sourceKey), original); assert.deepEqual(state(), before);
-      report.checks.push('Original panel and eight 12501 queries show actual level181 while achievement SQL stays180; two refusals and 26 real timer seconds leave the full achievement/economic/source ledger unchanged');
-    }
     if (cold) {
       assert.equal(record(sourceKey).data, '{broken');
       const panel = await ask(12501); assert.equal(panel.achieve_list.length, 397); assert.ok(panel.achieve_list.every(r => r.status === 0 && r.progress === 0));
