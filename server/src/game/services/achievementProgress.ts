@@ -3,11 +3,13 @@ import { markSystemDirty } from './systemSync.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import {recordLimitedGiftHero} from './limitedGifts.ts';
 import { assertAcquisitionSave, assertGameplayAchievementSave } from './achievementProgressValidation.ts';
+import { assertTacticsProgressState } from './tacticsProgressValidation.ts';
 
 interface AcquisitionSave { heroStars: Record<string, number>; heroWakes?: Record<string, number>; tacticsSlots?: string[] }
 
 /** Observe paid slots 2/3 once per real hero instance; default first slots are free. */
 export function rememberTacticsSlots(player: Player, roster: { id: number; base_id: number; star: number; wake_lev: number; tactics_list: { pos: number; base_id: number }[] }[], data: GameData): number {
+  assertTacticsProgressState(player);
   const save = heroAcquisitionProgress(player, roster), previous = save.tacticsSlots ?? [];
   const observed = new Set(previous.filter(key => /^[1-9]\d*:[23]$/.test(key)));
   const tactics = player.get<{ wear?: Record<string, Record<string, number>> }>('tactics', () => ({}));
