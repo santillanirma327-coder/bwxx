@@ -19,6 +19,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import type { RoleRow } from '../../db/repo.ts';
 import { NProto } from '../../protocol/consts.ts';
 import { Player } from '../player.ts';
+import { assertArenaProgressState } from '../services/arenaProgressValidation.ts';
 import { pushRoleData, buildLooks, computeFightCapacity } from './role.ts';
 /** ★ 日常任务进度上报（任务 4「参与擂台挑战」） */
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
@@ -142,6 +143,7 @@ const POINT_LOSE = -8;
 const ARENA_TICKET = 1000110;
 
 export function getArenaSave(player: Player): ArenaSave {
+  assertArenaProgressState(player);
   return player.get<ArenaSave>('arena', () => ({
     point: ARENA_BASE_POINT,
     free_count: ARENA_FREE_COUNT,
