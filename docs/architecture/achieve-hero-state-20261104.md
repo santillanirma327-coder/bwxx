@@ -45,3 +45,7 @@ getHeroes在默认前用玩家自有Repo检查实际SQL及pending，安装保存
 ## 最终完整验证
 
 `achieve-hero-full03.log`最终7495/0，零跳过/取消（448366.5024ms）；从8a220e9启动后src/tests/tools未改变。最终文档/资源901项0失败，git diff检查通过。发布实施分支、合并后相关复验及远端核对另追加。
+
+## 合并交付
+
+实施分支5ccfb53已发布，主线合并f6cfa09且server/src、tests、tools树一致。合并后扩大相关命令2022/0（83554.5465ms），`achieve-hero-merged01.log`；完整7495/0适用于同一运行时。文档/资源901项0失败。发布主线并核对远端引用，接续编队来源批，持续目标active。
