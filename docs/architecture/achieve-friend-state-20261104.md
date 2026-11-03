@@ -19,3 +19,7 @@
 原好友首轮`achieve-friend-state-gameplay-native01.log`已完成申请和互赠，但第二角色正常重入时发生ERR_NETWORK_CHANGED，三项脚本资源未加载并引发eui未定义，不计通过。未改代码原样重跑`achieve-friend-state-gameplay-native02.log`正常4项/真正同库重启1项通过，末尾NATIVE_OK，证据`friend-gameplay/optimization-1793745876353`。搜索、申请、对方同意、双向即时列表、真实鼠标一键赠送/领取、双方各10点与日常各1进度、重复按钮无请求、原正常重入、拉黑双向删除/拒绝再申请和解除均通过；真正冷启动保留双方累计/日计数/精确余额且无关系复生或重复赠领。已实看互赠后1/100好友、10点、原图标/名称，以及真正冷0/100、10点和原空列表提示。
 
 旧武阁来源`achieve-friend-state-old-attic-native01.log`正常5项/真正同库重启1项通过，末尾NATIVE_OK，证据`achieve-attic-state/optimization-1793746009603`。完整achieve-friend-state-full01.log为8579通过/0失败，585950.0667ms。
+
+## Git交付
+
+实施分支5506008已发布，主线合并353e357且server/src、server/tests、server/tools树一致；合并后achieve-friend-state-merged01.log为3086通过/0失败，106166.3425ms。文档/资源975项0失败，发布主线并核对远端后接续神兵槽位来源。
