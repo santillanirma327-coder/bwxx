@@ -31,7 +31,7 @@
 - 旧附件格式套件正常5/真正同库重启1通过：mail-instance-old-attachment-native01.log，mail-attachment-validation/optimization-1793669809926。
 - 旧原邮件正常3/真正冷1通过：mail-instance-old-mail-native01.log，mail-native-regression/optimization-1793669858730。
 - 原经济上限native01受客户端11102重复自动保存影响：仅systemSettings.updated_at跨秒变化，经济与邮件仍保持，严格全SQL比较据此失败。工具在故障窗口暂缓原设置请求，结束后全部补发并等确认，保留完整SQL比较；native02正常5/真正冷1通过：mail-reward-bounds/optimization-1793670164291。另补原16004探针的客户端原生int64对象，最终native03正常5/真正冷1通过：mail-reward-bounds/optimization-1793670278947，本轮设置缓冲数量为0，完整原断言保持；未修改业务运行时。
-- 最终8个隔离端口无监听，运行时及测试对应业务5909056；文档/资源809项0失败，mail-instance-doc-check02.log，尚待合并后回归。
+- 最终8个隔离端口无监听，运行时及测试对应业务5909056；文档/资源809项0失败，mail-instance-doc-check02.log。文档d808989、主线合并4bfa318，运行时/测试/工具树与实施分支一致；合并后312/0（2268.827ms），mail-instance-merged.log。实施分支已发布，补充合并记录后发布主线并核对远端。
 
 环境Windows/Node24.22.1；后台测试和验收共享affinity3、Idle。原始DB、账号、报告与截图在server/data/runtime-verification本机保留。
 
