@@ -45,6 +45,7 @@ import type { Player } from '../player.ts';
 import { grantByDesc, parseDescriptors, pushGainPopup } from '../services/rewards.ts';
 import { pushRoleData } from './role.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
+import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 
 export interface TaskEntry {
   progress: number;
@@ -288,6 +289,13 @@ export class DailyTaskModule implements GameModule {
       ctx.session.send(NProto.R30503, { res: 0, msg: '任务不存在', task_id: taskId });
       return;
     }
+    try {
+      assertEconomicState(ctx, ['wallet', 'bag']);
+    } catch (error) {
+      ctx.world.log.error(`日常任务经济存档异常: ${String(error)}`);
+      ctx.session.send(NProto.R30503, { res: 0, msg: '奖励存档异常，请稍后重试', task_id: taskId });
+      return;
+    }
     const save = getDailyTaskSave(player);
     if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
     const cur = save.tasks[String(taskId)] ?? { progress: 0, status: 0 };
@@ -302,9 +310,11 @@ export class DailyTaskModule implements GameModule {
     let got: ReturnType<typeof grantByDesc>;
     try {
       got = player.commitMutation(() => {
+        const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
         // Activity is derived from the persisted claim markers; it is not a bag item.
         const awarded = grantByDesc(player, parseDescriptors(row.award)
           .filter(d => d.label !== 'active' && !(d.label === 'item' && Number(d.base_id) === 19)));
+        assertEconomicRewardState(ctx, previous);
         cur.status = 2;
         save.tasks[String(taskId)] = cur;
         player.markDirty('dailyTask');
@@ -339,6 +349,13 @@ export class DailyTaskModule implements GameModule {
      *   所以：**查配置要用 index-1，回包要原样回 index**（客户端靠它更新 `tskStateLs`）。
      */
     const index = Number(ctx.data.index) || 0;
+    try {
+      assertEconomicState(ctx, ['wallet', 'bag']);
+    } catch (error) {
+      ctx.world.log.error(`活跃宝箱经济存档异常: ${String(error)}`);
+      ctx.session.send(NProto.R30504, { res: 0, msg: '奖励存档异常，请稍后重试', index });
+      return;
+    }
     const save = getDailyTaskSave(player);
     if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
     const boxes = ctx.world.deps.data.records<BoxRow>('daily_task_data', 'task_preview');
@@ -360,7 +377,9 @@ export class DailyTaskModule implements GameModule {
     let got: ReturnType<typeof grantByDesc>;
     try {
       got = player.commitMutation(() => {
+        const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
         const awarded = grantByDesc(player, box.award);
+        assertEconomicRewardState(ctx, previous);
         save.boxes.push(boxIdx);
         player.markDirty('dailyTask');
         return awarded;
