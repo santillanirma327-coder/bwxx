@@ -30,7 +30,7 @@
 - 旧随机consumable-large-old-random-native01.log正常7/真正冷1，random-gift/optimization-1793687731037；旧普通consumable-large-old-bag-native01.log正常6/真正冷1，bag-consumables/optimization-1793687782508；旧持久保护consumable-large-old-state-native01.log正常5/真正冷1，consumable-durable-state/optimization-1793687840661，三套均通过。旧随机实际1000上限、固定实物全奖、九类坏SQL、26秒后台/断线等待及原seed重试保持。
 - 两份客户端由ba01044原文件调用最终生成器的结果，与工作树逐字节一致，确认没有混入生成范围外的客户端变更。
 
-合并后回归及远端结果完成后追加。
+业务2e0de49、文档a30895e、主线合并6a2d5a2；运行时、两份客户端、测试及工具树与实施分支一致。合并后相关217/0（5353.4334ms），consumable-large-merged01.log；文档/资源821项0失败，consumable-large-doc-check02.log。实施分支已发布，追加合并记录后发布主线并核对远端；继续下一批日常任务领奖边界，持续目标active。
 
 环境Windows/Node24.22.1，后台共享affinity3/Idle，完整test-concurrency=1，浏览器逐套执行。原始账号、DB、抓包、日志和截图只保存在server/data/runtime-verification。
 
