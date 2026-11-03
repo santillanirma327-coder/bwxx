@@ -84,7 +84,10 @@ test('Shanghai midnight invalidates old task and box claims without requiring a 
       assert.equal(f.last(cmd).res, 0);
       assert.equal(f.last(17021), undefined);
     }
-    assert.deepEqual(getDailyTaskSave(f.player), { day: '2026-10-18', tasks: {}, boxes: [] });
+    assert.deepEqual(getDailyTaskSave(f.player), before.daily, 'refused rewards leave yesterday\'s ledger intact');
+    f.call(30501);
+    assert.equal(f.last(30501).active, 0, 'the read-only panel still projects the new day');
+    assert.deepEqual(getDailyTaskSave(f.player), before.daily);
     assert.deepEqual(f.snapshot().wallet, before.wallet);
     assert.deepEqual(f.snapshot().bag, before.bag);
     f.daily.progress(f.player, 5, 1);
@@ -102,7 +105,11 @@ test('daily task and activity claims survive backwards clock without resetting o
     f.call(30501);assert.deepEqual(f.snapshot(),before);
     f.world.now=()=>Date.parse('2026-10-16T15:59:59Z')/1000;
     f.call(30503,{task_id:1});assert.equal(f.last(30503).res,0);f.call(30504,{index:1});assert.equal(f.last(30504).res,0);assert.deepEqual(f.snapshot(),before);
-    f.world.now=()=>Date.parse('2026-10-17T16:00:00Z')/1000;f.call(30501);assert.equal(getDailyTaskSave(f.player).day,'2026-10-18');assert.deepEqual(getDailyTaskSave(f.player).tasks,{});
+    f.world.now=()=>Date.parse('2026-10-17T16:00:00Z')/1000;f.call(30501);
+    assert.equal(f.last(30501).active,0);assert.deepEqual(f.snapshot(),before,'new-day queries do not edit the old ledger');
+    f.daily.progress(f.player,5,1);
+    assert.equal(getDailyTaskSave(f.player).day,'2026-10-18');
+    assert.deepEqual(getDailyTaskSave(f.player).tasks,{'5':{progress:1,status:0}});
   }finally{f.db.close();}
 });
 

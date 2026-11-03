@@ -5,9 +5,10 @@ const path = require('node:path');
 const { chromium, settings } = require('./browserRuntime.cjs');
 
 async function main() {
-  const rt = settings(), cold = process.argv.includes('--cold');
-  assert.equal(rt.origin, 'http://127.0.0.1:20580'); assert.equal(process.env.WS_PORT, '20581');
-  assert.ok(rt.dbFile.split(path.sep).includes('daily-durable-state'));
+  const rt = settings(), cold = process.argv.includes('--cold'), queryAudit = process.env.DAILY_QUERY_AUDIT === '1';
+  const ports = queryAudit ? [20590, 20591] : [20580, 20581];
+  assert.equal(rt.origin, 'http://127.0.0.1:' + ports[0]); assert.equal(process.env.WS_PORT, String(ports[1]));
+  assert.ok(rt.dbFile.split(path.sep).includes(queryAudit ? 'daily-query-isolation' : 'daily-durable-state'));
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts');
   const { Player } = await import('../src/game/player.ts'), { GameData } = await import('../src/data/configLoader.ts');
   const { createHero } = await import('../src/game/modules/hero.ts');
@@ -28,7 +29,7 @@ async function main() {
     p.set('bag', { items: [], next_id: 1000, metadata: { keep: 'daily-bag' } });
     p.set('recharge', { ...getRechargeSave(p), metadata: { keep: 'daily-paid' } });
     p.set('dailyTask', { day: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
-      tasks: Object.fromEntries(data.records('daily_task_data', 'daily_task').map(r => [r.task_id, { progress: r.value, status: r.task_id === 10 ? 1 : 2 }])),
+      tasks: Object.fromEntries(data.records('daily_task_data', 'daily_task').map(r => [r.task_id, { progress: r.value, status: r.task_id === 10 ? (queryAudit ? 0 : 1) : 2 }])),
       boxes: [], metadata: { keep: 'daily-claims' } });
     const tiers = data.records('welfare_data', '4');
     p.set('olGift', { loginTime: Math.floor(Date.now() / 1000), lastTick: Math.floor(Date.now() / 1000), onlineTime: tiers.reduce((n, r) => n + r.ol_time, 0), claimed: tiers.map(r => r.id), version: 2 });
@@ -53,7 +54,7 @@ async function main() {
     tab.on('pageerror', e => report.errors.push(e.stack || String(e)));
     tab.on('requestfailed', r => report.resources.push(r.url())); tab.on('response', r => { if (r.status() >= 400) report.resources.push(r.url()); });
     tab.on('websocket', ws => {
-      assert.equal(new URL(ws.url()).port, '20581');
+      assert.equal(new URL(ws.url()).port, String(ports[1]));
       for (const [event, schemas, target] of [['framereceived', recv, report.packets], ['framesent', send, report.requests]]) ws.on(event, frame => {
         if (typeof frame.payload === 'string') return;
         const b = Buffer.from(frame.payload), cmd = b.readUInt16LE(4);
@@ -108,6 +109,18 @@ async function main() {
   try {
     if (cold) { injected = record('dailyTask'); write({ ...injected, data: '{broken' }); }
     await login();
+    if (queryAudit && !cold) {
+      await ask(11102, { content: JSON.stringify({ music: true, sound: true, rfScale: 1 }) });
+      const before = state(), original = record('dailyTask'); assert.equal(before.dailyTask.tasks['10'].status, 0);
+      for (let i = 0; i < 8; i++) {
+        const panel = await ask(30501); assert.equal(panel.task_list.find(r => r.task_id === 10).status, 1); assert.equal(panel.active, 100);
+        assert.deepEqual(record('dailyTask'), original); assert.deepEqual(state(), before);
+      }
+      assert.equal((await ask(30503, { task_id: 999 })).res, 0); assert.equal((await ask(30504, { index: 99 })).res, 0);
+      await open(); await shot('healthy-query-projects-ready-with-original-status-zero');
+      await page.waitForTimeout(26000); assert.deepEqual(record('dailyTask'), original); assert.deepEqual(state(), before);
+      report.checks.push('Original 30501 projects completed task10 as claimable while SQL status stays zero; eight queries, original panel, two refused requests and 26 real timer seconds leave the full daily/economic ledger exact');
+    }
     if (cold) {
       assert.equal(record('dailyTask').data, '{broken'); assert.equal((await ask(30501)).active, 0);
       assert.equal((await ask(30503, { task_id: 10 })).res, 0); assert.equal((await ask(30504, { index: 1 })).res, 0);

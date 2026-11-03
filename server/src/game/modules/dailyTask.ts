@@ -64,6 +64,7 @@ export interface DailyTaskSave {
 
 /** 活跃度上限（= 最高宝箱门槛） */
 const ACTIVE_MAX = 100;
+class DailyTaskRefusal extends Error {}
 
 /** 任务 id 常量（与 `daily_task_data#daily_task` 对齐，代码里可读一些） */
 export const DAILY_TASK = {
@@ -251,20 +252,18 @@ export class DailyTaskModule implements GameModule {
       });
       return;
     }
-    const save = getDailyTaskSave(player);
-    if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
+    // Display today's view without changing the real claim ledger or defaults.
+    // Login, real progress and successful settlements own durable rollover.
+    const save = structuredClone(player.read<DailyTaskSave>('dailyTask') ?? { tasks: {}, boxes: [] });
+    save.tasks ??= {};
+    save.boxes ??= [];
+    rollover(save, ctx.world.now());
     const data = ctx.world.deps.data;
     const tasks = this.rows(data);
     const list = tasks.map((row) => {
       const cur = save.tasks[String(row.task_id)] ?? { progress: 0, status: 0 };
       /** 达标自动置为"可领取"（`doing=0 → finish=1`） */
       const status = cur.status === 2 ? 2 : cur.progress >= Number(row.value ?? 1) ? 1 : 0;
-      if (status !== cur.status) {
-        cur.status = status;
-        save.tasks[String(row.task_id)] = cur;
-        player.markDirty('dailyTask');
-        markSystemDirty(player, 'dailyTask');
-      }
       return { task_id: row.task_id, progress: cur.progress, status };
     });
     const active = this.activeOf(save, data);
@@ -312,20 +311,14 @@ export class DailyTaskModule implements GameModule {
       ctx.session.send(NProto.R30503, { res: 0, msg: '奖励存档异常，请稍后重试', task_id: taskId });
       return;
     }
-    const save = getDailyTaskSave(player);
-    if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
-    const cur = save.tasks[String(taskId)] ?? { progress: 0, status: 0 };
-    if (cur.status === 2) {
-      ctx.session.send(NProto.R30503, { res: 0, msg: '奖励已领取', task_id: taskId });
-      return;
-    }
-    if (cur.progress < Number(row.value ?? 1)) {
-      ctx.session.send(NProto.R30503, { res: 0, msg: '任务未完成', task_id: taskId });
-      return;
-    }
     let got: ReturnType<typeof grantByDesc>;
     try {
       got = player.commitMutation(() => {
+        const save = getDailyTaskSave(player);
+        if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
+        const cur = save.tasks[String(taskId)] ?? { progress: 0, status: 0 };
+        if (cur.status === 2) throw new DailyTaskRefusal('奖励已领取');
+        if (cur.progress < Number(row.value ?? 1)) throw new DailyTaskRefusal('任务未完成');
         const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
         // Activity is derived from the persisted claim markers; it is not a bag item.
         const awarded = grantByDesc(player, parseDescriptors(row.award)
@@ -337,8 +330,8 @@ export class DailyTaskModule implements GameModule {
         return awarded;
       });
     } catch (error) {
-      ctx.world.log.error(`保存日常任务奖励失败: ${String(error)}`);
-      ctx.session.send(NProto.R30503, { res: 0, msg: '奖励保存失败，请稍后重试', task_id: taskId });
+      if (!(error instanceof DailyTaskRefusal)) ctx.world.log.error(`保存日常任务奖励失败: ${String(error)}`);
+      ctx.session.send(NProto.R30503, { res: 0, msg: error instanceof DailyTaskRefusal ? error.message : '奖励保存失败，请稍后重试', task_id: taskId });
       return;
     }
     markSystemDirty(player, 'dailyTask');
@@ -373,27 +366,19 @@ export class DailyTaskModule implements GameModule {
       ctx.session.send(NProto.R30504, { res: 0, msg: '奖励存档异常，请稍后重试', index });
       return;
     }
-    const save = getDailyTaskSave(player);
-    if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
-    const boxes = ctx.world.deps.data.records<BoxRow>('daily_task_data', 'task_preview');
-    const box = boxes[index - 1];
-    if (index < 1 || !box) {
-      ctx.session.send(NProto.R30504, { res: 0, msg: '宝箱不存在', index });
-      return;
-    }
-    /** 已领取判定也要用 0-based 的下标（存档里存的是 0-based） */
-    const boxIdx = index - 1;
-    if (save.boxes.includes(boxIdx)) {
-      ctx.session.send(NProto.R30504, { res: 0, msg: '宝箱已领取', index });
-      return;
-    }
-    if (this.activeOf(save, ctx.world.deps.data) < Number(box.activity ?? 0)) {
-      ctx.session.send(NProto.R30504, { res: 0, msg: '活跃度不足', index });
-      return;
-    }
     let got: ReturnType<typeof grantByDesc>;
+    let active = 0;
     try {
       got = player.commitMutation(() => {
+        const save = getDailyTaskSave(player);
+        if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
+        const box = ctx.world.deps.data.records<BoxRow>('daily_task_data', 'task_preview')[index - 1];
+        if (index < 1 || !box) throw new DailyTaskRefusal('宝箱不存在');
+        /** 已领取判定也要用 0-based 的下标（存档里存的是 0-based） */
+        const boxIdx = index - 1;
+        if (save.boxes.includes(boxIdx)) throw new DailyTaskRefusal('宝箱已领取');
+        active = this.activeOf(save, ctx.world.deps.data);
+        if (active < Number(box.activity ?? 0)) throw new DailyTaskRefusal('活跃度不足');
         const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
         const awarded = grantByDesc(player, box.award);
         assertEconomicRewardState(ctx, previous);
@@ -402,8 +387,8 @@ export class DailyTaskModule implements GameModule {
         return awarded;
       });
     } catch (error) {
-      ctx.world.log.error(`保存活跃宝箱奖励失败: ${String(error)}`);
-      ctx.session.send(NProto.R30504, { res: 0, msg: '奖励保存失败，请稍后重试', index });
+      if (!(error instanceof DailyTaskRefusal)) ctx.world.log.error(`保存活跃宝箱奖励失败: ${String(error)}`);
+      ctx.session.send(NProto.R30504, { res: 0, msg: error instanceof DailyTaskRefusal ? error.message : '奖励保存失败，请稍后重试', index });
       return;
     }
     markSystemDirty(player, 'dailyTask');
@@ -411,7 +396,7 @@ export class DailyTaskModule implements GameModule {
     /** ★★ 「恭喜获得」弹窗（活跃宝箱） */
     pushGainPopup(ctx.session, got);
     ctx.world.log.info(
-      `活跃宝箱领取 rid=${player.rid} index=${index}(门槛${box.activity}) 活跃度=${this.activeOf(save, ctx.world.deps.data)} 道具${got.items.length}种`
+      `活跃宝箱领取 rid=${player.rid} index=${index} 活跃度=${active} 道具${got.items.length}种`
     );
     pushRoleData(ctx.session);
     this.pushInfo(ctx);

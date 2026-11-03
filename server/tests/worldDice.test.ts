@@ -52,8 +52,11 @@ test('completed cloud-travel rounds accumulate across paid reset and Shanghai da
     getRechargeSave(f.player).daily_date=f.save().day;addRes(f.player,RES_ATTR.every_day_charge,6);f.player.markDirty('recharge');
     f.random(0,20503);assert.equal(f.last(20503).res,1);assert.equal((f.save() as any).completedRounds,1);
     f.save().index=24;f.random(0,20502);assert.equal((f.save() as any).completedRounds,2);assert.equal(getDailyTaskSave(f.player).tasks['16'].progress,1);
+    const oldDaily=structuredClone(getDailyTaskSave(f.player));
     f.world.now=()=>Date.parse('2026-10-23T00:00:00+08:00')/1000;f.random(0,20501);f.call(30501);
-    assert.equal((f.save() as any).completedRounds,2);assert.equal(f.save().index,1);assert.equal(getDailyTaskSave(f.player).tasks['16'],undefined);
+    assert.equal((f.save() as any).completedRounds,2);assert.equal(f.save().index,1);
+    assert.deepEqual(f.last(30501).task_list.find((r:any)=>r.task_id===16),{task_id:16,progress:0,status:0});
+    assert.deepEqual(getDailyTaskSave(f.player),oldDaily,'daily query projects today without rewriting yesterday\'s ledger');
     f.save().index=24;f.random(0,20502);assert.equal((f.save() as any).completedRounds,3);assert.equal(getDailyTaskSave(f.player).tasks['16'].status,1);
     f.world.now=()=>Date.parse('2026-10-22T23:59:59+08:00')/1000;f.random(0,20501);assert.equal((f.save() as any).completedRounds,3);
     assert.equal((getWorldDiceSave(f.reload()) as any).completedRounds,3);

@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--daily-query-isolation': { ports: [20590,20591], directory: 'daily-query-isolation', tool: 'dailyDurableStateBrowserAcceptance.cjs', env: () => ({ DAILY_QUERY_AUDIT: '1' }) },
   '--daily-durable-state': { ports: [20580,20581], directory: 'daily-durable-state', tool: 'dailyDurableStateBrowserAcceptance.cjs' },
   '--daily-reward-bounds': { ports: [20570,20571], directory: 'daily-reward-bounds', tool: 'dailyRewardBoundsBrowserAcceptance.cjs' },
   '--consumable-large-resource': { ports: [20560,20561], directory: 'consumable-large-resource', tool: 'consumableLargeResourceBrowserAcceptance.cjs' },
