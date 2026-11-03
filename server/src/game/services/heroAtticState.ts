@@ -12,9 +12,13 @@ export function atticEntryValid(data:GameData,id:number,e:AtticEntry):boolean{
  if(!e||!Number.isSafeInteger(e.star)||e.star<0||e.star>5||!e.progress||typeof e.progress!=='object'||Array.isArray(e.progress)||Object.keys(e.progress).some(k=>!['1','2','3','4'].includes(k)))return false;
  return [1,2,3,4].every(type=>{const value=e.progress[type]??0,row=atticValue(data,id,e.star,type),prior=e.star?atticValue(data,id,e.star-1,type):undefined;return row&&Number.isSafeInteger(value)&&value>=Number(prior?.max??0)&&value<=row.max;});
 }
-export function atticState(data:GameData,p:Pick<Player,'read'>):AtticSave|undefined{
- const s=p.read?.<AtticSave>('heroAttic');if(s===undefined)return undefined;
- if(!s||s.version!==1||typeof s.seed!=='string'||!/^([0-9a-f]{64})$/.test(s.seed)||!Number.isSafeInteger(s.draws)||s.draws<0||!s.buildings||typeof s.buildings!=='object'||Array.isArray(s.buildings)||Object.entries(s.buildings).some(([id,e])=>!atticIds(data).includes(Number(id))||String(Number(id))!==id||!atticEntryValid(data,Number(id),e)))throw new AtticError('武阁存档无效');return s;
+export function assertAtticSave(data:GameData,raw:unknown):void{
+ if(raw===undefined)return;const s=raw as AtticSave;
+ if(!s||s.version!==1||typeof s.seed!=='string'||!/^([0-9a-f]{64})$/.test(s.seed)||!Number.isSafeInteger(s.draws)||s.draws<0||!s.buildings||typeof s.buildings!=='object'||Array.isArray(s.buildings)||Object.entries(s.buildings).some(([id,e])=>!atticIds(data).includes(Number(id))||String(Number(id))!==id||!atticEntryValid(data,Number(id),e)))throw new AtticError('武阁存档无效');
+}
+export function atticState(data:GameData,p:Pick<Player,'read'> & Partial<Pick<Player,'readValidated'>>):AtticSave|undefined{
+ if(p.readValidated)return p.readValidated<AtticSave>('heroAttic',raw=>assertAtticSave(data,raw));
+ const s=p.read?.<AtticSave>('heroAttic');assertAtticSave(data,s);return s;
 }
 export function atticEntries(data:GameData,p:Pick<Player,'read'> & {lev?:number}):{id:number;star:number;progress_list:{type:number;val:number;max:number}[]}[]{
  if((p.lev??0)<ATTIC_LOCAL.openLevel)return[];let s:AtticSave|undefined;try{s=atticState(data,p)}catch{return[];}

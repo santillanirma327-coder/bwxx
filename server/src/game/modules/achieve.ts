@@ -26,7 +26,7 @@ import { grantByDesc, pushGainPopup } from '../services/rewards.ts';
 import { getHeroes } from './hero.ts';
 import { computeFightCapacity } from './role.ts';
 import { pushRoleData } from './role.ts';
-import {atticEntries,ATTIC_LOCAL} from '../services/heroAtticState.ts';
+import {atticEntries,atticState,ATTIC_LOCAL} from '../services/heroAtticState.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { heroAcquisitionProgress, gameplayAchievementProgress, rememberHeroAwakening, rememberTacticsSlots } from '../services/achievementProgress.ts';
@@ -103,6 +103,7 @@ export class AchieveModule implements GameModule {
     assertFormationProgressState(player);
     assertTacticsProgressState(player);
     assertWorldDiceProgressState(player);
+    atticState(ctx.world.deps.data, player);
     assertAchievementProgressState(player);
     const data = ctx.world.deps.data;
     const save = getAchieveSave(player);
@@ -307,6 +308,7 @@ export class AchieveModule implements GameModule {
       assertFormationProgressState(player);
       assertTacticsProgressState(player);
       assertWorldDiceProgressState(player);
+      atticState(data, player);
       assertAchievementProgressState(player);
       const projected = previewPlayer(player), session = Object.create(ctx.session);
       session.player = projected;

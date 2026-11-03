@@ -19,6 +19,7 @@ import { assertHeroProgressState } from '../services/heroProgressValidation.ts';
 import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 import { assertTacticsProgressState } from '../services/tacticsProgressValidation.ts';
 import { assertWorldDiceProgressState } from '../services/worldDiceProgressValidation.ts';
+import { atticState } from '../services/heroAtticState.ts';
 import {verifyLoginTicket, sessionTicketValid} from '../services/accessPolicy.ts';
 
 const NAME_MIN = 2;
@@ -285,6 +286,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录云游存档异常，保留原档: ${String(error)}`);
       reply(rcmd, { code: 0, msg: '云游存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
+    try { atticState(world.deps.data, candidate); }
+    catch (error) {
+      world.log.error(`登录武阁存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '武阁存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
       return;
     }
     if (prev && prev !== session) {
