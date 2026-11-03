@@ -1,6 +1,6 @@
 import type { Player } from '../player.ts';
 
-/** Validate roster shape and numeric growth evidence, preserving optional legacy fields. */
+/** Validate roster and achievement evidence, preserving optional legacy fields. */
 export function assertHeroProgressSave(raw: unknown): void {
   if (raw === undefined) return;
   const fail = () => { throw Error('武将成长来源存档异常，请联系管理员修复'); };
@@ -15,6 +15,16 @@ export function assertHeroProgressSave(raw: unknown): void {
     }
     const status = (hero as Record<string, unknown>).brave_soul_status;
     if (status !== undefined && status !== 0 && status !== 1) fail();
+    const slots = (hero as Record<string, unknown>).tactics_list;
+    if (slots !== undefined) {
+      if (!Array.isArray(slots)) fail();
+      for (const slot of slots as unknown[]) {
+        if (!slot || typeof slot !== 'object' || Array.isArray(slot)) fail();
+        const { pos, base_id } = slot as Record<string, unknown>;
+        if (typeof pos !== 'number' || !Number.isInteger(pos) || pos < 1 || pos > 3 ||
+          !Number.isSafeInteger(base_id) || (base_id as number) < 0) fail();
+      }
+    }
   }
 }
 

@@ -10,6 +10,7 @@ interface AcquisitionSave { heroStars: Record<string, number>; heroWakes?: Recor
 
 /** Observe paid slots 2/3 once per real hero instance; default first slots are free. */
 export function rememberTacticsSlots(player: Player, roster: { id: number; base_id: number; star: number; wake_lev: number; tactics_list: { pos: number; base_id: number }[] }[], data: GameData): number {
+  assertHeroProgressState(player);
   assertTacticsProgressState(player);
   const save = heroAcquisitionProgress(player, roster), previous = save.tacticsSlots ?? [];
   const observed = new Set(previous.filter(key => /^[1-9]\d*:[23]$/.test(key)));
@@ -17,7 +18,7 @@ export function rememberTacticsSlots(player: Player, roster: { id: number; base_
   let changed = false;
   for (const h of roster) {
     if (!Number.isSafeInteger(h.id) || h.id <= 0 || !data.record('hero_data', 'heroBase', h.base_id)) continue;
-    const slots = tactics.wear?.[String(h.id)] ?? Object.fromEntries(h.tactics_list.map(s => [String(s.pos), s.base_id]));
+    const slots = tactics.wear?.[String(h.id)] ?? Object.fromEntries((h.tactics_list ?? []).map(s => [String(s.pos), s.base_id]));
     for (const pos of [2, 3]) {
       const config = data.record<{ unlock_cond?: { current_hero?: Record<string, string> } }>('tactics_data', 'tactics_lock', pos);
       const cond = config?.unlock_cond?.current_hero, key = `${h.id}:${pos}`;
