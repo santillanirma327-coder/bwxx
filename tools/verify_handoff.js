@@ -129,6 +129,8 @@ docs.push('docs/architecture/achieve-adventure-state-20261104.md');
 required.push('server/src/game/services/adventureProgressValidation.ts', 'server/tests/achieveAdventureState.test.ts', 'server/tools/achieveAdventureStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-arena-state-20261104.md');
 required.push('server/src/game/services/arenaProgressValidation.ts', 'server/tests/achieveArenaState.test.ts', 'server/tools/achieveArenaStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/achieve-hero-state-20261104.md');
+required.push('server/src/game/services/heroProgressValidation.ts', 'server/tests/achieveHeroState.test.ts', 'server/tools/achieveHeroStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
