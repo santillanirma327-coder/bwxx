@@ -70,6 +70,17 @@ export class Player {
     return loaded;
   }
 
+  /** Validate real SQL and pending state with this player's own repository, without creating defaults. */
+  readValidated<T>(module: string, validate: (value: unknown) => void): T | undefined {
+    this.repo.setModuleValidator(module, validate);
+    const durable = this.repo.loadModule<unknown>(this.rid, module, undefined);
+    if (durable === undefined && this.repo.listModules(this.rid).includes(module)) throw Error(`持久存档无法读取: ${module}`);
+    validate(durable);
+    const pending = this.read<T>(module);
+    validate(pending);
+    return pending;
+  }
+
   /** Cache-first batch reads, with no defaults, dirty marks or negative cache. */
   readMany(modules: readonly string[]): Map<string, unknown> {
     const values = new Map<string, unknown>(), missing: string[] = [];

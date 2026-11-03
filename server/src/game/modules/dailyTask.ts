@@ -46,6 +46,7 @@ import { grantByDesc, parseDescriptors, pushGainPopup } from '../services/reward
 import { pushRoleData } from './role.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
+import { assertDailyTaskState } from '../services/dailyTaskValidation.ts';
 
 export interface TaskEntry {
   progress: number;
@@ -85,6 +86,7 @@ export const DAILY_TASK = {
 } as const;
 
 export function getDailyTaskSave(player: Player): DailyTaskSave {
+  assertDailyTaskState(player);
   const save = player.get<DailyTaskSave>('dailyTask', () => ({ tasks: {}, boxes: [] }));
   /** ★ 老存档兜底（`player.get` 的工厂只在首次建存档时跑） */
   save.tasks ??= {};
@@ -155,6 +157,8 @@ export class DailyTaskModule implements GameModule {
     this.world = ctx.world;
     const player = ctx.session.player;
     if (!player) return;
+    try { assertDailyTaskState(player); }
+    catch { this.pushInfo(ctx); return; }
     const save = getDailyTaskSave(player);
     if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
     /** 任务 1：日常登录 */
@@ -236,6 +240,17 @@ export class DailyTaskModule implements GameModule {
     this.world = ctx.world;
     const player = ctx.session.player;
     if (!player) return;
+    try { assertDailyTaskState(player); }
+    catch (error) {
+      ctx.world.log.error(`日常任务查询存档异常: ${String(error)}`);
+      ctx.session.send(NProto.R30501, {
+        task_list: this.rows(ctx.world.deps.data).map(row => ({ task_id: row.task_id, progress: 0, status: 0 })),
+        max_active: ACTIVE_MAX,
+        active_list: ctx.world.deps.data.records('daily_task_data', 'task_preview').map(() => ({ status: 0 })),
+        active: 0,
+      });
+      return;
+    }
     const save = getDailyTaskSave(player);
     if (rollover(save, ctx.world.now())) player.markDirty('dailyTask');
     const data = ctx.world.deps.data;
@@ -290,6 +305,7 @@ export class DailyTaskModule implements GameModule {
       return;
     }
     try {
+      assertDailyTaskState(player);
       assertEconomicState(ctx, ['wallet', 'bag']);
     } catch (error) {
       ctx.world.log.error(`日常任务经济存档异常: ${String(error)}`);
@@ -350,6 +366,7 @@ export class DailyTaskModule implements GameModule {
      */
     const index = Number(ctx.data.index) || 0;
     try {
+      assertDailyTaskState(player);
       assertEconomicState(ctx, ['wallet', 'bag']);
     } catch (error) {
       ctx.world.log.error(`活跃宝箱经济存档异常: ${String(error)}`);
