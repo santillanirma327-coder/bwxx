@@ -121,6 +121,8 @@ docs.push('docs/architecture/achieve-durable-state-20261104.md');
 required.push('server/src/game/services/achieveValidation.ts', 'server/tests/achieveDurableState.test.ts', 'server/tools/achieveDurableStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/achieve-query-isolation-20261104.md');
 required.push('server/tests/achieveQueryIsolation.test.ts');
+docs.push('docs/architecture/achieve-source-state-20261104.md');
+required.push('server/src/game/services/achievementProgressValidation.ts', 'server/tests/achieveSourceState.test.ts', 'server/tools/achieveSourceStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
