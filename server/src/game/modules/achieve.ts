@@ -34,6 +34,10 @@ import { friendProgress } from '../services/friendState.ts';
 import { completedDiceRounds, type DiceProgress } from '../services/worldDiceProgress.ts';
 import { getExattr, EquipAttrType } from '../services/item.ts';
 import type { ItemStack } from './initialSave.ts';
+import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
+import { getWallet } from '../services/wallet.ts';
+
+class AchieveRefusal extends Error {}
 
 export interface AchieveEntry {
   /** 当前进度值 */
@@ -294,20 +298,17 @@ export class AchieveModule implements GameModule {
       ctx.session.send(NProto.R12503, { res: 0, msg: '成就不存在', id });
       return;
     }
-    this.refresh(player, ctx);
-    const save = getAchieveSave(player);
-    const cur = save.entries[String(id)] ?? { progress: 0, status: 0 };
-    if (cur.status === 2) {
-      ctx.session.send(NProto.R12503, { res: 0, msg: '奖励已领取', id });
-      return;
-    }
-    if (cur.progress < Number(row.client_value ?? 0)) {
-      ctx.session.send(NProto.R12503, { res: 0, msg: '成就未完成', id });
-      return;
-    }
     try {
       player.commitMutation(() => {
+        assertEconomicState(ctx, ['wallet', 'bag']);
+        this.refresh(player, ctx);
+        const save = getAchieveSave(player);
+        const cur = save.entries[String(id)] ?? { progress: 0, status: 0 };
+        if (cur.status === 2) throw new AchieveRefusal('奖励已领取');
+        if (cur.progress < Number(row.client_value ?? 0)) throw new AchieveRefusal('成就未完成');
+        const previous = { ...getWallet(player).res };
         const got = grantByDesc(player, row.award);
+        assertEconomicRewardState(ctx, previous);
         cur.status = 2;
         save.entries[String(id)] = cur;
         player.markDirty('achieve');
@@ -320,8 +321,8 @@ export class AchieveModule implements GameModule {
         });
       });
     } catch (error) {
-      ctx.world.log.error(`成就奖励保存失败 rid=${player.rid}: ${String(error)}`);
-      ctx.session.send(NProto.R12503, { res: 0, msg: '奖励保存失败，请稍后重试', id });
+      if (!(error instanceof AchieveRefusal)) ctx.world.log.error(`成就奖励保存失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R12503, { res: 0, msg: error instanceof AchieveRefusal ? error.message : '奖励保存失败，请稍后重试', id });
     }
   }
 }
