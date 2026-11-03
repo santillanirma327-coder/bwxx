@@ -96,6 +96,8 @@ export class AchieveModule implements GameModule {
   /** 把服务端能自己算的成就进度刷新一遍 */
   private refresh(player: Player | null, ctx: GameContext): void {
     if (!player) return;
+    const friends = ctx.world.deps.repo?.getGlobal
+      ? friendProgress(ctx.world.deps.repo, player.row.zone_id, player.rid) : { count: 0, given: 0 };
     assertDungeonProgressState(player);
     assertAdventureProgressState(player);
     assertArenaProgressState(player);
@@ -114,8 +116,6 @@ export class AchieveModule implements GameModule {
     const tacticsSlots = rememberTacticsSlots(player, heroes, data);
     const actions = gameplayAchievementProgress(player);
     const actionCount = (key: keyof typeof actions): number => Number.isSafeInteger(actions[key]) && actions[key] >= 0 ? actions[key] : 0;
-    const friends = ctx.world.deps.repo?.getGlobal
-      ? friendProgress(ctx.world.deps.repo, player.row.zone_id, player.rid) : { count: 0, given: 0 };
     const fc = computeFightCapacity(player, data);
     const dungeon = getDungeonSave(player);
     // 过关斩将使用副本 type=1 的历史记录；1010001 对应第1层。
