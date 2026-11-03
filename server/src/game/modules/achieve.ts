@@ -38,6 +38,7 @@ import { assertEconomicState, assertEconomicRewardState } from '../services/welf
 import { getWallet } from '../services/wallet.ts';
 import { assertAchieveState } from '../services/achieveValidation.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import { assertAchievementProgressState } from '../services/achievementProgressValidation.ts';
 
 class AchieveRefusal extends Error {}
 
@@ -88,6 +89,7 @@ export class AchieveModule implements GameModule {
   /** 把服务端能自己算的成就进度刷新一遍 */
   private refresh(player: Player | null, ctx: GameContext): void {
     if (!player) return;
+    assertAchievementProgressState(player);
     const data = ctx.world.deps.data;
     const save = getAchieveSave(player);
     const rows = data.records<AchieveRow>('achieve_data', 'achieve');

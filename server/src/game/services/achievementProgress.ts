@@ -2,6 +2,7 @@ import type { Player } from '../player.ts';
 import { markSystemDirty } from './systemSync.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import {recordLimitedGiftHero} from './limitedGifts.ts';
+import { assertAcquisitionSave, assertGameplayAchievementSave } from './achievementProgressValidation.ts';
 
 interface AcquisitionSave { heroStars: Record<string, number>; heroWakes?: Record<string, number>; tacticsSlots?: string[] }
 
@@ -58,6 +59,7 @@ export interface GameplayAchievementProgress {
 
 /** Old lost action history cannot be recovered from current inventory or spent currency. */
 export function gameplayAchievementProgress(player: Player): GameplayAchievementProgress {
+  player.readValidated('gameplayAchievementProgress', assertGameplayAchievementSave);
   return player.get<GameplayAchievementProgress>('gameplayAchievementProgress', () => ({
     generalDraws: 0, travelOrange: 0, travelRed: 0, sacrificedHeroes: 0,
     guildDungeonChallenges: 0, guildDungeonKills: 0,
@@ -75,19 +77,22 @@ export function recordGameplayAchievement(player: Player, key: keyof GameplayAch
 
 /** Seed legacy saves once from their actual roster; lost historical acquisitions cannot be reconstructed. */
 export function heroAcquisitionProgress(player: Player, roster: { star: number }[]): AcquisitionSave {
-  return player.get<AcquisitionSave>('achievementProgress', () => {
+  player.readValidated('achievementProgress', assertAcquisitionSave);
+  const save = player.get<AcquisitionSave>('achievementProgress', () => {
     const heroStars: Record<string, number> = {};
     for (const hero of roster) {
       if (Number.isInteger(hero.star) && hero.star > 0) heroStars[String(hero.star)] = (heroStars[String(hero.star)] ?? 0) + 1;
     }
     return { heroStars };
   });
+  save.heroStars ??= {};
+  return save;
 }
 
 /** Count the new acquisition before adding it to the roster; later sacrifices do not subtract it. */
 export function recordHeroAcquisition(player: Player, roster: { star: number }[], star: number): void {
-  recordLimitedGiftHero(player, star);
   const save = heroAcquisitionProgress(player, roster);
+  recordLimitedGiftHero(player, star);
   save.heroStars[String(star)] = (save.heroStars[String(star)] ?? 0) + 1;
   player.markDirty('achievementProgress');
   player.afterCommit(() => markSystemDirty(player, 'achieve'));
