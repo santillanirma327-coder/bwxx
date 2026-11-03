@@ -12,7 +12,7 @@ function fixture(relics: Record<string, number>, opts: any = {}) {
   const heroes = (opts.ids ?? [105010, 205010, 305010, 405010]).map((id: number, i: number) => createHero(id, i + 1, 1, opts.star ?? 5));
   const modules: any = { hero: { heroes }, formation: { pos: Object.fromEntries(heroes.map((h: any) => [h.id, h.id])) } };
   const player: any = { rid: 1, name: 'Maze', row: { rid: 1, lev: 150 },
-    get(k: string, init: () => any) { return modules[k] ??= init(); }, markDirty() {} };
+    get(k: string, init: () => any) { return modules[k] ??= init(); }, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; }, markDirty() {} };
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false };
   deps.config.battle = { damageScale: 1, critRateBase: 0 };
   const ctx: any = { world: { deps }, session: { player, send() {} } };

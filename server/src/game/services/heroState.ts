@@ -3,6 +3,7 @@ import type { Player } from '../player.ts';
 import { vipLevelReadOnly } from './vipAttributes.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { haloBonus } from './fighting.ts';
+import { assertHeroProgressState } from './heroProgressValidation.ts';
 import type { HaloBonus } from './fighting.ts';
 
 
@@ -74,6 +75,7 @@ export interface HeroSave {
 }
 
 export function getHeroes(player: Player): HeroSave {
+  assertHeroProgressState(player);
   return player.get<HeroSave>('hero', () => ({ next_id: 1, heroes: [], max_num: 100, buy_count: 0 }));
 }
 

@@ -11,7 +11,7 @@ const data = new GameData('data/config');
 function setup(buffId = 0, hp: Record<string, number> = { '1': 50000 }, prepare?: (ours: any[], foes: any[]) => void) {
   const heroes = [createHero(101010, 1, 100, 1), createHero(201010, 2, 100, 1)];
   const modules: any = { hero: { heroes, next_id: 3, max_num: 100, buy_count: 0 }, formation: { pos: { '1': 1, '2': 2 } } };
-  const player: any = { rid: 1, name: 'Tower buffs', row: { rid: 1, lev: 100 }, get(key: string, init: () => any) { return modules[key] ??= init(); }, markDirty() {} };
+  const player: any = { rid: 1, name: 'Tower buffs', row: { rid: 1, lev: 100 }, get(key: string, init: () => any) { return modules[key] ??= init(); }, readValidated(key: string, validate: (value: unknown) => void) { validate(modules[key]); return modules[key]; }, markDirty() {} };
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false }; deps.config.battle = { damageScale: 1, critRateBase: 0 };
   const world: any = { deps, log: { info() {}, warn() {} }, invalidateRank() {}, getOnline() {} };
   const packets: any[] = []; const session = { player, world, send(cmd: number, value: any) { packets.push({ cmd, data: structuredClone(value) }); } };

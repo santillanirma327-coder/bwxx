@@ -13,7 +13,7 @@ function context() {
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false };
   const modules: any = { hero: { heroes: [createHero(101010, 1, 100, 1)] }, formation: { pos: { '3': 1 } } };
   const player: any = { rid: 1, name: 'Enemy awakening', row: { rid: 1, lev: 180 },
-    get(key: string, init: () => any) { return modules[key] ??= init(); } };
+    get(key: string, init: () => any) { return modules[key] ??= init(); }, readValidated(key: string, validate: (value: unknown) => void) { validate(modules[key]); return modules[key]; } };
   return { player, world: { deps }, session: { player, send() {} } } as any;
 }
 

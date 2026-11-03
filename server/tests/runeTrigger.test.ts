@@ -14,7 +14,7 @@ function fixture(prepare:(ours:any[],foes:any[])=>void=()=>{}, opts:{ours?:numbe
     formation:{pos:Object.fromEntries(Array.from({length:opts.ours??1},(_,i)=>[i+1,i+1]))},rune:{runes:[opts.rune??9005001],books:[]}};
   modules.hero.heroes[0].rune_id=opts.rune??9005001;
   const player:any={rid:1,row:{rid:1,lev:220},name:'Rune combat',read(k:string){return modules[k]},
-    get(k:string,init:()=>any){return modules[k]??=init()},markDirty(){}};
+    get(k:string,init:()=>any){return modules[k]??=init()}, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; },markDirty(){}};
   const deps:any=WORLD_DEPS(data);deps.config.newbieProtection={enabled:false};deps.config.battle={damageScale:1,critRateBase:0};
   const world:any={deps},ctx:any={world,session:{world,player,send(){}}};
   const ours=ourUnits(ctx,player),foes=enemyUnitsFromBriefs(ctx,Array.from({length:opts.foes??1},(_,i)=>({base_id:105010,lev:1,star:1,pos:i+1})),0,0,0,{enabled:false});

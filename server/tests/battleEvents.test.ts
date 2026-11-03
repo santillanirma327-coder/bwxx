@@ -1904,7 +1904,7 @@ function fight(ids: number[], options: { star?: number; stars?: number[]; wake?:
     return h;
   });
   const modules: any = { hero: { heroes }, formation: { pos: Object.fromEntries(heroes.map(h => [h.id, h.id])) } };
-  const player: any = { rid: 1, name: 'Events', row: { rid: 1, lev: 150 }, get(k: string, init: () => any) { return modules[k] ??= init(); }, markDirty() {} };
+  const player: any = { rid: 1, name: 'Events', row: { rid: 1, lev: 150 }, get(k: string, init: () => any) { return modules[k] ??= init(); }, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; }, markDirty() {} };
   const deps: any = WORLD_DEPS(adapter); deps.config.newbieProtection = { enabled: false };
   deps.config.battle = { damageScale: 1, critRateBase: 0 };
   const world = { deps }; const ctx: any = { world, session: { player, world, send() {} } };

@@ -17,7 +17,7 @@ function fight(ids: number[], options: { star?: number; transformed?: boolean; h
     artifact: { owned: Object.fromEntries(ids.map(id => [id, 1])),
       equips: Object.fromEntries(ids.map((id, i) => [i + 1, { id, help_id: 0, lev: 1, star: options.star ?? 0, change_lev: options.transformed ? 1 : 0 }])) } };
   const player: any = { rid: 1, name: 'Artifacts', row: { rid: 1, lev: options.level ?? 160 },
-    get(key: string, init: () => any) { return modules[key] ??= init(); }, markDirty() {} };
+    get(key: string, init: () => any) { return modules[key] ??= init(); }, readValidated(key: string, validate: (value: unknown) => void) { validate(modules[key]); return modules[key]; }, markDirty() {} };
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false };
   deps.config.battle = { damageScale: 1, critRateBase: 0 };
   const world: any = { deps }; const ctx: any = { world, session: { world, player, send() {} } };
@@ -36,7 +36,7 @@ function fight(ids: number[], options: { star?: number; transformed?: boolean; h
   const foeModules: any = { artifact: { owned: Object.fromEntries((options.foeArtifacts ?? []).map(id => [id, 1])),
     equips: Object.fromEntries((options.foeArtifacts ?? []).map((id, i) => [i + 1, { id, help_id: 0, lev: 1, star: options.star ?? 0, change_lev: options.transformed ? 1 : 0 }])) } };
   const foePlayer: any = { rid: 2, name: 'Defender', row: { rid: 2, lev: 160 },
-    get(key: string, init: () => any) { return foeModules[key] ??= init(); }, markDirty() {} };
+    get(key: string, init: () => any) { return foeModules[key] ??= init(); }, readValidated(key: string, validate: (value: unknown) => void) { validate(foeModules[key]); return foeModules[key]; }, markDirty() {} };
   const rec: any = makeBattleRecord(ctx, player, { type: 7, stageId: 0, sceneId: 101, ourUnits: ours, foeUnits: foes,
     ...(options.foeArtifacts ? { foePlayer } : {}) });
   const plays = (round: number, id?: number) => rec.round_list[round - 1].skill_action_list.flatMap((a: any) => a.skill_play_list)

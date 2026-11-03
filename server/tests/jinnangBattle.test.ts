@@ -13,7 +13,7 @@ const silk = (...skills: number[]) => ({ base_id: 9070010, id: 100, pos: 11, exa
 function fight(skills: number[], options: { targetSkills?: number[]; hp?: number; foeHp?: number; cut?: number; statuses?: number[]; rounds?: number; repeated?: boolean; directHpPct?: number; prepare?: (ours: any[], foes: any[]) => void } = {}) {
   const h = createHero(403010, 1, 1, 1); h.jinnang_list = skills.length ? [silk(...skills)] : [];
   const modules: any = { hero: { heroes: [h], next_id: 2 }, formation: { pos: { '1': 1 } } };
-  const player: any = { rid: 1, row: { rid: 1, lev: 190 }, name: 'Silk battle', get(k: string, init: () => any) { return modules[k] ??= init(); }, markDirty() {} };
+  const player: any = { rid: 1, row: { rid: 1, lev: 190 }, name: 'Silk battle', get(k: string, init: () => any) { return modules[k] ??= init(); }, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; }, markDirty() {} };
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false }; deps.config.battle = { damageScale: 1, critRateBase: 0 };
   const ctx: any = { world: { deps }, session: { player, send() {} } }; ctx.session.world = ctx.world;
   const ours = ourUnits(ctx, player);
@@ -153,7 +153,7 @@ test('ordinary silk base anger stacks distinct items, respects hero restrictions
   assert.equal(silkEffectsOf(data, [{ base_id: 9060090 }], 305130).flat['83'], 1);
   const hero = createHero(105010, 1, 100, 6);
   const modules: any = { hero: { heroes: [hero], next_id: 2 }, formation: { pos: { '1': 1 } } };
-  const player: any = { rid: 1, row: { lev: 190 }, get(k: string, init: () => any) { return modules[k] ??= init(); } };
+  const player: any = { rid: 1, row: { lev: 190 }, get(k: string, init: () => any) { return modules[k] ??= init(); }, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; } };
   const ctx: any = { world: { deps: WORLD_DEPS(data) } };
   const plain = ourUnits(ctx, player)[0];
   hero.jinnang_list = [9040080,9060050].map((base_id, i) => ({ id: i + 100, base_id, pos: i + 1, exattr: [] }));
@@ -1592,7 +1592,7 @@ test('ordinary silks reach real hero battle snapshots through equipped instances
   for (const [i, ids] of [[9060060, 9060070], [9060086], [9060085]].entries())
     heroes[i].jinnang_list = ids.map((base_id, pos) => ({ id: 100 + i * 10 + pos, base_id, pos: pos + 1, exattr: [] }));
   const modules: any = { hero: { heroes, next_id: 4 }, formation: { pos: { '1': 1, '2': 2, '3': 3 } } };
-  const player: any = { rid: 1, row: { lev: 190 }, get(k: string, init: () => any) { return modules[k] ??= init(); } };
+  const player: any = { rid: 1, row: { lev: 190 }, get(k: string, init: () => any) { return modules[k] ??= init(); }, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; } };
   const equipment = structuredClone(heroes.map(h => h.jinnang_list));
   const units = ourUnits({ world: { deps: WORLD_DEPS(data) } } as any, player);
   assert.equal(units[0].silk?.directThresholdPct, 50); assert.equal(units[0].silk?.realmSharePct, 40);

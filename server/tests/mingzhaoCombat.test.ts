@@ -12,7 +12,7 @@ function fight(trait: any = {}, prepare: (ours: any[], foes: any[]) => void = ()
   const h = createHero(403010, 1, 1, 1);
   const modules: any = { hero: { heroes: [h], next_id: 2 }, formation: { pos: { '1': 1 } } };
   const player: any = { rid: 1, row: { rid: 1, lev: 190 }, name: 'Mingzhao combat',
-    get(k: string, init: () => any) { return modules[k] ??= init(); }, markDirty() {} };
+    get(k: string, init: () => any) { return modules[k] ??= init(); }, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; }, markDirty() {} };
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false };
   deps.config.battle = { damageScale: 1, critRateBase: 0 };
   const ctx: any = { world: { deps }, session: { player, send() {} } }; ctx.session.world = ctx.world;
