@@ -37,3 +37,7 @@
 原始SQLite、日志、协议和截图仅保留于忽略目录`server/data/runtime-verification`。持续目标active，用户叫停前继续。
 
 完整业务2d50556：`node --test --test-concurrency=1 tests/*.test.ts`为6780/0，0跳过/取消，469094.0568ms，`achieve-bounds-full01.log`；启动后运行时与595专项未再修改，工具仅补f14b637快照屏障。旧日常奖励`achieve-bounds-old-daily-native01.log`正常6/真正冷1通过，目录`daily-reward-bounds/optimization-1793724478552`。文档/资源844项0失败。
+
+## 主线交付
+
+实施分支业务2d50556、工具f14b637、文档a2dd486已发布；主线合并f6ea9cf，运行时/测试/工具树与分支一致。合并后同763项相关全部通过（27665.0781ms），`achieve-bounds-merged01.log`。最终文档/资源848项0失败；追加本记录后推送主线并核对远端引用。
