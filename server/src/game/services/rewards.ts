@@ -18,6 +18,7 @@ import type { World } from '../world.ts';
 import { addItem, countItem, removeItem } from './item.ts';
 import { addByLabel, addRes, costRes, getByLabel, getRes } from './wallet.ts';
 import { RES_ATTR, RES_ITEM_BASE_ID, labelToAttr, resourceLabelOfItem } from './attrs.ts';
+import { METHOD_RESOURCES } from './heroMethodState.ts';
 
 export interface Descriptor {
   type: string;
@@ -160,6 +161,12 @@ for (const [baseId, label] of Object.entries(RES_ITEM_BASE_ID)) {
   RES_ITEM_ID[label] = Number(baseId);
   const attr = labelToAttr(label);
   if (attr !== undefined && attr < 0) RES_ITEM_ID[String(attr)] = Number(baseId);
+}
+// Method books have native asset labels and compatible wallet balances, but
+// remain real bag items. Add notice mappings without making them pseudo-items.
+for (const [baseId, resource] of Object.entries(METHOD_RESOURCES)) {
+  RES_ITEM_ID[resource.label] = Number(baseId);
+  RES_ITEM_ID[resource.key] = Number(baseId);
 }
 
 /**
