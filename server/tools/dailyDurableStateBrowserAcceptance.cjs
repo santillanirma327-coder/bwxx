@@ -118,7 +118,7 @@ async function main() {
       await open(); await shot('actual-restart-repaired-claims');
       report.checks.push('True same-database restart preserves damaged raw SQL through login/query/claims, and repair restores exact claims, balances and metadata without duplicates');
     } else {
-      await ask(11102, { content: JSON.stringify({ dailyStateProbe: 0 }) }); const before = state(), original = record('dailyTask'), settings = record('systemSettings');
+      await ask(11102, { content: JSON.stringify({ music: true, sound: true, rfScale: 1 }) }); const before = state(), original = record('dailyTask');
       injected = original; write({ ...original, data: '{broken' });
       await claim('task', 10, 0); await claim('box', 1, 0);
       const panel = await ask(30501); assert.equal(panel.active, 0); assert.ok(panel.task_list.every(r => r.status === 0));
@@ -126,6 +126,9 @@ async function main() {
       report.checks.push('Two original mouse claim buttons refuse warm damaged SQL without awards or marker changes; query displays disabled original tasks and boxes');
       candidate = await createPage(); const start = report.packets.length; await candidate.evaluate(() => LoginCtrl.gInst().connectServer());
       assert.equal((await wait(start, 10006)).code, 0); await candidate.close(); candidate = undefined;
+      // The original client can save preferences during initial entry. Snapshot
+      // after takeover has actually dirtied daily state, before the tested refusal.
+      const settings = record('systemSettings');
       await page.waitForTimeout(26000); assert.equal(record('dailyTask').data, '{broken');
       assert.equal((await ask(11102, { content: JSON.stringify({ dailyStateProbe: 1 }) })).res, 0);
       assert.deepEqual(record('systemSettings'), settings); assert.equal(record('dailyTask').data, '{broken');
