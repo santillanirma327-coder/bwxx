@@ -11,7 +11,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { MailRow } from '../../db/repo.ts';
 import { addAssets, addByLabel } from '../services/wallet.ts';
-import { addItems } from '../services/item.ts';
+import { grantMailItems, prepareMailItem, type MailItemGrant } from '../services/mailItems.ts';
 /** ★★ 「恭喜获得」弹窗 + 资源 attr id 反查 label */
 import { pushGainPopup } from '../services/rewards.ts';
 import { attrName, resourceLabelOfItem, RES_ITEM_BASE_ID, LABEL_ATTR } from '../services/attrs.ts';
@@ -28,7 +28,7 @@ export function pushMailList(world:GameContext['world'],rid:number):void {
 
 interface MailAttach {
   assets: { type: number; val: number }[];
-  items: { base_id: number; bind: number; quantity: number; exattr?: unknown[] }[];
+  items: MailItemGrant[];
 }
 
 export class MailModule implements GameModule {
@@ -90,7 +90,7 @@ export class MailModule implements GameModule {
         const m = repo.getMail(id, player.rid);
         if (!m || (m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0) continue;
         const attach = this.parseAttach(m); this.validateItems(ctx, attach);
-        const got = this.grant(player, attach);
+        const got = this.grant(ctx, attach);
         all.items.push(...got.items); all.assets.push(...got.assets);
         repo.updateMailStatus(id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
@@ -120,7 +120,7 @@ export class MailModule implements GameModule {
         if ((m.expire_at && m.expire_at <= ctx.world.now()) || (m.status & CLAIM_FLAG) !== 0) continue;
         const attach = this.parseAttach(m); this.validateItems(ctx, attach);
         if (!hasAttach(attach)) continue;
-        const got = this.grant(player, attach);
+        const got = this.grant(ctx, attach);
         all.items.push(...got.items); all.assets.push(...got.assets); count++;
         repo.updateMailStatus(m.id, CLAIM_FLAG | 1, { read_at: Math.floor(ctx.world.now()), claim_at: Math.floor(ctx.world.now()) });
       }
@@ -160,9 +160,10 @@ export class MailModule implements GameModule {
    * ★ 原来是 `void`，所以调用方拿不到明细、也就发不了 `17021`。
    */
   private grant(
-    player: import('../player.ts').Player,
+    ctx: GameContext,
     attach: MailAttach
   ): { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } {
+    const player = ctx.session.player!;
     const got = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     if (attach.assets.length) {
       addAssets(player, attach.assets);
@@ -178,10 +179,11 @@ export class MailModule implements GameModule {
     if (attach.items.length) {
       for (const it of attach.items) {
         const label=resourceLabelOfItem(Number(it.base_id));
-        if(label)addByLabel(player,label,Number(it.quantity));else addItems(player,[it]);
+        if(label)addByLabel(player,label,Number(it.quantity));
         /** ★ 注意字段名是 **`quantity`**，不是 `num`（写成 `num` 会拿到 undefined） */
         got.items.push({ base_id: Number(it.base_id ?? 0), num: Number(it.quantity ?? 0) });
       }
+      grantMailItems(ctx, attach.items.filter(it => !resourceLabelOfItem(it.base_id)));
     }
     return got;
   }
@@ -219,6 +221,7 @@ export class MailModule implements GameModule {
         const base_id = integer(i.base_id, 1);
         const quantity = integer(i.quantity === undefined ? (i.num === undefined ? 1 : i.num) : i.quantity, 1);
         const bind = integer(i.bind === undefined ? 1 : i.bind, 0, 1);
+        const lev = i.lev === undefined ? undefined : integer(i.lev, 0, 0x7fff);
         if (i.quantity !== undefined && i.num !== undefined && integer(i.num, 1) !== quantity) throw Error('邮件道具数量冲突');
         if (i.exattr !== undefined && !Array.isArray(i.exattr)) throw Error('邮件道具属性无效');
         const exattr = i.exattr?.map((a: unknown) => {
@@ -231,16 +234,13 @@ export class MailModule implements GameModule {
           };
         });
         if (RES_ITEM_BASE_ID[base_id] && !resourceLabelOfItem(base_id)) throw Error('邮件资源道具未支持');
-        return { base_id, quantity, bind, ...(exattr === undefined ? {} : { exattr }) };
+        return { base_id, quantity, bind, ...(lev === undefined ? {} : {lev}), ...(exattr === undefined ? {} : { exattr }) };
       }),
     };
   }
 
   private validateItems(ctx: GameContext, attach: MailAttach): void {
-    for (const item of attach.items) {
-      if (resourceLabelOfItem(item.base_id)) continue;
-      if (!ctx.world.deps.data.record('item_data', 'get_data', item.base_id)) throw Error('邮件道具配置缺失');
-    }
+    for (const item of attach.items) prepareMailItem(ctx, item);
   }
 
   private toProto(m: MailRow, toName: string, ctx: GameContext): Record<string, unknown> {
