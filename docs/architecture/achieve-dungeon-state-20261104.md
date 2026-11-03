@@ -50,3 +50,8 @@
 ## 最终完整复验
 
 业务ca16ef3、夹具30fc2b5：node --test --test-concurrency=1 tests/*.test.ts 为7212/0、0跳过/取消（405570.6365ms），achieve-dungeon-full02.log；启动后运行时/测试/工具未再修改。文档/资源875项0失败，主线交付结果随后追加。
+
+
+## 主线交付
+
+业务ca16ef3、夹具30fc2b5、文档caab33f已发布实施分支；主线合并69edce1，运行时/测试/工具树一致，合并后1156/0（39231.4651ms），achieve-dungeon-merged01.log；最终文档/资源878项0失败。追加本记录后发布主线并核对远端。
