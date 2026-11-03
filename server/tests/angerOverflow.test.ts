@@ -11,7 +11,7 @@ test('overflow survives fixed four-point skill cost and extra gains are counted 
   const saves: Record<string, any> = { hero: { heroes: [hero] }, formation: { pos: { '1': 1 } } };
   const player: any = {
     row: { rid: 1, name: 'Anger', lev: 100, zone_id: 1, gold: 0 }, rid: 1, name: 'Anger',
-    get(name: string, factory: () => any) { return saves[name] ??= factory(); }, markDirty() {}, updateRole() {},
+    get(name: string, factory: () => any) { return saves[name] ??= factory(); }, readValidated(name: string, validate: (value: unknown) => void) { validate(saves[name]); return saves[name]; }, markDirty() {}, updateRole() {},
   };
   const deps: any = WORLD_DEPS(data);
   deps.config.newbieProtection = { enabled: false };

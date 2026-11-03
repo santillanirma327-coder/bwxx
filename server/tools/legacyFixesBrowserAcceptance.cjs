@@ -103,7 +103,10 @@ async function main() {
       const again = await ask(12110, { type }); assert.deepEqual(again.list, shelf.list);
     }
     if (!cold) {
-      const before = saved(), item = before.shop.market['6'].list[0];
+      // Query migration remains pending until purchase; use the actual displayed shelf.
+      const shelf = await ask(12110, { type: 6 });
+      const before = saved(), item = shelf.list.find(row => row.pos === 0);
+      assert.ok(item);
       assert.equal((await ask(12111, { type: 6, pos: 0 })).res, 1);
       const after = saved(); assert.equal(quantity(after, item.base_id), quantity(before, item.base_id) + item.num);
       assert.equal(after.wallet.res['-92'], before.wallet.res['-92'] - item.price);

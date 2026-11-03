@@ -15,6 +15,7 @@ import { SessionState } from '../session.ts';
 import { buildInitialSave } from './initialSave.ts';
 import { settleOnlineGift } from './olgift.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
+import { assertHeroProgressState } from '../services/heroProgressValidation.ts';
 import {verifyLoginTicket, sessionTicketValid} from '../services/accessPolicy.ts';
 
 const NAME_MIN = 2;
@@ -258,6 +259,13 @@ export class LoginModule implements GameModule {
 
     // 顶号: 同一角色已有在线会话则踢掉旧的
     const prev = world.getOnline(rid);
+    const candidate = session.player?.rid === rid ? session.player : prev?.player ?? world.createPlayer(row);
+    try { assertHeroProgressState(candidate); }
+    catch (error) {
+      world.log.error(`登录武将存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '武将存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
     if (prev && prev !== session) {
       world.log.info(`角色 ${rid} 重复登录，踢掉旧连接 ${prev.id}`);
       if (prev.player) settleOnlineGift(prev.player, world.now());
@@ -277,7 +285,7 @@ export class LoginModule implements GameModule {
 
     session.reconnecting = reconnecting;
     // Re-entering on the same connection must not discard unflushed progress.
-    session.player = session.player?.rid === rid ? session.player : world.createPlayer(row);
+    session.player = candidate;
     try { getDungeonSave(session.player, world.now()); }
     catch (error) { world.log.error(`登录副本日界未更新，保留原档: ${String(error)}`); }
     session.state = SessionState.inGame;

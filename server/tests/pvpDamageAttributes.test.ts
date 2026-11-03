@@ -31,7 +31,7 @@ test('PvP modifiers add to ordinary and faction channels, preserve weakness and 
 function fixture(){
   function player(base:number,id:number,rid:number){
     const h=createHero(base,id,100,1),modules:any={hero:{heroes:[h],next_id:2},formation:{pos:{'1':id}},rune:{runes:[],books:[4,5]}};
-    return {rid,name:'PvP fixture',row:{rid,lev:220},get(k:string,init:()=>any){return modules[k]??=init();},markDirty(){}} as any;
+    return {rid,name:'PvP fixture',row:{rid,lev:220},get(k:string,init:()=>any){return modules[k]??=init();}, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; },markDirty(){}} as any;
   }
   const p=player(105010,1,1),other=player(205010,90000,2),deps:any=WORLD_DEPS(data);
   deps.config.newbieProtection={enabled:false};deps.config.battle={damageScale:1,critRateBase:0};

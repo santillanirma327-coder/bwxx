@@ -49,7 +49,7 @@ function recorded(opts:{direct?:boolean;shield?:number;ignore?:boolean;healing?:
   const h=createHero(105010,1,100,1),f=createHero(205010,90000,100,1);
   h.rune_id=f.rune_id=9003001;h.soul_list=[{pos:3,soul_base_id:8120101}];f.soul_list=[{pos:2,soul_base_id:8110201}];
   const playerOf=(hero:any,rid:number)=>{const modules:any={hero:{heroes:[hero],next_id:2},formation:{pos:{'1':hero.id}}};
-    return {rid,name:'Faction fixture',row:{rid,lev:220},get(k:string,init:()=>any){return modules[k]??=init();},markDirty(){}} as any;};
+    return {rid,name:'Faction fixture',row:{rid,lev:220},get(k:string,init:()=>any){return modules[k]??=init();}, readValidated(k: string, validate: (value: unknown) => void) { validate(modules[k]); return modules[k]; },markDirty(){}} as any;};
   const p=playerOf(h,1),other=playerOf(f,2),deps:any=WORLD_DEPS(data);
   deps.config.newbieProtection={enabled:false};deps.config.battle={damageScale:1,critRateBase:0};
   const world:any={deps},ctx:any={world,session:{world,player:p,send(){}}};

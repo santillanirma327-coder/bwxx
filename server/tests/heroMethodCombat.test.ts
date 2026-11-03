@@ -8,7 +8,7 @@ import {silkEffectsOf} from '../src/game/services/jinnangSkills.ts';
 import {heroMethodEffects,methodBorrowRoll} from '../src/game/services/heroMethodCombat.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
 const data=new GameData('data/config');
-function player(stars=[0,0,0]){const modules:any={hero:{heroes:Array.from({length:6},(_,i)=>createHero(105010,i+1,1,1)),next_id:7},formation:{pos:{1:1}},heroMethod:{books:Object.fromEntries(stars.map((star,i)=>[i+1,{id:i+1,star,step:0,level:0}]))}};return{rid:1,lev:200,row:{rid:1,lev:200},name:'兵法战斗',read:(k:string)=>modules[k],get:(k:string,init:()=>any)=>modules[k]??=init(),markDirty(){}}as any;}
+function player(stars=[0,0,0]){const modules:any={hero:{heroes:Array.from({length:6},(_,i)=>createHero(105010,i+1,1,1)),next_id:7},formation:{pos:{1:1}},heroMethod:{books:Object.fromEntries(stars.map((star,i)=>[i+1,{id:i+1,star,step:0,level:0}]))}};return{rid:1,lev:200,row:{rid:1,lev:200},name:'兵法战斗',read:(k:string)=>modules[k],readValidated:(k:string,v:(x:unknown)=>void)=>{v(modules[k]);return modules[k];},get:(k:string,init:()=>any)=>modules[k]??=init(),markDirty(){}}as any;}
 function fixture(prepare:(a:any[],b:any[])=>void=()=>{},opts:{ours?:number;foes?:number;rounds?:number;stars?:number[]}={}){
  const p=player(opts.stars),deps:any=WORLD_DEPS(data);deps.config.newbieProtection={enabled:false};deps.config.battle={damageScale:1,critRateBase:0};
  p.read('formation').pos=Object.fromEntries(Array.from({length:opts.ours??1},(_,i)=>[i+1,i+1]));const world:any={deps},ctx:any={world,session:{world,player:p,send(){}}};

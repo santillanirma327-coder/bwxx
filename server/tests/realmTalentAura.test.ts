@@ -62,7 +62,7 @@ test('real deployed teams and PvE briefs consume realm auras in both damage dire
   const team = [createHero(105010, 1, 100, 5), source(105130, 7, 0), source(205130, 7, 0)];
   team[1].id = 2; team[2].id = 3;
   const modules: any = { hero: { heroes: team, next_id: 20, max_num: 100, buy_count: 0 }, formation: { pos: { '1': 1 } } };
-  const player: any = { rid: 1, row: { rid: 1, lev: 150 }, get(key: string, init: () => any) { return modules[key] ??= init(); } };
+  const player: any = { rid: 1, row: { rid: 1, lev: 150 }, get(key: string, init: () => any) { return modules[key] ??= init(); }, readValidated(key: string, validate: (value: unknown) => void) { validate(modules[key]); return modules[key]; } };
   const deps: any = WORLD_DEPS(data); deps.config.newbieProtection = { enabled: false };
   const ctx: any = { world: { deps }, session: { player, world: { deps } } };
   const bench = ourUnits(ctx, player)[0];

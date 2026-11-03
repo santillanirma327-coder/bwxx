@@ -28,6 +28,7 @@ function battle(allies: number[], foes: number[], level: number, foeLevel: numbe
     row: { rid: 1, name: 'Playback', lev: level, zone_id: 1, vip_lev: 0 },
     rid: 1, name: 'Playback',
     get(mod: string, init: () => unknown) { return modules[mod] ??= init(); },
+    readValidated(mod: string, validate: (value: unknown) => void) { validate(modules[mod]); return modules[mod]; },
     markDirty() {}, updateRole() {},
   };
   const deps: any = WORLD_DEPS(data);
@@ -48,7 +49,8 @@ function battle(allies: number[], foes: number[], level: number, foeLevel: numbe
   const ctx: any = { world, session: { player, world, send() {}, reply() {} }, reply() {}, data: {} };
   const defenderModules: any = { artifact: { owned: Object.fromEntries(foeArtifacts.map(id => [id, 1])),
     equips: Object.fromEntries(foeArtifacts.map((id, i) => [i + 1, { id, help_id: 0, lev: 100, star: transformed ? 7 : i % 6, change_lev: transformed ? 1 : 0 }])) } };
-  const foePlayer: any = { row: { lev: 160 }, get(key: string, init: () => any) { return defenderModules[key] ??= init(); }, markDirty() {} };
+  const foePlayer: any = { row: { lev: 160 }, get(key: string, init: () => any) { return defenderModules[key] ??= init(); },
+    readValidated(key: string, validate: (value: unknown) => void) { validate(defenderModules[key]); return defenderModules[key]; }, markDirty() {} };
   return makeBattleRecord(ctx, player, {
     type: 3, stageId: 0, sceneId: 101,
     foes: foes.map((base_id, i) => ({ base_id, lev: foeLevel, star: 5, pos: i + 1 })),

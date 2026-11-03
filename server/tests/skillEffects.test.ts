@@ -40,6 +40,7 @@ function makeCtx(heroes: any[]): { ctx: any; player: any } {
   const player: any = {
     row: { rid: 1, name: 'T', lev: 60, zone_id: 1, sex: 1, career: 0, realm: 0, vip_lev: 0, gold: 0 },
     rid: 1, name: 'T',
+    readValidated(mod: string, validate: (value: unknown) => void) { validate(modules[mod]); return modules[mod]; },
     get(mod: string, f: () => unknown) {
       if (modules[mod] === undefined) modules[mod] = f();
       return modules[mod];
