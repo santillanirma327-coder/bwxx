@@ -70,6 +70,11 @@ async function main() {
       if (!(stride > 0)) throw Error('Original row layout missing'); p.scroller.stopAnimation(); p.scroller.viewport.scrollV = i * stride;
     }, id);
     await page.waitForTimeout(600);
+    await page.waitForFunction(id => {
+      const p=ViewMgr.gInst().getViewByName(ViewConst.achieveActUi).m_pageGroup.find(p=>p instanceof AcvPage);
+      p.itemList.validateNow();
+      return Array.from({length:p.itemList.numChildren},(_,i)=>p.itemList.getChildAt(i)).some(r=>r.data?.achieveId===id&&r.cp3?.visible);
+    }, id);
     const point = await page.evaluate(id => {
       const p = ViewMgr.gInst().getViewByName(ViewConst.achieveActUi).m_pageGroup.find(p => p instanceof AcvPage);
       const r = Array.from({ length: p.itemList.numChildren }, (_, i) => p.itemList.getChildAt(i)).find(r => r.data?.achieveId === id);
