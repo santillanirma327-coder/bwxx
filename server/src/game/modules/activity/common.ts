@@ -40,7 +40,7 @@ import {chamberActivityEntries} from '../../services/jingzhouChamber.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
 import { previewPlayer } from '../../services/previewPlayer.ts';
 import { assertCommonActivitySave, assertCommonActivityAuthority, ActivityCommonSaveError, ActivityRequestRejected } from '../../services/activityCommonState.ts';
-import {assertConsumeState, assertUpLevelState, assertChargeState} from '../../services/activityDrawStateValidation.ts';
+import {assertConsumeState, assertUpLevelState, assertChargeState, assertWeekendState} from '../../services/activityDrawStateValidation.ts';
 
 /** 常驻活动使用既有30天展示窗口；换窗口不重置永久领奖记录。 */
 export const ACT_OPEN_SECONDS = 30 * 86400;
@@ -190,7 +190,7 @@ export class ActivityCommonModule implements GameModule {
         const session = Object.create(ctx.session);
         session.player = previewPlayer(player);
         session.send = (response: number, payload: Record<string, unknown>) => ctx.session.send(response, payload);
-        try { if (cmd === 19011) assertUpLevelState(player); if (cmd === 19329) assertConsumeState(player); if (cmd === 19101) assertChargeState(player); assertCommonActivitySave(player.read('activity')); handler({ ...ctx, session, reply: session.send }); } catch (error) {
+        try { if (cmd === 19011) assertUpLevelState(player); if (cmd === 19329) assertConsumeState(player); if (cmd === 19101) assertChargeState(player); if (cmd === 31501) assertWeekendState(player); assertCommonActivitySave(player.read('activity')); handler({ ...ctx, session, reply: session.send }); } catch (error) {
           ctx.world.log.error(`活动查询保留异常存档 S${cmd}: ${String(error)}`);
           const empty = cmd === 19011 ? { open: 0, end_time: 0, list: [] } :
             cmd === 19101 ? { cycle: 1, days: 0, reward_his: [] } :

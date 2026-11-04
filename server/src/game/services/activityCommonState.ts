@@ -3,6 +3,7 @@ import {assertActivityDrawSave} from './activityDrawStateValidation.ts';
 import {assertConsumeActivitySave} from './activityConsumeStateValidation.ts';
 import {assertUpLevelActivitySave} from './activityUpLevelStateValidation.ts';
 import {assertChargeActivitySave} from './activityChargeStateValidation.ts';
+import {assertWeekendActivitySave} from './activityWeekendStateValidation.ts';
 /** Validate the existing common-activity fields without repairing shared draw state. */
 export class ActivityCommonSaveError extends Error {
 }
@@ -67,6 +68,7 @@ export function assertCommonActivityAuthority(ctx: GameContext): void {
         assertConsumeActivitySave(pending, durable);
         assertUpLevelActivitySave(pending, durable);
         assertChargeActivitySave(pending, durable);
+        assertWeekendActivitySave(pending, durable);
     } finally { player.repo.setModuleValidator('activity', assertActivityDrawSave); }
 }
 export class ActivityRequestRejected extends Error {
