@@ -141,8 +141,8 @@ test('purchased slot count means five spaces per purchase when legacy max_num la
   finally { f.db.close(); }
 });
 
-test('invalid legacy capacity values cannot turn capacity checks into NaN comparisons', () => {
+test('invalid legacy capacity evidence refuses instead of silently substituting a capacity', () => {
   const f = fixture(0, { next_id: 1, heroes: [], max_num: 'broken', buy_count: 2 });
-  try { assert.equal(heroCapacity(f.player), 110); }
+  try { assert.throws(() => heroCapacity(f.player), /武将容量存档异常/); }
   finally { f.db.close(); }
 });

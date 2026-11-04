@@ -1,10 +1,12 @@
 import type { Player } from '../player.ts';
+import { readHeroCapacityState } from './heroCapacityState.ts';
 
 /** Validate roster and achievement evidence, preserving optional legacy fields. */
 export function assertHeroProgressSave(raw: unknown): void {
   if (raw === undefined) return;
   const fail = () => { throw Error('武将成长来源存档异常，请联系管理员修复'); };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail();
+  readHeroCapacityState(raw as Record<string, unknown>);
   const heroes = (raw as Record<string, unknown>).heroes;
   if (!Array.isArray(heroes)) fail();
   for (const hero of heroes as unknown[]) {
