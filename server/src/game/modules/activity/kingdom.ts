@@ -132,7 +132,7 @@ export class ElrModule implements GameModule {
     const base = reg;
     reg = {on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
-      if (![NProto.S20603, NProto.S20604, NProto.S20605].includes(cmd) || !player) return handler(ctx);
+      if (![NProto.S20603, NProto.S20604, NProto.S20605, NProto.S20607].includes(cmd) || !player) return handler(ctx);
       const session = Object.create(ctx.session);
       session.send = (response: number, payload: Record<string, unknown>) => {
         const saved = structuredClone(payload);
