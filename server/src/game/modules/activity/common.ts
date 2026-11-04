@@ -22,6 +22,7 @@ import { quickTerm, quickOpen, QUICK_ACTIVITY_ID } from '../../services/quickAct
 import { snapupActivityEntries } from '../../services/snapup.ts';
 import { pavilionTerm,pavilionOpen } from '../../services/artifactPavilion.ts';
 import { limitedRecruitTerm,limitedRecruitOpen } from '../../services/limitedRecruit.ts';
+import { assertLimitedRecruitState } from '../../services/limitedRecruitStateValidation.ts';
 import { eastHanTerm,eastHanOpen } from '../../services/eastHanTreasure.ts';
 import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRecruit.ts';
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
@@ -248,6 +249,9 @@ export class ActivityCommonModule implements GameModule {
   private onList(ctx: GameContext): void {
     const source = ctx.session.player;
     if (!source) return;
+    let limitedValid = true;
+    try { assertLimitedRecruitState(source); }
+    catch { limitedValid = false; }
     // Directory eligibility helpers may create their own default saves. Project them off-player.
     const reader = Object.create(source);
     reader.read = (key: string) => {
@@ -278,7 +282,7 @@ export class ActivityCommonModule implements GameModule {
       })(), ...(() => {
         const term=limitedRecruitTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
-          close_time:term.end+1,status:limitedRecruitOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
+          close_time:term.end+1,status:limitedValid&&limitedRecruitOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
       })(), ...(() => {
         const term=eastHanTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,

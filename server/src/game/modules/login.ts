@@ -22,6 +22,7 @@ import { assertTacticsProgressState } from '../services/tacticsProgressValidatio
 import { assertWorldDiceProgressState } from '../services/worldDiceProgressValidation.ts';
 import { atticState } from '../services/heroAtticState.ts';
 import { assertRecruitState } from '../services/recruitState.ts';
+import { assertLimitedRecruitState } from '../services/limitedRecruitStateValidation.ts';
 import {verifyLoginTicket, sessionTicketValid} from '../services/accessPolicy.ts';
 
 const NAME_MIN = 2;
@@ -306,6 +307,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录招募存档异常，保留原档: ${String(error)}`);
       reply(rcmd, { code: 0, msg: '招募存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
+    try { assertLimitedRecruitState(candidate); }
+    catch (error) {
+      world.log.error(`登录限时招募存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '限时招募存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
       return;
     }
     if (prev && prev !== session) {

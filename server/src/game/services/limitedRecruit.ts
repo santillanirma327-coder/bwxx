@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { World } from '../world.ts';
 import type { Player } from '../player.ts';
 import { pctOf,rollWeighted } from '../modules/activity/util.ts';
+import { assertLimitedRecruitState } from './limitedRecruitStateValidation.ts';
 
 export const LIMITED_RECRUIT_LOCAL=JSON.parse(readFileSync(new URL('../../../data/local-gameplay/limited-recruit.json',import.meta.url),'utf8')) as {
  weeklyAnchor:string;freeCooldownSeconds:number;minimumLevel:number;dailyDrawLimit:number;stages:{stage:number;items:{base_id:number;quantity:number}[]}[];
@@ -9,6 +10,7 @@ export const LIMITED_RECRUIT_LOCAL=JSON.parse(readFileSync(new URL('../../../dat
 export interface LimitedRecruitTerm { id:number;activityId:number;entrance:number;start:number;end:number;local:boolean;config:any }
 export interface LimitedRecruitSave { start:number;unique:number;total:number;sinceUp:number;freeAt:number;claimed:number[];dailyDay?:string;dailyUsed?:number }
 export function limitedRecruitSave(p:Player):LimitedRecruitSave {
+ assertLimitedRecruitState(p);
  return p.get<LimitedRecruitSave>('limitedRecruit',()=>({start:0,unique:0,total:0,sinceUp:0,freeAt:0,claimed:[]}));
 }
 export function limitedRecruitTerm(world:World):LimitedRecruitTerm|undefined {
@@ -24,7 +26,8 @@ export function limitedRecruitTerm(world:World):LimitedRecruitTerm|undefined {
  return{...candidates[((week%candidates.length)+candidates.length)%candidates.length],start,end:start+7*86400-1,local:true};
 }
 export function limitedRecruitOpen(world:World,p:Player,term=limitedRecruitTerm(world)):boolean {
- return !!term&&p.lev>=LIMITED_RECRUIT_LOCAL.minimumLevel&&world.now()>=term.start&&world.now()<=term.end&&limitedRecruitSave(p).start<=term.start;
+ try{return !!term&&p.lev>=LIMITED_RECRUIT_LOCAL.minimumLevel&&world.now()>=term.start&&world.now()<=term.end&&limitedRecruitSave(p).start<=term.start;}
+ catch{return false;}
 }
 export function limitedRecruitState(p:Player,term:LimitedRecruitTerm):LimitedRecruitSave {
  const save=limitedRecruitSave(p);return save.start===term.start&&save.unique===term.id?save:
@@ -35,7 +38,8 @@ export function limitedRecruitDaily(world:World,p:Player) {
  return{day:save.dailyDay&&save.dailyDay>today?save.dailyDay:today,used:save.dailyDay&&save.dailyDay>=today?save.dailyUsed??0:0};
 }
 export function limitedRecruitStat(world:World,p:Player) {
- return{type:7,today_num:limitedRecruitDaily(world,p).used,max:LIMITED_RECRUIT_LOCAL.dailyDrawLimit};
+ try{return{type:7,today_num:limitedRecruitDaily(world,p).used,max:LIMITED_RECRUIT_LOCAL.dailyDrawLimit};}
+ catch{return{type:7,today_num:0,max:0};}
 }
 export function limitedRecruitStages(save:LimitedRecruitSave) {
  if(!LIMITED_RECRUIT_LOCAL.stages.length)throw Error('限时招募累计配置缺失');
