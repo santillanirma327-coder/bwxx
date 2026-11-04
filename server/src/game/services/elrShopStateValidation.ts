@@ -1,4 +1,5 @@
 import type {Player} from '../player.ts';
+import {assertElrGateSave} from './elrGateStateValidation.ts';
 
 type Save = {layer?: number; money?: number; shop?: Record<string,number>};
 function fail(): never { throw Error('幻境商店存档异常，请联系管理员修复'); }
@@ -7,6 +8,7 @@ function count(value: unknown, minimum = 0): value is number {
 }
 /** Existing reset operations keep shop purchases; retired safe shop IDs remain evidence. */
 export function assertElrShopSave(raw: unknown, previous?: unknown): void {
+  assertElrGateSave(raw,previous);
   for (const value of [raw,previous]) {
     if (value === undefined) continue;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return fail();

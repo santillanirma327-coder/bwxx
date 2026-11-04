@@ -155,6 +155,8 @@ required.push('docs/architecture/achieve-weapon-level-state-20261104.md', 'serve
 required.push('docs/architecture/achieve-hero-identity-state-20261104.md', 'server/tests/achieveHeroIdentityState.test.ts', 'server/tools/achieveHeroIdentityStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/hero-capacity-state-20261104.md');
 required.push('server/src/game/services/heroCapacityState.ts', 'server/tests/heroCapacityState.test.ts', 'server/tools/heroCapacityStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/elr-gate-authority-20261105.md');
+required.push('server/src/game/services/elrGateStateValidation.ts', 'server/tests/elrGateAuthority.test.ts', 'server/tools/elrGateAuthorityBrowserAcceptance.cjs');
 let checked = 0;
 docs.push('docs/architecture/artifact-choose-state-20261104.md');
 docs.push('docs/architecture/artifact-pavilion-state-20261104.md');
