@@ -195,7 +195,7 @@ for (const [cmd, args] of [[30608, { base_id: 1 }], [30609, { times: 1 }], [3061
             f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?', '{broken', f.player.rid, 'activity');
             before = f.sql();
             const damaged = f.call(cmd, args);
-            assert.equal(cmd === 19310 ? damaged.first_red_status : damaged.res, 0);
+            assert.equal(cmd === 19310 || cmd === 30610 ? damaged.first_red_status : damaged.res, 0);
             assert.deepEqual(f.sql(), before);
             assert.equal(f.player.dirtyCount, dirty);
             assert.equal(f.player.read('activity'), undefined);
