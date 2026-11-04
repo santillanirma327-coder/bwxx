@@ -24,3 +24,9 @@
 - 原893/770、VIP13招募和扩位及真正冷恢复：`--legacy`第三轮正常3/真正冷1通过，`hero-capacity-state-legacy03.log`，`collaborator-fixes-audit/optimization-1793768731725`；904名武将、955容量及旧矿/货架精确保留，冷货架图已实看。前两轮受共享低资源下大名单初始化和响应等待影响，30秒进场/20秒响应超时；工具统一120秒有界窗口后通过，未改业务。
 
 测试及浏览器共享affinity3/Idle预算；20890/20891、新数据库/覆盖资源目录；旧回归19760/19761。正式9000/9001、玩家库、系统/游戏时钟和备份不改。完整、新原生、旧原生已通过。原武将列表“＋”和确认的完整鼠标路径最终正常4/真正冷1通过，`hero-capacity-state-native04.log`，`hero-capacity-state/optimization-1793769816944`；缺字段角色1/115容量、650元宝、下一价200截图已实看。补验首轮将该视图页容器误写为m_pageGroup，实际为mPageG，修正后通过；不作为业务失败。后续只完成本批发布、合并和复验。
+
+## 发布与交接
+
+实施分支`535d4c1`已推送；主线合并`5f3fd6e`，与实施分支的server/src、server/tests和server/tools树一致。合并后`node --test --test-concurrency=1 tests/achieve*.test.ts tests/weaponEconomy.test.ts tests/heroCapacityState.test.ts tests/heroCapacity.test.ts tests/heroCapLegacyRecruit.test.ts tests/heroEconomy.test.ts tests/recruitEconomy.test.ts`复验2944通过/0失败（98992.1681ms），`hero-capacity-state-merged01.log`。本批已满足交付条件，最终发布main并读取远端引用核实。文档/资源当前1007项0失败。
+
+下一候选仅复现未实施：武将next_id碰撞、零或uint32越界时，原十连仍消耗10券并落盘重复/越界身份。四份独立SQLite在忽略目录`server/data/runtime-verification/hero-sequence-probe/probe-1793768691242/report.json`，探针脚本`hero-sequence-probe.mjs`，日志`hero-sequence-preflight01.log`。用户要求本批后收束，新对话再决定并实施。
