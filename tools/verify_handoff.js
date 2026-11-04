@@ -158,6 +158,8 @@ required.push('server/src/game/services/heroCapacityState.ts', 'server/tests/her
 let checked = 0;
 docs.push('docs/architecture/artifact-choose-state-20261104.md');
 docs.push('docs/architecture/artifact-pavilion-state-20261104.md');
+docs.push('docs/architecture/east-han-state-20261105.md');
+required.push('server/src/game/services/eastHanStateValidation.ts', 'server/tests/eastHanState.test.ts', 'server/tools/eastHanStateBrowserAcceptance.cjs');
 required.push('server/src/game/services/artifactPavilionStateValidation.ts', 'server/tests/artifactPavilionState.test.ts', 'server/tools/artifactPavilionStateBrowserAcceptance.cjs');
 required.push('server/src/game/services/artifactChooseStateValidation.ts', 'server/tests/artifactChooseState.test.ts', 'server/tools/artifactChooseStateBrowserAcceptance.cjs');
 docs.push('docs/architecture/new-hero-state-20261104.md');

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { World } from '../world.ts';
 import type { Player } from '../player.ts';
+import { assertEastHanState } from './eastHanStateValidation.ts';
 import { pctOf,rollWeighted } from '../modules/activity/util.ts';
 import { parseDescriptors } from './rewards.ts';
 
@@ -13,6 +14,7 @@ export interface EastHanSave {
  purchases:Record<string,number>;dailyDay?:string;dailyUsed?:number;
 }
 export function eastHanSave(p:Player):EastHanSave {
+ assertEastHanState(p);
  return p.get<EastHanSave>('eastHanTreasure',()=>({start:0,unique:0,total:0,sinceRed:0,sinceOrange:0,freeAt:0,claimed:[],purchases:{}}));
 }
 export function eastHanTerm(world:World):EastHanTerm|undefined {
@@ -29,7 +31,7 @@ export function eastHanTerm(world:World):EastHanTerm|undefined {
  return{...templates[((week%templates.length)+templates.length)%templates.length],start,end:start+7*86400-1,local:true};
 }
 export function eastHanOpen(world:World,p:Player,t=eastHanTerm(world)):boolean {
- return !!t&&p.lev>=EAST_HAN_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&eastHanSave(p).start<=t.start;
+ try{return !!t&&p.lev>=EAST_HAN_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&eastHanSave(p).start<=t.start;}catch{return false;}
 }
 export function eastHanState(p:Player,t:EastHanTerm):EastHanSave {
  const s=eastHanSave(p);return s.start===t.start&&s.unique===t.id?s:
@@ -39,7 +41,7 @@ export function eastHanDaily(world:World,p:Player) {
  const s=eastHanSave(p),today=new Date((world.now()+28800)*1000).toISOString().slice(0,10);
  return{day:s.dailyDay&&s.dailyDay>today?s.dailyDay:today,used:s.dailyDay&&s.dailyDay>=today?s.dailyUsed??0:0};
 }
-export function eastHanStat(world:World,p:Player) {return{type:9,today_num:eastHanDaily(world,p).used,max:EAST_HAN_LOCAL.dailyDrawLimit};}
+export function eastHanStat(world:World,p:Player) {try{return{type:9,today_num:eastHanDaily(world,p).used,max:EAST_HAN_LOCAL.dailyDrawLimit};}catch{return{type:9,today_num:0,max:0};}}
 export function eastHanStages(world:World,s:EastHanSave) {
  return world.deps.data.records<any>('activity_east_han_data','4').map(r=>({
   stage:Number(r.times),status:s.claimed.includes(Number(r.times))?2:s.total>=Number(r.times)?1:0,

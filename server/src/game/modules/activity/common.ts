@@ -27,6 +27,7 @@ import { assertLimitedRecruitState } from '../../services/limitedRecruitStateVal
 import { assertHeroChooseState } from '../../services/heroChooseStateValidation.ts';
 import { assertNewHeroRecruitState } from '../../services/newHeroRecruitStateValidation.ts';
 import { assertArtifactChooseState } from '../../services/artifactChooseStateValidation.ts';
+import { assertEastHanState } from '../../services/eastHanStateValidation.ts';
 import { eastHanTerm,eastHanOpen } from '../../services/eastHanTreasure.ts';
 import { newHeroRecruitTerm,newHeroRecruitOpen } from '../../services/newHeroRecruit.ts';
 import { heroChooseTerm,heroChooseOpen } from '../../services/heroChooseRecruit.ts';
@@ -262,6 +263,9 @@ export class ActivityCommonModule implements GameModule {
     let newHeroValid = true;
     try { assertNewHeroRecruitState(source); }
     catch { newHeroValid = false; }
+    let eastHanValid = true;
+    try { assertEastHanState(source); }
+    catch { eastHanValid = false; }
     let pavilionValid = true;
     try { assertArtifactPavilionState(source); }
     catch { pavilionValid = false; }
@@ -302,7 +306,7 @@ export class ActivityCommonModule implements GameModule {
       })(), ...(() => {
         const term=eastHanTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
-          close_time:term.end+1,status:eastHanOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
+          close_time:term.end+1,status:eastHanValid&&eastHanOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
       })(), ...(() => {
         const term=newHeroRecruitTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
