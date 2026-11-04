@@ -9,6 +9,12 @@ import { BagModule,StorageType } from '../bag.ts';
 import { pushRoleData } from '../role.ts';
 import { grantPairsCtx,newGrantAcc,popupPairs } from './util.ts';
 import { consumeAdd } from './common.ts';
+import { assertLimitedRecruitState } from '../../services/limitedRecruitStateValidation.ts';
+
+function validState(ctx:GameContext):boolean {
+ try{assertLimitedRecruitState(ctx.session.player!);return true;}
+ catch(error){ctx.world.log.error('限时招募存档异常，保留原档: '+String(error));return false;}
+}
 
 export class LimitedRecruitModule implements GameModule {
  readonly name='limitedRecruit';
@@ -18,7 +24,7 @@ export class LimitedRecruitModule implements GameModule {
  private info(ctx:GameContext):void {
   const p=ctx.session.player;if(!p)return;
   const term=limitedRecruitTerm(ctx.world),requested=Number(ctx.data.activity_id);
-  if(!term||requested!==term.activityId){
+  if(!validState(ctx)||!term||requested!==term.activityId){
    ctx.session.send(19036,{activity_id:requested,start_time:0,end_time:0,left_free_times:0,next_free_time:0,left_up_times:60,
     cur_stage:0,stage_list:[],record_id:0,status:2,unique_id:0,entrance:0,hero_ids:[]});return;
   }
@@ -28,9 +34,10 @@ export class LimitedRecruitModule implements GameModule {
  }
  private draw(ctx:GameContext):void {
   const p=ctx.session.player;if(!p)return;
-  const term=limitedRecruitTerm(ctx.world),times=Number(ctx.data.times);
+  const term=limitedRecruitTerm(ctx.world),times=Number(ctx.data.times),valid=validState(ctx);
   const fail=(msg:string)=>ctx.session.send(19037,{res:0,msg,times:times===1||times===10?times:0,
-   ...(term?limitedRecruitTail(ctx.world,p,term):{left_free_times:0,next_free_time:0,left_up_times:60,cur_stage:0,stage_list:[]}),hero_list:[]});
+   ...(valid&&term?limitedRecruitTail(ctx.world,p,term):{left_free_times:0,next_free_time:0,left_up_times:60,cur_stage:0,stage_list:[]}),hero_list:[]});
+  if(!valid)return fail('限时招募存档异常，请联系管理员修复');
   if(!term||!limitedRecruitOpen(ctx.world,p,term))return fail('限时招募尚未开放或本期已结束');
   if(times!==1&&times!==10)return fail('招募次数必须为1或10');
   const daily=limitedRecruitDaily(ctx.world,p),preview=limitedRecruitState(p,term),heroes=getHeroes(p);
@@ -69,8 +76,9 @@ export class LimitedRecruitModule implements GameModule {
  }
  private claim(ctx:GameContext):void {
   const p=ctx.session.player;if(!p)return;
-  const term=limitedRecruitTerm(ctx.world),stage=Number(ctx.data.stage);
-  const fail=(msg:string)=>{const s=term?limitedRecruitState(p,term):undefined;ctx.session.send(19039,{res:0,msg,cur_stage:s?.total??0,stage_list:s?limitedRecruitStages(s):[]});};
+  const term=limitedRecruitTerm(ctx.world),stage=Number(ctx.data.stage),valid=validState(ctx);
+  const fail=(msg:string)=>{const s=valid&&term?limitedRecruitState(p,term):undefined;ctx.session.send(19039,{res:0,msg,cur_stage:s?.total??0,stage_list:s?limitedRecruitStages(s):[]});};
+  if(!valid)return fail('限时招募存档异常，请联系管理员修复');
   if(!term||!limitedRecruitOpen(ctx.world,p,term))return fail('限时招募尚未开放或本期已结束');
   const row=limitedRecruitStages(limitedRecruitState(p,term)).find(r=>r.stage===stage);
   if(!row||row.status!==1)return fail('累计奖励未达成或已领取');
