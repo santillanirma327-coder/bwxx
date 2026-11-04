@@ -67,6 +67,8 @@ import { heroLinkGuard } from '../services/heroLinkGuards.ts';
 import { storedLinkedIds } from '../services/heroLinkState.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { readHeroCapacityState } from '../services/heroCapacityState.ts';
+import { assertHeroProgressSave } from '../services/heroProgressValidation.ts';
+import { MAX_HERO_ID, readHeroSequenceState } from '../services/heroSequenceState.ts';
 import { assertEconomicState } from '../services/welfareValidation.ts';
 import { heroConversionPlan, HeroConversionError } from '../services/heroConversion.ts';
 import { BagModule, StorageType, BAG_VOLUME } from './bag.ts';
@@ -92,9 +94,17 @@ import { setExattr, EquipAttrType } from '../services/item.ts';
 export function addHero(player: Player, baseId: number, lev = 1, star = 1): HeroEntity | null {
   const save = getHeroes(player);
   if (save.heroes.length >= heroCapacity(player)) return null;
-  const hero = createHero(baseId, save.next_id++, lev, star);
+  // Check SQL independently of pending before allocating; never repair or reuse a stale ID.
+  player.readValidated('hero', (raw, previous?: unknown) => {
+    assertHeroProgressSave(raw, previous);
+    if (raw !== undefined) readHeroSequenceState(raw);
+  });
+  const id = readHeroSequenceState(save);
+  if (id > MAX_HERO_ID) throw Error('武将生成序号已满，请联系管理员修复');
+  const hero = createHero(baseId, id, lev, star);
   rememberHeroHandbook(player, [...save.heroes, hero]);
   recordHeroAcquisition(player, save.heroes, hero.star);
+  save.next_id = id + 1;
   save.heroes.push(hero);
   player.markDirty('hero');
   /** ★★ 抽到的新武将必须立刻推给客户端，否则武将列表看不到（要刷新页面才出现） */
