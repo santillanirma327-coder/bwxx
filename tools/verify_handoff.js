@@ -159,6 +159,8 @@ docs.push('docs/architecture/elr-gate-authority-20261105.md');
 required.push('server/src/game/services/elrGateStateValidation.ts', 'server/tests/elrGateAuthority.test.ts', 'server/tools/elrGateAuthorityBrowserAcceptance.cjs');
 docs.push('docs/architecture/elr-resources-authority-20261105.md');
 required.push('server/src/game/services/elrResourceStateValidation.ts', 'server/tests/elrResourcesAuthority.test.ts', 'server/tools/elrResourcesAuthorityBrowserAcceptance.cjs');
+docs.push('docs/architecture/elr-grid-authority-20261105.md');
+required.push('server/src/game/services/elrGridStateValidation.ts', 'server/tests/elrGridAuthority.test.ts', 'server/tools/elrGridAuthorityBrowserAcceptance.cjs');
 let checked = 0;
 docs.push('docs/architecture/artifact-choose-state-20261104.md');
 docs.push('docs/architecture/artifact-pavilion-state-20261104.md');
