@@ -19,3 +19,5 @@
 业务8ecd0dc。`node tools/runOptimizationAcceptance.cjs --achieve-weapon-level-state`正常5/真正冷1通过，日志`achieve-weapon-level-state-native01.log`末尾NATIVE_OK，证据`achieve-weapon-level-state/optimization-1793759485731`。原101/2901/5401鼠标按钮拒绝坏神兵等级，397项安全预览、绑定/顶号拒绝、26秒后台/无关设置和12秒离线保留原文；修复后原三奖精确一次且真正冷保持。坏档冷进场明确显示背包存档异常，修复后重入正常；原2901完整两图标/名称/10万铜钱及冷拒绝图已实看。原六神兵玩法及完整回归进行中。
 
 最终完整`node --test --test-concurrency=1 tests/*.test.ts`，`achieve-weapon-level-state-full01.log`8869通过/0失败/0跳过（543120.4069ms）。原六神兵`node tools/runOptimizationAcceptance.cjs --weapon-team-gameplay`正常2/真正冷2通过，日志`achieve-weapon-level-state-gameplay-native01.log`末尾NATIVE_OK，证据`weapon-team-gameplay/optimization-1793759702692`；原强化/历史成就/整奖/冷后再强化和材料不足整笔拒绝保持。文档/资源989项0失败。验证共用两逻辑核心Idle预算、浏览器串行；正式实例、系统/游戏时钟及备份未改。
+
+实施分支a4fc725已发布，主线合并a04f6b7，src/tests/tools树与分支一致；合并后同扩大命令`achieve-weapon-level-state-merged01.log`4003通过/0失败/0跳过（77316.5419ms）。入口文档补齐后文档/资源992项0失败。下一候选独立核对武将id/base_id的存档类型，先复现再界定兼容边界，不改变本批已验范围。
