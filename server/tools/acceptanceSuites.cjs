@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--elr-shop-authority': { ports: [21070,21071], directory: 'elr-shop-authority', tool: 'elrShopAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--quick-authority': { ports: [21060,21061], directory: 'quick-authority', tool: 'quickAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--weekend-authority': { ports: [21050,21051], directory: 'weekend-authority', tool: 'weekendAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--legacy-charge-history': { ports: [21040,21041], directory: 'legacy-charge-history', tool: 'legacyChargeHistoryBrowserAcceptance.cjs', normalStopExitCode: 1, normalStopLog: '停服时仍有 1 个角色未保存', env: () => ({ OPEN_TIME: '0' }) },

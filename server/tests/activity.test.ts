@@ -395,86 +395,94 @@ function hasType8(s: { sent: Sent[] }): boolean {
 
 function testElr(): void {
   console.log('[幻境探索] 20601/20603/20604/20605/20607/20608/20609/20610/20611/20612/20613/20614');
-  const s = mkPlayer(4, 100);
+  const db=new Db(':memory:'),repo=new Repo(db);
+  try {
+  const account=repo.findOrCreateAccount({account:'legacy-elr-proof',zoneId:1});
+  const player=new Player(repo,repo.createRole({accountId:account.id,zoneId:1,name:'LegacyElr',lev:100,career:0,sex:1,realm:1,gold:0})),sent:Sent[]=[];
+  player.set('hero',{heroes:[createHero(105010,1,100,5)],next_id:2,max_num:100,buy_count:0});player.set('formation',{pos:{'1':1}});player.set('bag',{items:[],next_id:1});player.set('wallet',{res:{'-3':1000000,'-2':1000000}});player.flush(true);
+  const world:any={now:()=>Math.floor(Date.now()/1000),deps:{...WORLD_DEPS(data),repo},log:{info(){},warn(){},error(){}},getOnline:()=>undefined};
+  const session:any={player,world,send:(cmd:number,data:any)=>sent.push({cmd,data})},s={player,sent,session};
+  const callElr=(s:any,cmd:number,args:Record<string,unknown>)=>{call(s,cmd,args);if(!player.flush(true))throw Error('Legacy elr SQLite save refused');};
 
-  call(s, 20601, {});
+  callElr(s, 20601, {});
   const d = last(s, 20601)!;
   check('R20601 全量（25 格、1 层）', (d.event_list as unknown[]).length === 25 && d.layer === 1);
   check('R20601 天眼初始 2', d.eyes_num === 2);
   check('R20601 传送门存在', (d.event_list as { event_type: number }[]).some((c) => c.event_type === 6));
 
-  call(s, 20603, { diff: 1 });
+  callElr(s, 20603, { diff: 1 });
   check('R20603 选难度成功', last(s, 20603)!.res === 1 && last(s, 20603)!.diff === 1);
   check('R20606/R20602 刷新推送', has(s, 20606) && has(s, 20602));
 
-  call(s, 20604, { select_award: 1 });
+  callElr(s, 20604, { select_award: 1 });
   check('R20604 选通关奖励成功', last(s, 20604)!.res === 1);
-  call(s, 20604, { select_award: 99 });
+  callElr(s, 20604, { select_award: 99 });
   check('R20604 非法奖励类型被拒', last(s, 20604)!.res === 0);
 
   // 翻一个奖励格（type 2/3/4）
-  const elr = repo.loadModule<{ cells: { event_type: number; status: number }[] }>(4, 'elr', null)!;
+  const elr = repo.loadModule<{ cells: { event_type: number; status: number }[] }>(player.rid, 'elr', null)!;
   const bonusIdx = elr.cells.findIndex((c) => [2, 3, 4].includes(c.event_type) && c.status === 1) + 1;
-  call(s, 20605, { index: bonusIdx, op_type: 1 });
+  callElr(s, 20605, { index: bonusIdx, op_type: 1 });
   const d05 = last(s, 20605)!;
   check('R20605 翻奖励格成功', d05.res === 1 && d05.index === bonusIdx);
-  const elrAfter = repo.loadModule<{ cells: { status: number }[]; tri: number; eyes: number; money: number; had: number }>(4, 'elr', null)!;
+  const elrAfter = repo.loadModule<{ cells: { status: number }[]; tri: number; eyes: number; money: number; had: number }>(player.rid, 'elr', null)!;
   check('奖励格转完成（status=4）且资源入账', elrAfter.cells[bonusIdx - 1].status === 4 && (elrAfter.tri + elrAfter.eyes + elrAfter.money) > 0, `tri=${elrAfter.tri} eyes=${elrAfter.eyes} money=${elrAfter.money}`);
 
   // 天眼
-  call(s, 20607, {});
+  callElr(s, 20607, {});
   const d07 = last(s, 20607)!;
   if (elrAfter.eyes > 0) {
     check('R20607 天眼透视成功', d07.res === 1, String(d07.msg));
   }
   // 透视次数用完后
-  const elr2 = repo.loadModule<{ eyes: number }>(4, 'elr', null)!;
-  while (elr2.eyes > 0) call(s, 20607, {});
-  call(s, 20607, {}); // 再调一次，验证耗尽被拒
+  const elr2 = repo.loadModule<{ eyes: number }>(player.rid, 'elr', null)!;
+  while (repo.loadModule<{eyes:number}>(player.rid,'elr',null)!.eyes > 0) callElr(s, 20607, {});
+  callElr(s, 20607, {}); // 再调一次，验证耗尽被拒
   check('R20607 天眼耗尽被拒', last(s, 20607)!.res === 0, String(last(s, 20607)!.msg));
 
   // 战斗格：翻开 → 敌方信息 → op=2 结算
-  const elr3 = repo.loadModule<{ cells: { event_type: number; status: number }[] }>(4, 'elr', null)!;
+  const elr3 = repo.loadModule<{ cells: { event_type: number; status: number }[] }>(player.rid, 'elr', null)!;
   const fightIdx = elr3.cells.findIndex((c) => [1, 5].includes(c.event_type) && c.status === 1) + 1;
   if (fightIdx > 0) {
-    call(s, 20605, { index: fightIdx, op_type: 1 });
-    check('R20605 翻战斗格转待战（status=3）', repo.loadModule<{ cells: { status: number }[] }>(4, 'elr', null)!.cells[fightIdx - 1].status === 3);
-    call(s, 20608, { index: fightIdx });
+    callElr(s, 20605, { index: fightIdx, op_type: 1 });
+    check('R20605 翻战斗格转待战（status=3）', repo.loadModule<{ cells: { status: number }[] }>(player.rid, 'elr', null)!.cells[fightIdx - 1].status === 3);
+    callElr(s, 20608, { index: fightIdx });
     const d08 = last(s, 20608)!;
     check('R20608 敌方信息', (d08.enemy_hero_list as unknown[]).length > 0 && d08.role_name === '幻境守卫');
-    call(s, 20605, { index: fightIdx, op_type: 2 });
+    callElr(s, 20605, { index: fightIdx, op_type: 2 });
     check('R20605 战斗结算成功', last(s, 20605)!.res === 1);
-    const elr4 = repo.loadModule<{ money: number; gualing: number }>(4, 'elr', null)!;
+    const elr4 = repo.loadModule<{ money: number; gualing: number }>(player.rid, 'elr', null)!;
     check('战斗胜利卦币+30 卦灵+1', elr4.gualing >= 1);
   }
 
   // 排行
-  call(s, 20610, {});
+  callElr(s, 20610, {});
   const d10 = last(s, 20610)!;
   check('R20610 排行（自己）', Array.isArray(d10.rank_list));
-  call(s, 20611, {});
+  callElr(s, 20611, {});
   check('R20611 排行奖励档位（借 kf_arena_data.rank）', (last(s, 20611)!.rank_list as unknown[]).length > 0);
 
   // 商店
-  call(s, 20612, {});
+  callElr(s, 20612, {});
   const d12 = last(s, 20612)!;
   check('R20612 商店 3 档', (d12.buy_list as unknown[]).length === 3);
-  call(s, 20613, { shop_id: 1, num: 1 });
+  callElr(s, 20613, { shop_id: 1, num: 1 });
   const d13 = last(s, 20613)!;
   // 100 级玩家 layer=1：shop1 min_lev=50 buy_layer=1 可以买（若卦币够）
   check('R20613 购买回包', d13.shop_id === 1, `res=${d13.res} msg=${d13.msg}`);
 
-  call(s, 20614, {});
+  callElr(s, 20614, {});
   check('R20614 卦象属性空态', Array.isArray(last(s, 20614)!.base_attr));
-  call(s, 20615, {});
+  callElr(s, 20615, {});
   check('R20615 结算预览空包', last(s, 20615) !== undefined);
 
   // 重置
-  call(s, 20609, { reset_type: 3 });
+  callElr(s, 20609, { reset_type: 3 });
   check('R20609 刷新本层成功', last(s, 20609)!.res === 1);
-  call(s, 20609, { reset_type: 2 });
+  callElr(s, 20609, { reset_type: 2 });
   // item 79 可能没有 → 被拒也算对
   check('R20609 回第一层（无道具被拒/有道具成功）', last(s, 20609)!.res === 0 || last(s, 20609)!.res === 1);
+  } finally { db.close(); }
 }
 
 /* ------------------------- 四国补漏 ------------------------- */
