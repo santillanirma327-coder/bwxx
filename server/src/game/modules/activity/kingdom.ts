@@ -26,6 +26,9 @@ import { enemySnapshot, grantPairsCtx, itemCount, newGrantAcc, npcHeroes, popupP
 import { getHeroes } from '../hero.ts';
 import { clearInfo } from '../../services/dungeonRecords.ts';
 import { hasPrivilege, PRIVILEGE } from '../recharge.ts';
+import {assertElrShopState} from '../../services/elrShopStateValidation.ts';
+import {assertBagProgressState} from '../../services/welfareValidation.ts';
+import {previewPlayer} from '../../services/previewPlayer.ts';
 
 const ELR_CELLS = 25; // 5×5 翻格盘
 const ELR_GATE = 6; // EEtype.eType6 传送门
@@ -78,6 +81,7 @@ function elrEndTime(): number {
 
 /** 存档访问 + 初始生成（Python `_elr`） */
 export function getElr(ctx: GameContext, player: Player): ElrSave {
+  assertElrShopState(player);
   const elr = player.get<ElrSave>('elr', () => ({ layer: 1, cells: [] }) as unknown as ElrSave);
   elr.layer ??= 1;
   elr.diff ??= 0;
@@ -430,60 +434,68 @@ export class ElrModule implements GameModule {
   private onShop(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const elr = getElr(ctx, player);
-    ctx.session.send(NProto.R20612, {
-      end_time: elrEndTime(),
-      status: 1,
-      buy_list: ELR_SHOP.map((e) => ({
-        shop_id: e.shop_id,
-        cost_bid: ELR_MONEY_BID,
-        cost_num: e.cost_num,
-        gain_bid: e.gain_bid,
-        gain_num: e.gain_num,
-        min_lev: e.min_lev,
-        buy_layer: e.buy_layer,
-        limit_num: e.limit_num,
-        limit_type: 0,
-        had_num: elr.shop[String(e.shop_id)] ?? 0,
-      })),
-    });
+    try {
+    assertElrShopState(player);
+      const elr = getElr(ctx, previewPlayer(player));
+      ctx.session.send(NProto.R20612, {
+        end_time: elrEndTime(),
+        status: 1,
+        buy_list: ELR_SHOP.map((e) => ({
+          shop_id: e.shop_id,
+          cost_bid: ELR_MONEY_BID,
+          cost_num: e.cost_num,
+          gain_bid: e.gain_bid,
+          gain_num: e.gain_num,
+          min_lev: e.min_lev,
+          buy_layer: e.buy_layer,
+          limit_num: e.limit_num,
+          limit_type: 0,
+          had_num: elr.shop[String(e.shop_id)] ?? 0,
+        })),
+      });
+    } catch (error) {
+      ctx.world.log.error('幻境商店查询保留异常存档: '+String(error));
+      ctx.session.send(NProto.R20612,{end_time:0,status:0,buy_list:[]});
+    }
   }
 
   /** 购买探索商店商品: 扣卦币, R20613.num 回已购总数 */
   private onShopBuy(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const elr = getElr(ctx, player);
-    const sid = Math.trunc(Number(ctx.data.shop_id ?? 0));
-    const num = Math.max(1, Math.trunc(Number(ctx.data.num ?? 1)));
-    const ent = ELR_SHOP.find((e) => e.shop_id === sid);
-    let had = elr.shop[String(sid)] ?? 0;
-    let res = 0;
-    let msg = '';
-    if (!ent) {
-      msg = '商品不存在';
-    } else if (player.lev < ent.min_lev) {
-      msg = `角色${ent.min_lev}级可购买`;
-    } else if (elr.layer < ent.buy_layer) {
-      msg = `探索到第${ent.buy_layer}层可购买`;
-    } else if (had + num > ent.limit_num) {
-      msg = '购买数量已达上限';
-    } else if (elr.money < ent.cost_num * num) {
-      msg = '卦币不足';
-    } else {
-      elr.money -= ent.cost_num * num;
-      had += num;
-      elr.shop[String(sid)] = had;
-      const acc = newGrantAcc();
-      grantPairsCtx(ctx, player, [{ base_id: ent.gain_bid, num: ent.gain_num * num }], acc);
-      if (acc.rewards.size > 0) {
-        ctx.session.send(17021, { notice_type: 5, list: [...acc.rewards.entries()].map(([base_id, num2]) => ({ base_id, num: num2 })) });
-      }
-      player.markDirty('elr');
-      res = 1;
+    const sid = Number(ctx.data.shop_id ?? 0);
+    const num = Number(ctx.data.num ?? 1);
+    const reply = (res: number,msg: string,had = 0) => ctx.session.send(NProto.R20613,{res,msg,shop_id:Number.isSafeInteger(sid)&&sid>0&&sid<=0x7fffffff?sid:0,num:had});
+    if (!Number.isSafeInteger(sid) || sid <= 0 || sid > 0x7fffffff || !Number.isSafeInteger(num) || num <= 0 || num > 0x7fffffff) return reply(0,'购买参数无效');
+    try {
+    assertElrShopState(player);
+      const elr = getElr(ctx,previewPlayer(player));
+      const ent = ELR_SHOP.find((e) => e.shop_id === sid);
+      const had = elr.shop[String(sid)] ?? 0;
+      if (!ent) return reply(0,'商品不存在',had);
+      if (player.lev < ent.min_lev) return reply(0,`角色${ent.min_lev}级可购买`,had);
+      if (elr.layer < ent.buy_layer) return reply(0,`探索到第${ent.buy_layer}层可购买`,had);
+      if (had + num > ent.limit_num) return reply(0,'购买数量已达上限',had);
+      if (elr.money < ent.cost_num * num) return reply(0,'卦币不足',had);
+      assertBagProgressState(player,ctx.world.deps.data);
+      player.commitMutation(()=>{
+        const current=getElr(ctx,player);
+        current.money -= ent.cost_num * num;
+        current.shop[String(sid)] = had + num;
+        const acc = newGrantAcc();
+        grantPairsCtx(ctx, player, [{ base_id: ent.gain_bid, num: ent.gain_num * num }], acc);
+        if (acc.rewards.size > 0) {
+          const payload={notice_type:5,list:[...acc.rewards.entries()].map(([base_id,num2])=>({base_id,num:num2}))};
+          player.afterCommit(()=>ctx.session.send(17021,payload));
+        }
+        player.markDirty('elr');
+        player.afterCommit(()=>reply(1,'',had+num));
+        player.afterCommit(()=>this.pushCells(ctx,current,new Set()));
+      });
+    } catch (error) {
+      ctx.world.log.error('幻境商店购买保存失败: '+String(error));
+      reply(0,'幻境商店存档或保存异常，请重试或联系管理员修复');
     }
-    ctx.session.send(NProto.R20613, { res, msg, shop_id: sid, num: had });
-    if (res) this.pushCells(ctx, elr, new Set()); // 只同步卦币数值
   }
 
   /** 卦象属性: 卦象加成未实现, 回空描述 */
