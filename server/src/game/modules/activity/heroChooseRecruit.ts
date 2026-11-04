@@ -7,10 +7,17 @@ import {BagModule,StorageType} from '../bag.ts';
 import {pushRoleData} from '../role.ts';
 import {grantPairsCtx,newGrantAcc,popupPairs} from './util.ts';
 import {consumeAdd} from './common.ts';
+import {assertHeroChooseState} from '../../services/heroChooseStateValidation.ts';
+function validState(ctx:GameContext):boolean {
+ try{assertHeroChooseState(ctx.session.player!,ctx.world.deps.data);return true;}
+ catch(error){ctx.world.log.error('自选新将存档异常，保留原档: '+String(error));return false;}
+}
 export class HeroChooseRecruitModule implements GameModule{
  readonly name='heroChooseRecruit';
  register(reg:ModuleRegistrar){reg.on(19340,c=>this.info(c));reg.on(19341,c=>this.draw(c));reg.on(19342,c=>this.select(c));reg.on(19343,c=>this.claim(c));}
- private info(ctx:GameContext){const p=ctx.session.player;if(!p)return;const t=heroChooseTerm(ctx.world),s=t?heroChooseState(ctx.world,p,t):undefined;
+ private info(ctx:GameContext){const p=ctx.session.player;if(!p)return;
+  if(!validState(ctx)){ctx.session.send(19340,{activity_id:4401,start_time:0,end_time:0,entrance:0,left_free_times:0,next_free_time:0,left_up_times:100,cur_stage:0,stage_list:[],status:2,unique_id:0,up_list:[]});return;}
+  const t=heroChooseTerm(ctx.world),s=t?heroChooseState(ctx.world,p,t):undefined;
   ctx.session.send(19340,{activity_id:4401,start_time:t?.start??0,end_time:t?.end??0,entrance:t?.entrance??0,
    ...(t?heroChooseTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_up_times:100}),cur_stage:s?.total??0,stage_list:s?heroChooseStages(s):[],
    status:heroChooseOpen(ctx.world,p,t)?1:2,unique_id:t?.id??0,up_list:t?heroChooseChoices(ctx.world,t).map(r=>({base_id:r.uphero_id,status:s!.selected===r.uphero_id?1:0,record_id:0})):[]});
@@ -18,15 +25,17 @@ export class HeroChooseRecruitModule implements GameModule{
  private stagePush(ctx:GameContext,t:NonNullable<ReturnType<typeof heroChooseTerm>>){const s=heroChooseState(ctx.world,ctx.session.player!,t);ctx.session.send(19344,{cur_stage:s.total,stage_list:heroChooseStages(s)});}
  private select(ctx:GameContext){const p=ctx.session.player;if(!p)return;const t=heroChooseTerm(ctx.world),base_id=Number(ctx.data.base_id);
   const fail=(msg:string)=>ctx.session.send(19342,{res:0,msg,base_id:Number.isSafeInteger(base_id)?base_id:0});
+  if(!validState(ctx))return fail('自选新将存档异常，请联系管理员修复');
   if(!t||!heroChooseOpen(ctx.world,p,t))return fail('本期自选新将未开放');
   if(!heroChooseChoices(ctx.world,t).some(r=>r.uphero_id===base_id))return fail('本期不可选择此武将');
   try{p.commitMutation(()=>{const s=heroChooseState(ctx.world,p,t);s.selected=base_id;p.set('heroChooseRecruit',s);
    p.afterCommit(()=>{ctx.session.send(19342,{res:1,msg:'',base_id});this.stagePush(ctx,t);});
   });}catch(e){ctx.world.log.error('自选新将选择失败: '+String(e));fail('选择保存失败，请重试');}
  }
- private draw(ctx:GameContext){const p=ctx.session.player;if(!p)return;const t=heroChooseTerm(ctx.world),times=Number(ctx.data.times);
+ private draw(ctx:GameContext){const p=ctx.session.player;if(!p)return;const t=heroChooseTerm(ctx.world),times=Number(ctx.data.times),valid=validState(ctx);
   const fail=(msg:string)=>ctx.session.send(19341,{res:0,msg,times:times===1||times===10?times:0,
-   ...(t?heroChooseTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_up_times:100}),hero_list:[]});
+   ...(valid&&t?heroChooseTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_up_times:100}),hero_list:[]});
+  if(!valid)return fail('自选新将存档异常，请联系管理员修复');
   if(!t||!heroChooseOpen(ctx.world,p,t))return fail('本期自选新将未开放');if(times!==1&&times!==10)return fail('招募次数必须为1或10');
   const s0=heroChooseState(ctx.world,p,t),daily=heroChooseDaily(ctx.world,p),heroes=getHeroes(p);
   if(s0.total+times>32767||daily.used+times>HERO_CHOOSE_LOCAL.dailyDrawLimit)return fail('招募次数已达上限');
@@ -50,6 +59,7 @@ export class HeroChooseRecruitModule implements GameModule{
   });}catch(e){ctx.world.log.error('自选新将招募失败: '+String(e));fail(e instanceof Error?e.message:'保存失败');}
  }
  private claim(ctx:GameContext){const p=ctx.session.player;if(!p)return;const t=heroChooseTerm(ctx.world),stage=Number(ctx.data.stage),fail=(msg:string)=>ctx.session.send(19343,{res:0,msg});
+  if(!validState(ctx))return fail('自选新将存档异常，请联系管理员修复');
   if(!t||!heroChooseOpen(ctx.world,p,t))return fail('本期自选新将未开放');const row=heroChooseStages(heroChooseState(ctx.world,p,t)).find(r=>r.stage===stage);
   if(!row||row.status!==1)return fail('累计奖励未达成或已领取');
   try{p.commitMutation(()=>{const s=heroChooseState(ctx.world,p,t);if(row.items.some(r=>!ctx.world.deps.data.record('item_data','get_data',r.base_id)||!Number.isSafeInteger(r.quantity)||r.quantity<=0))throw Error('累计奖励配置无效');
