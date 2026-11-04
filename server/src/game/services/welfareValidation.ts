@@ -1,4 +1,7 @@
 import type { GameContext } from '../types.ts';
+import type { Player } from '../player.ts';
+import type { GameData } from '../../data/configLoader.ts';
+import { assertWeaponInstanceProgress } from './weaponProgressValidation.ts';
 import { assertSnapupSave } from './snapupValidation.ts';
 import { RES_ATTR } from './attrs.ts';
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -13,14 +16,14 @@ export function assertEconomicRewardState(ctx: GameContext, previous: Readonly<R
   const player = ctx.session.player!;
   const wallet = player.peek<{res: Record<string, number>}>('wallet');
   assertDependency('wallet', wallet);
-  assertDependency('bag', player.peek('bag'));
+  assertDependency('bag', player.peek('bag'), ctx.world.deps.data);
   for (const [attr, value] of Object.entries(wallet?.res ?? {})) {
     if (value !== (previous[attr] ?? 0) && Number(attr) !== RES_ATTR.exp && value > 0xffffffff)
       throw new WelfareStateError('奖励资源超出上限，请先使用部分资源后重试');
   }
 }
 type Dependency = 'wallet' | 'bag' | 'recharge';
-function assertDependency(key: Dependency, raw: unknown): void {
+function assertDependency(key: Dependency, raw: unknown, data?: GameData): void {
   if (raw === undefined) return;
   const fail = () => { throw new WelfareStateError(`福利相关${key}存档异常，请联系管理员修复`); };
   if (!object(raw)) return fail();
@@ -32,6 +35,8 @@ function assertDependency(key: Dependency, raw: unknown): void {
       if (!object(item) || !integer(item.id) || item.id < 1 || item.id >= raw.next_id || ids.has(item.id)
         || !integer(item.base_id) || item.base_id < 1 || !integer(item.num) || item.num < 1 || item.num > 0xffffffff) fail();
       ids.add(item.id);
+      if (data?.record<{group?: number}>('item_data', 'get_data', item.base_id)?.group === 11)
+        assertWeaponInstanceProgress(item);
     }
   }
   if (key === 'recharge') {
@@ -84,16 +89,22 @@ export function assertWelfareState(ctx: GameContext, dependencies: readonly Depe
 }
 /** Independent economic-module checks shared by welfare and recharge entry points. */
 export function assertEconomicState(ctx: GameContext, dependencies: readonly Dependency[]): void {
-  const p = ctx.session.player!, repo = ctx.world.deps.repo;
+  const p = ctx.session.player!, repo = ctx.world.deps.repo, data = ctx.world.deps.data;
   for (const key of new Set(dependencies)) {
     // Keep the exact existing dependency schema on every later save path.
     // Register before reading: a rejected query/login must still protect SQL
     // from healthy pending on timer, disconnect and cross-domain commits.
-    // The callback captures only the module key, never a player or session.
-    repo.setModuleValidator(key, value => assertDependency(key, value));
+    // Capture immutable configuration and the key, never a player or session.
+    // Every registration retains native weapon evidence checks on bag writes.
+    repo.setModuleValidator(key, value => assertDependency(key, value, data));
     const durable = repo.loadModule<unknown>(p.rid, key, undefined);
     if (durable === undefined && repo.listModules(p.rid).includes(key)) throw new WelfareStateError(`福利相关${key}持久存档无法读取`);
-    assertDependency(key, durable);
-    assertDependency(key, p.read(key));
+    assertDependency(key, durable, data);
+    assertDependency(key, p.read(key), data);
   }
+}
+
+/** Read actual inventory evidence before achievement defaults or role binding. */
+export function assertBagProgressState(player: Player, data: GameData): void {
+  player.readValidated('bag', value => assertDependency('bag', value, data));
 }

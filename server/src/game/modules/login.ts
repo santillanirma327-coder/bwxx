@@ -16,6 +16,7 @@ import { buildInitialSave } from './initialSave.ts';
 import { settleOnlineGift } from './olgift.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import { assertHeroProgressState } from '../services/heroProgressValidation.ts';
+import { assertBagProgressState } from '../services/welfareValidation.ts';
 import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 import { assertTacticsProgressState } from '../services/tacticsProgressValidation.ts';
 import { assertWorldDiceProgressState } from '../services/worldDiceProgressValidation.ts';
@@ -268,6 +269,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录武将存档异常，保留原档: ${String(error)}`);
       reply(rcmd, { code: 0, msg: '武将存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
+    try { assertBagProgressState(candidate, world.deps.data); }
+    catch (error) {
+      world.log.error(`登录背包存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '背包存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
       return;
     }
     try { assertFormationProgressState(candidate); }
