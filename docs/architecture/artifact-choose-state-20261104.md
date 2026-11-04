@@ -1,6 +1,6 @@
 # 自选神器自身持久状态保护（2026-11-04）
 
-进行中。负责人Codex，基线`3e735f2`，独立分支`codex/artifact-choose-state-20261104`；远端核实一致，起始工作树干净，Windows/PowerShell/Node24.22.1。
+验收与合并复验通过，发布主线。负责人Codex，基线`3e735f2`，独立分支`codex/artifact-choose-state-20261104`；远端核实一致，起始工作树干净，Windows/PowerShell/Node24.22.1。
 
 四份SQLite坏JSON/字符串total暖冷仍扣10张1000270寻宝符、发奖并覆盖，冷total拼成字符串010，`artifact-choose-state-probe/probe-1793804141399/report.json`。另三份selected180，冷SQL/pending的30档发5张无关1000180券，暖缓存覆盖坏选择原文，`artifact-choose-selected-probe/probe-1793804625673/report.json`。
 
@@ -12,7 +12,7 @@
 2. [x] 自身状态读取/保存、19380/81/82/83/85、19002及type15、登录绑定前边界，保留原规则。
 3. [x] 398专项、1099相关已通过，完整10430/0（591948.7375ms），`artifact-choose-state-full01.log`。
 4. [x] 当前自然日新原生正常6/真正冷1、旧新将正常6/真正冷1通过；当前关键奖励与冷拒绝/十连、旧金抽额度图已实看。
-5. [ ] 发布分支、合并复验、入口及计划更新、推main核实后继续。持续目标active，单批不结束目标。
+5. [x] 实施分支805a4b6已发布，主线合并9d93670且运行时树一致，合并后扩大12文件1225/0（14120.9539ms），`artifact-choose-state-merged01.log`；入口及计划已更新，最终检查/推main核实后继续。持续目标active，单批不结束目标。
 
 原220/2000元宝与券优先、付费每抽5000锻器石、四候选可用完整奖池过滤、等级80/160、100抽选中完整神器/碎片不清保底、24小时免费、日1000和原周历不改。正式9000/9001、数据库/备份、系统及游戏时钟保持。测试/验收affinity3/Idle共享两核，浏览器串行，不跑长稳定性。
 
@@ -27,3 +27,5 @@
 最终执行`node tools/runOptimizationAcceptance.cjs --artifact-choose-state`，独立20950/20951、OPEN_TIME=0，三个角色及当前自然日期，正常6/真正冷1通过，`artifact-choose-state-native05.log`与`artifact-choose-state/optimization-1793806643498`。真实鼠标改选第二候选、30档准确5个轩辕剑碎片、十连100抽完整神器模型/实际持有、旧缺daily/viewed免费抽及显式19385、220元宝单抽完整炼妖壶与5000锻器石整奖均通过。坏selected180不扣费/不发无关券，顶号及普通设置/断线保留证据；坏JSON停服同库重启拒绝绑定，行级修复后恢复十连、不重复30档、付费完整神器仍持有。关键截图已实际查看。
 
 旧新将回归`node tools/runOptimizationAcceptance.cjs --new-hero-state`正常6/真正冷1通过，`artifact-choose-state-old-newhero01.log`与`new-hero-state/optimization-1793806889936`；冷后金抽20次仍拒绝、元宝9750及日1/1000图已实看。正式实例/时钟保持。
+
+下一项仅取证：神器宝阁坏JSON/字符串total暖冷四份SQLite仍扣10寻宝符并覆盖，冷total为字符串010，`artifact-pavilion-state-probe/probe-1793806036419/report.json`。忽略目录123草案旧版8通过/115失败，`artifact-pavilion-state-draft-baseline01.log`。待发布后从最新main独立分支实施，保留19071/72/73、type11、100完整神器及所有免费/券/元宝抽均按原配置附赠锻器石的语义。
