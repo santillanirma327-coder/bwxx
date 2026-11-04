@@ -1,5 +1,6 @@
 import type { Player } from '../player.ts';
 import {assertConsumeActivitySave, assertConsumeAuthority} from './activityConsumeStateValidation.ts';
+import {assertUpLevelActivitySave, assertUpLevelAuthority} from './activityUpLevelStateValidation.ts';
 
 /** Older shared activity saves omit individual horse fields; validate only present evidence. */
 export function assertHorseDrawActivitySave(raw: unknown): void {
@@ -61,6 +62,7 @@ export function assertActivityDrawSave(raw: unknown, previous?: unknown): void {
   assertJadeDrawActivitySave(raw);
   assertPointDrawActivitySave(raw);
   assertConsumeActivitySave(raw, previous);
+  assertUpLevelActivitySave(raw, previous);
 }
 
 /** Preserve old optional point counters and retired wish histories without coercion. */
@@ -106,5 +108,9 @@ export function assertPointDrawState(player: Player): void {
 }
 export function assertConsumeState(player: Player): void {
   try { assertConsumeAuthority(player); }
+  finally { player.repo.setModuleValidator('activity', assertActivityDrawSave); }
+}
+export function assertUpLevelState(player: Player): void {
+  try { assertUpLevelAuthority(player); }
   finally { player.repo.setModuleValidator('activity', assertActivityDrawSave); }
 }
