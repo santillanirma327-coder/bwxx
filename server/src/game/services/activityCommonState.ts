@@ -1,4 +1,6 @@
 import type { GameContext } from '../types.ts';
+import {assertActivityDrawSave} from './activityDrawStateValidation.ts';
+import {assertConsumeActivitySave} from './activityConsumeStateValidation.ts';
 /** Validate the existing common-activity fields without repairing shared draw state. */
 export class ActivityCommonSaveError extends Error {
 }
@@ -53,11 +55,15 @@ export function assertCommonActivityAuthority(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player)
         return;
-    const repo = ctx.world.deps.repo, durable = repo.loadModule<unknown>(player.rid, 'activity', undefined);
-    if (durable === undefined && repo.listModules(player.rid).includes('activity'))
-        throw new ActivityCommonSaveError('活动持久存档无法读取');
-    assertCommonActivitySave(durable);
-    assertCommonActivitySave(player.read('activity'));
+    try {
+        const repo = player.repo, durable = repo.loadModule<unknown>(player.rid, 'activity', undefined);
+        if (durable === undefined && repo.listModules(player.rid).includes('activity'))
+            throw new ActivityCommonSaveError('活动持久存档无法读取');
+        assertCommonActivitySave(durable);
+        const pending = player.read('activity');
+        assertCommonActivitySave(pending);
+        assertConsumeActivitySave(pending, durable);
+    } finally { player.repo.setModuleValidator('activity', assertActivityDrawSave); }
 }
 export class ActivityRequestRejected extends Error {
     readonly payload: Record<string, unknown>;
