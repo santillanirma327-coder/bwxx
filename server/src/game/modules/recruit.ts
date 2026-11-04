@@ -11,6 +11,7 @@ import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { bumpVipTask } from './recharge.ts';
 import { pushRoleData } from './role.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import { assertRecruitState, type RecruitSave } from '../services/recruitState.ts';
 
 const ITEM_WAR = 1000070;
 const ITEM_FAMOUS = 1000080;
@@ -23,8 +24,8 @@ function freeDue(lastDraw: number): number {
   return (Math.floor((lastDraw + offset) / DAY_SEC) + 1) * DAY_SEC - offset;
 }
 const FAMOUS_PITY = 30;
-interface RecruitSave { warFreeAt: number; famousFreeAt: number; pityCount: number; warFirst?: number }
 function getSave(player: Player): RecruitSave {
+  assertRecruitState(player);
   return player.get<RecruitSave>('recruit', () => ({ warFreeAt: 0, famousFreeAt: 0, pityCount: 0 }));
 }
 const TABS: Record<number, { name: string; minStar: number }> = {
@@ -53,6 +54,11 @@ export class RecruitModule implements GameModule {
   private onInfo(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    try { assertRecruitState(player); }
+    catch (error) {
+      ctx.world.log.error(`招募信息存档异常 rid=${player.rid}: ${(error as Error).message}`);
+      return;
+    }
     if (getWallet(previewPlayer(player)).res[String(RES_ATTR.call_score_max)] !== 1000) {
       try {
         player.commitMutation(() => {
@@ -71,13 +77,13 @@ export class RecruitModule implements GameModule {
   private infoPayload(ctx: GameContext, player: Player): Record<string, number> {
     const save = getSave(player);
     const now = ctx.world.now();
-    const war = freeDue(save.warFreeAt);
-    const famous = freeDue(save.famousFreeAt);
+    const war = freeDue(save.warFreeAt ?? 0);
+    const famous = freeDue(save.famousFreeAt ?? 0);
     return {
       free_war: war <= now ? 1 : 0, free_famous: famous <= now ? 1 : 0,
       next_war_time: Math.max(0, war - now), next_famous_time: Math.max(0, famous - now),
       war_item_count: countItem(player, ITEM_WAR), famous_item_count: countItem(player, ITEM_FAMOUS),
-      flag: 0, init_left_times: Math.max(0, FAMOUS_PITY - save.pityCount),
+      flag: 0, init_left_times: Math.max(0, FAMOUS_PITY - (save.pityCount ?? 0)),
     };
   }
   private tail(ctx: GameContext, player: Player): Record<string, number> {
@@ -87,9 +93,19 @@ export class RecruitModule implements GameModule {
   private onDraw(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const view = previewPlayer(player);
     const type = Number(ctx.data.type);
     const times = Number(ctx.data.times);
+    try { assertRecruitState(player); }
+    catch (error) {
+      ctx.world.log.error(`招募结算存档异常 rid=${player.rid}: ${(error as Error).message}`);
+      ctx.session.send(NProto.R30402, {
+        res: 0, msg: '招募存档异常，请联系管理员修复',
+        type: Number.isSafeInteger(type) && type >= 0 && type <= 255 ? type : 0,
+        change_list: [], next_war_time: 0, next_famous_time: 0, flag: 0, init_left_times: 0,
+      });
+      return;
+    }
+    const view = previewPlayer(player);
     const tab = TABS[type];
     const fail = (msg: string) => ctx.session.send(NProto.R30402, {
       res: 0, msg, type: Number.isSafeInteger(type) && type >= 0 && type <= 255 ? type : 0,
@@ -104,8 +120,8 @@ export class RecruitModule implements GameModule {
     if (!pool.length) return fail('卡池为空');
     const save = getSave(view);
     const now = ctx.world.now();
-    const isFree = times === 1 && (type === 1 ? freeDue(save.warFreeAt) <= now
-      : type === 3 ? freeDue(save.famousFreeAt) <= now : false);
+    const isFree = times === 1 && (type === 1 ? freeDue(save.warFreeAt ?? 0) <= now
+      : type === 3 ? freeDue(save.famousFreeAt ?? 0) <= now : false);
     const item = type === 1 ? ITEM_WAR : ITEM_FAMOUS;
     const useItem = !isFree && (type === 1 || type === 3) && countItem(view, item) >= times;
     const currency = type === 4 ? RES_ATTR.call_score : type === 2 ? RES_FRIEND : ResType.gold;
@@ -143,11 +159,11 @@ export class RecruitModule implements GameModule {
         }
         for (let i = 0; i < times; i++) {
           const first = type === 1 && !save.warFirst && i === 0;
-          const pity = type === 3 && save.pityCount + 1 >= FAMOUS_PITY;
+          const pity = type === 3 && (save.pityCount ?? 0) + 1 >= FAMOUS_PITY;
           const pick = first ? pool.find(h => h.id === 303010) ?? this.roll(pool, type)
             : pity ? this.pickStar(pool, 5) ?? this.roll(pool, type) : this.roll(pool, type);
           if (!addHero(player, pick.id, 1, pick.star)) throw new Error('武将背包剩余空间不足');
-          if (type === 3) save.pityCount = pick.star >= 5 ? 0 : save.pityCount + 1;
+          if (type === 3) save.pityCount = pick.star >= 5 ? 0 : (save.pityCount ?? 0) + 1;
           if (type === 1) save.warFirst = 1;
           if (pick.star >= 5) fiveStars.push(pick);
           change.push({ base_id: pick.id });
