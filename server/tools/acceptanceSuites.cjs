@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--elr-resources-authority': { ports: [21090,21091], directory: 'elr-resources-authority', tool: 'elrResourcesAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', WORLD_LEVEL: '108' }) },
   '--elr-gate-authority': { ports: [21080,21081], directory: 'elr-gate-authority', tool: 'elrGateAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', WORLD_LEVEL: '108' }) },
   '--elr-shop-authority': { ports: [21070,21071], directory: 'elr-shop-authority', tool: 'elrShopAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--quick-authority': { ports: [21060,21061], directory: 'quick-authority', tool: 'quickAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },

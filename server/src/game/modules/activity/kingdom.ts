@@ -132,7 +132,7 @@ export class ElrModule implements GameModule {
     const base = reg;
     reg = {on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
-      if (![NProto.S20603, NProto.S20604, NProto.S20605].includes(cmd) || !player) return handler(ctx);
+      if (![NProto.S20603, NProto.S20604, NProto.S20605, NProto.S20607].includes(cmd) || !player) return handler(ctx);
       const session = Object.create(ctx.session);
       session.send = (response: number, payload: Record<string, unknown>) => {
         const saved = structuredClone(payload);
@@ -208,8 +208,9 @@ export class ElrModule implements GameModule {
     const eventList = elr.cells
       .map((c, i) => ({ index: i + 1, event_type: c.event_type, status: c.status }))
       .filter((c) => changed === undefined || changed.has(c.index));
-    ctx.session.send(NProto.R20606, { layer: elr.layer, event_list: eventList });
     ctx.session.send(NProto.R20602, { gualing_num: elr.gualing, max_galing_num: 10, ...numsProto(elr) });
+    // The original grid renderer reads these counters from the preceding resource update.
+    ctx.session.send(NProto.R20606, { layer: elr.layer, event_list: eventList });
   }
 
   /** 选择难度 (0 普通 / 1 困难) */
@@ -327,7 +328,11 @@ export class ElrModule implements GameModule {
     }
     if (res) player.markDirty('elr');
     ctx.session.send(NProto.R20605, { res, msg, index: idx, op_type: op });
-    if (changed.size > 0) this.pushCells(ctx, elr, changed);
+    if (changed.size > 0) {
+      this.pushCells(ctx, elr, changed);
+      // Current/next box labels come only from the original full-page packet.
+      if (op === 1 && elr.cells[idx - 1].event_type === 2) this.onBase(ctx);
+    }
   }
 
   /** 天眼: 随机透视一个未翻格子 (status 1→2) */
