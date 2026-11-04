@@ -1,6 +1,6 @@
 # 新将碎片招募自身状态保护（2026-11-04）
 
-进行中；负责人Codex，基线`1895863`，分支`codex/new-hero-state-20261104`。已fetch并确认远端main一致，起始干净，Windows/PowerShell/Node24.22.1。
+全部验收及合并复验通过，发布主线；负责人Codex，基线`1895863`，分支`codex/new-hero-state-20261104`。已fetch并确认远端main一致，起始干净，Windows/PowerShell/Node24.22.1。
 
 四份独立SQLite复现坏JSON/字符串total仍扣10张1000290券、发道具且覆盖原文，冷total拼成字符串010：`new-hero-state-probe/probe-1793801235805/report.json`。六份元宝日额探针：goldUsed=-20或字符串0，冷SQL和pending仍允许2500元宝十抽并写-10/字符串010，暖缓存原20次正确拒绝：`new-hero-gold-probe/probe-1793802711169/report.json`。首轮金抽探针遗留变量kind退出，修正后取得上述证据，不计通过。
 
@@ -10,7 +10,7 @@
 2. [x] 新增实际来源/保存校验，安全关闭信息及拒绝操作、共享入口隔离、绑定前保护；旧可选日字段不自动写回。
 3. [x] 首轮10文件相关803/0（10190.5212ms）；扩大244专项/15文件1154相关通过（15897.071ms），完整10032/0（608595.9922ms）。
 4. [x] 新套件正常6/真正冷1通过；当前自然日实际鼠标、道具奖励、100UP碎片、10档、金抽20边界及坏档/修复已验并实看关键图。旧自选正常5/真正冷1通过，冷完整卡面已实看。
-5. [ ] 提交推分支、合并复验、入口/流水/计划同步、main发布核实后继续下一项。持续目标active。
+5. [x] 实施7d8eea3已推送，主线合并77d047d且src/tests/tools树一致，合并后1154/0（16156.5093ms）；同步入口、计划，main发布核实后继续下一项。持续目标active。
 
 正式9000/9001、玩家库、系统/游戏时钟及备份保持。测试/验收affinity3/Idle，浏览器串行，不做长时间稳定性测试。所有原始证据仅在忽略目录`server/data/runtime-verification`。
 
@@ -30,3 +30,9 @@
 已实际查看付费单抽完整吕玲绮碎片50+经验5000/元宝9750，以及冷后“今日元宝招募次数已用尽”、剩余0/20、总日1/1000。十连原奖励超过一屏，截图保留客户端原滚动展示；其UP50数量由实际背包差额独立断言，付费保底整奖图完整可见。
 
 最终完整`new-hero-state-full01.log`10032通过/0失败（608595.9922ms）。旧自选`node tools/runOptimizationAcceptance.cjs --hero-choose-state`正常5/真正冷1通过，`new-hero-state-old-choice01.log`、`hero-choose-state/optimization-1793804262980`，冷十连完整10卡/券10/10/日20/1000图已实看。文档/资源检查通过后按协作流程发布并合并复验。
+
+## 发布及下一项
+
+业务a06c1d1、实施7d8eea3已发布；主线合并77d047d且运行时树一致，合并后15文件1154/0（16156.5093ms），`new-hero-state-merged01.log`。最终文档/资源检查、推main并ls-remote核实后接续。
+
+下一项仅复现：自选神器坏JSON/字符串total暖冷四份SQLite仍扣10寻宝符并覆盖原文，`artifact-choose-state-probe/probe-1793804141399/report.json`；另三份selected=180，冷SQL/pending在30档发5张无关1000180券，暖缓存覆盖选择原文，`artifact-choose-selected-probe/probe-1793804625673/report.json`。独立分支按原四候选、可用完整物品奖池过滤/等级、viewed红点、100完整神器/碎片不清保底等边界推进。
