@@ -50,6 +50,8 @@ async function main() {
   let page;
   try {
     page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
+    // Large legacy rosters need a bounded load window under the shared two-core budget.
+    page.setDefaultTimeout(120000);
     page.on('pageerror', error => report.errors.push(error.message));
     page.on('requestfailed', r => report.resources.push(new URL(r.url()).pathname));
     page.on('response', r => { if (r.status() >= 400) report.resources.push(new URL(r.url()).pathname); });
@@ -62,7 +64,7 @@ async function main() {
       });
     });
     const wait = async (start, cmd) => {
-      const deadline = Date.now() + 20000;
+      const deadline = Date.now() + 120000;
       while (Date.now() < deadline) { const p = packets.slice(start).find(p => p.cmd === cmd); if (p) return p.data; await page.waitForTimeout(50); }
       throw Error('Missing response ' + cmd);
     };

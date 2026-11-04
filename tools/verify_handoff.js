@@ -153,6 +153,8 @@ required.push('docs/architecture/achieve-friend-state-20261104.md', 'server/test
 required.push('docs/architecture/achieve-hero-weapon-state-20261104.md', 'server/tests/achieveHeroWeaponState.test.ts', 'server/tools/achieveHeroWeaponStateBrowserAcceptance.cjs', 'server/tools/weaponTeamGameplayBrowserAcceptance.cjs');
 required.push('docs/architecture/achieve-weapon-level-state-20261104.md', 'server/tests/achieveWeaponLevelState.test.ts', 'server/tools/achieveWeaponLevelStateBrowserAcceptance.cjs', 'server/src/game/services/weaponProgressValidation.ts');
 required.push('docs/architecture/achieve-hero-identity-state-20261104.md', 'server/tests/achieveHeroIdentityState.test.ts', 'server/tools/achieveHeroIdentityStateBrowserAcceptance.cjs');
+docs.push('docs/architecture/hero-capacity-state-20261104.md');
+required.push('server/src/game/services/heroCapacityState.ts', 'server/tests/heroCapacityState.test.ts', 'server/tools/heroCapacityStateBrowserAcceptance.cjs');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
