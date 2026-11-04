@@ -151,6 +151,7 @@ docs.push('docs/architecture/achieve-attic-state-20261104.md');
 required.push('server/tests/achieveAtticState.test.ts', 'server/tools/achieveAtticStateBrowserAcceptance.cjs');
 required.push('docs/architecture/achieve-friend-state-20261104.md', 'server/tests/achieveFriendState.test.ts', 'server/tools/achieveFriendStateBrowserAcceptance.cjs', 'server/tools/friendGameplayBrowserAcceptance.cjs');
 required.push('docs/architecture/achieve-hero-weapon-state-20261104.md', 'server/tests/achieveHeroWeaponState.test.ts', 'server/tools/achieveHeroWeaponStateBrowserAcceptance.cjs', 'server/tools/weaponTeamGameplayBrowserAcceptance.cjs');
+required.push('docs/architecture/achieve-weapon-level-state-20261104.md', 'server/tests/achieveWeaponLevelState.test.ts', 'server/tools/achieveWeaponLevelStateBrowserAcceptance.cjs', 'server/src/game/services/weaponProgressValidation.ts');
 let checked = 0;
 for (const file of [...docs, ...required]) {
   checked++;
