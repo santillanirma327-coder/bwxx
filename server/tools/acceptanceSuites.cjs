@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--hero-sequence-state': { ports: [20900,20901], directory: 'hero-sequence-state', tool: 'heroSequenceStateBrowserAcceptance.cjs' },
   '--hero-capacity-state': { ports: [20890,20891], directory: 'hero-capacity-state', tool: 'heroCapacityStateBrowserAcceptance.cjs' },
   '--achieve-hero-identity-state': { ports: [20880,20881], directory: 'achieve-hero-identity-state', tool: 'achieveHeroIdentityStateBrowserAcceptance.cjs' },
   '--achieve-weapon-level-state': { ports: [20870,20871], directory: 'achieve-weapon-level-state', tool: 'achieveWeaponLevelStateBrowserAcceptance.cjs' },
