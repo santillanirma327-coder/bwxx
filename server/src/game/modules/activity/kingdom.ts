@@ -328,7 +328,11 @@ export class ElrModule implements GameModule {
     }
     if (res) player.markDirty('elr');
     ctx.session.send(NProto.R20605, { res, msg, index: idx, op_type: op });
-    if (changed.size > 0) this.pushCells(ctx, elr, changed);
+    if (changed.size > 0) {
+      this.pushCells(ctx, elr, changed);
+      // Current/next box labels come only from the original full-page packet.
+      if (op === 1 && elr.cells[idx - 1].event_type === 2) this.onBase(ctx);
+    }
   }
 
   /** 天眼: 随机透视一个未翻格子 (status 1→2) */
