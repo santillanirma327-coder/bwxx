@@ -46,6 +46,7 @@ import { assertHeroProgressState } from '../services/heroProgressValidation.ts';
 import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 import { assertTacticsProgressState } from '../services/tacticsProgressValidation.ts';
 import { assertWorldDiceProgressState } from '../services/worldDiceProgressValidation.ts';
+import { assertBagProgressState } from '../services/welfareValidation.ts';
 
 class AchieveRefusal extends Error {}
 
@@ -96,6 +97,7 @@ export class AchieveModule implements GameModule {
   /** 把服务端能自己算的成就进度刷新一遍 */
   private refresh(player: Player | null, ctx: GameContext): void {
     if (!player) return;
+    assertBagProgressState(player, ctx.world.deps.data);
     const friends = ctx.world.deps.repo?.getGlobal
       ? friendProgress(ctx.world.deps.repo, player.row.zone_id, player.rid) : { count: 0, given: 0 };
     assertDungeonProgressState(player);
@@ -301,6 +303,7 @@ export class AchieveModule implements GameModule {
     let list: { id: number; progress: number; status: number }[];
     try {
       assertAchieveState(player);
+      assertBagProgressState(player, data);
       assertDungeonProgressState(player);
       assertAdventureProgressState(player);
       assertArenaProgressState(player);
