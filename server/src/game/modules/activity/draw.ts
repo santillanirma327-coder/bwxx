@@ -1,5 +1,6 @@
 import { previewPlayer } from '../../services/previewPlayer.ts';
 import { assertCommonActivityAuthority, ActivityRequestRejected } from '../../services/activityCommonState.ts';
+import { assertHorseDrawState } from '../../services/horseDrawStateValidation.ts';
 /**
  * 抽奖类活动（MIGRATE-3.3）—— Python `systems/activity.py` 的三个同框架活动（13 个处理器）。
  *
@@ -275,6 +276,17 @@ export class ActivityDrawModule implements GameModule {
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
       if (!player) return handler(ctx);
+      if ([30611, 30612, 30613].includes(cmd)) {
+        try { assertHorseDrawState(player); }
+        catch (error) {
+          ctx.world.log.error(`决胜马庄存档异常，保留原档 S${cmd}: ${String(error)}`);
+          const period = horseDrawSchedule(ctx.world);
+          const empty = { cur_stage: 0, stage_list: [], left_free_times: 0, next_free_time: 0, remain_draw_num: 0 };
+          ctx.session.send(cmd, cmd === 30611 ? { ...empty, status: 0, term_id: period.config.term_id, end_time: period.end, up_list: [], max_show_stage: 150 }
+            : { ...empty, res: 0, msg: '决胜马庄存档异常，请联系管理员修复', times: [1, 10].includes(Number(ctx.data.times)) ? Number(ctx.data.times) : 1 });
+          return;
+        }
+      }
       if (queries.has(cmd)) {
         const session = Object.create(ctx.session), raw = player.read('activity');
         const activity = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -475,6 +487,7 @@ export class ActivityDrawModule implements GameModule {
     const previous=chargerSave(player),period=horseDrawSchedule(ctx.world);
     if(!horseDrawOpen(ctx.world,player,previous,period))throw Error('决胜马庄未开放或已结束');
     const save:ChargerSave=horseDrawState(previous,period),term=period.config;
+    if ((save.total ?? 0) + times > 32767) throw Error('本期抽奖次数已达上限');
     const goldSingle = lossNum(term, 'single_gold_loss').num;
     const goldMulti = lossNum(term, 'multi_gold_loss').num;
     const itemBid = lossNum(term, 'single_item_loss').bid;
@@ -516,13 +529,13 @@ export class ActivityDrawModule implements GameModule {
     const payload = this.chargerPayload(save);
     const fail = (msg: string): void => ctx.session.send(NProto.R30613, { res: 0, msg, ...payload });
     if (!stg) return fail('阶段不存在');
-    if (save.claimed!.includes(stage)) return fail('该阶段奖励已领取');
+    if ((save.claimed ?? []).includes(stage)) return fail('该阶段奖励已领取');
     if ((save.total ?? 0) < stage) return fail('抽奖次数不足');
     getActivitySave(player).charger=save;player.markDirty('activity');
     const pairs = stg[1].map(([base_id, num]) => ({ base_id, num }));
     const acc = newGrantAcc();
     grantPairsCtx(ctx, player, pairs, acc);
-    save.claimed!.push(stage);
+    (save.claimed ??= []).push(stage);
     player.markDirty('activity');
     new BagModule().pushChange(ctx,StorageType.backpack);
     ctx.session.send(NProto.R30613, { res: 1, msg: '', ...this.chargerPayload(save) });
