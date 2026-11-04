@@ -1,6 +1,7 @@
 import { previewPlayer } from '../../services/previewPlayer.ts';
 import { assertCommonActivityAuthority, ActivityRequestRejected } from '../../services/activityCommonState.ts';
 import { assertHorseDrawState } from '../../services/horseDrawStateValidation.ts';
+import { assertJadeDrawState } from '../../services/activityDrawStateValidation.ts';
 /**
  * 抽奖类活动（MIGRATE-3.3）—— Python `systems/activity.py` 的三个同框架活动（13 个处理器）。
  *
@@ -276,6 +277,18 @@ export class ActivityDrawModule implements GameModule {
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
       if (!player) return handler(ctx);
+      if ([19305, 19306, 19307, 19308, 19309, 19310].includes(cmd)) {
+        try { assertJadeDrawState(player); }
+        catch (error) {
+          ctx.world.log.error(`天工原石存档异常，保留原档 S${cmd}: ${String(error)}`);
+          const period = legacyDrawPeriod(ctx.world, 'jade');
+          const empty = { cur_stage: 0, stage_list: [], left_free_times: 0, next_free_time: 0, remain_draw_num: 0 };
+          ctx.session.send(cmd, cmd === 19305 ? { ...empty, status: 0, unique_id: period.id, start_time: period.start, end_time: period.end, max_show_stage: 150, first_red_status: 0 }
+            : cmd === 19306 ? { wish_show_list: [] } : cmd === 19310 ? { first_red_status: 0 }
+              : { ...empty, res: 0, msg: '天工原石存档异常，请联系管理员修复', times: [1, 10].includes(Number(ctx.data.times)) ? Number(ctx.data.times) : 1, item_list: [] });
+          return;
+        }
+      }
       if ([30611, 30612, 30613].includes(cmd)) {
         try { assertHorseDrawState(player); }
         catch (error) {
@@ -654,6 +667,7 @@ export class ActivityDrawModule implements GameModule {
     const times = drawTimes(ctx.data.times);
     const save = this.activeJade(ctx,player);
     const cfg = this.jadeCfg(ctx);
+    if ((save.total ?? 0) + times > 32767) throw Error('本期抽奖次数已达上限');
     const goldSingle = lossNum(cfg, 'single_gold_loss').num;
     const goldMulti = lossNum(cfg, 'multi_gold_loss').num;
     const itemBid = lossNum(cfg, 'single_item_loss').bid;
@@ -698,12 +712,12 @@ export class ActivityDrawModule implements GameModule {
     const payload = jadeStagePayload(save);
     const fail = (msg: string): void => ctx.session.send(NProto.R19309, { res: 0, msg, ...payload });
     if (!stg) return fail('阶段不存在');
-    if (save.claimed!.includes(stage)) return fail('该阶段奖励已领取');
+    if ((save.claimed ?? []).includes(stage)) return fail('该阶段奖励已领取');
     if ((save.total ?? 0) < stage) return fail('抽奖次数不足');
     const pairs = stg[1].map(([base_id, num]) => ({ base_id, num }));
     const acc = newGrantAcc();
     grantPairsCtx(ctx, player, pairs, acc);
-    save.claimed!.push(stage);
+    (save.claimed ??= []).push(stage);
     player.markDirty('activity');
     new BagModule().pushChange(ctx,StorageType.backpack);
     ctx.session.send(NProto.R19309, { res: 1, msg: '', ...jadeStagePayload(save) });

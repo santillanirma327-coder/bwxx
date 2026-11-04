@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--jade-draw-state': { ports: [20990,20991], directory: 'jade-draw-state', tool: 'jadeDrawStateBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--horse-draw-state': { ports: [20980,20981], directory: 'horse-draw-state', tool: 'horseDrawStateBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--east-han-state': { ports: [20970,20971], directory: 'east-han-state', tool: 'eastHanStateBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--artifact-pavilion-state': { ports: [20960,20961], directory: 'artifact-pavilion-state', tool: 'artifactPavilionStateBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
