@@ -156,6 +156,8 @@ required.push('docs/architecture/achieve-hero-identity-state-20261104.md', 'serv
 docs.push('docs/architecture/hero-capacity-state-20261104.md');
 required.push('server/src/game/services/heroCapacityState.ts', 'server/tests/heroCapacityState.test.ts', 'server/tools/heroCapacityStateBrowserAcceptance.cjs');
 let checked = 0;
+docs.push('docs/architecture/hero-choose-state-20261104.md');
+required.push('server/src/game/services/heroChooseStateValidation.ts', 'server/tests/heroChooseState.test.ts', 'server/tools/heroChooseStateBrowserAcceptance.cjs');
 for (const file of [...docs, ...required]) {
   checked++;
   if (!fs.existsSync(path.join(root, file))) failures.push(`Missing: ${file}`);
