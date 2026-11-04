@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { World } from '../world.ts';
 import type { Player } from '../player.ts';
+import { assertNewHeroRecruitState } from './newHeroRecruitStateValidation.ts';
 import { pctOf,rollWeighted } from '../modules/activity/util.ts';
 export const NEW_HERO_LOCAL=JSON.parse(readFileSync(new URL('../../../data/local-gameplay/new-hero-recruit.json',import.meta.url),'utf8')) as {
  weeklyAnchor:string;minimumLevel:number;freeCooldownSeconds:number;dailyDrawLimit:number;dailyGoldDrawLimit:number;
@@ -10,6 +11,7 @@ export interface NewHeroRecruitTerm {id:number;activityId:number;entrance:number
 export interface NewHeroRecruitSave {start:number;unique:number;total:number;sinceUp:number;freeAt:number;claimed:number[];
  dailyDay?:string;dailyUsed?:number;goldDay?:string;goldUsed?:number}
 export function newHeroRecruitSave(p:Player):NewHeroRecruitSave {
+ assertNewHeroRecruitState(p);
  return p.get<NewHeroRecruitSave>('newHeroRecruit',()=>({start:0,unique:0,total:0,sinceUp:0,freeAt:0,claimed:[]}));
 }
 export function newHeroRecruitTerm(world:World):NewHeroRecruitTerm|undefined {
@@ -27,7 +29,7 @@ export function newHeroRecruitTerm(world:World):NewHeroRecruitTerm|undefined {
  return{...templates[((week%templates.length)+templates.length)%templates.length],start,end:start+7*86400-1,local:true};
 }
 export function newHeroRecruitOpen(world:World,p:Player,t=newHeroRecruitTerm(world)):boolean {
- return !!t&&p.lev>=NEW_HERO_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&newHeroRecruitSave(p).start<=t.start;
+ try { return !!t&&p.lev>=NEW_HERO_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&newHeroRecruitSave(p).start<=t.start; } catch { return false; }
 }
 export function newHeroRecruitState(p:Player,t:NewHeroRecruitTerm):NewHeroRecruitSave {
  const s=newHeroRecruitSave(p);return s.start===t.start&&s.unique===t.id?s:
@@ -41,7 +43,7 @@ export function newHeroRecruitGold(world:World,p:Player) {
  const s=newHeroRecruitSave(p),today=new Date((world.now()+28800)*1000).toISOString().slice(0,10);
  return{day:s.goldDay&&s.goldDay>today?s.goldDay:today,used:s.goldDay&&s.goldDay>=today?s.goldUsed??0:0};
 }
-export function newHeroRecruitStat(world:World,p:Player) {return{type:8,today_num:newHeroRecruitDaily(world,p).used,max:NEW_HERO_LOCAL.dailyDrawLimit};}
+export function newHeroRecruitStat(world:World,p:Player) {try{return{type:8,today_num:newHeroRecruitDaily(world,p).used,max:NEW_HERO_LOCAL.dailyDrawLimit};}catch{return{type:8,today_num:0,max:0};}}
 export function newHeroRecruitStages(s:NewHeroRecruitSave) {
  return NEW_HERO_LOCAL.stages.map(r=>({...r,status:s.claimed.includes(r.stage)?2:s.total>=r.stage?1:0}));
 }

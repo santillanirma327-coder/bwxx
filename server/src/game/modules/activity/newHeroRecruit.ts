@@ -7,6 +7,12 @@ import { grantPairsCtx,newGrantAcc,popupPairs } from './util.ts';
 import { consumeAdd } from './common.ts';
 import { BagModule,StorageType } from '../bag.ts';
 import { pushRoleData } from '../role.ts';
+import { assertNewHeroRecruitState } from '../../services/newHeroRecruitStateValidation.ts';
+
+function validState(ctx:GameContext):boolean {
+ try{assertNewHeroRecruitState(ctx.session.player!);return true;}
+ catch(error){ctx.world.log.error('新将招募存档异常，保留原档: '+String(error));return false;}
+}
 
 export class NewHeroRecruitModule implements GameModule {
  readonly name='newHeroRecruit';
@@ -14,16 +20,20 @@ export class NewHeroRecruitModule implements GameModule {
   reg.on(19078,ctx=>this.info(ctx));reg.on(19079,ctx=>this.draw(ctx));reg.on(19080,ctx=>this.claim(ctx));
  }
  private info(ctx:GameContext):void {
-  const p=ctx.session.player;if(!p)return;const t=newHeroRecruitTerm(ctx.world);
+  const p=ctx.session.player;if(!p)return;
+  if(!validState(ctx)){ctx.session.send(19078,{activity_id:2801,start_time:0,end_time:0,left_free_times:0,next_free_time:0,left_up_times:100,
+   cur_stage:0,stage_list:[],record_id:0,status:2,unique_id:0,gold_times:0,max_gold_times:0,score:0});return;}
+  const t=newHeroRecruitTerm(ctx.world);
   const tail=t?newHeroRecruitTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_up_times:100,cur_stage:0,stage_list:[]};
   ctx.session.send(19078,{activity_id:t?.activityId??2801,start_time:t?.start??0,end_time:t?.end??0,...tail,
    record_id:0,status:newHeroRecruitOpen(ctx.world,p,t)?1:2,unique_id:t?.id??0,gold_times:newHeroRecruitGold(ctx.world,p).used,
    max_gold_times:NEW_HERO_LOCAL.dailyGoldDrawLimit,score:0});
  }
  private draw(ctx:GameContext):void {
-  const p=ctx.session.player;if(!p)return;const t=newHeroRecruitTerm(ctx.world),times=Number(ctx.data.times);
-  const fail=(msg:string)=>ctx.session.send(19079,{res:0,msg,times:times===1||times===10?times:0,hero_list:[],gold_times:newHeroRecruitGold(ctx.world,p).used,
-   ...(t?newHeroRecruitTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_up_times:100,cur_stage:0,stage_list:[]})});
+  const p=ctx.session.player;if(!p)return;const t=newHeroRecruitTerm(ctx.world),times=Number(ctx.data.times),valid=validState(ctx);
+  const fail=(msg:string)=>ctx.session.send(19079,{res:0,msg,times:times===1||times===10?times:0,hero_list:[],gold_times:valid?newHeroRecruitGold(ctx.world,p).used:0,
+   ...(valid&&t?newHeroRecruitTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_up_times:100,cur_stage:0,stage_list:[]})});
+  if(!valid)return fail('新将招募存档异常，请联系管理员修复');
   if(!t||!newHeroRecruitOpen(ctx.world,p,t))return fail('新将招募尚未开放或本期已结束');
   if(times!==1&&times!==10)return fail('招募次数必须为1或10');
   const daily=newHeroRecruitDaily(ctx.world,p),goldDaily=newHeroRecruitGold(ctx.world,p);
@@ -58,8 +68,9 @@ export class NewHeroRecruitModule implements GameModule {
   });}catch(e){ctx.world.log.error('新将招募结算失败: '+String(e));fail('招募未完成：'+(e instanceof Error?e.message:'保存失败'));}
  }
  private claim(ctx:GameContext):void {
-  const p=ctx.session.player;if(!p)return;const t=newHeroRecruitTerm(ctx.world),stage=Number(ctx.data.stage);
-  const fail=(msg:string)=>ctx.session.send(19080,{res:0,msg,cur_stage:t?newHeroRecruitState(p,t).total:0,stage_list:t?newHeroRecruitStages(newHeroRecruitState(p,t)):[]});
+  const p=ctx.session.player;if(!p)return;const t=newHeroRecruitTerm(ctx.world),stage=Number(ctx.data.stage),valid=validState(ctx);
+  const fail=(msg:string)=>ctx.session.send(19080,{res:0,msg,cur_stage:valid&&t?newHeroRecruitState(p,t).total:0,stage_list:valid&&t?newHeroRecruitStages(newHeroRecruitState(p,t)):[]});
+  if(!valid)return fail('新将招募存档异常，请联系管理员修复');
   if(!t||!newHeroRecruitOpen(ctx.world,p,t))return fail('新将招募尚未开放或本期已结束');
   const row=newHeroRecruitStages(newHeroRecruitState(p,t)).find(r=>r.stage===stage);if(!row||row.status!==1)return fail('累计奖励未达成或已领取');
   try{p.commitMutation(()=>{
