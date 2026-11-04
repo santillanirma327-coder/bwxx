@@ -71,7 +71,7 @@ async function start() {
   throw new Error('startup timeout');
 }
 
-async function stop() {
+async function stop(expectedExitCode = 0) {
   const child = server;
   server = undefined;
   if (!child || child.exitCode !== null || !child.pid) return;
@@ -82,7 +82,7 @@ async function stop() {
     }, 10_000);
     child.once('exit', code => {
       clearTimeout(timer);
-      code === 0 ? resolve() : reject(new Error(`server exit ${code}`));
+      code === expectedExitCode ? resolve() : reject(new Error(`server exit ${code}, expected ${expectedExitCode}`));
     });
     child.send('stop', error => {
       if (error) { clearTimeout(timer); child.kill(); reject(error); }
@@ -96,7 +96,8 @@ async function main() {
     await start();
     await run('tools/prepareAcceptanceClient.mjs');
     await run(browserTool);
-    await stop();
+    await stop(suite.normalStopExitCode ?? 0);
+    if (suite.normalStopLog) assert.ok(fs.readFileSync(path.join(base, 'server.log'), 'utf8').includes(suite.normalStopLog), 'Expected shutdown preservation evidence');
     await start();
     await run(browserTool, [suite.coldArg]);
     await stop();

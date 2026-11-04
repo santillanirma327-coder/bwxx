@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--charge-authority': { ports: [21030,21031], directory: 'charge-authority', tool: 'chargeAuthorityBrowserAcceptance.cjs', normalStopExitCode: 1, normalStopLog: '停服时仍有 1 个角色未保存', env: () => ({ OPEN_TIME: '0' }) },
   '--up-level-authority': { ports: [21020,21021], directory: 'up-level-authority', tool: 'upLevelAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--consume-progress-state': { ports: [21010,21011], directory: 'consume-progress-state', tool: 'consumeProgressBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--point-draw-state': { ports: [21000,21001], directory: 'point-draw-state', tool: 'pointDrawStateBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
@@ -141,7 +142,8 @@ function chooseAcceptanceSuite(args, stamp) {
   assert.ok(selected.length <= 1, 'Choose one acceptance suite');
   const suite = suites[selected[0] ?? ''];
   return { ports: [...suite.ports], browserTool: 'tools/' + suite.tool, directory: suite.directory,
-    coldArg: suite.coldArg ?? '--cold', env: suite.env?.(stamp) ?? {} };
+    coldArg: suite.coldArg ?? '--cold', env: suite.env?.(stamp) ?? {},
+    ...(suite.normalStopExitCode === undefined ? {} : {normalStopExitCode: suite.normalStopExitCode, normalStopLog: suite.normalStopLog}) };
 }
 
 module.exports = { chooseAcceptanceSuite };
