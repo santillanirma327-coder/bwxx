@@ -1,6 +1,6 @@
 # 武将生成序号与付费招募原子边界（2026-11-04）
 
-状态：业务 `8b85a0f`，专项、相关、最终完整、新原生和旧大阵容原生回归通过，准备发布。负责人 Codex；基线 `e5075ef`，分支 `codex/hero-sequence-state-20261104`。
+状态：业务 `8b85a0f`，专项、相关、最终完整、新原生和旧大阵容原生回归通过；实施分支 `8a51b14` 已推送，主线合并 `eaa4da4` 且 `server/src`、`server/tests`、`server/tools` 树一致。负责人 Codex；基线 `e5075ef`，分支 `codex/hero-sequence-state-20261104`。
 
 ## 范围与依据
 
@@ -35,6 +35,7 @@
 - 完整首轮9153项，9150通过/3失败（625619.1666ms），`hero-sequence-state-full01.log`。旧boss强弱、40配方复用及tower弱阵容夹具把既发cursor回退；仅修三处测试夹具保留已发游标，原战斗/配方/结算断言保持。最终完整另跑，不把首轮标为通过。
 - 旧大阵容原生 `node tools/runOptimizationAcceptance.cjs --legacy` 正常3/真正冷1通过，`hero-sequence-state-legacy01.log`。证据 `collaborator-fixes-audit/optimization-1793793458017`；原893名单经招募到904、VIP13容量950扩为955，矿场/英魂货架及购买保留；同库重启后矿场和英魂集市截图已实际查看。
 - 最终完整 `node --test --test-concurrency=1 tests/*.test.ts` 9153通过/0失败/0跳过（450135.9681ms），`hero-sequence-state-full02.log`，运行版本为 `8b85a0f`。原生工具及路由 `node --check` 通过。未对正式实例、数据库、备份或时钟执行任何操作；独立原生工具已清理自有服务。
+- 合并后 `node --test --test-concurrency=1 tests/heroSequenceState.test.ts tests/hero.test.ts tests/heroCapacityState.test.ts tests/heroCapLegacyRecruit.test.ts tests/recruitEconomy.test.ts tests/achieveHeroIdentityState.test.ts tests/heroConversion.test.ts tests/boss.test.ts tests/towerSettlement.test.ts` 360通过/0失败（35521.5996ms），`hero-sequence-state-merged01.log`。`node ../tools/verify_handoff.js` 文档/资源1010项0失败，`hero-sequence-state-handoff02.log`。发布主线并核对远端引用后开下一批。
 
 ## 下一批已复现候选（本批不实施）
 
