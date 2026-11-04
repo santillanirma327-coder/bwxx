@@ -1,6 +1,8 @@
 import {readFileSync} from 'node:fs';
 import type {World} from '../world.ts';
 import type {Player} from '../player.ts';
+import type {GameData} from '../../data/configLoader.ts';
+import {assertArtifactChooseState} from './artifactChooseStateValidation.ts';
 import {pctOf,rollWeighted} from '../modules/activity/util.ts';
 import {resourceLabelOfItem} from './attrs.ts';
 
@@ -9,8 +11,8 @@ export const ARTIFACT_CHOOSE_LOCAL=JSON.parse(readFileSync(new URL('../../../dat
  stages:{stage:number;base_id?:number;quantity?:number;selectedFragments?:number}[];
 };
 export interface ArtifactChooseTerm {id:number;activityId:number;entrance:number;start:number;end:number;local:boolean;config:any}
-export interface ArtifactChooseSave {start:number;unique:number;selected:number;total:number;sinceAncient:number;freeAt:number;claimed:number[];dailyDay:string;dailyUsed:number;viewed:boolean}
-export function artifactChooseSave(p:Player):ArtifactChooseSave{return p.get('artifactChoose',()=>({start:0,unique:0,selected:0,total:0,sinceAncient:0,freeAt:0,claimed:[],dailyDay:'',dailyUsed:0,viewed:false}));}
+export interface ArtifactChooseSave {start:number;unique:number;selected:number;total:number;sinceAncient:number;freeAt:number;claimed:number[];dailyDay?:string;dailyUsed?:number;viewed?:boolean}
+export function artifactChooseSave(p:Player,data:GameData):ArtifactChooseSave{assertArtifactChooseState(p,data);return p.get('artifactChoose',()=>({start:0,unique:0,selected:0,total:0,sinceAncient:0,freeAt:0,claimed:[],dailyDay:'',dailyUsed:0,viewed:false}));}
 export function artifactChooseTerm(world:World):ArtifactChooseTerm|undefined{
  const configs=world.deps.data.records<any>('activity_artifact_choose_data','1');
  const terms=world.deps.data.records<any>('activity_data','2').filter(r=>r.type===51).map(r=>{
@@ -30,17 +32,17 @@ export function artifactChooseChoices(world:World,t:ArtifactChooseTerm,level=Inf
  return rows.filter(r=>r.lev<=level&&rewards.some(p=>p.unique_id===t.id&&p.artifact_id===r.artifact_id&&p.item_id===r.artifact_id&&p.number===1));
 }
 export function artifactChooseState(world:World,p:Player,t:ArtifactChooseTerm):ArtifactChooseSave{
- const s=artifactChooseSave(p);return s.start===t.start&&s.unique===t.id?s:
+ const s=artifactChooseSave(p,world.deps.data);return s.start===t.start&&s.unique===t.id?s:
  {start:t.start,unique:t.id,selected:artifactChooseChoices(world,t)[0].artifact_id,total:0,sinceAncient:0,freeAt:0,claimed:[],dailyDay:s.dailyDay,dailyUsed:s.dailyUsed,viewed:false};
 }
 export function artifactChooseOpen(world:World,p:Player,t=artifactChooseTerm(world)){
- return !!t&&p.lev>=ARTIFACT_CHOOSE_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&artifactChooseSave(p).start<=t.start;
+ try{return !!t&&p.lev>=ARTIFACT_CHOOSE_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&artifactChooseSave(p,world.deps.data).start<=t.start;}catch{return false;}
 }
 export function artifactChooseDaily(world:World,p:Player){
- const s=artifactChooseSave(p),today=new Date((world.now()+28800)*1000).toISOString().slice(0,10);
- return{day:s.dailyDay>today?s.dailyDay:today,used:s.dailyDay>=today?s.dailyUsed:0};
+ const s=artifactChooseSave(p,world.deps.data),today=new Date((world.now()+28800)*1000).toISOString().slice(0,10);
+ return{day:s.dailyDay&&s.dailyDay>today?s.dailyDay:today,used:s.dailyDay&&s.dailyDay>=today?s.dailyUsed??0:0};
 }
-export function artifactChooseStat(world:World,p:Player){return{type:15,today_num:artifactChooseDaily(world,p).used,max:ARTIFACT_CHOOSE_LOCAL.dailyDrawLimit};}
+export function artifactChooseStat(world:World,p:Player){try{return{type:15,today_num:artifactChooseDaily(world,p).used,max:ARTIFACT_CHOOSE_LOCAL.dailyDrawLimit};}catch{return{type:15,today_num:0,max:0};}}
 export function artifactChooseStages(s:ArtifactChooseSave){return ARTIFACT_CHOOSE_LOCAL.stages.map(r=>({stage:r.stage,status:s.claimed.includes(r.stage)?2:s.total>=r.stage?1:0,
  items:[{base_id:r.selectedFragments?s.selected+1000000:Number(r.base_id),quantity:r.selectedFragments??Number(r.quantity)}]}));}
 export function artifactChooseTail(world:World,p:Player,t:ArtifactChooseTerm){const s=artifactChooseState(world,p,t);return{

@@ -22,9 +22,9 @@ function fixture(){
  const a=repo.findOrCreateAccount({account:'chosen-artifact-test',zoneId:1}),p=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'Chosen',lev:200,career:0,sex:1,realm:0,gold:0}));
  const packets:any[]=[],handlers=new Map<number,any>(),session:any={player:p,world,send:(cmd:number,value:any)=>packets.push({cmd,data:structuredClone(value)})};world.onlineByRid.set(p.rid,session);
  for(const m of [new ArtifactChooseModule(),new ActivityCommonModule(),new DrawStatisticsModule()])m.register({on:(cmd,h)=>handlers.set(cmd,h)});
- addByLabel(p,'gold',10000);getBag(p);artifactChooseSave(p);getActivitySave(p);p.flush(true);
+ addByLabel(p,'gold',10000);getBag(p);artifactChooseSave(p,data);getActivitySave(p);p.flush(true);
  const call=(cmd:number,args={})=>{packets.length=0;handlers.get(cmd)({cmd,data:args,session,world});for(const r of packets)if(schemas[r.cmd])encode(schemas[r.cmd],r.data,new ByteWriter(),{fillDefaults:false});return packets.findLast(r=>r.cmd===cmd)?.data;};
- const state=(v=p)=>structuredClone({wallet:getWallet(v),bag:getBag(v),save:artifactChooseSave(v),activity:getActivitySave(v),artifact:repo.loadModule(v.rid,'artifact',{})});
+ const state=(v=p)=>structuredClone({wallet:getWallet(v),bag:getBag(v),save:artifactChooseSave(v,data),activity:getActivitySave(v),artifact:repo.loadModule(v.rid,'artifact',{})});
  return{db,repo,data,world,p,call,packets,state,at:(iso:string)=>now=Date.parse(iso)/1000,reload:()=>state(new Player(repo,repo.getRole(p.rid)!))};
 }
 function random<T>(values:number[],action:()=>T):T{const old=Math.random;let n=0;Math.random=()=>values[n++%values.length];try{return action();}finally{Math.random=old;}}
@@ -48,7 +48,7 @@ test('free/token/gold routes persist exact rewards and notify inventory before r
   assert.equal(getByLabel(f.p,'knife_stone')-stone,20000);assert.equal(countItem(f.p,1000270),10);assert.equal(getByLabel(f.p,'gold'),10000);
   const ten=f.call(19382,{times:10});assert.equal(ten.item_list.length,10);assert.equal(countItem(f.p,1000270),0);assert.equal(getByLabel(f.p,'gold'),10000);
   assert.equal(f.call(19382,{times:1}).res,1);assert.equal(getByLabel(f.p,'gold'),9780);assert.equal(f.call(19382,{times:10}).res,1);assert.equal(getByLabel(f.p,'gold'),7780);
-  assert.equal(artifactChooseSave(f.p).total,22);assert.equal(getActivitySave(f.p).consume!.total,2220);
+  assert.equal(artifactChooseSave(f.p,f.data).total,22);assert.equal(getActivitySave(f.p).consume!.total,2220);
   assert.ok(f.packets.findIndex(r=>r.cmd===17000)<f.packets.findIndex(r=>r.cmd===19382));assert.equal(f.packets.find(r=>r.cmd===19384).data.cur_stage,22);
   assert.deepEqual(f.call(12390).stat_list.find((r:any)=>r.type===15),{type:15,today_num:22,max:1000});assert.deepEqual(f.reload(),f.state());
  }finally{f.db.close();}
@@ -76,7 +76,7 @@ test('historical1055004 missing jade whole-item reward stays unavailable instead
 });
 test('selection changes pending fragments while preserving100-pity,claimed stages,viewed and cooldown',()=>{
  const f=fixture();try{const t=artifactChooseTerm(f.world)!,s=artifactChooseState(f.world,f.p,t);s.total=99;s.sinceAncient=99;s.freeAt=123;s.claimed=[10];f.p.set('artifactChoose',s);f.call(19385);
-  assert.equal(f.call(19381,{base_id:13040060}).res,1);const save=artifactChooseSave(f.p);assert.equal(save.total,99);assert.equal(save.sinceAncient,99);assert.equal(save.freeAt,123);assert.deepEqual(save.claimed,[10]);assert.equal(save.viewed,true);
+  assert.equal(f.call(19381,{base_id:13040060}).res,1);const save=artifactChooseSave(f.p,f.data);assert.equal(save.total,99);assert.equal(save.sinceAncient,99);assert.equal(save.freeAt,123);assert.deepEqual(save.claimed,[10]);assert.equal(save.viewed,true);
   assert.equal(f.packets.find(r=>r.cmd===19384).data.stage_list[1].items[0].base_id,14040060);
   assert.equal(f.call(19383,{stage:30}).res,1);assert.equal(countItem(f.p,14040060),5);f.call(19381,{base_id:13040070});const before=f.state();assert.equal(f.call(19383,{stage:30}).res,0);assert.deepEqual(f.state(),before);
   const r=f.call(19382,{times:1});assert.deepEqual(r.item_list,[{base_id:13040070,quantity:1}]);assert.deepEqual(f.reload(),f.state());
