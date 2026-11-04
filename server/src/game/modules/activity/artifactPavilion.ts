@@ -7,6 +7,12 @@ import { consumeAdd } from './common.ts';
 import { pushRoleData } from '../role.ts';
 import { BagModule,StorageType } from '../bag.ts';
 
+import { assertArtifactPavilionState } from '../../services/artifactPavilionStateValidation.ts';
+function validState(ctx:GameContext):boolean {
+  try{assertArtifactPavilionState(ctx.session.player!);return true;}
+  catch(error){ctx.world.log.error('神器宝阁存档异常，保留原档: '+String(error));return false;}
+}
+
 export class ArtifactPavilionModule implements GameModule {
   readonly name='artifactPavilion';
   register(reg:ModuleRegistrar):void {
@@ -15,7 +21,7 @@ export class ArtifactPavilionModule implements GameModule {
   private info(ctx:GameContext):void {
     const p=ctx.session.player;if(!p)return;
     const term=pavilionTerm(ctx.world),requested=Number(ctx.data.activity_id);
-    if(!term||term.activityId!==requested){
+    if(!validState(ctx)||!term||term.activityId!==requested){
       ctx.session.send(19071,{unique_id:0,activity_id:requested,status:2,start_time:0,end_time:0,
         left_free_times:0,next_free_time:0,left_artifact_times:100,cur_stage:0,stage_list:[],record_id:0,entrance:0});return;
     }
@@ -24,9 +30,10 @@ export class ArtifactPavilionModule implements GameModule {
   }
   private draw(ctx:GameContext):void {
     const p=ctx.session.player;if(!p)return;
-    const term=pavilionTerm(ctx.world),times=Number(ctx.data.times);
+    const term=pavilionTerm(ctx.world),times=Number(ctx.data.times),valid=validState(ctx);
     const fail=(msg:string)=>ctx.session.send(19072,{res:0,msg,times:times===1||times===10?times:0,
-      ...(term?pavilionTail(ctx.world,p,term):{left_free_times:0,next_free_time:0,left_artifact_times:100,cur_stage:0,stage_list:[]}),item_list:[]});
+      ...(valid&&term?pavilionTail(ctx.world,p,term):{left_free_times:0,next_free_time:0,left_artifact_times:100,cur_stage:0,stage_list:[]}),item_list:[]});
+    if(!valid)return fail('神器宝阁存档异常，请联系管理员修复');
     if(!term||!pavilionOpen(ctx.world,p,term))return fail('神器宝阁尚未开放或本期已结束');
     if(times!==1&&times!==10)return fail('抽取次数必须为1或10');
     const preview=pavilionState(p,term);
@@ -67,8 +74,9 @@ export class ArtifactPavilionModule implements GameModule {
   }
   private claim(ctx:GameContext):void {
     const p=ctx.session.player;if(!p)return;
-    const term=pavilionTerm(ctx.world),stage=Number(ctx.data.stage);
-    const fail=(msg:string)=>{const s=term?pavilionState(p,term):undefined;ctx.session.send(19073,{res:0,msg,cur_stage:s?.total??0,stage_list:s?pavilionStages(s):[]});};
+    const term=pavilionTerm(ctx.world),stage=Number(ctx.data.stage),valid=validState(ctx);
+    const fail=(msg:string)=>{const s=valid&&term?pavilionState(p,term):undefined;ctx.session.send(19073,{res:0,msg,cur_stage:s?.total??0,stage_list:s?pavilionStages(s):[]});};
+    if(!valid)return fail('神器宝阁存档异常，请联系管理员修复');
     if(!term||!pavilionOpen(ctx.world,p,term))return fail('神器宝阁尚未开放或本期已结束');
     const row=pavilionStages(pavilionState(p,term)).find(r=>r.stage===stage);
     if(!row||row.status!==1)return fail('累计奖励未达成或已领取');

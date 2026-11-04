@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { World } from '../world.ts';
 import type { Player } from '../player.ts';
+import { assertArtifactPavilionState } from './artifactPavilionStateValidation.ts';
 import { pctOf, rollWeighted } from '../modules/activity/util.ts';
 import { resourceLabelOfItem } from './attrs.ts';
 
@@ -10,6 +11,7 @@ export const PAVILION_LOCAL=JSON.parse(readFileSync(new URL('../../../data/local
 export interface PavilionTerm { id:number;activityId:number;entrance:number;start:number;end:number;local:boolean;config:any }
 export interface PavilionSave { start:number;unique:number;total:number;sinceAncient:number;freeAt:number;claimed:number[];dailyDay?:string;dailyUsed?:number }
 export function pavilionSave(p:Player):PavilionSave {
+  assertArtifactPavilionState(p);
   return p.get<PavilionSave>('artifactPavilion',()=>({start:0,unique:0,total:0,sinceAncient:0,freeAt:0,claimed:[]}));
 }
 /** Only templates with both a type-25 event and its matching BWXX pool may be restored. */
@@ -31,7 +33,7 @@ export function pavilionTerm(world:World):PavilionTerm|undefined {
   return{...localTerms[((week%localTerms.length)+localTerms.length)%localTerms.length],start,end:start+7*86400-1,local:true};
 }
 export function pavilionOpen(world:World,p:Player,term=pavilionTerm(world)):boolean {
-  return !!term&&p.lev>=80&&world.now()>=term.start&&world.now()<=term.end&&pavilionSave(p).start<=term.start;
+  try{return !!term&&p.lev>=80&&world.now()>=term.start&&world.now()<=term.end&&pavilionSave(p).start<=term.start;}catch{return false;}
 }
 export function pavilionState(p:Player,term:PavilionTerm):PavilionSave {
   const saved=pavilionSave(p);
@@ -44,7 +46,7 @@ export function pavilionDaily(world:World,p:Player) {
     used:saved.dailyDay&&saved.dailyDay>=today?saved.dailyUsed??0:0};
 }
 export function pavilionStat(world:World,p:Player) {
-  return{type:11,today_num:pavilionDaily(world,p).used,max:PAVILION_LOCAL.dailyDrawLimit};
+  try{return{type:11,today_num:pavilionDaily(world,p).used,max:PAVILION_LOCAL.dailyDrawLimit};}catch{return{type:11,today_num:0,max:0};}
 }
 export function pavilionStages(save:PavilionSave) {
   if(PAVILION_LOCAL.stages.length!==5)throw Error('神器宝阁累计奖励配置缺失');

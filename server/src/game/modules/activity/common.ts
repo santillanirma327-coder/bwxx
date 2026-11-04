@@ -20,6 +20,7 @@ import { gainDisplay, grantPairsCtx, newGrantAcc, popupPairs, type GrantAcc } fr
 import { pushRoleData } from '../role.ts';
 import { quickTerm, quickOpen, QUICK_ACTIVITY_ID } from '../../services/quickActivity.ts';
 import { snapupActivityEntries } from '../../services/snapup.ts';
+import { assertArtifactPavilionState } from '../../services/artifactPavilionStateValidation.ts';
 import { pavilionTerm,pavilionOpen } from '../../services/artifactPavilion.ts';
 import { limitedRecruitTerm,limitedRecruitOpen } from '../../services/limitedRecruit.ts';
 import { assertLimitedRecruitState } from '../../services/limitedRecruitStateValidation.ts';
@@ -261,6 +262,9 @@ export class ActivityCommonModule implements GameModule {
     let newHeroValid = true;
     try { assertNewHeroRecruitState(source); }
     catch { newHeroValid = false; }
+    let pavilionValid = true;
+    try { assertArtifactPavilionState(source); }
+    catch { pavilionValid = false; }
     let artifactChoiceValid = true;
     try { assertArtifactChooseState(source, ctx.world.deps.data); }
     catch { artifactChoiceValid = false; }
@@ -290,7 +294,7 @@ export class ActivityCommonModule implements GameModule {
       })(), ...(() => {
         const term=pavilionTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
-          close_time:term.end+1,status:pavilionOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
+          close_time:term.end+1,status:pavilionValid&&pavilionOpen(ctx.world,player,term)?1:2,entrance:term.entrance}] : [];
       })(), ...(() => {
         const term=limitedRecruitTerm(ctx.world);
         return term ? [{activity_id:term.activityId,start_time:term.start,end_time:term.end,
