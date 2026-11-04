@@ -26,6 +26,7 @@ async function main() {
       h.weapon_list = [{ id: item.id, base_id: item.base_id, pos: 1, lev, exattr: structuredClone(item.exattr) }];
     }
     p.set('formation', { pos: Object.fromEntries(heroes.map(h => [String(h.id), h.id])) });
+    p.set('hangup',{cur_id:602,last_time:Math.floor(stamp/1000),reward_ids:[],free_used:0,buy_used:0,passCount:601});
     addByLabel(p, 'coin', 12000); assert.equal(p.flush(true), true);
   } finally { db.close(); }
   }
@@ -46,10 +47,10 @@ async function main() {
     if (page.url() !== 'about:blank') await page.waitForLoadState('networkidle', { timeout: 25000 });
     await page.goto(rt.origin+'/index.html'); await page.waitForFunction(() => globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);
     await page.evaluate(a => LoginCtrl.gInst().startLogin(a), report.account); await page.waitForFunction(() => !!LoginCtrl.gInst().m_curSelectServerData);
-    await page.evaluate(() => LoginCtrl.gInst().connectServer()); await page.waitForFunction(() => !!HeroCtrl.gInst().getHeroDataByHeroId(6) && HangupCtrl.gInst().m_curStageId > 0);
+    const enteredAt=packets.length;await page.evaluate(() => LoginCtrl.gInst().connectServer());assert.equal((await wait(enteredAt,10006)).code,1); await page.waitForFunction(() => !!RoleCtrl.gInst().getRoleInfo()&&[1,2,3,4,5,6].every(id=>!!HeroCtrl.gInst().getHeroDataByHeroId(id)));await ask(11102,{content:JSON.stringify({music:true,sound:true,rfScale:1})});
     await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }));
   };
-  async function tap(fn,arg){const point=await page.evaluate(({source,arg})=>{const o=(0,eval)('('+source+')')(arg),b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect();return{x:c.left+(b.x+b.width/2)*c.width/o.stage.stageWidth,y:c.top+(b.y+b.height/2)*c.height/o.stage.stageHeight};},{source:fn.toString(),arg});await page.mouse.click(point.x,point.y);}
+  async function tap(fn,arg){await page.waitForTimeout(800);const point=await page.evaluate(({source,arg})=>{const o=(0,eval)('('+source+')')(arg),b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect(),gx=b.x+b.width/2,gy=b.y+b.height/2,hit=o.stage.$hitTest(gx,gy);let target=hit;while(target&&target!==o)target=target.parent;return{x:c.left+gx*c.width/o.stage.stageWidth,y:c.top+gy*c.height/o.stage.stageHeight,targetReached:target===o,hit:hit?.name,control:o.name};},{source:fn.toString(),arg});assert.ok(point.x>0&&point.x<900&&point.y>0&&point.y<1000,JSON.stringify(point));(report.clicks??=[]).push(point);assert.ok(point.targetReached,'Native control is covered: '+JSON.stringify(point));await page.mouse.click(point.x,point.y);}
   try {
     if(cold){
       await login();await ask(11102,{content:JSON.stringify({music:true,sound:true,rfScale:1})});
@@ -64,11 +65,18 @@ async function main() {
       for(const hero of upgraded.hero.heroes.filter(h=>h.id!==6))assert.equal(hero.weapon_list[0].lev,5);
       assert.deepEqual(upgraded.achieve,saved.state.achieve);assert.deepEqual(upgraded.formation,saved.state.formation);
       assert.equal((await ask(20022,{hero_id:6,pos:1})).res,0);assert.deepEqual(state(),upgraded);
-      await login();assert.deepEqual(state(),upgraded);
+      await login();
+      // Login refreshes combat-power achievement progress after the real upgrade.
+      // Calculate that exact expected change while keeping every other field strict.
+      const {GameData}=await import('../src/data/configLoader.ts'),{computeFightCapacity}=await import('../src/game/modules/role.ts');
+      const data=new GameData(path.join(__dirname,'../data/config')),checkDb=new Db(dbFile),reentered=structuredClone(upgraded);
+      try{const repo=new Repo(checkDb),p=new Player(repo,repo.getRole(report.rid)),power=computeFightCapacity(p,data);for(const row of data.records('achieve_data','achieve').filter(row=>row.type===2))reentered.achieve.entries[row.id].progress=Math.max(reentered.achieve.entries[row.id].progress,power);}finally{checkDb.close();}
+      assert.deepEqual(state(),reentered);
       await page.evaluate(()=>HeroCtrl.gInst().opHMainFun(HeroCtrl.gInst().getHeroDataByHeroId(6)));
-      await page.waitForFunction(()=>HeroCtrl.gInst().curHDt?.id===6);
+      await page.waitForFunction(()=>HeroCtrl.gInst().curHDt?.id===6&&ViewMgr.gInst().viewIsVisible(ViewConst.heroMainUi));
+      await page.waitForTimeout(800);
       await page.evaluate(()=>{const h=HeroCtrl.gInst().curHDt,item=BackpackCtrl.gInst().gItemData(h.weapon_list[0]);HeroCtrl.gInst().openShenBingStrengthenUi({base_id:item.base_id,hero_id:h.id,itemShowData:{...item,pos:1}})});
-      await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.shenBingStrengthenUi)?.listC?.length>0);
+      await page.waitForFunction(()=>ViewMgr.gInst().viewIsVisible(ViewConst.shenBingStrengthenUi)&&ViewMgr.gInst().getViewByName(ViewConst.shenBingStrengthenUi)?.listC?.length>0);
       await page.waitForTimeout(800);await page.screenshot({path:path.join(output,'actual-cold-original-reward-pays-next-level-six.png')});
       report.checks.push('Actual server stop and same-DB restart retain six weapons and the exact full 2901 reward and claim marker; duplicate and unmet tier refuse');
       report.checks.push('The earned universal weapon and 28000 copper really strengthen the sixth weapon to level6 after restart, leaving72000 copper and zero universal; no-material retry refuses and normal reentry retains exact bag/hero attributes');
@@ -80,21 +88,25 @@ async function main() {
     const formationStart=packets.length;await tap(()=>ViewMgr.gInst().getViewByName(ViewConst.embattleUi).cp10);assert.equal((await wait(formationStart,14010)).res,1);
     assert.equal(entry(await ask(12501), 2901).status, 0);
     await page.evaluate(() => { ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }); HeroCtrl.gInst().opHMainFun(HeroCtrl.gInst().getHeroDataByHeroId(6)); });
-    await page.waitForFunction(() => HeroCtrl.gInst().curHDt?.id === 6);
+    await page.waitForFunction(() => HeroCtrl.gInst().curHDt?.id === 6&&ViewMgr.gInst().viewIsVisible(ViewConst.heroMainUi));
+    await page.waitForTimeout(800);
     await page.evaluate(() => { const h = HeroCtrl.gInst().curHDt, item = BackpackCtrl.gInst().gItemData(h.weapon_list[0]); HeroCtrl.gInst().openShenBingStrengthenUi({ base_id: item.base_id, hero_id: h.id, itemShowData: { ...item, pos: 1 } }); });
-    await page.waitForFunction(() => ViewMgr.gInst().getViewByName(ViewConst.shenBingStrengthenUi)?.listC?.length > 0);
+    await page.waitForFunction(() => ViewMgr.gInst().viewIsVisible(ViewConst.shenBingStrengthenUi)&&ViewMgr.gInst().getViewByName(ViewConst.shenBingStrengthenUi)?.listC?.length > 0);
     const start = packets.length;
     await tap(()=>ViewMgr.gInst().getViewByName(ViewConst.shenBingStrengthenUi).cp8);assert.equal((await wait(start,20022)).res,1);
     const pushed = await wait(start, 12501, r => entry(r, 2901)?.status === 1);
     assert.equal(entry(pushed, 2902).status, 0); assert.equal(state().coin, 0);
     report.checks.push('Six real main heroes, five level5 plus one level4: native sign-zero save stays incomplete; actual sixth upgrade costs12000 coin and automatically pushes 2901, next tier stays locked');
     await page.evaluate(() => { ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true }); AcvCtrl.gInst().openAcvAct(1); });
+    await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.achieveActUi)?.m_pageGroup?.some(p=>p instanceof AcvPage&&p.itemCltn?.source?.length));
     await native(12501, () => AcvCtrl.gInst().send12501());
+    await page.waitForTimeout(900);
+    await page.evaluate(()=>{const p=ViewMgr.gInst().getViewByName(ViewConst.achieveActUi).m_pageGroup.find(p=>p instanceof AcvPage);p.itemList.validateNow();const index=p.itemCltn.source.findIndex(r=>r.achieveId===2901),stride=p.itemList.getChildAt(1).y-p.itemList.getChildAt(0).y;if(index<0||!(stride>0))throw Error('Original achievement layout missing');p.scroller.stopAnimation();p.scroller.viewport.scrollV=index*stride;});
+    await page.waitForTimeout(600);
     await page.waitForFunction(() => {
       const p = ViewMgr.gInst().getViewByName(ViewConst.achieveActUi)?.m_pageGroup?.find(p => p instanceof AcvPage);
       if (!p?.itemList || p.itemList.numChildren < 2) return false;
-      const index = p.itemCltn.source.findIndex(r => r.achieveId === 2901), stride = p.itemList.getChildAt(1).y - p.itemList.getChildAt(0).y;
-      p.scroller.stopAnimation(); p.validateNow(); p.itemList.validateNow(); p.scroller.viewport.scrollV = index * stride;
+      p.itemList.validateNow();
       const r = Array.from({ length: p.itemList.numChildren }, (_, i) => p.itemList.getChildAt(i)).find(r => r.data?.achieveId === 2901);
       if (!r?.cp3?.visible) return false; const pt = r.cp3.localToGlobal(0, 0), top = p.scroller.localToGlobal(0, 0), end = p.scroller.localToGlobal(0, p.scroller.height);
       return pt.y >= top.y && pt.y + 30 <= end.y;
