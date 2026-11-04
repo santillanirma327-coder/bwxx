@@ -29,3 +29,5 @@
 Codex持续目标active，既有bwxx半小时续跑已迁入本聊天；计划见持续开发文档顶部。下一来源候选为背包神兵实例的lev/强化词条，已有四份SQLite暖冷字符串/负等级领奖探针，待独立审查后决定最小约束，不混入本批业务。
 
 旧好友来源命令`node tools/runOptimizationAcceptance.cjs --achieve-friend-state`，`achieve-hero-weapon-state-friend-native01.log`正常6/真正冷1通过，末尾NATIVE_OK，证据`achieve-friend-state/optimization-1793756501662`；三原按钮拒绝坏共享源、397项安全预览、后台/离线原文保持、修复后500元宝和110000铜钱精确一次及真正冷均通过。最终相关命令`node --test --test-concurrency=1 tests/achieve*.test.ts tests/weaponEconomy.test.ts`，`achieve-hero-weapon-state-final-related01.log`2582通过/0失败/0跳过（81019.5786ms）。本聊天仅修改验收工具和文档，运行时仍为ec9e872，完整8737结果沿用且不重复冒称新增全量。
+
+实施分支890f230已推送，主线合并5479b4c，src/tests/tools树与分支一致。合并后同相关命令`achieve-hero-weapon-state-merged01.log`2582通过/0失败/0跳过（46456.5624ms），文档/资源984项0失败；旧好友真正冷修复后精确领取截图已实看。正式实例和时钟未改。
