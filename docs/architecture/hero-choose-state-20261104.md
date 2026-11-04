@@ -1,6 +1,6 @@
 # 自选新将自身持久状态保护（2026-11-04）
 
-状态：实现、回归和原生验收通过，待发布合并复验。负责人Codex，基线 `56694cb`，分支 `codex/hero-choose-state-20261104`。主线起始已发布并核实远端，工作树起始干净，Windows/PowerShell、Node.js24.22.1。
+状态：实现、回归、原生及合并复验通过，发布主线。负责人Codex，基线 `56694cb`，分支 `codex/hero-choose-state-20261104`。主线起始已发布并核实远端，工作树起始干净，Windows/PowerShell、Node.js24.22.1。
 
 当前自然日暖/冷四份SQLite确认自身坏JSON和字符串total仍扣10张1000290券、发10将且覆盖证据，冷累计拼成字符串010；`server/data/runtime-verification/hero-choose-state-probe/probe-1793797741574/report.json`、`hero-choose-state-preflight01.log`。
 
@@ -10,7 +10,7 @@
 2. [x] 最小schema与实际来源、保存、绑定和请求边界；保留可选日字段/metadata和合法历史值，不自动修复坏选择。
 3. [x] 专项294项、相关898/0，补核心夹具后扩大相关910/0；首轮完整9787通过/1夹具失败，修正后最终完整9788/0（516676.9661ms）。
 4. [x] 当前自然日原客户端真实鼠标选择、招募、累计领奖/坏档拒绝/修复重试及真正停服同库重启；新套件正常5/真正冷1及旧限招正常5/真正冷1通过，实际查看关键图。
-5. [ ] 发布分支、合并复验、同步入口和持续计划，推main核实远端后继续下一项有证据的缺口。
+5. [x] 实施d7e4397推送，合并6e24b07且src/tests/tools树一致，合并后910/0（14492.8748ms）；入口和计划同步，最终推main核实远端后继续下一项。
 
 正式9000/9001、玩家库/备份和时钟不动；测试与浏览器共享affinity3/Idle两核预算，浏览器串行，不跑长时稳定性。
 
@@ -37,3 +37,9 @@
 旧限招`node tools/runOptimizationAcceptance.cjs --limited-recruit-state`正常5/真正冷1通过，`hero-choose-state-old-limited01.log`，目录`limited-recruit-state/optimization-1793801546777`；冷后完整10卡、券12/10和日20/1000截图已实看。
 
 首轮完整`hero-choose-state-full01.log`为9787通过/1失败（628658.9448ms）：coreSafety的顶号夹具只提供repo/config，缺GameData，新增归属校验按配置缺失拒绝。修正该测试为现有WORLD_DEPS真实配置（3c9bb8e），业务不放宽；14文件相关910/0（14440.9809ms），`hero-choose-state-target04.log`。最终完整`hero-choose-state-full02.log`9788通过/0失败（516676.9661ms）；失败首轮保留，不计通过。
+
+## 发布与下一项
+
+合并后14文件相关`hero-choose-state-merged01.log`910通过/0失败（14492.8748ms）。工作分支业务f051cfe、夹具3c9bb8e、实施d7e4397均已发布，主线6e24b07运行时树一致；文档/资源1023项0失败，最终入口更新后再检查、推main并ls-remote核实。
+
+下一项仅复现：新将碎片招募暖/冷四份SQLite坏JSON/字符串total仍扣10券、发道具并覆盖，`new-hero-state-probe/probe-1793801235805/report.json`；150草案旧版8通过/142失败（2509.7098ms），`new-hero-state-draft-baseline01.log`。另冷/pending的goldUsed=-20或字符串0仍允许2500元宝十抽并写-10/字符串010；暖缓存原20次正确拒绝，`new-hero-gold-probe/probe-1793802711169/report.json`。首轮金抽探针遗留变量kind退出，修正后才取得六份证据。当前批次不混入其业务，发布后独立分支继续。
