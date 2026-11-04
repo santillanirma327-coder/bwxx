@@ -122,8 +122,9 @@ test('guild boss snatch only transfers floor twenty-five percent on a real victo
 test('guild boss snatch loss consumes one chance but neither creates nor steals score', () => {
   const f = fixture(); try {
     f.setTime(15); const [weak, strong] = f.players;
-    strong.set('hero', { heroes: [createHero(105060, 1, 200, 10)], next_id: 2, max_num: 100, buy_count: 0 });
-    weak.set('hero', { heroes: [createHero(101010, 1, 1, 1)], next_id: 2, max_num: 100, buy_count: 0 });
+    // Battle-strength fixtures replace the roster, not its already-issued ID sequence.
+    strong.set('hero', { heroes: [createHero(105060, 1, 200, 10)], next_id: 3, max_num: 100, buy_count: 0 });
+    weak.set('hero', { heroes: [createHero(101010, 1, 1, 1)], next_id: 3, max_num: 100, buy_count: 0 });
     getBossSave(strong).bossScore = 1000;
     const r = f.call(31206, { id: strong.rid }); assert.equal(r.res, 1); assert.equal(Number(r.get_snatch_score), 0);
     assert.equal(f.packets.find(p => p.cmd === 14002).data.result, 0); assert.equal(getBossSave(strong).bossScore, 1000);

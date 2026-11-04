@@ -176,7 +176,7 @@ test('Shanghai midnight resets at best minus ten, clears frozen team and old rep
 test('trial defeat is durably ended and unlocks the team without advancing either game', () => {
   const f = fixture();
   try {
-    f.player.set('hero', { heroes: [createHero(101010, 1, 1, 1)], next_id: 2, max_num: 100, buy_count: 0 });
+    f.player.set('hero', { heroes: [createHero(101010, 1, 1, 1)], next_id: 3, max_num: 100, buy_count: 0 });
     f.player.set('formation', { pos: { '1': 1 } });
     getDungeonSave(f.player).endlessRun = {buffId: 0, buffUntil: 0, hp: {'1': 1}};
     f.call(11031, { buff_id: 0 }); assert.equal(f.last(11031).is_win, 0);

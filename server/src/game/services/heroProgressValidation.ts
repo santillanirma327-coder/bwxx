@@ -1,8 +1,9 @@
 import type { Player } from '../player.ts';
 import { readHeroCapacityState } from './heroCapacityState.ts';
+import { readHeroSequenceState } from './heroSequenceState.ts';
 
 /** Validate roster and achievement evidence, preserving optional legacy fields. */
-export function assertHeroProgressSave(raw: unknown): void {
+export function assertHeroProgressSave(raw: unknown, previous?: unknown): void {
   if (raw === undefined) return;
   const fail = () => { throw Error('武将成长来源存档异常，请联系管理员修复'); };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail();
@@ -37,6 +38,13 @@ export function assertHeroProgressSave(raw: unknown): void {
           !Number.isSafeInteger(base_id) || (base_id as number) < 0) fail();
       }
     }
+  }
+  // Existing legacy identities remain readable. A changed cursor, however, must
+  // not use a healthy pending copy to overwrite damaged durable allocation evidence.
+  // Keep this guard when ordinary hero reads re-register the shared save validator.
+  if (previous !== undefined && (raw as Record<string, unknown>).next_id !== (previous as Record<string, unknown>).next_id) {
+    const before = readHeroSequenceState(previous), after = readHeroSequenceState(raw);
+    if (after < before) throw Error('武将生成序号不能回退，请联系管理员修复');
   }
 }
 
