@@ -40,6 +40,7 @@ import {chamberActivityEntries} from '../../services/jingzhouChamber.ts';
 import { shuoyueListEntries } from '../shuoyue.ts';
 import { previewPlayer } from '../../services/previewPlayer.ts';
 import { assertCommonActivitySave, assertCommonActivityAuthority, ActivityCommonSaveError, ActivityRequestRejected } from '../../services/activityCommonState.ts';
+import {assertConsumeState} from '../../services/activityDrawStateValidation.ts';
 
 /** 常驻活动使用既有30天展示窗口；换窗口不重置永久领奖记录。 */
 export const ACT_OPEN_SECONDS = 30 * 86400;
@@ -189,7 +190,7 @@ export class ActivityCommonModule implements GameModule {
         const session = Object.create(ctx.session);
         session.player = previewPlayer(player);
         session.send = (response: number, payload: Record<string, unknown>) => ctx.session.send(response, payload);
-        try { assertCommonActivitySave(player.read('activity')); handler({ ...ctx, session, reply: session.send }); } catch (error) {
+        try { if (cmd === 19329) assertConsumeState(player); assertCommonActivitySave(player.read('activity')); handler({ ...ctx, session, reply: session.send }); } catch (error) {
           ctx.world.log.error(`活动查询保留异常存档 S${cmd}: ${String(error)}`);
           const empty = cmd === 19011 ? { open: 0, end_time: 0, list: [] } :
             cmd === 19101 ? { cycle: 1, days: 0, reward_his: [] } :
@@ -509,7 +510,11 @@ export class ActivityCommonModule implements GameModule {
 
 /** 累计消费计入（抽奖活动消耗元宝后调用，Python `_consume_add`） */
 export function consumeAdd(player: Player, gold: number): number {
-  if (gold <= 0) return 0;
+  if (gold === 0) return 0;
+  if (!Number.isSafeInteger(gold) || gold < 0 || gold > 0x7fffffff) throw Error('累计消费增量异常');
+  assertConsumeState(player);
+  const current = player.read<ActivitySave>('activity')?.consume?.total ?? 0;
+  if (current > 0x7fffffff - gold) throw Error('累计消费已达上限');
   const cs = getActivitySave(player).consume!;
   cs.total += gold;
   player.markDirty('activity');
