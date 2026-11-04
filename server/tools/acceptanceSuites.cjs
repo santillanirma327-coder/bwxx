@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--legacy-charge-history': { ports: [21040,21041], directory: 'legacy-charge-history', tool: 'legacyChargeHistoryBrowserAcceptance.cjs', normalStopExitCode: 1, normalStopLog: '停服时仍有 1 个角色未保存', env: () => ({ OPEN_TIME: '0' }) },
   '--charge-authority': { ports: [21030,21031], directory: 'charge-authority', tool: 'chargeAuthorityBrowserAcceptance.cjs', normalStopExitCode: 1, normalStopLog: '停服时仍有 1 个角色未保存', env: () => ({ OPEN_TIME: '0' }) },
   '--up-level-authority': { ports: [21020,21021], directory: 'up-level-authority', tool: 'upLevelAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--consume-progress-state': { ports: [21010,21011], directory: 'consume-progress-state', tool: 'consumeProgressBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
