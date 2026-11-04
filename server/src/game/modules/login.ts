@@ -25,6 +25,7 @@ import { assertRecruitState } from '../services/recruitState.ts';
 import { assertLimitedRecruitState } from '../services/limitedRecruitStateValidation.ts';
 import { assertHeroChooseState } from '../services/heroChooseStateValidation.ts';
 import { assertNewHeroRecruitState } from '../services/newHeroRecruitStateValidation.ts';
+import { assertEastHanState } from '../services/eastHanStateValidation.ts';
 import { assertArtifactPavilionState } from '../services/artifactPavilionStateValidation.ts';
 import { assertArtifactChooseState } from '../services/artifactChooseStateValidation.ts';
 import {verifyLoginTicket, sessionTicketValid} from '../services/accessPolicy.ts';
@@ -341,6 +342,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录神器宝阁存档异常，保留原档: ${String(error)}`);
       reply(rcmd, { code: 0, msg: '神器宝阁存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
+    try { assertEastHanState(candidate); }
+    catch (error) {
+      world.log.error(`登录东汉秘宝存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '东汉秘宝存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
       return;
     }
     if (prev && prev !== session) {

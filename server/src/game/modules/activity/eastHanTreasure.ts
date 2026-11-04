@@ -7,6 +7,12 @@ import { consumeAdd } from './common.ts';
 import { BagModule,StorageType } from '../bag.ts';
 import { pushRoleData } from '../role.ts';
 
+import { assertEastHanState } from '../../services/eastHanStateValidation.ts';
+function validState(ctx:GameContext):boolean {
+ try{assertEastHanState(ctx.session.player!);return true;}
+ catch(error){ctx.world.log.error('东汉秘宝存档异常，保留原档: '+String(error));return false;}
+}
+
 export class EastHanTreasureModule implements GameModule {
  readonly name='eastHanTreasure';
  register(reg:ModuleRegistrar):void {
@@ -15,15 +21,16 @@ export class EastHanTreasureModule implements GameModule {
  }
  private info(ctx:GameContext):void {
   const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),activityId=Number(ctx.data.activity_id);
-  if(!t||t.activityId!==activityId){ctx.session.send(19055,{activity_id:activityId,start_time:0,end_time:0,status:2,unique_id:0,entrance:0,
+  if(!validState(ctx)||!t||t.activityId!==activityId){ctx.session.send(19055,{activity_id:activityId,start_time:0,end_time:0,status:2,unique_id:0,entrance:0,
    left_free_times:0,next_free_time:0,left_red_times:100,left_orange_times:30,cur_stage:0,stage_list:[]});return;}
   ctx.session.send(19055,{activity_id:t.activityId,start_time:t.start,end_time:t.end,status:eastHanOpen(ctx.world,p,t)?1:2,
    unique_id:t.id,entrance:t.entrance,...eastHanTail(ctx.world,p,t)});
  }
  private draw(ctx:GameContext):void {
-  const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),times=Number(ctx.data.times);
+  const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),times=Number(ctx.data.times),valid=validState(ctx);
   const fail=(msg:string)=>ctx.session.send(19056,{res:0,msg,times:times===1||times===10?times:0,item_list:[],
-   ...(t?eastHanTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_red_times:100,left_orange_times:30,cur_stage:0,stage_list:[]})});
+   ...(valid&&t?eastHanTail(ctx.world,p,t):{left_free_times:0,next_free_time:0,left_red_times:100,left_orange_times:30,cur_stage:0,stage_list:[]})});
+  if(!valid)return fail('东汉秘宝存档异常，请联系管理员修复');
   if(!t||!eastHanOpen(ctx.world,p,t))return fail('东汉秘宝尚未开放或本期已结束');
   if(times!==1&&times!==10)return fail('开启次数必须为1或10');
   const daily=eastHanDaily(ctx.world,p);
@@ -56,8 +63,9 @@ export class EastHanTreasureModule implements GameModule {
   });}catch(e){ctx.world.log.error('东汉秘宝结算失败: '+String(e));fail('开启未完成：'+(e instanceof Error?e.message:'保存失败'));}
  }
  private claim(ctx:GameContext):void {
-  const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),stage=Number(ctx.data.stage);
-  const fail=(msg:string)=>ctx.session.send(19057,{res:0,msg,cur_stage:t?eastHanState(p,t).total:0,stage_list:t?eastHanStages(ctx.world,eastHanState(p,t)):[]});
+  const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),stage=Number(ctx.data.stage),valid=validState(ctx);
+  const fail=(msg:string)=>ctx.session.send(19057,{res:0,msg,cur_stage:valid&&t?eastHanState(p,t).total:0,stage_list:valid&&t?eastHanStages(ctx.world,eastHanState(p,t)):[]});
+  if(!valid)return fail('东汉秘宝存档异常，请联系管理员修复');
   if(!t||!eastHanOpen(ctx.world,p,t))return fail('东汉秘宝尚未开放或本期已结束');
   const r=eastHanStages(ctx.world,eastHanState(p,t)).find(r=>r.stage===stage);
   if(!r||r.status!==1)return fail('累计奖励未达成或已领取');
@@ -70,12 +78,14 @@ export class EastHanTreasureModule implements GameModule {
  }
  private shop(ctx:GameContext):void {
   const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world);
+  if(!validState(ctx)){ctx.session.send(19058,{end_time:0,status:2,buy_list:[]});return;}
   ctx.session.send(19058,{end_time:t?.end??0,status:eastHanOpen(ctx.world,p,t)?1:2,buy_list:t?eastHanShop(ctx.world,t)
    .map(r=>({shop_id:Number(r.id),num:eastHanState(p,t).purchases[r.id]??0})):[]});
  }
  private buy(ctx:GameContext):void {
-  const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),shop_id=Number(ctx.data.shop_id),num=Number(ctx.data.num);
-  const fail=(msg:string)=>ctx.session.send(19059,{res:0,msg,shop_id:Number.isSafeInteger(shop_id)?shop_id:0,num:t?eastHanState(p,t).purchases[shop_id]??0:0});
+  const p=ctx.session.player;if(!p)return;const t=eastHanTerm(ctx.world),shop_id=Number(ctx.data.shop_id),num=Number(ctx.data.num),valid=validState(ctx);
+  const fail=(msg:string)=>ctx.session.send(19059,{res:0,msg,shop_id:Number.isSafeInteger(shop_id)?shop_id:0,num:valid&&t?eastHanState(p,t).purchases[shop_id]??0:0});
+  if(!valid)return fail('东汉秘宝存档异常，请联系管理员修复');
   if(!t||!eastHanOpen(ctx.world,p,t))return fail('东汉秘宝尚未开放或本期已结束');
   const row=eastHanShop(ctx.world,t).find(r=>r.id===shop_id),used=eastHanState(p,t).purchases[shop_id]??0;
   if(!row||!Number.isSafeInteger(num)||num<=0||num>1000||!Number.isSafeInteger(used+num)||used+num>2147483647
