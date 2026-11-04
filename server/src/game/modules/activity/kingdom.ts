@@ -489,8 +489,8 @@ export class ElrModule implements GameModule {
           player.afterCommit(()=>ctx.session.send(17021,payload));
         }
         player.markDirty('elr');
-        player.afterCommit(()=>reply(1,'',had+num));
         player.afterCommit(()=>this.pushCells(ctx,current,new Set()));
+        player.afterCommit(()=>reply(1,'',had+num));
       });
     } catch (error) {
       ctx.world.log.error('幻境商店购买保存失败: '+String(error));
