@@ -36,13 +36,13 @@ function fixture(){
  const packets:any[]=[],handlers=new Map<number,any>(),session:any={player:p,world,send:(cmd:number,value:any)=>packets.push({cmd,data:structuredClone(value)})};
  world.onlineByRid.set(p.rid,session);
  for(const m of [new HeroChooseRecruitModule(),new ActivityCommonModule(),new DrawStatisticsModule()])m.register({on:(cmd,h)=>handlers.set(cmd,h)});
- addByLabel(p,'gold',10000);getBag(p);heroChooseSave(p);getActivitySave(p);p.flush(true);
+ addByLabel(p,'gold',10000);getBag(p);heroChooseSave(p,data);getActivitySave(p);p.flush(true);
  const call=(cmd:number,args={})=>{
   packets.length=0;handlers.get(cmd)({cmd,data:args,session,world});
   for(const r of packets)if(schemas[r.cmd])encode(schemas[r.cmd],r.data,new ByteWriter(),{fillDefaults:false});
   return packets.findLast(r=>r.cmd===cmd)?.data;
  };
- const state=(v=p)=>structuredClone({wallet:getWallet(v),bag:getBag(v),save:heroChooseSave(v),heroes:getHeroes(v),activity:getActivitySave(v)});
+ const state=(v=p)=>structuredClone({wallet:getWallet(v),bag:getBag(v),save:heroChooseSave(v,data),heroes:getHeroes(v),activity:getActivitySave(v)});
  return{db,repo,data,world,p,call,packets,state,at:(iso:string)=>now=Date.parse(iso)/1000,
   reload:()=>state(new Player(repo,repo.getRole(p.rid)!))};
 }
@@ -65,7 +65,7 @@ test('changing selected UP retains total,pity,cooldown and claimed stages while 
  const f=fixture();try{
   const t=heroChooseTerm(f.world)!,s=heroChooseState(f.world,f.p,t);s.total=99;s.sinceUp=99;s.freeAt=123;s.claimed=[10];f.p.set('heroChooseRecruit',s);f.p.flush(true);
   const choice=heroChooseChoices(f.world,t)[1].uphero_id;assert.equal(f.call(19342,{base_id:choice}).res,1);
-  const saved=heroChooseSave(f.p);assert.equal(saved.selected,choice);assert.equal(saved.sinceUp,99);assert.equal(saved.total,99);assert.equal(saved.freeAt,123);assert.deepEqual(saved.claimed,[10]);
+  const saved=heroChooseSave(f.p,f.data);assert.equal(saved.selected,choice);assert.equal(saved.sinceUp,99);assert.equal(saved.total,99);assert.equal(saved.freeAt,123);assert.deepEqual(saved.claimed,[10]);
   const push=f.packets.find(r=>r.cmd===19344).data;assert.equal(push.stage_list.find((r:any)=>r.stage===30).items[0].base_id,choice);
   assert.deepEqual(f.reload(),f.state());const before=f.state();assert.equal(f.call(19342,{base_id:101010}).res,0);assert.deepEqual(f.state(),before);
   const draw=f.call(19341,{times:1});assert.equal(draw.res,1);assert.equal(draw.hero_list[0].base_id,choice);assert.equal(draw.left_up_times,100);assert.equal(getHeroes(f.p).heroes[0].star,5);

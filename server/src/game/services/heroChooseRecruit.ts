@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import type {World} from '../world.ts';
 import type {Player} from '../player.ts';
+import type {GameData} from '../../data/configLoader.ts';
 import {pctOf,rollWeighted} from '../modules/activity/util.ts';
+import {assertHeroChooseState} from './heroChooseStateValidation.ts';
 export const HERO_CHOOSE_LOCAL=JSON.parse(readFileSync(new URL('../../../data/local-gameplay/hero-choose-recruit.json',import.meta.url),'utf8')) as {
  weeklyAnchor:string;minimumLevel:number;freeCooldownSeconds:number;dailyDrawLimit:number;experiencePerDraw:number;
  stages:{stage:number;base_id?:number;quantity?:number;selectedFragments?:number}[];
 };
 export interface HeroChooseTerm {id:number;activityId:number;entrance:number;start:number;end:number;local:boolean;config:any}
-export interface HeroChooseSave {start:number;unique:number;selected:number;total:number;sinceUp:number;freeAt:number;claimed:number[];dailyDay:string;dailyUsed:number}
-export function heroChooseSave(p:Player):HeroChooseSave{return p.get('heroChooseRecruit',()=>({start:0,unique:0,selected:0,total:0,sinceUp:0,freeAt:0,claimed:[],dailyDay:'',dailyUsed:0}));}
+export interface HeroChooseSave {start:number;unique:number;selected:number;total:number;sinceUp:number;freeAt:number;claimed:number[];dailyDay?:string;dailyUsed?:number}
+export function heroChooseSave(p:Player,data:GameData):HeroChooseSave{assertHeroChooseState(p,data);return p.get('heroChooseRecruit',()=>({start:0,unique:0,selected:0,total:0,sinceUp:0,freeAt:0,claimed:[],dailyDay:'',dailyUsed:0}));}
 export function heroChooseTerm(world:World):HeroChooseTerm|undefined{
  const configs=world.deps.data.records<any>('activity_new_hero_choose_data','1');
  const terms=world.deps.data.records<any>('activity_data','2').filter(r=>r.type===44&&r.activity_id===4401).map(r=>{
@@ -26,17 +28,17 @@ export function heroChooseChoices(world:World,t:HeroChooseTerm){
  return rows;
 }
 export function heroChooseState(world:World,p:Player,t:HeroChooseTerm):HeroChooseSave{
- const s=heroChooseSave(p);return s.start===t.start&&s.unique===t.id?s:
+ const s=heroChooseSave(p,world.deps.data);return s.start===t.start&&s.unique===t.id?s:
  {start:t.start,unique:t.id,selected:heroChooseChoices(world,t)[0].uphero_id,total:0,sinceUp:0,freeAt:0,claimed:[],dailyDay:s.dailyDay,dailyUsed:s.dailyUsed};
 }
 export function heroChooseOpen(world:World,p:Player,t=heroChooseTerm(world)){
- return !!t&&p.lev>=HERO_CHOOSE_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&heroChooseSave(p).start<=t.start;
+ try{return !!t&&p.lev>=HERO_CHOOSE_LOCAL.minimumLevel&&world.now()>=t.start&&world.now()<=t.end&&heroChooseSave(p,world.deps.data).start<=t.start;}catch{return false;}
 }
 export function heroChooseDaily(world:World,p:Player){
- const s=heroChooseSave(p),today=new Date((world.now()+28800)*1000).toISOString().slice(0,10);
- return{day:s.dailyDay>today?s.dailyDay:today,used:s.dailyDay>=today?s.dailyUsed:0};
+ const s=heroChooseSave(p,world.deps.data),today=new Date((world.now()+28800)*1000).toISOString().slice(0,10);
+ return{day:s.dailyDay&&s.dailyDay>today?s.dailyDay:today,used:s.dailyDay&&s.dailyDay>=today?s.dailyUsed??0:0};
 }
-export function heroChooseStat(world:World,p:Player){return{type:14,today_num:heroChooseDaily(world,p).used,max:HERO_CHOOSE_LOCAL.dailyDrawLimit};}
+export function heroChooseStat(world:World,p:Player){try{return{type:14,today_num:heroChooseDaily(world,p).used,max:HERO_CHOOSE_LOCAL.dailyDrawLimit};}catch{return{type:14,today_num:0,max:0};}}
 export function heroChooseStages(s:HeroChooseSave){return HERO_CHOOSE_LOCAL.stages.map(r=>({stage:r.stage,status:s.claimed.includes(r.stage)?2:s.total>=r.stage?1:0,
  items:[{base_id:r.selectedFragments?s.selected:Number(r.base_id),quantity:r.selectedFragments??Number(r.quantity)}]}));}
 export function heroChooseTail(world:World,p:Player,t:HeroChooseTerm){const s=heroChooseState(world,p,t);return{
