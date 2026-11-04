@@ -4,6 +4,7 @@ import { vipLevelReadOnly } from './vipAttributes.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { haloBonus } from './fighting.ts';
 import { assertHeroProgressState } from './heroProgressValidation.ts';
+import { readHeroCapacityState } from './heroCapacityState.ts';
 import type { HaloBonus } from './fighting.ts';
 
 
@@ -209,10 +210,7 @@ export function heroCapacity(player: Player): number {
     }
   }
   // buy_count counts purchases; the native confirmation explicitly offers five spaces each.
-  const validCount = (value: unknown, fallback: number) => {
-    const n = Number(value);
-    return Number.isSafeInteger(n) && n >= 0 ? n : fallback;
-  };
-  const bought = Math.max(validCount(save.buy_count, 0) * 5, validCount(save.max_num, BASE_HERO_CAP) - BASE_HERO_CAP);
+  const capacity = readHeroCapacityState(save);
+  const bought = Math.max(capacity.buy_count * 5, capacity.max_num - BASE_HERO_CAP);
   return vipBase + Math.max(0, bought);
 }

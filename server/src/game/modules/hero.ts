@@ -66,6 +66,8 @@ import { dgnPanel } from '../services/dgnSharing.ts';
 import { heroLinkGuard } from '../services/heroLinkGuards.ts';
 import { storedLinkedIds } from '../services/heroLinkState.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
+import { readHeroCapacityState } from '../services/heroCapacityState.ts';
+import { assertEconomicState } from '../services/welfareValidation.ts';
 import { heroConversionPlan, HeroConversionError } from '../services/heroConversion.ts';
 import { BagModule, StorageType, BAG_VOLUME } from './bag.ts';
 import { labelToAttr } from '../services/attrs.ts';
@@ -769,30 +771,36 @@ export class HeroModule implements GameModule {
   private onExpand(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getHeroes(player);
     // HeroConst.HBUYGMLS_SGC and openHeroBuyGirdUi: five slots per purchase.
     const prices = [100, 100, 150, 200, 250, 300];
-    const cost = prices[Math.min(Math.max(0, save.buy_count), prices.length - 1)];
-    if (getRes(player, RES_ATTR.gold) < cost) {
-      sendCurrencyShort(ctx, 'gold');
-      ctx.session.send(NProto.R20007, { res: 0, msg: '元宝不足', max_num: heroCapacity(player), buy_count: save.buy_count });
-      return;
-    }
+    // R20007 uses signed int16 fields, including on failure. Never reread bad
+    // authoritative state after rollback or materialize defaults on a refusal.
+    let max_num = 0, buy_count = 0, short = false;
     try {
-      player.commitMutation(() => {
-        if (!costRes(player, RES_ATTR.gold, cost)) throw new Error('元宝不足');
-        save.max_num += 5;
-        save.buy_count += 1;
+      const expanded = player.commitMutation(() => {
+        const save = getHeroes(player), capacity = readHeroCapacityState(save);
+        const current = heroCapacity(player);
+        max_num = Math.min(32767, current);
+        buy_count = Math.min(32767, capacity.buy_count);
+        if (!Number.isSafeInteger(current) || current + 5 > 32767 || capacity.buy_count + 1 > 32767)
+          throw Error('武将容量已达上限');
+        assertEconomicState(ctx, ['wallet']);
+        const cost = prices[Math.min(capacity.buy_count, prices.length - 1)];
+        if (!costRes(player, RES_ATTR.gold, cost)) { short = true; throw Error('元宝不足'); }
+        save.max_num = Math.max(100, capacity.max_num) + 5;
+        save.buy_count = capacity.buy_count + 1;
         player.markDirty('hero');
+        return { max_num: current + 5, buy_count: save.buy_count };
       });
+      ({ max_num, buy_count } = expanded);
     } catch (e) {
       ctx.world.log.error(`扩容失败 rid=${player.rid}: ${(e as Error).message}`);
-      const current = getHeroes(player);
-      ctx.session.send(NProto.R20007, { res: 0, msg: '扩容失败，请重试', max_num: heroCapacity(player), buy_count: current.buy_count });
+      if (short) sendCurrencyShort(ctx, 'gold');
+      ctx.session.send(NProto.R20007, { res: 0, msg: short ? '元宝不足' : '扩容失败，请重试', max_num, buy_count });
       return;
     }
     pushRoleData(ctx.session);
-    ctx.session.send(NProto.R20007, { res: 1, msg: '', max_num: heroCapacity(player), buy_count: save.buy_count });
+    ctx.session.send(NProto.R20007, { res: 1, msg: '', max_num, buy_count });
   }
 
   /** Sacrifice uses the same star, level, stage and awakening refunds as the client preview. */
