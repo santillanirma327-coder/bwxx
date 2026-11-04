@@ -13,3 +13,5 @@
 旧大阵容`node tools/runOptimizationAcceptance.cjs --legacy`正常3/真正冷1通过，`achieve-hero-identity-state-legacy-native01.log`末尾NATIVE_OK，证据`collaborator-fixes-audit/optimization-1793763617429`。旧893/770 VIP13单抽/十连、950扩955、矿物及免费/首奖标记、六类旧货架和魂石精确扣费/拒重保持，真实同库重启904武将/955容量及已买货架一致。两套浏览器串行，共享两核Idle；完整结果待补。
 
 最终完整`node --test --test-concurrency=1 tests/*.test.ts`，`achieve-hero-identity-state-full01.log`8964通过/0失败/0跳过（711723.9835ms）。旧大名单真正冷货架和新来源冷拒绝截图已实看。原生与完整均对应7aa0219，运行时、测试在执行期间未修改；文档与套件配置随后整理，正式实例和时钟未改。
+
+实施分支5ae3c13已推送，主线合并3f14143且src/tests/tools树一致；合并后同相关命令`achieve-hero-identity-state-merged01.log`2809通过/0失败/0跳过（78094.8938ms）。文档/资源999项0失败。下一步独立核对武将扩位存档、原五格费用、拒绝与持久事务；不把新候选计入本批。
