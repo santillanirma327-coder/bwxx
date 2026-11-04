@@ -1,7 +1,7 @@
 import { previewPlayer } from '../../services/previewPlayer.ts';
 import { assertCommonActivityAuthority, ActivityRequestRejected } from '../../services/activityCommonState.ts';
 import { assertHorseDrawState } from '../../services/horseDrawStateValidation.ts';
-import { assertJadeDrawState } from '../../services/activityDrawStateValidation.ts';
+import { assertJadeDrawState, assertPointDrawState } from '../../services/activityDrawStateValidation.ts';
 /**
  * 抽奖类活动（MIGRATE-3.3）—— Python `systems/activity.py` 的三个同框架活动（13 个处理器）。
  *
@@ -277,6 +277,18 @@ export class ActivityDrawModule implements GameModule {
     reg = { on: (cmd, handler) => base.on(cmd, ctx => {
       const player = ctx.session.player;
       if (!player) return handler(ctx);
+      if ([30607, 30608, 30609, 30610].includes(cmd)) {
+        try { assertPointDrawState(player); }
+        catch (error) {
+          ctx.world.log.error(`点将台存档异常，保留原档 S${cmd}: ${String(error)}`);
+          const period = legacyDrawPeriod(ctx.world, 'point');
+          const empty = { wish_item_bid: 0, had_times: 0, remain_stage: 0, left_free_times: -1, next_free_time: 0, remain_gold_draw_num: 0, remain_draw_num: 0 };
+          ctx.session.send(cmd, cmd === 30607 ? { ...empty, term_id: period.id, end_time: ctx.world.now() - 1, wish_show_list: [], first_red_status: 0 }
+            : cmd === 30610 ? { first_red_status: 0 }
+              : { ...empty, res: 0, msg: '点将台存档异常，请联系管理员修复', base_id: 0, times: [1, 10].includes(Number(ctx.data.times)) ? Number(ctx.data.times) : 1 });
+          return;
+        }
+      }
       if ([19305, 19306, 19307, 19308, 19309, 19310].includes(cmd)) {
         try { assertJadeDrawState(player); }
         catch (error) {
