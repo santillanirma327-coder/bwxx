@@ -1,6 +1,6 @@
 # 东汉秘宝自身及商城历史状态保护（2026-11-05）
 
-进行中。负责人Codex，基线`0631b80`，分支`codex/east-han-state-20261105`；fetch核实一致，起始干净，Windows/PowerShell/Node24.22.1。
+验收及合并复验通过，发布主线。负责人Codex，基线`0631b80`，分支`codex/east-han-state-20261105`；fetch核实一致，起始干净，Windows/PowerShell/Node24.22.1。
 
 四份SQLite坏JSON/字符串total暖冷仍扣10张1000190秘宝券并发奖、覆盖坏原文，冷total拼成010，`east-han-state-probe/probe-1793807855447/report.json`。123忽略目录草案旧版9通过/114失败（1377.1868ms）。扩大五入口310正式旧版12通过/298失败（2325.4246ms），`east-han-state-baseline02.log`；首baseline01夹具误用jade键-55，已按实际secret资源-74修正再做正式基线，未将失败算通过。
 
@@ -11,7 +11,7 @@
 1. [x] 同步隔离、四份SQLite复现、五入口310正式失败基线。
 2. [x] 最小自身来源/保存/绑定保护，相关322/0（3375.1982ms），扩大10文件1045/0（11381.2669ms），`east-han-state-target01/02.log`。
 3. [x] 完整10973/0（474601.533ms），`east-han-state-full01.log`；新原生正常7/真正冷1及旧宝阁正常6/真正冷1通过，当前关键整奖/冷拒绝和旧宝阁冷十连图已实看。
-4. [ ] 实施分支发布、合并复验、入口及计划更新、推main和远端核实后继续。
+4. [x] 实施1806814已推送，主线合并674efc7且运行时树一致，合并后1045/0（11419.649ms），`east-han-state-merged01.log`；入口及计划已更新，最终检查/推main核实后继续。
 
 专项覆盖五入口坏核心/双保底/purchases、实际SQL/pending、五种后台保存、共享目录/type9、绑定/顶号、旧可选字段/安全历史与跨期、部分抽取/累计及商城写回回滚、精确480积分一件原奖励与限购拒重。额外确认商城任意退役键的合法计数只读保留。
 
@@ -22,3 +22,5 @@
 最终366专项，扩大10文件1045/0。执行`node tools/runOptimizationAcceptance.cjs --east-han-state`，独立20970/20971、OPEN_TIME=0、三个角色，当前自然日正常7/真正冷1通过，`east-han-state-native02.log`和`east-han-state/optimization-1793810237685`。坏total不扣费，五入口和共享/type9拒绝；真实顶号/普通设置/断线保留证据；原协议30档精确3券且拒重，实际鼠标十连100抽红锦囊；商城商品/数量确认对坏购买计数拒绝、修复后480积分发1个五世泽斩锦囊且限购1，原商城图已实看。缺日旧档免费30抽貂蝉橙锦囊，红计数29保持；实际付费220元宝100抽一骑当千红锦囊，双保底归零，均有精确5000经验/1积分及完整整奖。冷坏JSON拒绝绑定，修复后十连保留道具/货币/双保底/日字段，30档和商城限购不重开，橙红道具持有保持。十连超过一屏，保留原客户端滚动展示，数量由独立背包与经验/积分差额断言，免费/付费单抽整奖图完整可见。
 
 旧宝阁`node tools/runOptimizationAcceptance.cjs --artifact-pavilion-state`正常6/真正冷1通过，`east-han-state-old-pavilion01.log`与`artifact-pavilion-state/optimization-1793810437165`；冷十连整奖和日20/1000图已实看。
+
+下一项仅复现：`activity.charger.total`字符串暖冷两SQLite仍扣10马庄券并覆盖，冷写010，`horse-draw-state-probe/probe-1793810763950/report.json`。同探针根坏JSON两份均被现有CommonActivityAuthority拒绝、无扣费且原文保持，不将其误报为漏洞；下一批仅围绕已复现的马庄子状态，按旧可选字段/共享activity守卫/原付费20门槛推进。
