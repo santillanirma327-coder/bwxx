@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';import {test} from 'node:test';
+import {Db} from '../src/db/db.ts';import {Repo} from '../src/db/repo.ts';import {Player} from '../src/game/player.ts';import {World} from '../src/game/world.ts';import {GameData} from '../src/data/configLoader.ts';import {WORLD_DEPS} from '../tools/testEnv.ts';import {QuickActivityModule} from '../src/game/modules/activity/quick.ts';import {quickTerm,quickSave} from '../src/game/services/quickActivity.ts';
+import {getRechargeSave} from '../src/game/modules/recharge.ts';
+import {HangupModule} from '../src/game/modules/hangup.ts';
+import {LoginModule} from '../src/game/modules/login.ts';import {Session} from '../src/game/session.ts';
+import {createHero} from '../src/game/modules/hero.ts';import {assertQuickActivityState} from '../src/game/services/quickActivityStateValidation.ts';
+import {getByLabel} from '../src/game/services/wallet.ts';import {countItem} from '../src/game/services/item.ts';
+const data=new GameData('data/config');
+function fixture(t){
+ const db=new Db(':memory:'),repo=new Repo(db);t.after(()=>db.close());const a=repo.findOrCreateAccount({account:'quick-source-test',zoneId:1});let p=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'速战来源',lev:180,career:0,sex:1,realm:1,gold:0}));const world=new World({...WORLD_DEPS(data),repo});world.deps.config.openTime=0;const term=quickTerm(world),good={start:term.start,times:1,claimed:[]};p.set('quickActivity',structuredClone(good));p.set('bag',{items:[],next_id:1});p.set('wallet',{res:{'-3':10000}});p.set('hero',{heroes:[createHero(105010,1,100,6)],next_id:2,max_num:100,buy_count:0});p.set('formation',{pos:{'1':1}});p.set('hangup',{cur_id:1,last_time:world.now(),reward_ids:[],free_used:1,buy_used:0,fast_day:new Date((world.now()+28800)*1000).toISOString().slice(0,10),passCount:0});getRechargeSave(p);p.flush(true);quickSave(p);const packets=[],handlers=new Map();for(const m of [new QuickActivityModule(),new HangupModule()])m.register({on:(cmd,h)=>handlers.set(cmd,h)});const session={player:p,world,send:(cmd,data)=>packets.push({cmd,data:structuredClone(data)})};return{db,repo,world,session,good,term,get p(){return p;},sql:()=>db.all('SELECT * FROM role_module ORDER BY module'),write(v){db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?',typeof v==='string'?v:JSON.stringify(v),p.rid,'quickActivity');},cold(){p=new Player(repo,repo.getRole(p.rid));session.player=p;},call(cmd=19045){packets.length=0;handlers.get(cmd)({cmd,data:{activity_id:1301,times:1},world,session,reply:session.send});return packets.findLast(p=>p.cmd===cmd)?.data;},packets};
+}
+for(const source of ['warm','pending'])for(const kind of ['claimed','future','count'])test(`quick stale ${source}/${kind} cannot reward then overwrite progress`,t=>{
+ const f=fixture(t),advanced=kind==='claimed'?{...f.good,claimed:[1]}:kind==='future'?{...f.good,start:f.good.start+604800}:{...f.good,times:4};f.write(advanced);if(source==='pending')f.p.set('quickActivity',structuredClone(f.good));const before=f.sql();assert.equal(f.call().res,0);assert.deepEqual(f.sql(),before);assert.deepEqual(f.packets.map(p=>p.cmd),[19045]);
+});
+for(const source of ['warm','cold','pending'])for(const bad of ['bad','1',2147483648])test(`quick malformed times ${source}/${bad} refuses payout`,t=>{
+ const f=fixture(t),value={...f.good,times:bad};if(source==='pending')f.p.set('quickActivity',value);else{f.write(value);if(source==='cold')f.cold();}const before=f.sql();assert.equal(f.call().res,0);assert.deepEqual(f.sql(),before);assert.deepEqual(f.packets.map(p=>p.cmd),[19045]);
+});
+for(const mode of ['flush','saveAll','mutation','batch','repo'])for(const kind of ['claimed','future'])test(`quick background ${mode}/${kind} preserves authoritative progress`,t=>{
+ const f=fixture(t);quickSave(f.p);f.write(kind==='claimed'?{...f.good,claimed:[1]}:{...f.good,start:f.good.start+604800});f.p.markDirty('quickActivity');const before=f.sql();if(mode==='flush')assert.equal(f.p.flush(true),false);if(mode==='saveAll')assert.equal(f.p.saveAll(),false);if(mode==='mutation')assert.throws(()=>f.p.commitMutation(()=>{}));if(mode==='batch')assert.throws(()=>Player.commitModuleBatch(f.repo,[{player:f.p,modules:{quickActivity:f.good}}]));if(mode==='repo')assert.throws(()=>f.repo.saveModule(f.p.rid,'quickActivity',f.good));assert.deepEqual(f.sql(),before);
+});
+for(const source of ['warm','cold'])for(const cmd of [19043,19045])test(`quick unreadable SQL ${source}/${cmd} is never projected as healthy`,t=>{
+ const f=fixture(t);f.write('{bad');if(source==='cold')f.cold();const before=f.sql(),reply=f.call(cmd);if(cmd===19045)assert.equal(reply.res,0);else{assert.equal(reply.times,0);assert.deepEqual(reply.list,[]);}assert.deepEqual(f.sql(),before);
+});
+for(const source of ['warm','cold','pending'])for(const cmd of [10006,10007])test(`quick source refuses binding and takeover ${source}/${cmd}`,async t=>{
+ const f=fixture(t),world=f.world,session=new Session({id:'quick-new',close(){}},{sendFrame(){}},world);session.account=f.repo.getAccountById(f.p.row.account_id);session.state=1;world.addSession(session);
+ const previous=new Session({id:'quick-old',close(){}},{sendFrame(){}},world);if(source!=='cold'){previous.player=f.p;previous.account=session.account;world.addSession(previous);world.addOnline(previous);}
+ if(source==='pending')f.p.set('quickActivity',{...f.good,times:'bad'});else f.write({...f.good,times:'bad'});
+ const before=f.sql(),packets=[],handlers=new Map();new LoginModule().register({on:(cmd,h)=>handlers.set(cmd,h)});const ctx={session,world,cmd,data:{rid:f.p.rid},reply:(_cmd,payload)=>packets.push(payload)};
+ await handlers.get(cmd)(ctx);assert.equal(packets.at(-1).code,0);assert.match(packets.at(-1).msg,/速战活动存档异常/);assert.equal(session.player,null);assert.deepEqual(f.sql(),before);assert.equal(world.getOnline(f.p.rid),source==='cold'?undefined:previous);
+ if(source==='pending')f.p.set('quickActivity',structuredClone(f.good));else f.write(f.good);await handlers.get(cmd)(ctx);assert.equal(packets.at(-1).code,1);assert.equal(world.getOnline(f.p.rid),session);
+});
+for(const source of ['warm','cold','pending'])for(const bad of [null,[],{start:-1},{start:'1'},{claimed:'1'},{claimed:[0]},{claimed:[NaN]},{times:1.5}])test(`quick malformed save ${source}/${JSON.stringify(bad)} closes info and refuses actual paid battle`,t=>{
+ const f=fixture(t);if(source==='pending')f.p.set('quickActivity',bad);else{f.write(JSON.stringify(bad));if(source==='cold')f.cold();}const before=f.sql(),role=structuredClone(f.p.row),global=f.repo.getGlobal('quickActivity:season:1');assert.deepEqual(f.call(19043).list,[]);assert.equal(f.call(14105).res,0);assert.deepEqual(f.sql(),before);assert.deepEqual({...f.p.row},role);assert.equal(f.repo.getGlobal('quickActivity:season:1'),global);assert.deepEqual(f.packets.map(p=>p.cmd),[14105]);
+});
+for(const source of ['warm','pending'])for(const kind of ['claimed','future','count'])test(`quick stale ${source}/${kind} rolls back paid battle resources and ranking`,t=>{
+ const f=fixture(t),advanced=kind==='claimed'?{...f.good,claimed:[1]}:kind==='future'?{...f.good,start:f.good.start+604800}:{...f.good,times:4};f.write(advanced);if(source==='pending')f.p.set('quickActivity',structuredClone(f.good));const before=f.sql(),role=structuredClone(f.p.row),global=f.repo.getGlobal('quickActivity:season:1');assert.equal(f.call(14105).res,0);assert.deepEqual(f.sql(),before);assert.deepEqual({...f.p.row},role);assert.equal(f.repo.getGlobal('quickActivity:season:1'),global);assert.deepEqual(f.packets.map(p=>p.cmd),[14105]);
+});
+for(const cmd of [19045,14105])test(`quick partial ${cmd} save rolls back exact resources/progress/global and retries once`,t=>{
+ const f=fixture(t);f.p.set('unrelated',{pending:7});const before=f.sql(),pending=structuredClone(f.p.read('quickActivity')),dirty=f.p.dirtyCount,role=structuredClone(f.p.row),global=f.repo.getGlobal('quickActivity:season:1'),save=f.repo.saveModule.bind(f.repo);let reached=false;
+ f.repo.saveModule=(...args)=>{save(...args);if(args[1]==='quickActivity'){reached=true;throw Error('quick-partial');}};
+ assert.equal(f.call(cmd).res,0);assert.ok(reached);assert.deepEqual(f.sql(),before);assert.deepEqual(f.p.peek('quickActivity'),pending);assert.equal(f.p.dirtyCount,dirty);assert.deepEqual({...f.p.row},role);assert.equal(f.repo.getGlobal('quickActivity:season:1'),global);assert.deepEqual(f.packets.map(p=>p.cmd),[cmd]);f.repo.saveModule=save;
+ const gold=getByLabel(f.p,'gold'),exp=getByLabel(f.p,'hero_exp');assert.equal(f.call(cmd).res,1);if(cmd===19045){assert.equal(countItem(f.p,105110),5);assert.equal(countItem(f.p,1000100),1);assert.equal(getByLabel(f.p,'hero_exp')-exp,50000);assert.equal(getByLabel(f.p,'gold'),gold);const after=f.sql();assert.equal(f.call(cmd).res,0);assert.deepEqual(f.sql(),after);}else{assert.equal(getByLabel(f.p,'gold'),gold-50);assert.equal(f.repo.loadModule(f.p.rid,'quickActivity').times,2);assert.equal(JSON.parse(f.repo.getGlobal('quickActivity:season:1')).scores[f.p.rid],2);}
+ f.cold();assert.equal(f.p.read('quickActivity').times,cmd===19045?1:2);
+});
+test('final int32 quick increment refuses cost/rewards/global and preserves pending max',t=>{
+ const f=fixture(t);f.write({...f.good,times:0x7fffffff});f.cold();const before=f.sql(),global=f.repo.getGlobal('quickActivity:season:1');assert.equal(f.call(14105).res,0);assert.deepEqual(f.sql(),before);assert.equal(f.repo.getGlobal('quickActivity:season:1'),global);assert.equal(f.p.read('quickActivity').times,0x7fffffff);assert.deepEqual(f.packets.map(p=>p.cmd),[14105]);
+});
+for(const value of [undefined,{}, {start:0}, {start:0,times:0,claimed:[999999,999999],metadata:{keep:7}}])test(`safe legacy quick query stays read-only and successful real battle initializes ${JSON.stringify(value)}`,t=>{
+ const f=fixture(t);if(value===undefined)f.db.run('DELETE FROM role_module WHERE rid=? AND module=?',f.p.rid,'quickActivity');else f.write(value);f.cold();const before=f.sql(),dirty=f.p.dirtyCount;assert.equal(f.call(19043).times,0);assert.deepEqual(f.sql(),before);assert.equal(f.p.dirtyCount,dirty);assert.deepEqual(f.p.read('quickActivity'),value);assert.equal(f.call(14105).res,1);const after=f.repo.loadModule(f.p.rid,'quickActivity');assert.equal(after.start,f.term.start);assert.equal(after.times,1);assert.deepEqual(after.claimed,[]);assert.deepEqual(after.metadata,value?.metadata);
+});
+test('safe same-season pending progress and duplicate retired claims survive original reward',t=>{
+ const f=fixture(t);f.write({...f.good,times:4,claimed:[999999,999999],metadata:{keep:7}});f.cold();const pending=f.p.read('quickActivity');pending.times=8;pending.claimed.push(4);f.p.markDirty('quickActivity');assert.equal(f.call().res,1);assert.deepEqual(f.repo.loadModule(f.p.rid,'quickActivity'),{...f.good,times:8,claimed:[999999,999999,4,1],metadata:{keep:7}});
+});
+test('later real local season resets previous claims and advances its ranking exactly once',t=>{
+ const f=fixture(t);f.write({...f.good,times:56,claimed:[1,4,999999],metadata:{keep:7}});f.cold();f.world.now=()=>f.term.start+604800+3600;assert.equal(f.call(14105).res,1);assert.deepEqual(f.repo.loadModule(f.p.rid,'quickActivity'),{start:f.term.start+604800,times:1,claimed:[],metadata:{keep:7}});assert.equal(JSON.parse(f.repo.getGlobal('quickActivity:season:1')).scores[f.p.rid],1);assert.equal(f.call().res,1);assert.equal(countItem(f.p,105110),5);
+});
+test('future durable season survives current quick battle without lowering score or claims',t=>{
+ const f=fixture(t),future={start:f.term.start+604800,times:4,claimed:[1,999999,1],metadata:{keep:7}};f.write(future);f.cold();assert.equal(f.call().res,0);assert.equal(f.call(14105).res,1);assert.deepEqual(f.repo.loadModule(f.p.rid,'quickActivity'),future);assert.equal(f.repo.getGlobal('quickActivity:season:1'),undefined);
+});

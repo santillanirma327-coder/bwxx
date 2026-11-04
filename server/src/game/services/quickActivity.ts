@@ -3,6 +3,7 @@ import type { Player } from '../player.ts';
 import { parseDescriptors } from './rewards.ts';
 import { RES_ITEM_BASE_ID } from './attrs.ts';
 import { pushMailList } from '../modules/mail.ts';
+import {assertQuickActivityState} from './quickActivityStateValidation.ts';
 
 export interface QuickTerm { id:number; start:number; end:number; close:number; rules:string; rankRules:string; local:boolean }
 export interface QuickSeason { term:QuickTerm; scores:Record<string,number>; settled:boolean }
@@ -13,7 +14,10 @@ export function quickSeason(world:World):QuickSeason|undefined {
   const raw=world.deps.repo.getGlobal(key(world));return raw?JSON.parse(raw):undefined;
 }
 export function quickSave(player:Player):QuickSave {
-  return player.get<QuickSave>('quickActivity',()=>({start:0,times:0,claimed:[]}));
+  assertQuickActivityState(player);
+  const save=player.get<QuickSave>('quickActivity',()=>({start:0,times:0,claimed:[]}));
+  save.start??=0;save.times??=0;save.claimed??=[];
+  return save;
 }
 export function tuples(raw:string):number[][] {
   return [...String(raw??'').matchAll(/\{([\d,\s]+)\}/g)].map(m=>m[1].split(',').map(Number));
@@ -65,6 +69,7 @@ export function recordQuickBattle(world:World,player:Player):void {
   const term=quickTerm(world);if(!quickOpen(world,term))return;
   const save=quickSave(player);if(save.start>term!.start)return;
   if(save.start<term!.start){save.start=term!.start;save.times=0;save.claimed=[];}
+  if(save.times>=0x7fffffff)throw Error('速战活动次数已达协议上限');
   save.times++;player.markDirty('quickActivity');
   const season=quickSeason(world);
   if(season&&season.term.start<term!.start&&!season.settled)throw Error('上期速战活动正在结算，请重试');

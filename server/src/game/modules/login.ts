@@ -27,6 +27,7 @@ import { assertHeroChooseState } from '../services/heroChooseStateValidation.ts'
 import { assertNewHeroRecruitState } from '../services/newHeroRecruitStateValidation.ts';
 import { assertEastHanState } from '../services/eastHanStateValidation.ts';
 import { assertHorseDrawState } from '../services/horseDrawStateValidation.ts';
+import {assertQuickActivityState} from '../services/quickActivityStateValidation.ts';
 import { assertJadeDrawState, assertPointDrawState, assertConsumeState, assertUpLevelState, assertChargeState, assertWeekendState } from '../services/activityDrawStateValidation.ts';
 import { assertArtifactPavilionState } from '../services/artifactPavilionStateValidation.ts';
 import { assertArtifactChooseState } from '../services/artifactChooseStateValidation.ts';
@@ -350,6 +351,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录东汉秘宝存档异常，保留原档: ${String(error)}`);
       reply(rcmd, { code: 0, msg: '东汉秘宝存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
+      return;
+    }
+    try { assertQuickActivityState(candidate); }
+    catch (error) {
+      world.log.error(`登录速战活动存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, { code: 0, msg: '速战活动存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel });
       return;
     }
     try { assertWeekendState(candidate); }
