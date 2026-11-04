@@ -166,7 +166,7 @@ test('all real module handlers register without invalid numbers or duplicates', 
 test('same-connection re-entry keeps dirty progress and account takeover requires a successful save', async () => {
   const { db, repo, player } = fixture();
   try {
-    const world = new World({ repo, config: { worldLevel: 1 } } as never);
+    const world = new World({ ...WORLD_DEPS(new GameData('data/config')), repo } as never);
     const gateway = { sendFrame() {} };
     const first = new Session({ id: 'first', close() {} } as never, gateway as never, world);
     first.player = player;
