@@ -208,8 +208,9 @@ export class ElrModule implements GameModule {
     const eventList = elr.cells
       .map((c, i) => ({ index: i + 1, event_type: c.event_type, status: c.status }))
       .filter((c) => changed === undefined || changed.has(c.index));
-    ctx.session.send(NProto.R20606, { layer: elr.layer, event_list: eventList });
     ctx.session.send(NProto.R20602, { gualing_num: elr.gualing, max_galing_num: 10, ...numsProto(elr) });
+    // The original grid renderer reads these counters from the preceding resource update.
+    ctx.session.send(NProto.R20606, { layer: elr.layer, event_list: eventList });
   }
 
   /** 选择难度 (0 普通 / 1 困难) */
