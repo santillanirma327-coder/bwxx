@@ -7,7 +7,7 @@
 3. [x] up_level按原正int32旧档位验证，持久领取ID不可丢失；自身SQL/pending、19011/19012、后台写回及登录/顶号前保护，三类抽奖/消费/冲级五种最后注册顺序均保留复合守卫。
 4. [x] 新69专项，扩大9文件1066/0（3305.2801ms），`up-level-authority-related01.log`。真实绑定/顶号、部分保存失败整批回滚及重试拒重、缺字段只读、未知/重复旧领取记录及合法pending增量均覆盖。
 5. [x] 完整11905/0、无跳过（544878.128ms），`up-level-authority-full01.log`，对应b21c5a9；新原生正常5/真正冷1通过，`up-level-authority-native03.log`、`up-level-authority/optimization-1793820056373`，正常`1793820058026` / 冷`1793820117419`，errors/nativeErrors均空。15档100元宝/100进阶丹/5万铜钱/5万武将经验、冷25档百年杜康/200进阶丹/10万铜钱/10万经验与坏档冷拒绝图已实看，全部真实配置/钱包/背包精确核对。
-6. [ ] 旧累计消费正常6/真正冷1通过，`up-old-consume-native01.log`、`consume-progress-state/optimization-1793820209578`，冷后正常付费截图已实看。随后工作分支推送、同步主线、合并复验、入口流水与远端核对。
+6. [x] 旧累计消费正常6/真正冷1通过，`up-old-consume-native01.log`、`consume-progress-state/optimization-1793820209578`，冷后正常付费截图已实看。实施31d40d9已推、主线合并a89e0e4且运行时树一致；合并后1066/0（3098.7386ms），up-level-authority-merged01.log；入口流水已同步，推送后核远端。
 7. [ ] 下一批累计充值天数来源，七份SQLite复现合法已领100001旧缓存仍重复发250进阶丹/20万铜钱/10万经验、周期2被旧缓存写回1，以及后台丢失周期和领取历史；暖冷字符串days结算已有保护，暖查询仍显示旧健康进度。`charge-authority-probe/probe-1793819908751/report.json`。48项旧版26通过/22失败（546.0393ms），`charge-authority-baseline02.log`，包含原满轮领取后昨日→今日合法进下一周期并重置轮内历史成功对照；尚未修改下一批业务，不阻止原合法迁期。
 
 原档位配置、等级门槛、奖励数量和30天展示窗口保持；永久领奖历史不随展示窗口重置。所有原始数据库/日志/截图位于本机忽略目录`server/data/runtime-verification/`。
