@@ -29,6 +29,7 @@ import { hasPrivilege, PRIVILEGE } from '../recharge.ts';
 import {assertElrShopState} from '../../services/elrShopStateValidation.ts';
 import {assertBagProgressState} from '../../services/welfareValidation.ts';
 import {previewPlayer} from '../../services/previewPlayer.ts';
+import {ActivityRequestRejected} from '../../services/activityCommonState.ts';
 
 const ELR_CELLS = 25; // 5×5 翻格盘
 const ELR_GATE = 6; // EEtype.eType6 传送门
@@ -128,6 +129,28 @@ export class ElrModule implements GameModule {
   readonly name = 'elr';
 
   register(reg: ModuleRegistrar): void {
+    const base = reg;
+    reg = {on: (cmd, handler) => base.on(cmd, ctx => {
+      const player = ctx.session.player;
+      if (![NProto.S20603, NProto.S20604, NProto.S20605].includes(cmd) || !player) return handler(ctx);
+      const session = Object.create(ctx.session);
+      session.send = (response: number, payload: Record<string, unknown>) => {
+        const saved = structuredClone(payload);
+        if (response === cmd && saved.res === 0) throw new ActivityRequestRejected(saved);
+        player.afterCommit(() => ctx.session.send(response, saved));
+      };
+      try {
+        assertElrShopState(player);
+        assertBagProgressState(player,ctx.world.deps.data);
+        player.commitMutation(() => handler({...ctx, session, reply: session.send}));
+      } catch (error) {
+        ctx.world.log.error('幻境格子结算保留原档: ' + String(error));
+        ctx.session.send(cmd, error instanceof ActivityRequestRejected ? error.payload : {
+          res: 0, msg: '幻境进度或保存异常，请重试或联系管理员修复',
+          index: Number(ctx.data.index ?? 0), op_type: Number(ctx.data.op_type ?? 0),
+        });
+      }
+    })};
     // 幻境探索
     reg.on(NProto.S20601, (ctx) => this.onBase(ctx));
     reg.on(NProto.S20603, (ctx) => this.onSetDiff(ctx));
@@ -201,6 +224,7 @@ export class ElrModule implements GameModule {
     player.markDirty('elr');
     ctx.session.send(NProto.R20603, { res: 1, msg: '', diff });
     this.pushCells(ctx, elr);
+    this.onBase(ctx);
   }
 
   /** 选择通关奖励类型 (award_type 三选一) */
@@ -217,6 +241,7 @@ export class ElrModule implements GameModule {
     elr.set_award = 1;
     player.markDirty('elr');
     ctx.session.send(NProto.R20604, { res: 1, msg: '', select_award: sel });
+    this.onBase(ctx);
   }
 
   /**
@@ -239,6 +264,7 @@ export class ElrModule implements GameModule {
         res = 0;
         msg = '本层没有传送门';
       } else {
+        if (elr.total >= 0x7fffffff) throw Error('幻境累计通层已达协议上限');
         gate.status = 4;
         elr.layer = Math.min(elr.layer + 1, 255);
         elr.total += 1;
@@ -254,6 +280,7 @@ export class ElrModule implements GameModule {
         player.markDirty('elr');
         ctx.session.send(NProto.R20605, { res, msg, index: idx, op_type: op });
         this.pushCells(ctx, elr);
+        this.onBase(ctx);
         return;
       }
     } else if (idx < 1 || idx > elr.cells.length) {
