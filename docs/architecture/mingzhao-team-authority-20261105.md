@@ -10,7 +10,7 @@
 6. [x] 原生`--mingzhao-team-authority`独立21170/21171，`mingzhao-team-native01.log`和`mingzhao-team-authority/optimization-1793893290001`暖/同库停服冷两份report passed，errors/nativeErrors/failedRequests为空。原生查询拒绝null/对象/字符串ID/跨队重复且客户端队伍不变，真实鼠标保存拒绝且不触发挑战、扣费或覆盖SQL；修复后真实鼠标保存成功并触发真实败局，两队/次数/600元宝/主阵容保持。冷同角色真实原两队界面/metadata/600元宝保持，坏角色10006在绑定前拒绝。已实看暖重复英雄拒绝、冷原队伍及冷坏登录截图。
 7. [x] 原玩法`mingzhao-team-gameplay01.log`和`mingzhao-gameplay/optimization-1793893309611`两轮各6组通过，report passed且errors/nativeEventErrors/failedRequests为空；真实双队三胜/掉落积分/凭证经验及0与3档领奖/榜单/三档购次及第四次拒绝/真实败局及重登通过。第二轮新隔离角色，原角色同库持久由专项验证。
 8. [x] 文档资源1153项0失败、git diff --check、CJS工具语法及TypeScript真实模块装载通过；关键截图已实看。
-9. [ ] 实施及主线交付。
+9. [x] 实施`07a9c63`及主线合并`a0024b7`均已推送，`git ls-remote`核对两个远端分支。本流水提交仅补交付记录。
 
 验收命令（在server目录）：
 
