@@ -8,7 +8,7 @@
 4. [x] 根据真实协议修正11302/11303坏源返回res0；11301/11310确无res，继续静默拒绝假空数据。专项最终68项，相关518/0，`hard-tower-replay-related03.log`28866.0314ms；最终全仓`hard-tower-replay-full03.log`13383/0，无跳过，152656.0376ms。
 5. [x] 原生`--hard-tower-replay-authority`独立21240/21241、隔离SQLite。`hard-tower-replay-native03.log`暖/同角色停服冷通过；目录`server/data/runtime-verification/hard-tower-replay-authority/optimization-1793907378477`，暖`replay-browser-1793907381835`、冷`replay-browser-1793907450069`。原布阵真实保存触发两场真实败局，played已落盘；暖坏battle/null/重复ID/字符串层/坏played经原控制器拒绝、不播放、不覆盖；修复后原结果行真实鼠标两场回放只读。停服冷保留原完整状态/600元宝，再败局产生更大两ID、两确认持久，两行真实鼠标回放仍只读；坏battle原登录拒绝、SQL保留后恢复。两report passed true，errors/nativeErrors/failedRequests全空；坏源、两回放后、冷原对/新对和拒登录截图已实看。
 6. [x] 原生工具首次残留else语法错误已修；第二次发现第一场回放后原结果面板正常关闭，工具改用原控制器重新打开后再真实鼠标点第二行，未改客户端或压制异常。原布阵复验`hard-tower-replay-team01.log`暖冷通过，目录`optimization-1793907487349`。
-7. [ ] 文档资源、工具语法、diff检查；提交实施分支，核远端基线后合并推送main。
+7. [x] 文档资源1208/0、工具语法和diff通过。实施88a4788，合并e3dc0ec；实施分支与origin/main均已推送，ls-remote核对一致。
 
 在server目录：
 
