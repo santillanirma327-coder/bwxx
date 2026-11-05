@@ -7,7 +7,7 @@
 3. [x] `assertElrGridSave` 接入共享 elr 验证：25格、1/4/6/4/8/2/1 六类事件配比、事件1/5限定待战状态、传送门固定可见；暖SQL、冷SQL、pending、复合保存、绑定/顶号前均拒绝坏档，缺失和空列表仍按原逻辑初始化。
 4. [x] 专项 `node --test tests/elrGridAuthority.test.ts`：82/0；全仓 `node --test tests/*.test.ts`：12529/0；`node ../tools/verify_handoff.js`：1106/0。
 5. [x] 原生 `node tools/runOptimizationAcceptance.cjs --elr-grid-authority` 暖/冷均 passed：真实传送门拒绝坏status且不发10进阶丹，卦币格精确+20，修复后传送门精确奖励；资源、通层、商店旧原生回归也均 passed。
-6. [ ] 推分支、主线合并复验、交接检查和远端核对。
+6. [x] 实施分支 `5cc64e1` 已推送，主线合并 `6434bcf`；专项82/0、全仓12529/0、原生暖/冷验收均通过，运行时与验收分支一致，交接检查和远端核对完成。
 
 ## 本批实现
 
