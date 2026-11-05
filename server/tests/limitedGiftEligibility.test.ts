@@ -75,6 +75,18 @@ test('limited payment reward and one-time marker roll back together after a part
   f.repo.saveModule=save;assert.equal(f.buy(1101).res,1);const after=f.state();assert.equal(f.buy(1101).res,0);assert.deepEqual(f.state(),after);
 });
 
+test('background saves cannot reduce an activated offer or rewrite its deadline',t=>{
+  const f=fixture(t);assert.equal(f.buy(1001).res,1);
+  const saved=structuredClone(f.p.read<any>('limitedGifts')),offer=structuredClone(saved.offers[1001]);
+  saved.offers[1001].bought=0;saved.offers[1001].openedAt-=1;
+  f.p.set('limitedGifts',saved);f.p.set('unrelated',{keep:8});
+  assert.equal(f.p.flush(true),false);
+  assert.equal(f.repo.loadModule<any>(f.p.rid,'limitedGifts',undefined).offers[1001].bought,1);
+  const repaired=structuredClone(f.repo.loadModule<any>(f.p.rid,'limitedGifts',undefined));repaired.offers[1001]=offer;
+  f.p.set('limitedGifts',repaired);assert.equal(f.p.flush(true),true);
+  assert.equal(f.cold().read<any>('limitedGifts').offers[1001].bought,1);
+});
+
 test('real role experience crossing18 opens only its level gift and the deadline survives cold login',t=>{
   const f=fixture(t,17,4);f.p.commitMutation(()=>grantRoleExp(f.ctx(),expMaxFor(data,f.p),false));assert.equal(f.p.lev,18);
   const list=f.invoke(12305).gift_list;assert.deepEqual(list,[{gift_id:7,left_num:1,expire_time:f.now()+7200}]);

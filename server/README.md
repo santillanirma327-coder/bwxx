@@ -1,3 +1,5 @@
+2026-11-06 限时礼包后台flush/saveAll/顶号保存增加真实旧值守卫，已开放礼包的开启时间、截止时间和已购次数不可被暖缓存减少或改写；修复原值后可精确重试，专项及全量13602项通过。见[限时礼包验收](../docs/architecture/limited-gifts-20261102.md)。持续目标active。
+
 2026-11-06 旧登录充值迁移来源继续加固：`Player` 构造即注册活动总存档校验，未访问活动时的flush/saveAll、登出和顶号不能用暖缓存覆盖SQL旧`login.his`；首次合法迁移和后续周期隔离保持。专项167/0。见[旧登录充值迁移来源守卫](../docs/architecture/legacy-login-charge-source-20261106.md)。持续目标active。
 
 2026-11-06 普通塔扫荡和里程碑领取复用真实钱包/背包来源与奖励上限守卫，配置或数量越界不消耗次数/领取证据。专项1项、相关548/0、全仓13599/0。见[普通塔奖励写入边界验收](../docs/architecture/normal-tower-reward-bounds-20261106.md)。持续目标active。

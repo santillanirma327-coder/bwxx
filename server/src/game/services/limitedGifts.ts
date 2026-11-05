@@ -13,13 +13,23 @@ const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'ob
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const fail = (msg = '限时礼包存档异常，请联系管理员修复'): never => {throw new LimitedGiftError(msg);};
 
-export function assertLimitedGiftSave(raw: unknown): void {
-  if (raw === undefined) return;
-  if (!object(raw) || raw.version !== 1 || raw.legacyReconciled !== true || !object(raw.offers)) fail();
-  for (const [key, offer] of Object.entries(raw.offers)) {
-    if (!/^[1-9]\d*$/.test(key) || !Number.isSafeInteger(Number(key)) || !object(offer)
-      || !integer(offer.openedAt) || offer.openedAt <= 0 || !integer(offer.expiresAt) || offer.expiresAt <= offer.openedAt
-      || offer.expiresAt > 2147483647 || !integer(offer.bought)) fail();
+export function assertLimitedGiftSave(raw: unknown, previous?: unknown): void {
+  for (const value of [raw, previous]) {
+    if (value === undefined) continue;
+    if (!object(value) || value.version !== 1 || value.legacyReconciled !== true || !object(value.offers)) fail();
+    for (const [key, offer] of Object.entries(value.offers)) {
+      if (!/^[1-9]\d*$/.test(key) || !Number.isSafeInteger(Number(key)) || !object(offer)
+        || !integer(offer.openedAt) || offer.openedAt <= 0 || !integer(offer.expiresAt) || offer.expiresAt <= offer.openedAt
+        || offer.expiresAt > 2147483647 || !integer(offer.bought)) fail();
+    }
+  }
+  const before = previous as LimitedGiftSave | undefined;
+  const after = raw as LimitedGiftSave | undefined;
+  if (!before) return;
+  for (const [key, old] of Object.entries(before.offers)) {
+    const next = after?.offers[key];
+    if (!next || next.openedAt !== old.openedAt || next.expiresAt !== old.expiresAt || next.bought < old.bought)
+      fail('限时礼包保存不能减少或改写已有权益');
   }
 }
 
