@@ -7,7 +7,7 @@
 3. [x] 最终专项94项；相关612/0，`hard-tower-reward-config-related03.log`38512.82ms。四类奖励入口各20种异常及修复重试、十种价格、全部1200层双类奖励/120宝箱/三真实价格审计，以及三种描述符和资源别名真实冷持久通过。
 4. [x] 原生宝箱`hard-tower-reward-config-progress01.log`暖冷通过，目录`hard-tower-progress-authority/optimization-1793908288381`，暖`progress-browser-1793908296476`、冷`progress-browser-1793908335696`；真实领取精确500材料、保留永久历史，冷不重领。原生购买`hard-tower-reward-config-purchase02.log`暖冷通过，目录`hard-tower-purchase/optimization-1793908357267`，暖`purchase-browser-1793908361994`、冷`purchase-browser-1793908390526`；真实加号/确认20/30/50、第四次拒绝、已购扫荡不重扣元宝、冷500元宝及剩余次数精确。四report passed true、errors/nativeErrors/failedRequests全空，暖领取/购次及冷历史/扫荡截图已实看。首次购买命令误写不存在的--hard-tower-purchase-ui被调度器拒绝，未启动实例，改用实际参数重跑。
 5. [ ] 首全仓13461/0，`hard-tower-reward-config-full01.log`173493.4683ms。审查补拒绝继承属性资源名（__proto__/toString）、布尔物品ID及无效bind，最终全仓`hard-tower-reward-config-full02.log`13477/0，无跳过，155042.6261ms。
-6. [x] 文档资源1211/0、diff检查通过；实施提交及合并推送见后续交付记录。
+6. [x] 文档资源最终1215/0、diff检查通过。实施08e56d9，合并4579d96；实施分支与origin/main均已推送，ls-remote核对一致。
 
 在server目录：
 
