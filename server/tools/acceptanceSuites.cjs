@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--mingzhao-quota-authority': { ports: [21140,21141], directory: 'mingzhao-quota-authority', tool: 'mingzhaoQuotaBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--mingzhao-gameplay': { ports: [21130,21131], directory: 'mingzhao-gameplay', tool: 'mingzhaoBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', MINGZHAO_PLAYABLE: '1' }) },
   '--mingzhao-score-authority': { ports: [21120,21121], directory: 'mingzhao-score-authority', tool: 'shopQualificationBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', MINGZHAO_SCORE_AUTHORITY: '1' }) },
   '--shop-qualification': { ports: [21110,21111], directory: 'shop-qualification', tool: 'shopQualificationBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },

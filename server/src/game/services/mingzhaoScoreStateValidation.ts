@@ -1,4 +1,5 @@
 import type { Player } from '../player.ts';
+import { assertMingzhaoQuotaSave, mingzhaoQuotaLimitsFor, type MingzhaoQuotaLimits } from './mingzhaoQuotaStateValidation.ts';
 
 type ScoreSave = { weekStart?: number; score?: number };
 function fail(): never { throw Error('冥沼积分存档异常，请联系管理员修复'); }
@@ -19,10 +20,17 @@ export function assertMingzhaoScoreSave(raw: unknown, previous?: unknown): void 
 }
 
 /** Inspect SQL independently, then pending evidence; never repair or create a missing module. */
-export function assertMingzhaoScoreState(player: Player): void {
-  player.repo.setModuleValidator('mingzhao', assertMingzhaoScoreSave);
+export function assertMingzhaoScoreState(player: Player, limits?: MingzhaoQuotaLimits): void {
+  const configured = mingzhaoQuotaLimitsFor(player.repo, limits);
+  // All readers install the complete guard, so a later score-only query cannot
+  // remove quota protection or forget the current world's configured maxima.
+  const validate = (raw: unknown, previous?: unknown) => {
+    assertMingzhaoScoreSave(raw, previous);
+    assertMingzhaoQuotaSave(raw, previous, configured);
+  };
+  player.repo.setModuleValidator('mingzhao', validate);
   const durable = player.repo.loadModule<unknown>(player.rid, 'mingzhao', undefined);
   if (durable === undefined && player.repo.listModules(player.rid).includes('mingzhao')) fail();
-  assertMingzhaoScoreSave(durable);
-  assertMingzhaoScoreSave(player.read('mingzhao'), durable);
+  validate(durable);
+  validate(player.read('mingzhao'), durable);
 }

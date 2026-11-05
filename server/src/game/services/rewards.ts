@@ -21,6 +21,7 @@ import { RES_ATTR, RES_ITEM_BASE_ID, labelToAttr, resourceLabelOfItem } from './
 import { METHOD_RESOURCES } from './heroMethodState.ts';
 import { weekStartOf } from './mingzhaoRules.ts';
 import { assertMingzhaoScoreState } from './mingzhaoScoreStateValidation.ts';
+import { mingzhaoQuotaLimits } from './mingzhaoQuotaStateValidation.ts';
 
 export interface Descriptor {
   type: string;
@@ -366,7 +367,7 @@ export function checkConds(ctx: { world: World }, player: Player, raw: unknown, 
         break;
       }
       case 'dungeon_rune_week_score': {
-        try { assertMingzhaoScoreState(player); }
+        try { assertMingzhaoScoreState(player, mingzhaoQuotaLimits(ctx.world.deps.data)); }
         catch { return { ok: false, failed: c, reason: '冥沼积分存档异常，请联系管理员修复' }; }
         const saved = player.read<{ weekStart?: unknown; score?: unknown }>('mingzhao');
         const week = weekStartOf(Math.floor(ctx.world.now()));
