@@ -10,7 +10,7 @@
 6. [x] 原生`--mingzhao-replay-authority`独立21180/21181：坏SQL真实录像行按钮拒绝、修复后两场回放、同角色停服冷保留和新真实败局引用替换。首轮来源拒绝及第一场回放通过，第二场按钮因结果列表未滚动被鼠标命中检查拒绝；工具补列表滚动后完整重跑：`mingzhao-replay-native02.log`与`mingzhao-replay-authority/optimization-1793894291815`暖/同库停服冷两份report passed，errors/nativeErrors/failedRequests为空。三个坏引用真实鼠标拒绝且不发录像/不覆盖；修复后两条真实录像鼠标播放正确队伍且库存/次数/进度/引用不变。冷同角色保留旧完整引用，下一场真实败局产生两个更大ID，两条原生回放仍通过；坏角色10006绑定前拒绝。已实看暖重复引用拒绝、冷第二场原生回放及冷坏登录截图。
 7. [x] `mingzhao-replay-gameplay01.log`与`mingzhao-gameplay/optimization-1793894128250`两轮各6组通过，report passed且errors/nativeEventErrors/failedRequests为空；双队三胜/掉落积分/凭证经验及0与3档领奖/榜单/三档购次及第四次拒绝/真实败局和重登通过。第二轮新隔离角色，同角色跨停服由本专项验证。
 8. [x] 文档资源1161项0失败、git diff --check及CJS工具语法检查通过，关键截图已实看。
-9. [ ] 实施及主线交付。
+9. [x] 实施`6e0b5e2`及主线合并`3082a6f`均已推送，`git ls-remote`核对两个远端分支。本流水提交仅补交付记录。
 
 验收命令（在server目录）：
 
