@@ -1,4 +1,4 @@
-2026-11-06 商城自身 `shop` 存档增加真实SQL/pending来源与单调回退守卫：坏SQL不再被暖缓存遮蔽，stale pending、非法计数/货架、版本回退拒绝；合法集市刷新和货源池版本迁移可替换货架并保持原语义。商城专项45/0，见[商城存档来源与回退守卫验收](docs/architecture/shop-state-authority-20261106.md)。持续目标active。
+2026-11-06 商城自身 `shop` 存档增加真实SQL/pending来源与单调回退守卫：坏SQL不再被暖缓存遮蔽，stale pending、非法计数/周键/货架、版本回退拒绝；合法集市刷新和货源池版本迁移可替换货架并保持原语义。商城专项46/0，见[商城存档来源与回退守卫验收](docs/architecture/shop-state-authority-20261106.md)。持续目标active。
 
 2026-11-06 旧登录充值迁移来源继续加固：`Player` 构造即注册活动总存档校验，未访问活动时的flush/saveAll、登出和顶号不能用暖缓存覆盖SQL旧`login.his`；首次合法迁移和后续周期隔离保持。专项167/0。见[旧登录充值迁移来源守卫](docs/architecture/legacy-login-charge-source-20261106.md)。持续目标active。
 

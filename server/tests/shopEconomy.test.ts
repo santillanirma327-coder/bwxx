@@ -119,6 +119,17 @@ test('shop refuses malformed durable state instead of trusting a healthy warm ca
   } finally { f.db.close(); }
 });
 
+test('shop rejects impossible durable weekly keys before rollover can normalize them', () => {
+  const f = fixture(); try {
+    const warm = structuredClone(f.player.peek('shop'));
+    const saved = structuredClone(f.repo.loadModule<any>(f.player.rid, 'shop', null));
+    saved.week = '2026-W99';
+    f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?', JSON.stringify(saved), f.player.rid, 'shop');
+    assert.throws(() => f.call(12100, { type: 601 }), /商城存档异常/);
+    assert.deepEqual(f.player.peek('shop'), warm);
+  } finally { f.db.close(); }
+});
+
 test('shop rejects stale pending counters and preserves durable purchase history', () => {
   const f = fixture(); try {
     addRes(f.player, RES_ATTR.jade, 90); assert.equal(f.call(12101, { type: 601, id: 601001, num: 2 }).today_buy_count, 2);

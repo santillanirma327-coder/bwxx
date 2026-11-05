@@ -13,10 +13,16 @@ function dateKey(value: unknown): boolean {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function weekKey(value: unknown): boolean {
+  if (value === undefined || value === '') return true;
+  if (typeof value !== 'string' || !/^\d{4}-W\d{1,2}$/.test(value)) return false;
+  const week = Number(value.slice(value.indexOf('W') + 1));
+  return Number.isInteger(week) && week >= 0 && week <= 53;
+}
+
 function assertSave(raw: unknown): void {
   if (raw === undefined) return;
-  if (!object(raw) || !dateKey(raw.day) || (raw.week !== undefined && raw.week !== ''
-    && (typeof raw.week !== 'string' || !/^\d{4}-W\d{1,2}$/.test(raw.week)))) fail();
+  if (!object(raw) || !dateKey(raw.day) || !weekKey(raw.week)) fail();
   if (raw.buy !== undefined) {
     if (!object(raw.buy)) fail();
     for (const [id, count] of Object.entries(raw.buy)) {
