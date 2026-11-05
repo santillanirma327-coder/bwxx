@@ -8,7 +8,7 @@
 4. [x] 专项61项，包含三来源48种组合、同步持久成功、部分写失败/重试、五类合法旧队及六组登录/接管修复重试。最终相关450/0，`hard-tower-team-related02.log`25162.5729ms；初全仓`hard-tower-team-full01.log`13309/0、139289.3633ms。
 5. [x] 原生`--hard-tower-team-authority`独立21230/21231，`hard-tower-team-native01.log`暖/同角色停服冷通过。目录`server/data/runtime-verification/hard-tower-team-authority/optimization-1793902915529`，暖`team-browser-1793902919327`、冷`team-browser-1793902966887`。原布阵查询拒四类坏SQL且不替换编辑器，真实保存按钮拒绝不触发挑战/扣款/覆盖；修复后真实保存、两队真实败局不奖；同角色冷保留两队/600元宝/永久数据，坏布阵原登录拒绝。错误/网络失败数组全空，坏源、失败结算、冷队及拒登录截图已实看。
 6. [x] 最终全仓`hard-tower-team-full02.log`13315/0，无跳过，136129.4305ms；原进度套件`hard-tower-team-progress01.log`暖冷通过，目录`optimization-1793903912925`。文档资源1200/0、工具语法及diff通过。
-7. [ ] 实施提交、推送与合并main。
+7. [x] 实施9292bf6，合并6e5282a；已推送实施分支与origin/main，ls-remote核对一致。
 
 在server目录：
 
