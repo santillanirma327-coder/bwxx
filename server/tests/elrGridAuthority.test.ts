@@ -34,15 +34,26 @@ test('safe extra cell metadata survives coin completion and every untouched cell
  const f=fixture(t),cells=structuredClone(f.good.cells);for(const [i,c] of cells.entries())c.metadata={keep:i};f.p.set('elr',{...f.good,cells});assert.ok(f.p.flush(true));const before=structuredClone(cells),index=cells.findIndex(c=>c.event_type===4)+1;assert.equal(invoke(f,20605,{index,op_type:1}).res,1);const after=f.repo.loadModule(f.p.rid,'elr').cells;for(let i=0;i<25;i++)assert.deepEqual(after[i],i===index-1?{...before[i],status:4}:before[i]);
 });
 test('original same-layer refresh and item layer reset still generate full valid boards and preserve history',t=>{
- const f=fixture(t);f.p.set('elr',{...f.good,layer:3,total:9,shop:{'1':5},cells:f.good.cells.map(c=>({...c,status:4}))});f.p.set('bag',{items:[{id:1,base_id:79,num:1,bind:1}],next_id:2});assert.ok(f.p.flush(true));
+ const f=fixture(t);f.p.set('elr',{...f.good,layer:3,total:9,shop:{'1':5},cells:f.good.cells.map(c=>({...c,status:c.event_type===6?2:4}))});f.p.set('bag',{items:[{id:1,base_id:79,num:1,bind:1}],next_id:2});assert.ok(f.p.flush(true));
  assert.equal(invoke(f,20609,{reset_type:3}).res,1);assert.ok(f.p.flush(true));let saved=f.repo.loadModule(f.p.rid,'elr');assert.equal(saved.layer,3);assert.equal(saved.cells.filter(c=>c.status===1).length,24);assert.equal(invoke(f,20609,{reset_type:2}).res,1);assert.ok(f.p.flush(true));saved=f.repo.loadModule(f.p.rid,'elr');assert.equal(saved.layer,1);assert.equal(saved.cells.length,25);assert.equal(saved.total,9);assert.deepEqual(saved.shop,{'1':5});assert.equal(countItem(f.p,79),0);
 });
-test('valid board without a gate retains original business refusal and grants no reward',t=>{
- const f=fixture(t);f.p.set('elr',{...f.good,cells:f.good.cells.map(c=>c.event_type===6?{...c,event_type:4}:c)});assert.ok(f.p.flush(true));const before=f.sql();assert.equal(grid(f,'bad-gate-status').msg,'本层没有传送门');assert.deepEqual(f.sql(),before);assert.equal(countItem(f.p,1000050),0);assert.deepEqual(f.packets.map(p=>p.cmd),[20605]);
+test('missing gate in a damaged board is refused without reward',t=>{
+ const f=fixture(t),broken={...f.good,cells:f.good.cells.map(c=>c.event_type===6?{...c,event_type:4}:c)};f.write(broken);const before=f.sql();assert.equal(grid(f,'bad-gate-status').res,0);assert.deepEqual(f.sql(),before);assert.equal(countItem(f.p,1000050),0);assert.deepEqual(f.packets.map(p=>p.cmd),[20605]);
 });
 test('later shared elr reads retain grid resource gate and shop save protection',t=>{
  const f=fixture(t);for(const read of [()=>getElr({world:f.world},f.p),()=>assertElrShopState(f.p),()=>f.p.readValidated('elr',assertElrShopSave)]){read();for(const broken of [{cells:{length:0}},{eyes:'bad'},{total:'bad'},{shop:{'1':'bad'}}])assert.throws(()=>f.repo.saveModule(f.p.rid,'elr',{...f.good,...broken}));}assert.deepEqual(f.repo.loadModule(f.p.rid,'elr'),f.good);
 });
 test('bad actual grid is refused before reset consumes its original item',t=>{
  const f=fixture(t);f.p.set('bag',{items:[{id:1,base_id:79,num:1,bind:1}],next_id:2});assert.ok(f.p.flush(true));f.write(bad(f,'bad-gate-status'));const before=f.sql();assert.throws(()=>invoke(f,20609,{reset_type:2}));assert.deepEqual(f.sql(),before);assert.equal(countItem(f.p,79),1);
+});
+
+for(const source of ['warm','cold','pending'])for(const kind of ['event-composition','gate-hidden','non-fight-pending'])test(`grid rejects valid-looking impossible layout ${source}/${kind}`,t=>{
+ const f=fixture(t),broken=structuredClone(f.good);
+ if(kind==='event-composition')broken.cells.find(c=>c.event_type===4).event_type=2;
+ if(kind==='gate-hidden')broken.cells.find(c=>c.event_type===6).status=1;
+ if(kind==='non-fight-pending')broken.cells.find(c=>c.event_type===4).status=3;
+ if(source==='pending')f.p.set('elr',broken);else{f.write(broken);if(source==='cold')f.cold();}
+ const before=f.sql(),pending=structuredClone(f.p.read('elr'));
+ assert.equal(grid(f,kind).res,0);assert.deepEqual(f.sql(),before);assert.deepEqual(f.p.read('elr'),pending);
+ assert.deepEqual(f.packets.map(p=>p.cmd),[20605]);
 });
