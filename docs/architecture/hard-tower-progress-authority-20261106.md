@@ -9,7 +9,7 @@
 5. [x] 原生`--hard-tower-progress-authority`独立21220/21221，`hard-tower-progress-native01.log`暖/停服同角色冷通过。目录`server/data/runtime-verification/hard-tower-progress-authority/optimization-1793901436048`，暖`progress-browser-1793901437367`、冷`progress-browser-1793901460212`。真实宝箱领取鼠标拒字符串层/重复或空历史/未过层领取记录/较新层与历史，SQL不覆盖且无奖励；修复后精确500材料及历史10/20；原加号再购买20，580元宝。冷保持580元宝/500材料/历史，原控制器重领拒绝，坏通关存档重新登录拒绝。两份报告错误/网络失败数组空，关键截图已实看。
 6. [x] 既有次数来源套件复验`hard-tower-progress-quota01.log`暖冷通过，目录`optimization-1793901640015`；上海日界`hard-tower-progress-clock01.log`暖冷通过，目录`optimization-1793901639828`，隔离时钟均恢复。正式实例、数据库、系统时钟保持不变。
 7. [x] 文档资源1192/0、工具语法及diff通过。
-8. [ ] 实施分支提交推送与合并main。
+8. [x] 实施90cf03a，合并16a7a1f；均已推送，ls-remote核对实施分支及origin/main。
 
 在server目录运行：
 
