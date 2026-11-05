@@ -50,6 +50,12 @@ export function grantHardTowerRewards(ctx:GameContext,raw:unknown){
   return got;
 }
 
+/** The normal type-1 tower uses the same descriptor grammar and wire limits. */
+export const validateNormalTowerRewards = validateHardTowerRewards;
+export function grantNormalTowerRewards(ctx:GameContext,raw:unknown){
+  return grantHardTowerRewards(ctx,raw);
+}
+
 export function hardTowerPurchaseCost(raw:unknown):number {
   const cost=Number(raw);
   if(!scalar(raw)||!Number.isSafeInteger(cost)||cost<=0||cost>0xffffffff)throw Error('困难塔购买价格配置异常，请联系管理员修复');

@@ -132,6 +132,9 @@ required.push('server/tests/hardTowerWorldClock.test.ts', 'server/tools/hardTowe
 docs.push('docs/architecture/hard-tower-purchase-ui-20261106.md');
 docs.push('docs/architecture/hard-tower-quota-authority-20261106.md');
 docs.push('docs/architecture/hard-tower-progress-authority-20261106.md');
+docs.push('docs/architecture/normal-tower-reward-bounds-20261106.md');
+required.push('server/tests/normalTowerStageScope.test.ts');
+
 docs.push('docs/architecture/normal-tower-stage-scope-20261106.md');
 required.push('server/tests/normalTowerStageScope.test.ts', 'server/tests/rgmanFailureClient.test.ts', 'server/tools/normalTowerStageScopeBrowserAcceptance.cjs');
 
