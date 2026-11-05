@@ -39,8 +39,11 @@ function rawModule(ctx: GameContext, key: string): unknown {
   return raw;
 }
 function readSave(ctx: GameContext): LimitedGiftSave | undefined {
-  assertLimitedGiftSave(rawModule(ctx, 'limitedGifts'));
-  const pending = ctx.session.player!.read<LimitedGiftSave>('limitedGifts'); assertLimitedGiftSave(pending); return pending;
+  const durable = rawModule(ctx, 'limitedGifts');
+  assertLimitedGiftSave(durable);
+  const pending = ctx.session.player!.read<LimitedGiftSave>('limitedGifts');
+  assertLimitedGiftSave(pending, durable);
+  return pending;
 }
 function rows(ctx: GameContext): Row[] {
   const data = ctx.world.deps.data, list = data.records<Row>('charge_time_limit_gift_data', '1'), ids = new Set<number>(), gifts = new Set<number>();

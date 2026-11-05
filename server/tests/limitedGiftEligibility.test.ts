@@ -87,6 +87,15 @@ test('background saves cannot reduce an activated offer or rewrite its deadline'
   assert.equal(f.cold().read<any>('limitedGifts').offers[1001].bought,1);
 });
 
+test('queries and purchases reject a pending offer that is older than durable rights',t=>{
+  const f=fixture(t);assert.equal(f.buy(1001).res,1);
+  const durable=structuredClone(f.repo.loadModule<any>(f.p.rid,'limitedGifts',undefined));
+  const stale=structuredClone(durable);stale.offers[1001].bought=0;f.p.set('limitedGifts',stale);
+  const before=f.state();assert.deepEqual(f.invoke(12305),{gift_list:[]});assert.deepEqual(f.state(),before);
+  assert.equal(f.buy(1001).res,0);assert.deepEqual(f.state(),before);
+  assert.deepEqual(f.repo.loadModule<any>(f.p.rid,'limitedGifts',undefined),durable);
+});
+
 test('real role experience crossing18 opens only its level gift and the deadline survives cold login',t=>{
   const f=fixture(t,17,4);f.p.commitMutation(()=>grantRoleExp(f.ctx(),expMaxFor(data,f.p),false));assert.equal(f.p.lev,18);
   const list=f.invoke(12305).gift_list;assert.deepEqual(list,[{gift_id:7,left_num:1,expire_time:f.now()+7200}]);
