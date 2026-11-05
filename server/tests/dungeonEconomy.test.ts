@@ -29,7 +29,7 @@ function fixture() {
   const dungeon = getDungeonSave(player, world.now());
   for (const id of [1010001, 1010010, 1010020, 1020001]) dungeon.his[String(id)] = { dungeon_id: id, count: 1, first_time: 1, is_pass_award: 0 };
   player.markDirty('dungeon');
-  const hard = getRgmanSave(player);
+  const hard = getRgmanSave(player, world.now());
   hard.hard_pass = 100;
   player.markDirty('rgman');
   getBag(player);
