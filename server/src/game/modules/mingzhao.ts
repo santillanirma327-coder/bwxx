@@ -35,7 +35,7 @@ import { heroFightCapacity } from '../services/fighting.ts';
 import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards, dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
 export { dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
 import { settleMingzhaoRanking, recordMingzhaoRanking, mingzhaoRankRows } from '../services/mingzhaoRanking.ts';
-import { prepareMingzhaoOrder, mingzhaoOrderPayload, mingzhaoOrderAwards, grantMingzhaoRewards } from '../services/mingzhaoOrder.ts';
+import { prepareMingzhaoOrder, mingzhaoOrderPayload, mingzhaoOrderAwards, grantMingzhaoRewards, mingzhaoLaneHasRewards } from '../services/mingzhaoOrder.ts';
 import { assertMingzhaoScoreState } from '../services/mingzhaoScoreStateValidation.ts';
 import { mingzhaoQuotaLimits } from '../services/mingzhaoQuotaStateValidation.ts';
 
@@ -922,7 +922,8 @@ export class MingzhaoModule implements GameModule {
     const row = mingzhaoOrderAwards(ctx.world.deps.data, Number(config.term_id)).find(row => row.value === value);
     if (!row) return fail(LANG.noCfg);
     if (save.zlExp < value) return fail(LANG.condErr);
-    const normal = !save.zlClaimed.includes(value), advanced = save.zlAdv === 1 && !save.zlAdvClaimed!.includes(value);
+    const normal = !save.zlClaimed.includes(value) && mingzhaoLaneHasRewards(row.award);
+    const advanced = save.zlAdv === 1 && !save.zlAdvClaimed!.includes(value) && mingzhaoLaneHasRewards(row.award2);
     if (!normal && !advanced) return fail('奖励已领取');
     const got = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     for (const raw of [...(normal ? [row.award] : []), ...(advanced ? [row.award2] : [])]) {

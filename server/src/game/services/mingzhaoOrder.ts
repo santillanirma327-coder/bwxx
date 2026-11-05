@@ -38,6 +38,11 @@ export function validateMingzhaoGains(data: GameData, raw: unknown) {
   }
   return descriptors;
 }
+export function mingzhaoLaneHasRewards(raw: unknown): boolean {
+  // Original order_award deliberately uses exactly "" for absent ordinary lanes.
+  // Missing/null/empty containers remain invalid configuration, as do malformed descriptors.
+  return raw !== '';
+}
 export function grantMingzhaoRewards(ctx: GameContext, raw: unknown) {
   const descriptors = validateMingzhaoGains(ctx.world.deps.data, raw), got = grantByDesc(ctx.session.player!, raw);
   if (got.items.length + got.assets.length !== descriptors.length) throw new MingzhaoOrderError('冥沼奖励发放不完整');
@@ -64,8 +69,10 @@ export function prepareMingzhaoOrder(ctx: GameContext): MingzhaoOrderConfig | un
   if (now < s.zlEnd!) return config;
   const descriptors = mingzhaoOrderAwards(ctx.world.deps.data, s.zlTermId).flatMap(row => {
     if (row.value > s.zlExp) return [];
-    const normal = s.zlClaimed.includes(row.value) ? [] : validateMingzhaoGains(ctx.world.deps.data, row.award);
-    const advanced = s.zlAdv === 1 && !s.zlAdvClaimed?.includes(row.value) ? validateMingzhaoGains(ctx.world.deps.data, row.award2) : [];
+    const normal = s.zlClaimed.includes(row.value) || !mingzhaoLaneHasRewards(row.award)
+      ? [] : validateMingzhaoGains(ctx.world.deps.data, row.award);
+    const advanced = s.zlAdv === 1 && !s.zlAdvClaimed?.includes(row.value) && mingzhaoLaneHasRewards(row.award2)
+      ? validateMingzhaoGains(ctx.world.deps.data, row.award2) : [];
     return [...normal, ...advanced];
   });
   if (descriptors.length) {
