@@ -131,6 +131,8 @@ docs.push('docs/architecture/hard-tower-world-clock-20261106.md');
 required.push('server/tests/hardTowerWorldClock.test.ts', 'server/tools/hardTowerWorldClockBrowserAcceptance.cjs');
 docs.push('docs/architecture/hard-tower-purchase-ui-20261106.md');
 docs.push('docs/architecture/hard-tower-quota-authority-20261106.md');
+docs.push('docs/architecture/hard-tower-progress-authority-20261106.md');
+required.push('server/src/game/services/hardTowerProgressStateValidation.ts', 'server/tests/hardTowerProgressAuthority.test.ts', 'server/tools/hardTowerProgressBrowserAcceptance.cjs');
 required.push('server/src/game/services/hardTowerQuotaStateValidation.ts', 'server/tests/hardTowerQuotaAuthority.test.ts', 'server/tools/hardTowerQuotaBrowserAcceptance.cjs');
 required.push('server/tests/hardTowerPurchaseClient.test.ts', 'server/tests/runningManClientEvents.test.ts', 'server/tools/hardTowerPurchaseBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-reward-bounds-20261103.md');
