@@ -60,6 +60,9 @@ export function getMingzhaoSave(player: Player): MingzhaoSave {
     totalPass: 0,
   }));
   s.weekStart ??= 0;
+  s.dayKey ??= '';
+  s.fightTimes ??= -1;
+  s.buyTimes ??= -1;
   s.floors ??= {};
   s.teams ??= [];
   s.zlClaimed ??= [];

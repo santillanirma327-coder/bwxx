@@ -36,6 +36,8 @@ import { MINGZHAO_LOCAL, mingzhaoFloorRule, mingzhaoScore, mingzhaoAwards, dayKe
 export { dayKeyOf, weekStartOf, weekDayOf } from '../services/mingzhaoRules.ts';
 import { settleMingzhaoRanking, recordMingzhaoRanking, mingzhaoRankRows } from '../services/mingzhaoRanking.ts';
 import { prepareMingzhaoOrder, mingzhaoOrderPayload, mingzhaoOrderAwards, grantMingzhaoRewards } from '../services/mingzhaoOrder.ts';
+import { assertMingzhaoScoreState } from '../services/mingzhaoScoreStateValidation.ts';
+import { mingzhaoQuotaLimits } from '../services/mingzhaoQuotaStateValidation.ts';
 
 /** 配置表名（`server/data/config/config/dungeon_rune_data.json`） */
 const TABLE = 'dungeon_rune_data';
@@ -341,6 +343,7 @@ export class MingzhaoModule implements GameModule {
       player.afterCommit(() => ctx.session.send(cmd, saved));
     };
     try {
+      assertMingzhaoScoreState(player, mingzhaoQuotaLimits(ctx.world.deps.data));
       settleMingzhaoRanking(ctx.world);
       player.commitMutation(() => {
       action({ ...ctx, session, reply: session.send });
@@ -351,7 +354,7 @@ export class MingzhaoModule implements GameModule {
         const save = player.read<MingzhaoSave>('mingzhao');
         ctx.session.send(ctx.cmd, { ...ctx.data, res: 0, msg: '操作保存失败，请重试', is_pass: 0, is_all_win: 0,
           cond_num: 0, award_rate: 10000, round: 0, round_score: 0, score: 0, award: [], index_list: [],
-          enemy_index_list: [], fight_times: save?.fightTimes ?? 0, buy_times: save?.buyTimes ?? 0 });
+          enemy_index_list: [], fight_times: safeQuota(save?.fightTimes), buy_times: safeQuota(save?.buyTimes) });
       }
     }
   }
@@ -1028,6 +1031,10 @@ export function addWeekScore(player: Player, score: number): void {
   const save = getMingzhaoSave(player);
   save.score += Math.trunc(score);
   player.markDirty('mingzhao');
+}
+
+function safeQuota(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 255 ? value : 0;
 }
 
 /** 花元宝的统一入口（本模块只花不发资源，这里导出方便测试与复用）*/

@@ -7,6 +7,7 @@ import { dayKeyOf, weekStartOf } from './mingzhaoRules.ts';
 import { pushMailList } from '../modules/mail.ts';
 import { markSystemDirty } from './systemSync.ts';
 import { assertMingzhaoScoreState } from './mingzhaoScoreStateValidation.ts';
+import { mingzhaoQuotaLimits, type MingzhaoQuotaLimits } from './mingzhaoQuotaStateValidation.ts';
 
 export interface MingzhaoRankEntry { rid: number; name: string; zone: number; score: number; time: number }
 export interface MingzhaoRankPeriod { week: number; settled: boolean; entries: MingzhaoRankEntry[] }
@@ -19,17 +20,18 @@ export function readMingzhaoRanking(world: World): MingzhaoRankPeriod | undefine
 function sort(entries: MingzhaoRankEntry[]): MingzhaoRankEntry[] {
   return entries.slice().sort((a, b) => b.score - a.score || a.time - b.time || a.rid - b.rid);
 }
-function entry(player: Player, week: number): MingzhaoRankEntry | undefined {
-  try { assertMingzhaoScoreState(player); } catch { return; }
+function entry(player: Player, week: number, limits: MingzhaoQuotaLimits): MingzhaoRankEntry | undefined {
+  try { assertMingzhaoScoreState(player, limits); } catch { return; }
   const s = player.read<MingzhaoSave>('mingzhao');
   if (player.lev < 175 || !s || s.weekStart !== week || !Number.isSafeInteger(s.score) || s.score <= 0 ||
     !Number.isSafeInteger(s.scoreTime) || s.scoreTime <= 0 || s.scoreTime >= mingzhaoRankCutoff(week)) return;
   return { rid: player.rid, name: player.name, zone: player.row.zone_id, score: s.score, time: s.scoreTime };
 }
 function snapshot(world: World, week: number): MingzhaoRankEntry[] {
+  const limits = mingzhaoQuotaLimits(world.deps.data);
   return world.deps.repo.allRoles(world.deps.config.zoneId).flatMap(row => {
     const p = world.getOnline?.(row.rid)?.player ?? new Player(world.deps.repo, row, () => world.now());
-    const e = entry(p, week); return e ? [e] : [];
+    const e = entry(p, week, limits); return e ? [e] : [];
   });
 }
 function attachment(world: World, raw: unknown) {
@@ -100,7 +102,7 @@ export function settleMingzhaoRanking(world: World, refresh = false): void {
 export function recordMingzhaoRanking(world: World, player: Player): void {
   const saved = readMingzhaoRanking(world), week = weekStartOf(world.now());
   if (!saved || saved.week !== week || saved.settled || world.now() >= mingzhaoRankCutoff(week)) return;
-  const e = entry(player, week); if (!e) return;
+  const e = entry(player, week, mingzhaoQuotaLimits(world.deps.data)); if (!e) return;
   const index = saved.entries.findIndex(row => row.rid === player.rid);
   if (index < 0) saved.entries.push(e); else saved.entries[index] = e;
   world.deps.repo.setGlobal(key(world), JSON.stringify(saved));

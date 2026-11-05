@@ -114,6 +114,9 @@ docs.push('docs/architecture/shop-qualification-20261105.md');
 required.push('server/tests/shopEconomy.test.ts', 'server/tools/shopQualificationBrowserAcceptance.cjs', 'tools/patch_shop_qualification_client.js');
 docs.push('docs/architecture/mingzhao-score-authority-20261105.md');
 required.push('server/src/game/services/mingzhaoScoreStateValidation.ts', 'server/tests/mingzhaoScoreAuthority.test.ts');
+
+docs.push('docs/architecture/mingzhao-quota-authority-20261105.md');
+required.push('server/src/game/services/mingzhaoQuotaStateValidation.ts', 'server/tests/mingzhaoQuotaAuthority.test.ts', 'server/tools/mingzhaoQuotaBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-reward-bounds-20261103.md');
 required.push('server/tests/dailyRewardBounds.test.ts', 'server/tools/dailyRewardBoundsBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-durable-state-20261103.md');
