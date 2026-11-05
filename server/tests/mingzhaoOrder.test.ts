@@ -137,3 +137,53 @@ test('invalid or overflowing cycle data preserves legacy progress instead of res
     f.world.deps.data = adapter; assert.equal(f.call(20920), undefined); assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before); assert.equal(f.mails().length, 0);
   }
 });
+
+test('all ten original advanced-only tiers grant once without inventing ordinary reward markers', t => {
+  const f = fixture(t, 90); f.call(20920); assert.equal(f.buy().res, 1);
+  let fruits = 0;
+  for (const row of data.records<any>('rune_order_data', 'order_award').filter(row => row.value >= 63)) {
+    assert.equal(row.award, ''); assert.equal(f.call(20922, { exp: row.value }).res, 1);
+    fruits += Object.values<any>(row.award2).filter(v => v.base_id === 88).reduce((n, v) => n + v.num, 0);
+    assert.equal(getByLabel(f.cold(), 'nether_fruit'), fruits);
+    const save = getMingzhaoSave(f.cold()); assert.ok(save.zlAdvClaimed!.includes(row.value)); assert.ok(!save.zlClaimed.includes(row.value));
+    assert.equal(f.call(20922, { exp: row.value }).res, 0);
+  }
+});
+
+test('unpaid advanced-only claim cannot create an empty normal claim or grant advanced rewards', t => {
+  const f = fixture(t, 63); f.call(20920); const before = snapshot(f.p);
+  assert.equal(f.call(20922, { exp: 63 }).res, 0); assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before);
+});
+
+for (const paid of [false,true]) test(`advanced-only expiry settles earned lanes once, paid=${paid}`, t => {
+  const f = fixture(t, 63); f.call(20920); if (paid) assert.equal(f.buy().res, 1);
+  const s = getMingzhaoSave(f.p); s.zlClaimed = Array.from({ length: 21 }, (_, i) => i * 3);
+  s.zlAdvClaimed = paid ? [...s.zlClaimed] : []; f.p.markDirty('mingzhao'); assert.ok(f.p.flush(true));
+  f.now(start + duration); assert.equal(f.call(20920).exp, 0); assert.equal(f.mails().length, paid ? 1 : 0);
+  if (paid) {
+    const mail = f.mails()[0]; assert.deepEqual(JSON.parse(mail.items).items, [{ base_id: 88, bind: 1, quantity: 600 }]);
+    assert.equal(f.call(16004, { id: mail.id }).code, 1); assert.equal(getByLabel(f.cold(), 'nether_fruit'), 600);
+  }
+  f.call(20920); assert.equal(f.mails().length, paid ? 1 : 0);
+});
+
+test('advanced-only claim and expiry partial writes roll back and retry exactly once', t => {
+  const f = fixture(t, 63); f.call(20920); f.buy(); const write = f.repo.saveModule.bind(f.repo), before = snapshot(f.p);
+  f.repo.saveModule = (...args) => { write(...args); if (args[1] === 'mingzhao') throw Error('advanced-only claim'); };
+  assert.equal(f.call(20922, { exp: 63 }).res, 0); assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before);
+  f.repo.saveModule = write; assert.equal(f.call(20922, { exp: 63 }).res, 1); assert.equal(getByLabel(f.cold(), 'nether_fruit'), 600);
+  f.now(start + duration); const saved = snapshot(f.p), add = f.repo.addMail.bind(f.repo);
+  f.repo.addMail = mail => { add(mail); throw Error('advanced-only expiry'); };
+  assert.equal(f.call(20920), undefined); assert.deepEqual(snapshot(f.p), saved); assert.deepEqual(snapshot(f.cold()), saved); assert.equal(f.mails().length, 0);
+  f.repo.addMail = add; assert.equal(f.call(20920).exp, 0); assert.equal(f.mails().length, 1);
+  const items = JSON.parse(f.mails()[0].items).items;
+  assert.equal(items.filter((i: any) => i.base_id === 88).reduce((n: number, i: any) => n + i.quantity, 0), 34800);
+});
+
+for (const raw of [undefined,null,{},[],{ '0': { type: 'gain', label: 'item', base_id: 9999999, num: 1 } }])
+  test(`only exact original empty-string lane may be omitted: ${JSON.stringify(raw)}`, t => {
+    const f = fixture(t, 63); f.call(20920); f.buy(); const before = snapshot(f.p), adapter = Object.create(data);
+    adapter.records = (table: string, sheet: string) => data.records<any>(table, sheet).map(row =>
+      table === 'rune_order_data' && sheet === 'order_award' && row.value === 63 ? { ...row, award: raw } : row);
+    f.world.deps.data = adapter; assert.equal(f.call(20922, { exp: 63 }).res, 0); assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.cold()), before);
+  });
