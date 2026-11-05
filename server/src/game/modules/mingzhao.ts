@@ -810,8 +810,13 @@ export class MingzhaoModule implements GameModule {
     if (!player) return;
     const id = num(ctx.data.id);
     const index = num(ctx.data.index);
-    const last = player.read<MingzhaoSave>('mingzhao')?.lastBattle;
     const fail = (msg: string) => ctx.session.send(NProto.R11155, { res: 0, msg, id, index });
+    try { assertMingzhaoScoreState(player, mingzhaoQuotaLimits(ctx.world.deps.data)); }
+    catch (error) {
+      ctx.world.log.error(`冥沼战报来源读取失败 rid=${player.rid}: ${String(error)}`);
+      return void fail('战报读取失败，请稍后重试');
+    }
+    const last = player.read<MingzhaoSave>('mingzhao')?.lastBattle;
     if (!Number.isSafeInteger(id) || !Number.isSafeInteger(index) || index < 1 || index > 2 ||
       !last || last.floorId !== id || !Array.isArray(last.records) || last.records.length !== 2) return void fail('战报不存在或已过期');
     const recordId = last.records[index - 1];
