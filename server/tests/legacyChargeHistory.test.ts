@@ -33,6 +33,18 @@ for(const mode of ['flush','saveAll','mutation','batch','repo'])test(`legacy mig
  if(mode==='batch')assert.throws(()=>Player.commitModuleBatch(f.repo,[{player:f.p,modules:{activity:f.activity}}]));
  if(mode==='repo')assert.throws(()=>f.repo.saveModule(f.p.rid,'activity',f.activity));assert.deepEqual(f.sql(),before);
 });
+for (const mode of ['flush', 'saveAll']) test(`fresh player background ${mode} cannot overwrite durable legacy login history before activity access`, t => {
+ const f = fixture(t);
+ f.cold();
+ f.p.read('activity');
+ f.write({...f.activity.login, his:[100001]});
+ if (mode === 'flush') f.p.markDirty('activity');
+ const before = f.sql();
+ const result = mode === 'flush' ? f.p.flush(true) : f.p.saveAll();
+ assert.equal(result, false);
+ assert.deepEqual(f.sql(), before);
+ assert.deepEqual(f.p.read('activity'), f.activity);
+});
 for(const source of ['warm','cold','pending'])for(const field of ['days','last','his'])for(const cmd of [19101,12302])test(`bad old login ${source}/${field}/${cmd} refuses before default or migration`,t=>{
  const f=fixture(t),bad={...f.activity.login,[field]:field==='days'?'3':field==='last'?'2026-02-31':[-1]};if(source==='pending')f.p.set('activity',{...f.activity,login:bad});else{f.write(bad);if(source==='cold')f.cold();}const before=f.sql(),reply=f.call(cmd);assert.equal(cmd===19101?reply.days:reply.res,0);assert.deepEqual(f.sql(),before);assert.deepEqual(f.packets.map(p=>p.cmd),[cmd]);
 });
