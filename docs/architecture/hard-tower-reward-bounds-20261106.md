@@ -7,7 +7,7 @@
 3. [x] 最终新增40项；相关652/0，`hard-tower-reward-bounds-related01.log`37586.3046ms；全仓13517/0，无跳过，`hard-tower-reward-bounds-full01.log`150285.9722ms。含三种奖励实际溢出/精确边界及冷持久、重复资源别名/经验、21组经济坏源、分配器耗尽、9组部分SQL故障及精确重试、未变更旧高余额/不安全经验。
 4. [x] 新原生`--hard-tower-reward-bounds`独立21250/21251和SQLite。`hard-tower-reward-bounds-native02.log`暖/同角色停服冷通过，目录`server/data/runtime-verification/hard-tower-reward-bounds/optimization-1793909293850`，暖`bounds-browser-1793909295137`、冷`bounds-browser-1793909312593`。独立超限角色真实宝箱按钮拒绝2147483148+500，SQL/权益不变；正常角色暖坏SQL负堆叠被真实按钮拒绝，不覆盖，修复后原鼠标精确发500至2147483647，真实R17000保留最大值；冷同角色保持600元宝/该数量/10及20历史，重复控制器领取拒绝。两report passed true、错误/原生异常/网络失败数组全空，暖超限/坏源/精确领取和冷历史截图已实看；两report实际17000均含精确最大值。
 5. [x] 首原生已通过SQL拒绝/精确值，但工具误期望增量17001；核BagModule实际全量17000后修正抓包断言重跑，未改客户端或放宽数量断言。原购次`hard-tower-reward-bounds-purchase01.log`暖冷通过，目录`hard-tower-purchase/optimization-1793909329374`，继续20/30/50、第四次拒绝、已购扫荡不重扣及冷500元宝。工具删除两条未用旧helper，语法检查后不无故重跑。
-6. [ ] 文档资源、工具语法及diff检查；提交实施分支、核远端后合并推送main。
+6. [x] 文档资源1222/0、工具语法与diff通过。实施fa45e01，合并bf7e120；实施分支与origin/main已推送，ls-remote核对一致。
 
 在server目录：
 
