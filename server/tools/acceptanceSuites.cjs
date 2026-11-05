@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--hard-tower-team-authority': { ports: [21230,21231], directory: 'hard-tower-team-authority', tool: 'hardTowerTeamBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-progress-authority': { ports: [21220,21221], directory: 'hard-tower-progress-authority', tool: 'hardTowerProgressBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-quota-authority': { ports: [21210,21211], directory: 'hard-tower-quota-authority', tool: 'hardTowerQuotaBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-purchase': { ports: [21200,21201], directory: 'hard-tower-purchase', tool: 'hardTowerPurchaseBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
