@@ -9,7 +9,7 @@
 5. [x] `server/shop-qualification-related.log`相关141/0。初次全仓`server/shop-qualification-full.log`12553/0、无跳过，119164.1936ms；客户端补丁后最终全仓另记下方。
 6. [x] `node tools/runOptimizationAcceptance.cjs --shop-qualification`在21110/21111、独立数据库执行原生暖运行与同库停服冷启动。`shop-qualification-native04.log`与`shop-qualification/optimization-1793882055050`两份report passed，errors/failedRequests空。0分真实货架按钮禁用，3万分原商品价签及确认按钮实际鼠标购买精确扣1500幽冥果、发1个9104001破军兽符碎片；暖累计1、冷累计2。伪造3万/4万分商品与正数段位购买均不改变SQL钱包、背包和限购，不发17021。已查看0分禁用及冷购买完整奖励截图。前三轮原生失败均保留，未计通过。
 7. [x] 最终`shop-qualification-full-final.log`12553/0、无跳过，153581.9999ms。`shop-qualification-native05.log`与`shop-qualification/optimization-1793882326055`再次暖/冷完整通过，两份report passed且errors/failedRequests空。文档资源自检1114项0失败，`git diff --check`通过，客户端源码及补丁语法检查通过。
-8. [ ] 提交/推送与远端核对。
+8. [x] 实施`0c900f9`已推送，主线合并`d17ef93`已推送。`git ls-remote`已核对两个远端分支，工作树干净；主线与实施提交运行时树一致。后续流水提交仅补此发布记录。
 
 运行日志忽略在`server/*.log`；独立SQLite、截图与报告忽略在`server/data/runtime-verification/shop-qualification/`。验收保持服务器与系统自然时间，不操作正式账号和正式数据库。
 
