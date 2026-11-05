@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--normal-tower-stage-scope': { ports: [21260,21261], directory: 'normal-tower-stage-scope', tool: 'normalTowerStageScopeBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-reward-bounds': { ports: [21250,21251], directory: 'hard-tower-reward-bounds', tool: 'hardTowerRewardBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-replay-authority': { ports: [21240,21241], directory: 'hard-tower-replay-authority', tool: 'hardTowerReplayBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-team-authority': { ports: [21230,21231], directory: 'hard-tower-team-authority', tool: 'hardTowerTeamBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },

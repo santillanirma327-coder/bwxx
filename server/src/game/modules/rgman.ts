@@ -204,6 +204,13 @@ function dungeonBase(data: GameData): Record<string, DungeonRow> {
   return data.sheet<DungeonRow>('dungeon_data', 'baseConfig');
 }
 
+/** Shared configuration also contains daily and country stages; 113xx normal mode owns type 1 only. */
+function normalTowerRow(data: GameData, id: number): DungeonRow | undefined {
+  if (!Number.isSafeInteger(id) || id <= 0) return undefined;
+  const row = dungeonBase(data)[String(id)];
+  return row && Number(row.type) === NORMAL_TYPE ? row : undefined;
+}
+
 function hardStages(data: GameData): Record<string, HardStageRow> {
   return data.sheet<HardStageRow>('hard_tower_data', '2');
 }
@@ -562,7 +569,7 @@ export class RgmanModule implements GameModule {
 
     let groups: { index: number; enemy_list: Record<string, unknown>[] }[];
     if (!isHard) {
-      const row = dungeonBase(data)[String(id)];
+      const row = normalTowerRow(data, id);
       if (!row) return fail('关卡不存在');
       groups = [{ index: 1, enemy_list: unitHeroes(data, Number(row.unit_id ?? 0)).map((h) => enemyBrief(data, h)) }];
     } else {
@@ -586,6 +593,10 @@ export class RgmanModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const id = Number(ctx.data.id) || 0;
+    if (!this.isHard(ctx.data) && !normalTowerRow(ctx.world.deps.data, id)) {
+      ctx.session.send(NProto.R11303, {res: 0, msg: '普通塔关卡不存在', is_hard: 0, id});
+      return;
+    }
     const own = this.isHard(ctx.data) ? getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000)).records?.[String(id)] : undefined;
     const info = clearInfo(ctx, this.isHard(ctx.data) ? 'hardTower' : 'dungeon', id);
     ctx.session.send(NProto.R11303, {
@@ -775,7 +786,11 @@ export class RgmanModule implements GameModule {
     };
 
     if (!isHard) {
-      const row = dungeonBase(data)[String(id)];
+      const row = normalTowerRow(data, id);
+      if (!row) {
+        ctx.session.send(NProto.R11306, {res: 0, msg: '普通塔关卡不存在', is_hard: 0, id});
+        return;
+      }
       const save = getDungeonSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
       const his = save.his[String(id)];
       if (!row || !his || his.count <= 0) return reply(0, '请先通关该关', normalTimes(ctx, player));
@@ -930,7 +945,8 @@ export class RgmanModule implements GameModule {
     };
 
     if (!isHard) {
-      const row = dungeonBase(data)[String(id)];
+      const row = normalTowerRow(data, id);
+      if (!row) return fail('普通塔关卡不存在');
       const save = getDungeonSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
       const his = save.his[String(id)];
       if (!row || !row.pass_award) return fail('没有可领取的奖励');
