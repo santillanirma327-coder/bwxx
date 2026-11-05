@@ -1,4 +1,5 @@
 import type { Player } from '../player.ts';
+import { assertMingzhaoScoreState } from './mingzhaoScoreStateValidation.ts';
 
 export interface TeamRow {
   type: number;
@@ -43,6 +44,7 @@ export interface MingzhaoSave {
 }
 
 export function getMingzhaoSave(player: Player): MingzhaoSave {
+  assertMingzhaoScoreState(player);
   const s = player.get<MingzhaoSave>('mingzhao', () => ({
     weekStart: 0,
     score: 0,
@@ -57,6 +59,7 @@ export function getMingzhaoSave(player: Player): MingzhaoSave {
     zlClaimed: [],
     totalPass: 0,
   }));
+  s.weekStart ??= 0;
   s.floors ??= {};
   s.teams ??= [];
   s.zlClaimed ??= [];

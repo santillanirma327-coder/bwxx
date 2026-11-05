@@ -20,6 +20,7 @@ import { addByLabel, addRes, costRes, getByLabel, getRes } from './wallet.ts';
 import { RES_ATTR, RES_ITEM_BASE_ID, labelToAttr, resourceLabelOfItem } from './attrs.ts';
 import { METHOD_RESOURCES } from './heroMethodState.ts';
 import { weekStartOf } from './mingzhaoRules.ts';
+import { assertMingzhaoScoreState } from './mingzhaoScoreStateValidation.ts';
 
 export interface Descriptor {
   type: string;
@@ -365,6 +366,8 @@ export function checkConds(ctx: { world: World }, player: Player, raw: unknown, 
         break;
       }
       case 'dungeon_rune_week_score': {
+        try { assertMingzhaoScoreState(player); }
+        catch { return { ok: false, failed: c, reason: '冥沼积分存档异常，请联系管理员修复' }; }
         const saved = player.read<{ weekStart?: unknown; score?: unknown }>('mingzhao');
         const week = weekStartOf(Math.floor(ctx.world.now()));
         const score = saved?.weekStart === week && typeof saved.score === 'number' && Number.isSafeInteger(saved.score) && saved.score >= 0
