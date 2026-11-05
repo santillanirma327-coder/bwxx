@@ -9,7 +9,7 @@
 5. [x] 完整12070/0、无跳过（464811.3065ms），`legacy-charge-history-full01.log`，对应1f007d4。新原生正常5组/真正停服同库冷1组，`legacy-charge-history/optimization-1793824957544`，两份report均passed且errors/nativeErrors空；250进阶丹/20万铜钱/10万经验、冷坏历史拒绝与冷358元宝截图已实看。
 6. [x] 旧累计充值原生6组/同库冷1组复验通过，`legacy-old-charge-native01.log`与`charge-authority/optimization-1793825135142`；两份report均passed且errors/nativeErrors空，冷`cold-native-product2-same-day.png`358元宝截图已实看。
 7. [x] 实施411c0ee已推分支；主线合并58ac528，运行时树与实施一致，合并后11文件1231/0（12320.7062ms），`legacy-charge-history-merge01.log`；四入口已同步。远端发布以随后提交和ls-remote核对为准。
-8. [ ] 下一批周末礼包：七份SQLite已复现暖SQL同日已领ids及未来日期被19012/后台写回覆盖，坏日期31501仍显示健康缓存。`weekend-authority-probe/probe-1793825054937/report.json`；初42项25通过/17失败（678.2439ms），`weekend-authority-baseline01.log`。尚未修复；保持原周六/日/一规则，当前自然周四的原生采用真实冲级按钮验共享存档保护，不改时钟。
+8. [x] 周末礼包来源已由`a3e4224`保护并合入`140ea7e`；同日历史、未来日期、后台保存和暖/冷原生证据见`weekend-authority-20261105.md`。
 
 原合格支付门槛、日一次、跨轮规则、产品和奖励数量保持。原始SQLite/日志/截图均在本机忽略目录`server/data/runtime-verification/`。
 

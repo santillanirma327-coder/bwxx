@@ -8,7 +8,7 @@
 4. [x] 新99专项，扩大10文件1165/0（3658.1833ms），`charge-authority-related02.log`。含真实充值12302失败的产品/角色/收据回滚、部分SQL写回失败与重试、真实绑定/顶号、未来日期和永久周期保护。首轮6项因SQLite返回null原型行与structuredClone普通对象直接比较失败，改为逐字段同型比较；业务未绕过。
 5. [x] 完整12004/0、无跳过（499959.7901ms），`charge-authority-full01.log`，对应47e5489。新原生正常6/真正冷1通过，`charge-authority-native02.log`、`charge-authority/optimization-1793821707511`，正常`1793821709325` / 冷`1793821777374`，errors/nativeErrors均空。250进阶丹/20万铜钱/10万经验、冷后实际产品2充值358元宝、坏档冷拒绝图已实看；实际旧充值控制器在本地模式发送原模拟充值指令，未改时钟或支付规则。
 6. [x] 旧冲级有礼正常5/真正冷1通过，`charge-old-up-native01.log`、`up-level-authority/optimization-1793821941077`，冷25档完整奖励图已实看。实施a6e731e已推、主线合并67370e8且运行时树一致；合并后1165/0（3656.7706ms），charge-authority-merged01.log，入口流水同步后推送核远端。
-7. [ ] 下一批旧login迁移领取来源，五份SQLite已区分坏days暖冷结算受保护、冷合法已领记录正确继承，而暖缓存遗漏SQL login.his[100001]后实际充值仍迁移空历史并19103再发250进阶丹；后台flush也会抹去login.his。`legacy-login-charge-probe/probe-1793821798544/report.json`，尚未实施下一批业务。
+7. [x] 旧login迁移领取来源已由`13fe7ea`保护并合入`f185202`：构造期和后台保存先核对真实`login.his`，暖缓存不能覆盖SQL历史；专项及暖/冷同库验收见`legacy-login-charge-history/optimization-1793912293706`。
 
 原单笔至少6元/上海日一次计合格天数、全档领完且次日进下一周期、原产品/奖励/费用保持。原始SQLite/日志/截图位于本机忽略目录`server/data/runtime-verification/`。
 
