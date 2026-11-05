@@ -991,8 +991,16 @@ export class RgmanModule implements GameModule {
         used.add(hero);
       }
     }
-    save.emb = next;
-    player.markDirty('rgman');
+    try {
+      player.commitMutation(() => {
+        save.emb = next;
+        player.markDirty('rgman');
+      });
+    } catch (error) {
+      ctx.world.log.error(`保存困难双队布阵失败: ${String(error)}`);
+      ctx.session.send(NProto.R11309, {res: 0, msg: '布阵保存失败，请稍后重试'});
+      return;
+    }
     /**
      * ★ 客户端 `sc11309Hdr` 收到成功后会**立刻发 S11304 开打**（`saveEmb` → `cs11309`
      *   → 成功 → `cs11304(saveId)`），所以这里必须回 `{res:1, msg:''}`。

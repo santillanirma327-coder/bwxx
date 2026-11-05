@@ -1,6 +1,7 @@
 import type {GameData} from '../../data/configLoader.ts';
 import type {Player} from '../player.ts';
 import {assertHardTowerProgressSave,type HardTowerProgressLimits} from './hardTowerProgressStateValidation.ts';
+import {assertHardTowerTeamSave} from './hardTowerTeamStateValidation.ts';
 
 export interface HardTowerQuotaLimits extends HardTowerProgressLimits {free: number; buy: number}
 type Quota = {day?: string; free_used?: number; buy?: number; buy_used?: number};
@@ -49,6 +50,7 @@ export function assertHardTowerQuotaState(player:Player,limits?:HardTowerQuotaLi
   const configured=configuredByRepo.get(player.repo),validate=(raw:unknown,previous?:unknown)=>{
     assertHardTowerQuotaSave(raw,previous,configured);
     assertHardTowerProgressSave(raw,previous,configured);
+    assertHardTowerTeamSave(raw,previous);
   };
   player.repo.setModuleValidator('rgman',validate);
   const durable=player.repo.loadModule<unknown>(player.rid,'rgman',undefined);
