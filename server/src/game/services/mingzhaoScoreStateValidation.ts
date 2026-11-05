@@ -1,6 +1,7 @@
 import type { Player } from '../player.ts';
 import { assertMingzhaoQuotaSave, mingzhaoQuotaLimitsFor, type MingzhaoQuotaLimits } from './mingzhaoQuotaStateValidation.ts';
 import { assertMingzhaoOrderSave } from './mingzhaoOrderStateValidation.ts';
+import { assertMingzhaoProgressSave } from './mingzhaoProgressStateValidation.ts';
 
 type ScoreSave = { weekStart?: number; score?: number };
 function fail(): never { throw Error('冥沼积分存档异常，请联系管理员修复'); }
@@ -29,6 +30,7 @@ export function assertMingzhaoScoreState(player: Player, limits?: MingzhaoQuotaL
     assertMingzhaoScoreSave(raw, previous);
     assertMingzhaoQuotaSave(raw, previous, configured);
     assertMingzhaoOrderSave(raw, previous);
+    assertMingzhaoProgressSave(raw, previous);
   };
   player.repo.setModuleValidator('mingzhao', validate);
   const durable = player.repo.loadModule<unknown>(player.rid, 'mingzhao', undefined);

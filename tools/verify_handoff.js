@@ -120,6 +120,9 @@ required.push('server/src/game/services/mingzhaoQuotaStateValidation.ts', 'serve
 
 docs.push('docs/architecture/mingzhao-order-authority-20261105.md');
 required.push('server/src/game/services/mingzhaoOrderStateValidation.ts', 'server/tests/mingzhaoOrderAuthority.test.ts', 'server/tools/mingzhaoOrderAuthorityBrowserAcceptance.cjs');
+
+docs.push('docs/architecture/mingzhao-progress-authority-20261105.md');
+required.push('server/src/game/services/mingzhaoProgressStateValidation.ts', 'server/tests/mingzhaoProgressAuthority.test.ts', 'server/tools/mingzhaoProgressBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-reward-bounds-20261103.md');
 required.push('server/tests/dailyRewardBounds.test.ts', 'server/tools/dailyRewardBoundsBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-durable-state-20261103.md');
