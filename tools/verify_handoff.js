@@ -127,6 +127,8 @@ docs.push('docs/architecture/mingzhao-team-authority-20261105.md');
 required.push('server/src/game/services/mingzhaoTeamStateValidation.ts', 'server/tests/mingzhaoTeamAuthority.test.ts', 'server/tools/mingzhaoTeamBrowserAcceptance.cjs');
 docs.push('docs/architecture/mingzhao-replay-authority-20261105.md');
 required.push('server/src/game/services/mingzhaoReplayStateValidation.ts', 'server/tests/mingzhaoReplayAuthority.test.ts', 'server/tools/mingzhaoReplayBrowserAcceptance.cjs');
+docs.push('docs/architecture/hard-tower-world-clock-20261106.md');
+required.push('server/tests/hardTowerWorldClock.test.ts', 'server/tools/hardTowerWorldClockBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-reward-bounds-20261103.md');
 required.push('server/tests/dailyRewardBounds.test.ts', 'server/tools/dailyRewardBoundsBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-durable-state-20261103.md');

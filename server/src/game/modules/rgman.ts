@@ -135,23 +135,28 @@ export interface RgmanSave {
   records?: Record<string, { record_ids: number[]; fc: number }>;
 }
 
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
 
-export function getRgmanSave(player: Player): RgmanSave {
+export function getRgmanSave(player: Player, now?: number): RgmanSave {
   const s = player.get<RgmanSave>('rgman', () => ({
     hard_pass: 0,
-    day: today(),
+    day: '',
     free_used: 0,
     buy: 0,
     buy_used: 0,
     draws: [],
     emb: {},
   }));
-  if (s.day !== today()) {
-    s.day = today();
+  // Rank projections and other pure readers must not advance a daily period.
+  if (now === undefined) return s;
+  const day = new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10);
+  const old = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s.day ?? '');
+  if (old) {
+    const canonical = `${old[1]}-${old[2].padStart(2, '0')}-${old[3].padStart(2, '0')}`;
+    if (s.day !== canonical) { s.day = canonical; player.markDirty('rgman'); }
+  }
+  if (!s.day) { s.day = day; player.markDirty('rgman'); }
+  else if (s.day < day) {
+    s.day = day;
     s.free_used = 0;
     s.buy = 0;
     s.buy_used = 0;
@@ -475,7 +480,7 @@ export class RgmanModule implements GameModule {
     }
 
     /** 困难：进度独立存 `role['rgman'].hard_pass`，层号 1…1200 */
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const stages = hardStages(data);
     const maxStage = Math.min(HARD_MAX, Object.keys(stages).length || HARD_MAX);
     const cur = Math.min(save.hard_pass + 1, maxStage);
@@ -554,7 +559,7 @@ export class RgmanModule implements GameModule {
     const player = ctx.session.player;
     if (!player) return;
     const id = Number(ctx.data.id) || 0;
-    const own = this.isHard(ctx.data) ? getRgmanSave(player).records?.[String(id)] : undefined;
+    const own = this.isHard(ctx.data) ? getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000)).records?.[String(id)] : undefined;
     const info = clearInfo(ctx, this.isHard(ctx.data) ? 'hardTower' : 'dungeon', id);
     ctx.session.send(NProto.R11303, {
       res: 1,
@@ -575,7 +580,7 @@ export class RgmanModule implements GameModule {
     if (!player) return;
     const data = ctx.world.deps.data;
     const id = Number(ctx.data.id) || 0;
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
 
     const fail = (msg: string): void => {
       ctx.session.send(NProto.R11304, { res: 0, msg, id, is_all_win: 0, index_list: [], reward: [] });
@@ -685,7 +690,7 @@ export class RgmanModule implements GameModule {
     if (!player) return;
     const id = Number(ctx.data.id);
     const index = Number(ctx.data.index);
-    const battle = getRgmanSave(player).battle;
+    const battle = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000)).battle;
     const record = battle?.id === id && Number.isInteger(index) && index >= 1 && index <= 2
       ? ctx.world.deps.repo.getBattleRecord(player.row.zone_id, battle.record_ids[index - 1]) : undefined;
     if (!battle || !record || (index === 2 && !battle.played.includes(1))) {
@@ -759,7 +764,7 @@ export class RgmanModule implements GameModule {
       return this.pushInfo(ctx, 0);
     }
 
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const row = hardStages(data)[String(id)];
     if (!row || id > save.hard_pass) return reply(0, '请先通关该关', hardTimes(ctx, save));
     const times = hardTimes(ctx, save);
@@ -775,7 +780,7 @@ export class RgmanModule implements GameModule {
       });
     } catch (error) {
       ctx.world.log.error(`保存困难扫荡失败: ${String(error)}`);
-      return reply(0, '扫荡保存失败，请稍后重试', hardTimes(ctx, getRgmanSave(player)));
+      return reply(0, '扫荡保存失败，请稍后重试', hardTimes(ctx, getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000))));
     }
     pushGainPopup(ctx.session, got);
     ctx.world.log.info(`过关斩将(困难)扫荡 rid=${player.rid} 第${id}层`);
@@ -841,7 +846,7 @@ export class RgmanModule implements GameModule {
       return this.pushInfo(ctx, 0);
     }
 
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const nth = save.buy + 1;
     const tier = hardCostTiers(ctxData)[String(nth)];
     if (!tier) return reply(0, '本日购买次数已达上限', hardTimes(ctx, save));
@@ -855,7 +860,7 @@ export class RgmanModule implements GameModule {
       });
     } catch (error) {
       ctx.world.log.error(`保存困难塔购买失败: ${String(error)}`);
-      return reply(0, '购买保存失败，请稍后重试', hardTimes(ctx, getRgmanSave(player)));
+      return reply(0, '购买保存失败，请稍后重试', hardTimes(ctx, getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000))));
     }
     ctx.world.log.info(`过关斩将(困难)购买次数 rid=${player.rid} 第${nth}次 花费${cost}元宝`);
     reply(1, '', hardTimes(ctx, save));
@@ -907,7 +912,7 @@ export class RgmanModule implements GameModule {
       return okReply();
     }
 
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const cfg = hardDraws(data)[String(id)];
     if (!cfg) return fail('没有可领取的奖励');
     if (id > save.hard_pass) return fail('尚未通关到该关');
@@ -934,7 +939,7 @@ export class RgmanModule implements GameModule {
   private onSaveEmb(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const owned = new Set(getHeroes(player).heroes.map((h) => h.id));
     const list = ctx.data.list;
     const fail = () => ctx.session.send(NProto.R11309, { res: 0, msg: '双队阵容无效，请重新布阵' });
@@ -976,7 +981,7 @@ export class RgmanModule implements GameModule {
   private onQueryEmb(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const owned = new Set(getHeroes(player).heroes.map((h) => h.id));
     const list = HARD_EMB_TYPES.map((type) => {
       const pos_list: { pos: number; id: number }[] = [];
@@ -1005,7 +1010,7 @@ export class RgmanModule implements GameModule {
     if (!player) return;
     const id = Number(ctx.data.id);
     const index = Number(ctx.data.index);
-    const save = getRgmanSave(player);
+    const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const ids = save.battle?.id === id ? save.battle.record_ids : save.records?.[String(id)]?.record_ids;
     const record = Number.isInteger(index) && index >= 1 && index <= 2 && ids
       ? ctx.world.deps.repo.getBattleRecord(player.row.zone_id, ids[index - 1]) : undefined;

@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--hard-tower-world-clock': { ports: [21190,21191], directory: 'hard-tower-world-clock', tool: 'hardTowerWorldClockBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--mingzhao-replay-authority': { ports: [21180,21181], directory: 'mingzhao-replay-authority', tool: 'mingzhaoReplayBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--mingzhao-team-authority': { ports: [21170,21171], directory: 'mingzhao-team-authority', tool: 'mingzhaoTeamBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--mingzhao-progress-authority': { ports: [21160,21161], directory: 'mingzhao-progress-authority', tool: 'mingzhaoProgressBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
