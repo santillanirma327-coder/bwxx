@@ -9,7 +9,7 @@
 5. [x] `hard-tower-purchase-native03.log`暖/同角色停服冷通过。目录`server/data/runtime-verification/hard-tower-purchase/optimization-1793898658630`，暖`purchase-browser-1793898664797`、冷`purchase-browser-1793898688551`。真实加号和确认鼠标购买20/30/50，第四次拒绝；暖真实详情扫荡消耗一次已购、仍500元宝，冷显示2次可扫/0次可购，再真实鼠标扫荡保持500元宝。两份报告errors/nativeErrors/failedRequests空。三档确认、暖扫荡后、冷计数截图已实看。
 6. [x] 世界日界原生复验`hard-tower-purchase-clock01.log`，目录`optimization-1793898248833`，暖/冷通过，clockRestored均true，错误数组空。当前面板将2免费加1已购正确显示3次可扫、剩余2次可购；此前日界文档截图是当时客户端显示口径，不是本批最终口径。
 7. [x] 最终全仓`hard-tower-purchase-full03.log`13131/0，无跳过，137380.1041ms；文档资源1176/0，工具语法及diff通过。
-8. [ ] 提交推送与合并main。
+8. [x] 实施5238896，合并97071c1；均已推送，ls-remote核对实施分支及origin/main。
 
 在server目录运行：
 
