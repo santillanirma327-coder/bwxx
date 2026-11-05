@@ -109,6 +109,28 @@ test('shop conditions fail closed for unavailable rank and enforce current Shang
   } finally { f.db.close(); }
 });
 
+test('shop refuses malformed durable state instead of trusting a healthy warm cache', () => {
+  const f = fixture(); try {
+    const before = f.state();
+    f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?', '{broken', f.player.rid, 'shop');
+    assert.throws(() => f.call(12100, { type: 601 }), /商城存档异常|持久存档无法读取/);
+    assert.deepEqual(f.repo.loadModule(f.player.rid, 'shop', null), null);
+    assert.deepEqual(f.player.peek('shop'), before.shop);
+  } finally { f.db.close(); }
+});
+
+test('shop rejects stale pending counters and preserves durable purchase history', () => {
+  const f = fixture(); try {
+    addRes(f.player, RES_ATTR.jade, 90); assert.equal(f.call(12101, { type: 601, id: 601001, num: 2 }).today_buy_count, 2);
+    const durable = structuredClone(f.repo.loadModule<any>(f.player.rid, 'shop', null));
+    const stale = structuredClone(durable); stale.buy['601001'].today = 0; stale.buy['601001'].total = 0; stale.buy['601001'].week = 0;
+    f.player.set('shop', stale); const before = f.repo.loadModule<any>(f.player.rid, 'shop', null);
+    assert.throws(() => f.call(12100, { type: 601 }), /商城存档异常/);
+    assert.deepEqual(f.repo.loadModule<any>(f.player.rid, 'shop', null), before);
+    assert.throws(() => f.repo.saveModule(f.player.rid, 'shop', stale), /商城存档异常/);
+  } finally { f.db.close(); }
+});
+
 test('unknown shop condition cannot be bypassed through purchase even when legacy callers stay permissive', () => {
   const f = fixture(); try {
     const row = f.data.record<any>('shop_data', '1', 601001)!;
@@ -364,6 +386,37 @@ test('legacy exhausted market receives one durable recovery anchor and repeated 
     f.setNow(start + 60); assert.equal(f.call(12110, { type: 5 }).free_refresh_time, 3540);
     assert.equal(getShopSave(new Player(f.repo, f.repo.getRole(f.player.rid)!)).market['5'].next_free_refresh_ts, start + 3600);
     f.setNow(start + 3600); assert.equal(f.call(12110, { type: 5 }).free__count_left, 1);
+  } finally { f.db.close(); }
+});
+
+test('market refresh after a purchase replaces the sold shelf without tripping the monotonic guard', () => {
+  const f = fixture(); try {
+    addRes(f.player, RES_ATTR.gold, 200); addRes(f.player, RES_ATTR.hero_soul, 100000); f.player.flush(true);
+    assert.equal(f.call(12111, { type: 1, pos: 0 }).res, 1);
+    const before = structuredClone(getShopSave(f.player).market['1'].list);
+    const market = getShopSave(f.player).market['1'];
+    market.free_used = 1; market.next_free_refresh_ts = 1792503600; f.player.markDirty('shop'); f.player.flush(true);
+    assert.equal(f.call(12112, { type: 1 }).res, 1);
+    const after = getShopSave(f.player).market['1'];
+    assert.equal(after.refresh_used, 1); assert.notDeepEqual(after.list, before);
+    assert.deepEqual(f.reload(), f.state());
+  } finally { f.db.close(); }
+});
+
+test('market pool version migration may reroll a legacy shelf while stale lower versions remain rejected', () => {
+  const f = fixture(); try {
+    f.call(12110, { type: 1 });
+    const save = structuredClone(getShopSave(f.player));
+    save.market['1'].poolVersion = 7; save.poolVersion = 7; save.market['1'].refresh_used = 5; save.market['1'].free_used = 1;
+    f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?', JSON.stringify(save), f.player.rid, 'shop');
+    f.player.set('shop', save);
+    assert.equal(f.call(12110, { type: 1 }).type, 1);
+    assert.equal(getShopSave(f.player).market['1'].poolVersion, 8);
+    f.player.flush(true);
+    assert.deepEqual(f.reload(), f.state());
+    const current = structuredClone(f.repo.loadModule<any>(f.player.rid, 'shop', null));
+    current.poolVersion = 7; f.player.set('shop', current);
+    assert.throws(() => f.call(12110, { type: 1 }), /商城存档异常/);
   } finally { f.db.close(); }
 });
 

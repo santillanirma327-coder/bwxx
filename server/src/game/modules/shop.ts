@@ -29,6 +29,7 @@ import { pushRoleData } from './role.ts';
 /** 客户端错误码推送（R12199/R17099，MIGRATE-3.1） */
 import { ErrorCode, currencyShortCode } from '../../core/errorCode.ts';
 import { sendError, sendCurrencyShort } from './error.ts';
+import { assertShopState } from '../services/shopStateValidation.ts';
 
 /** 集市类型（与客户端 ShopConst.refreshShopType 一致） */
 export const RefreshShopType = {
@@ -129,6 +130,7 @@ function weekKey(ts: number): string {
 }
 
 export function getShopSave(player: Player): ShopSave {
+  assertShopState(player);
   return player.get<ShopSave>('shop', () => ({ day: '', week: '', buy: {}, market: {} }));
 }
 
