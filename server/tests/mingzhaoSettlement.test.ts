@@ -31,7 +31,7 @@ function fixture(t: TestContext, level = 220) {
   call(11150); getMingzhaoSave(p).teams = teams();
   if (level === 1) for (let floor = 1; floor < 24; floor++) getMingzhaoSave(p).floors[1000 + floor] = 1;
   getBag(p); getWallet(p); p.markDirty('mingzhao'); assert.ok(p.flush(true));
-  return { p, repo, world, call, packets, session, module, cold: () => new Player(repo, repo.getRole(p.rid)!), onSend: (fn: typeof onSend) => { onSend = fn; } };
+  return { p, repo, db, world, call, packets, session, module, cold: () => new Player(repo, repo.getRole(p.rid)!), onSend: (fn: typeof onSend) => { onSend = fn; } };
 }
 
 for (const invalid of ['flat', 'duplicate-type', 'duplicate-hero', 'duplicate-position', 'cross-team', 'missing', 'base-id', 'position-zero', 'position-fraction', 'position-seven']) {
@@ -48,8 +48,13 @@ for (const invalid of ['flat', 'duplicate-type', 'duplicate-hero', 'duplicate-po
     if (invalid === 'position-fraction') list[0].pos_list[0].pos = 1.5;
     if (invalid === 'position-seven') list[0].pos_list[0].pos = 7;
     assert.equal(f.call(11156, { list }).res, 0); assert.deepEqual(snapshot(f.p), before);
-    getMingzhaoSave(f.p).teams = list; f.p.markDirty('mingzhao'); f.p.flush(true); const legacy = snapshot(f.p);
-    assert.equal(f.call(11151, { floor_id: 1001 }).res, 0); assert.deepEqual(snapshot(f.p), legacy); assert.deepEqual(snapshot(f.cold()), legacy);
+    // Legacy corruption must enter through SQL, since normal saves now reject invalid shapes.
+    const raw = JSON.stringify({ ...f.p.read<any>('mingzhao'), teams: list });
+    f.db.run('UPDATE role_module SET data=? WHERE rid=? AND module=?', raw, f.p.rid, 'mingzhao');
+    const legacy = snapshot(f.cold());
+    f.session.player = f.cold();
+    assert.equal(f.call(11151, { floor_id: 1001 }).res, 0); assert.deepEqual(snapshot(f.p), before); assert.deepEqual(snapshot(f.session.player), legacy); assert.deepEqual(snapshot(f.cold()), legacy);
+    assert.equal(f.db.get<{data:string}>('SELECT data FROM role_module WHERE rid=? AND module=?',f.p.rid,'mingzhao')!.data,raw);
   });
 }
 
