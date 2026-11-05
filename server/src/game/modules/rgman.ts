@@ -153,6 +153,9 @@ export function getRgmanSave(player: Player, now?: number): RgmanSave {
   for (const key of ['free_used', 'buy', 'buy_used'] as const) {
     if (s[key] === undefined) { s[key] = 0; player.markDirty('rgman'); }
   }
+  if (s.hard_pass === undefined) { s.hard_pass = 0; player.markDirty('rgman'); }
+  if (s.draws === undefined) { s.draws = []; player.markDirty('rgman'); }
+  if (s.emb === undefined) { s.emb = {}; player.markDirty('rgman'); }
   const day = new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10);
   const old = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s.day ?? '');
   if (old) {

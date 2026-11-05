@@ -1,7 +1,8 @@
 import type {GameData} from '../../data/configLoader.ts';
 import type {Player} from '../player.ts';
+import {assertHardTowerProgressSave,type HardTowerProgressLimits} from './hardTowerProgressStateValidation.ts';
 
-export interface HardTowerQuotaLimits {free: number; buy: number}
+export interface HardTowerQuotaLimits extends HardTowerProgressLimits {free: number; buy: number}
 type Quota = {day?: string; free_used?: number; buy?: number; buy_used?: number};
 const configuredByRepo=new WeakMap<object,HardTowerQuotaLimits>();
 function fail():never {throw Error('困难塔次数存档异常，请联系管理员修复');}
@@ -10,7 +11,10 @@ export function hardTowerQuotaLimits(data:GameData):HardTowerQuotaLimits {
   const raw=data.sheet<any>('dungeon_data','typeConfig')['1']?.count,free=raw===undefined||Number(raw)<=0?2:Number(raw);
   const tiers=data.sheet<any>('hard_tower_data','4'),keys=Object.keys(tiers).map(Number).sort((a,b)=>a-b),buy=keys.length;
   if(!Number.isSafeInteger(free)||free<0||free>32767||buy>32767||keys.some((key,index)=>key!==index+1))throw Error('困难塔次数配置异常');
-  return{free,buy};
+  const stages=Object.keys(data.sheet<any>('hard_tower_data','2')).map(Number),claims=Object.keys(data.sheet<any>('hard_tower_data','3')).map(Number);
+  const maxStage=Math.max(0,...stages);
+  if(stages.some(id=>!Number.isSafeInteger(id)||id<1||id>1200)||claims.some(id=>!Number.isSafeInteger(id)||id<1||id>maxStage)||claims.length>120)throw Error('困难塔通关配置异常');
+  return{free,buy,maxStage,claims};
 }
 
 /** Accept original unpadded dates only when they denote a real calendar day. */
@@ -42,7 +46,10 @@ export function assertHardTowerQuotaSave(raw:unknown,previous?:unknown,limits?:H
 /** The repository guard also protects timer flush, logout and unrelated transactions. */
 export function assertHardTowerQuotaState(player:Player,limits?:HardTowerQuotaLimits):void {
   if(limits)configuredByRepo.set(player.repo,{...limits});
-  const configured=configuredByRepo.get(player.repo),validate=(raw:unknown,previous?:unknown)=>assertHardTowerQuotaSave(raw,previous,configured);
+  const configured=configuredByRepo.get(player.repo),validate=(raw:unknown,previous?:unknown)=>{
+    assertHardTowerQuotaSave(raw,previous,configured);
+    assertHardTowerProgressSave(raw,previous,configured);
+  };
   player.repo.setModuleValidator('rgman',validate);
   const durable=player.repo.loadModule<unknown>(player.rid,'rgman',undefined);
   if(durable===undefined&&player.repo.listModules(player.rid).includes('rgman'))return fail();
