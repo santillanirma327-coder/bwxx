@@ -64,6 +64,7 @@ export function getMingzhaoSave(player: Player): MingzhaoSave {
   s.fightTimes ??= -1;
   s.buyTimes ??= -1;
   s.floors ??= {};
+  s.scoreTime ??= 0;
   s.teams ??= [];
   s.zlClaimed ??= [];
   s.score = Number(s.score ?? 0);
