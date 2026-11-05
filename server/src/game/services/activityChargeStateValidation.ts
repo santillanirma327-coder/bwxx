@@ -47,3 +47,25 @@ export function assertChargeAuthority(player: Player): void {
   assertChargeActivitySave(durable);
   assertChargeActivitySave(player.read('activity'),durable);
 }
+
+/**
+ * Minimal validator installed when a Player is created. Legacy activity
+ * records may intentionally omit unrelated child modules; the ownership
+ * guard must still protect login/charge evidence without forcing those old
+ * partial shapes to be materialized before their feature is used.
+ */
+export function assertActivitySourceSave(raw: unknown, previous?: unknown): void {
+  assertLegacyLoginActivitySave(raw, previous);
+  for (const value of [raw, previous]) {
+    if (value === undefined) continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return fail();
+    const charge = (value as {charge?: Partial<Charge>}).charge;
+    if (charge !== undefined && (!charge || typeof charge !== 'object' || Array.isArray(charge) || !count(charge.cycle, 1)
+      || !count(charge.days) || !day(charge.last) || !Array.isArray(charge.his) || !charge.his.every(id => count(id, 1)))) fail();
+  }
+  const before = (previous as {charge?: Charge} | undefined)?.charge;
+  if (!before) return;
+  const after = (raw as {charge?: Charge} | undefined)?.charge;
+  if (!after || after.cycle < before.cycle || after.last < before.last) return fail();
+  if (after.cycle === before.cycle && (after.days < before.days || before.his.some(id => !after.his.includes(id)))) fail();
+}

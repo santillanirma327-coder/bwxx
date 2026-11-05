@@ -137,6 +137,8 @@ required.push('server/tests/normalTowerStageScope.test.ts');
 
 docs.push('docs/architecture/normal-tower-stage-scope-20261106.md');
 required.push('server/tests/normalTowerStageScope.test.ts', 'server/tests/rgmanFailureClient.test.ts', 'server/tools/normalTowerStageScopeBrowserAcceptance.cjs');
+docs.push('docs/architecture/legacy-login-charge-source-20261106.md');
+required.push('server/tests/legacyChargeHistory.test.ts');
 
 docs.push('docs/architecture/hard-tower-reward-bounds-20261106.md');
 required.push('server/tests/hardTowerRewardBounds.test.ts', 'server/tools/hardTowerRewardBoundsBrowserAcceptance.cjs');

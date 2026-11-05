@@ -6,6 +6,7 @@
  */
 import type { Repo, RoleRow } from '../db/repo.ts';
 import { createLogger } from '../core/log.ts';
+import { assertActivitySourceSave } from './services/activityChargeStateValidation.ts';
 
 const FLUSH_INTERVAL_MS = 20_000;
 
@@ -26,6 +27,10 @@ export class Player {
     this.row = row;
     this.now = now;
     this.log = createLogger(`player:${row.rid}`);
+    // Activity state can be flushed before any activity request runs (timer,
+    // logout, takeover). Install its source guard at player ownership time so
+    // stale warm caches cannot replace durable legacy claim evidence.
+    this.repo.setModuleValidator('activity', assertActivitySourceSave);
   }
 
   get rid(): number {
