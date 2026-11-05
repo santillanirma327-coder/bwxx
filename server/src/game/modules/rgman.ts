@@ -61,7 +61,7 @@ import { unitBossId, unitHeroes, type UnitHeroRow } from '../services/units.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { clearInfo, saveClear } from '../services/dungeonRecords.ts';
 import {assertHardTowerQuotaState,hardTowerQuotaLimits} from '../services/hardTowerQuotaStateValidation.ts';
-import {validateHardTowerRewards,grantHardTowerRewards,hardTowerPurchaseCost,assertHardTowerEconomy} from '../services/hardTowerRewards.ts';
+import {validateHardTowerRewards,grantHardTowerRewards,validateNormalTowerRewards,grantNormalTowerRewards,hardTowerPurchaseCost,assertHardTowerEconomy} from '../services/hardTowerRewards.ts';
 
 /* ------------------------------------------------------------------ */
 /* 常量                                                                */
@@ -409,6 +409,15 @@ export class RgmanModule implements GameModule {
         ctx.world.log.error(`困难塔拒绝异常次数来源 cmd=${ctx.cmd}: ${msg}`);
         if ([11302, 11303, 11304, 11305, 11306, 11307, 11308, 11309, 11312].includes(ctx.cmd))
           ctx.session.send(ctx.cmd, {res: 0, msg, is_hard: 1, id: Number(ctx.data.id) || 0, index: Number(ctx.data.index) || 0, buy_type: Number(ctx.data.buy_type) || 0});
+        return;
+      }
+    }
+    if (!hard && ctx.session.player && [11306, 11308].includes(ctx.cmd)) {
+      try { assertHardTowerEconomy(ctx); }
+      catch (error) {
+        const msg = error instanceof Error ? error.message : '普通塔奖励存档异常，请联系管理员修复';
+        ctx.world.log.error(`普通塔拒绝异常奖励来源 cmd=${ctx.cmd}: ${msg}`);
+        ctx.session.send(ctx.cmd, {res: 0, msg, is_hard: 0, id: Number(ctx.data.id) || 0});
         return;
       }
     }
@@ -794,12 +803,14 @@ export class RgmanModule implements GameModule {
       const save = getDungeonSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
       const his = save.his[String(id)];
       if (!row || !his || his.count <= 0) return reply(0, '请先通关该关', normalTimes(ctx, player));
+      try { validateNormalTowerRewards(data, row.award); }
+      catch (error) { return reply(0, error instanceof Error ? error.message : '普通塔奖励配置异常', normalTimes(ctx, player)); }
       const times = normalTimes(ctx, player);
       if (times.free + times.buy <= 0) return reply(0, '完成次数不足', times);
       let got: GrantResult;
       try {
         got = player.commitMutation(() => {
-          const reward = grantByDesc(player, row.award);
+          const reward = grantNormalTowerRewards(ctx, row.award);
           his.count += 1;
           save.todayPass[String(NORMAL_TYPE)] = Number(save.todayPass[String(NORMAL_TYPE)] ?? 0) + 1;
           player.markDirty('dungeon');
@@ -952,10 +963,12 @@ export class RgmanModule implements GameModule {
       if (!row || !row.pass_award) return fail('没有可领取的奖励');
       if (!his || his.count <= 0) return fail('尚未通关该关');
       if (his.is_pass_award) return fail('奖励已领取');
+      try { validateNormalTowerRewards(data, row.pass_award); }
+      catch (error) { return fail(error instanceof Error ? error.message : '普通塔奖励配置异常'); }
       let got: GrantResult;
       try {
         got = player.commitMutation(() => {
-          const reward = grantByDesc(player, row.pass_award);
+          const reward = grantNormalTowerRewards(ctx, row.pass_award);
           his.is_pass_award = 1;
           player.markDirty('dungeon');
           return reward;

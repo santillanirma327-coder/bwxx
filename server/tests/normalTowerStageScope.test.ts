@@ -65,3 +65,12 @@ test('valid normal preview, record, sweep and shared milestone remain durable wi
   f.call(11006,{dungeon_id:1010010});assert.equal(f.last(11006).res,0);assert.deepEqual(f.snapshot(new Player(f.repo,f.repo.getRole(f.player.rid)!)),f.snapshot());
  }finally{f.db.close();}
 });
+
+test('normal tower reward overflow refuses sweep and milestone without consuming quota or claim',()=>{
+ const f=fixture();try{
+  const row=f.data.record<any>('dungeon_data','baseConfig',1010001),save=getDungeonSave(f.player,f.world.now());
+  save.his['1010001'].count=1;f.player.markDirty('dungeon');f.player.set('bag',{items:[{id:1000,base_id:1000151,num:2147483640,bind:1}],next_id:1001});assert.ok(f.player.flush(true));
+  row.award={0:{type:'gain',label:'item',base_id:1000151,num:10}};const before=f.snapshot();f.call(11306,{is_hard:0,id:1010001});assert.equal(f.last(11306).res,0);assert.deepEqual(f.snapshot(),before);
+  const claimRow=f.data.record<any>('dungeon_data','baseConfig',1010010);claimRow.pass_award={0:{type:'gain',label:'item',base_id:1000151,num:10}};save.his['1010010']={count:1,first_time:1,is_pass_award:0};f.player.markDirty('dungeon');f.player.flush(true);const beforeClaim=f.snapshot();f.call(11308,{is_hard:0,id:1010010});assert.equal(f.last(11308).res,0);assert.deepEqual(f.snapshot(),beforeClaim);
+ }finally{f.db.close();}
+});
