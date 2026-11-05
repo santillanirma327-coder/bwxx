@@ -336,7 +336,9 @@ export class ShopModule implements GameModule {
     const vipLimit = Number(row.vip_limit ?? 0);
     if (vipLimit > 0 && player.row.vip_lev < vipLimit) return false;
     if (row.conds !== undefined && row.conds !== '' && row.conds !== null) {
-      const r = checkConds(ctx, player, row.conds);
+      // Shop qualification is fail-closed: an unimplemented cross-server condition
+      // must not turn a hidden shelf into a free purchase path.
+      const r = checkConds(ctx, player, row.conds, { strict: true });
       if (!r.ok) return false;
     }
     return true;
