@@ -10,7 +10,7 @@
 6. [x] 原生`--mingzhao-quota-authority`独立21140/21141，`mingzhao-quota-native01.log`及`mingzhao-quota-authority/optimization-1793884965359`暖/冷两份report passed，errors/nativeErrors/failedRequests空。原生cp13加次数及确认鼠标遇真实SQL错误次数、错误日期、较少剩余购买额度均拒绝，不扣费、不覆盖原字节；修复后50元宝持久3挑战/2购买。真正停服同库冷启动后同角色保留550元宝/3挑战/2购买，原生100/200档后250元宝/5挑战/0购买，第四次原生按钮及伪造请求不能扣费；坏角色10006在绑定前报错、SQL保持。已实看暖拒绝、冷200元宝后5次和冷坏档登录截图。
 7. [x] 原有冥沼正常6组及停服重启后6组均通过：`mingzhao-quota-gameplay01.log`，输出`mingzhao-gameplay/optimization-1793884975575`两份report passed、errors/nativeEventErrors/failedRequests空。真实连续三层获胜、条件及回合收益、凭证0/3档、榜单、三档购买/第四次拒绝、真实双录像失败及重登持久一致通过。第二轮创建新隔离角色复验玩法；旧角色的同库冷持久购买由步骤6验证。
 8. [x] 文档资源自检1129项0失败，差异检查与原生工具语法检查通过。
-9. [ ] 实施分支/主线远端发布核对。
+9. [x] 实施`5ab53b2`已推送，主线合并`6bd036a`已推送，`git ls-remote`核对两个远端分支。运行时代码及工具与验收实施树一致；本流水提交仅补交付记录。
 
 验收命令（在server目录）：
 
