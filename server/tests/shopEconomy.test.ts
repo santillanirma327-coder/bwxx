@@ -9,10 +9,11 @@ import { ShopModule, getShopSave } from '../src/game/modules/shop.ts';
 import { getRes, getWallet, addRes } from '../src/game/services/wallet.ts';
 import { getBag, countItem } from '../src/game/services/item.ts';
 import { RES_ATTR } from '../src/game/services/attrs.ts';
-import { grantByDesc } from '../src/game/services/rewards.ts';
+import { grantByDesc, checkConds } from '../src/game/services/rewards.ts';
 import { pushRoleData } from '../src/game/modules/role.ts';
 import { encodeFrame } from '../src/net/codec.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
+import { weekStartOf } from '../src/game/services/mingzhaoRules.ts';
 
 const schemas = JSON.parse(fs.readFileSync('data/protocol/recv.json', 'utf8'));
 function fixture() {
@@ -74,6 +75,113 @@ test('shop commits currency, inventory and all claim counters together after sto
     f.repo.transaction = transaction; const result = f.call(12101, { type: 601, id: 601001, num: 2 });
     assert.equal(result.today_buy_count, 2); assert.equal(getRes(f.player, RES_ATTR.jade), 0); assert.equal(countItem(f.player, 105010), 100);
     assert.deepEqual(f.reload(), f.state());
+  } finally { f.db.close(); }
+});
+
+test('shop conditions fail closed for unavailable rank and enforce current Shanghai Mingzhao score', () => {
+  const f = fixture(); try {
+    const rank = f.call(12100, { type: 1001 });
+    assert.equal(rank.goods.find((g: any) => g.id === 1001001).check_cond, 1);
+    assert.equal(rank.goods.find((g: any) => g.id === 1001014).check_cond, 0);
+    addRes(f.player, RES_ATTR.honour, 50000); f.player.flush(true);
+    const rankBefore = f.state();
+    assert.equal(f.call(12101, { type: 1001, id: 1001014, num: 1 }).today_buy_count, 0);
+    assert.deepEqual(f.state(), rankBefore);
+
+    const rune = f.call(12100, { type: 1701 });
+    assert.equal(rune.goods.find((g: any) => g.id === 1701001).check_cond, 1);
+    assert.equal(rune.goods.find((g: any) => g.id === 1701009).check_cond, 0);
+    assert.equal(rune.goods.find((g: any) => g.id === 1701015).check_cond, 0);
+    addRes(f.player, RES_ATTR.nether_fruit, 1500); f.player.flush(true);
+    const scoreBefore = f.state();
+    assert.equal(f.call(12101, { type: 1701, id: 1701009, num: 1 }).today_buy_count, 0);
+    assert.deepEqual(f.state(), scoreBefore);
+
+    f.player.set('mingzhao', { weekStart: weekStartOf(1792500000), score: 30000 });
+    f.player.flush(true);
+    assert.equal(f.call(12100, { type: 1701 }).goods.find((g: any) => g.id === 1701009).check_cond, 1);
+    assert.equal(f.call(12101, { type: 1701, id: 1701009, num: 1 }).today_buy_count, 1);
+    assert.equal(getRes(f.player, RES_ATTR.nether_fruit), 0);
+
+    f.player.set('mingzhao', { weekStart: weekStartOf(1792500000) - 7 * 86400, score: 50000 });
+    f.player.flush(true);
+    assert.equal(f.call(12100, { type: 1701 }).goods.find((g: any) => g.id === 1701015).check_cond, 0);
+  } finally { f.db.close(); }
+});
+
+test('unknown shop condition cannot be bypassed through purchase even when legacy callers stay permissive', () => {
+  const f = fixture(); try {
+    const row = f.data.record<any>('shop_data', '1', 601001)!;
+    row.conds = { '0': { type: 'cond', label: 'future_cross_server_ticket', target_value: '1' } };
+    addRes(f.player, RES_ATTR.jade, 90); f.player.flush(true);
+    assert.equal(f.call(12100, { type: 601 }).goods.find((g: any) => g.id === 601001).check_cond, 0);
+    const before = f.state();
+    assert.equal(f.call(12101, { type: 601, id: 601001, num: 1 }).today_buy_count, 0);
+    assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
+  } finally { f.db.close(); }
+});
+
+for (const [name, conds] of Object.entries({
+  text: 'invalid', scalar: 1, boolean: false, junk: { junk: true },
+  mixed: [{ type: 'cond', label: 'lev', target_value: '1' }, { nonsense: true }],
+  wrongType: { type: 'gain', label: 'gold', num: 1 },
+  missingLabel: { type: 'cond', target_value: '1' },
+  nanLevel: { type: 'cond', label: 'lev', target_value: 'NaN' },
+  emptyVip: { type: 'cond', label: 'vip_lev', target_value: '' },
+  fractionalRank: { type: 'cond', label: 'kfdan_level', target_value: '0.5' },
+  negativeScore: { type: 'cond', label: 'dungeon_rune_week_score', target_value: '-1' },
+  missingScore: { type: 'cond', label: 'dungeon_rune_week_score' },
+  booleanScore: { type: 'cond', label: 'dungeon_rune_week_score', target_value: false },
+  malformedDays: { type: 'cond', label: 'week_day', target_value: '[1,bad]' },
+  emptyDays: { type: 'cond', label: 'week_day', target_value: '[]' },
+  invalidDay: { type: 'cond', label: 'week_day', target_value: '[1,8]' },
+  stringDay: { type: 'cond', label: 'week_day', target_value: '["1"]' },
+  capacity: { type: 'cond', label: 'fight_capacity', target_value: '1' },
+  realm: { type: 'cond', label: 'realm', target_value: '[{2,1}]' },
+  realmEqual: { type: 'cond', label: 'realm_equal', target_value: '1' },
+})) test(`shop rejects unproven condition ${name} without economic changes`, () => {
+  const f = fixture(); try {
+    f.data.record<any>('shop_data', '1', 601001)!.conds = conds;
+    addRes(f.player, RES_ATTR.jade, 90); f.player.flush(true);
+    const before = f.state();
+    assert.equal(f.call(12100, { type: 601 }).goods.find((g: any) => g.id === 601001).check_cond, 0);
+    assert.equal(f.call(12101, { type: 601, id: 601001, num: 1 }).today_buy_count, 0);
+    assert.equal(f.packets.some(p => p.cmd === 17021), false);
+    assert.deepEqual(f.state(), before); assert.deepEqual(f.reload(), before);
+  } finally { f.db.close(); }
+});
+
+test('Mingzhao shop score is read-only, rejects malformed saves and expires at Shanghai Monday', () => {
+  const f = fixture(); try {
+    const monday = Date.parse('2026-11-02T00:00:00+08:00') / 1000;
+    f.setNow(monday + 7 * 86400 - 1);
+    const visible = () => f.call(12100, { type: 1701 }).goods.find((g: any) => g.id === 1701009).check_cond;
+    assert.equal(f.repo.listModules(f.player.rid).includes('mingzhao'), false);
+    assert.equal(visible(), 0); f.player.saveAll();
+    assert.equal(f.repo.listModules(f.player.rid).includes('mingzhao'), false);
+    for (const score of ['30000', -1, 30000.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      f.player.set('mingzhao', { weekStart: monday, score });
+      assert.equal(visible(), 0);
+    }
+    f.player.set('mingzhao', { weekStart: monday, score: 30000 }); f.player.flush(true);
+    const before = f.repo.loadModule(f.player.rid, 'mingzhao', null);
+    assert.equal(visible(), 1);
+    f.setNow(monday + 7 * 86400); assert.equal(visible(), 0);
+    f.player.saveAll(); assert.deepEqual(f.repo.loadModule(f.player.rid, 'mingzhao', null), before);
+  } finally { f.db.close(); }
+});
+
+test('condition strictness is opt-in and valid ISO weekday arrays retain their meaning', () => {
+  const f = fixture(); try {
+    const ctx: any = { world: { now: () => Date.parse('2026-11-02T00:00:00+08:00') / 1000 } };
+    for (const label of ['fight_capacity', 'realm', 'realm_equal', 'future_cross_server_ticket', 'kfdan_level']) {
+      const cond = { type: 'cond', label, target_value: '1' };
+      assert.equal(checkConds(ctx, f.player, cond).ok, true);
+      assert.equal(checkConds(ctx, f.player, cond, { strict: true }).ok, false);
+    }
+    for (const target_value of ['1', '[1,6,7]'])
+      assert.equal(checkConds(ctx, f.player, { type: 'cond', label: 'week_day', target_value }, { strict: true }).ok, true);
+    assert.equal(checkConds(ctx, f.player, { type: 'cond', label: 'week_day', target_value: '[6,7]' }, { strict: true }).ok, false);
   } finally { f.db.close(); }
 });
 

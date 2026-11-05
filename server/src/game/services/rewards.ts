@@ -19,6 +19,7 @@ import { addItem, countItem, removeItem } from './item.ts';
 import { addByLabel, addRes, costRes, getByLabel, getRes } from './wallet.ts';
 import { RES_ATTR, RES_ITEM_BASE_ID, labelToAttr, resourceLabelOfItem } from './attrs.ts';
 import { METHOD_RESOURCES } from './heroMethodState.ts';
+import { weekStartOf } from './mingzhaoRules.ts';
 
 export interface Descriptor {
   type: string;
@@ -307,9 +308,20 @@ export interface CondOptions {
 
 /** 校验条件（type=cond）。已实现常见 label，未实现的默认放行。 */
 export function checkConds(ctx: { world: World }, player: Player, raw: unknown, opts: CondOptions = {}): CondResult {
+  if (opts.strict && raw !== undefined && raw !== null && raw !== '') {
+    if (typeof raw !== 'object') return { ok: false, reason: '条件配置无效' };
+    const entries = Array.isArray(raw) ? raw : 'type' in raw ? [raw] : Object.values(raw);
+    if (entries.some(entry => !isDescriptor(entry) || entry.type !== 'cond'
+      || typeof entry.label !== 'string' || entry.label.length === 0))
+      return { ok: false, reason: '条件配置无效' };
+  }
   const conds = parseDescriptors(raw).filter((d) => d.type === 'cond');
   for (const c of conds) {
     const need = Number(c.target_value);
+    if (opts.strict && ['lev', 'vip_lev', 'dungeon_rune_week_score', 'kfdan_level'].includes(c.label)
+      && (!['string', 'number'].includes(typeof c.target_value) || String(c.target_value).trim() === ''
+        || !Number.isSafeInteger(need) || need < 0))
+      return { ok: false, failed: c, reason: '条件门槛无效' };
     switch (c.label) {
       case 'lev':
         if (player.lev < need) return { ok: false, failed: c, reason: `需要等级 ${need}` };
@@ -319,6 +331,7 @@ export function checkConds(ctx: { world: World }, player: Player, raw: unknown, 
         break;
       case 'fight_capacity':
         // 服务端暂无战力计算，交由上层补充
+        if (opts.strict) return { ok: false, failed: c, reason: `未实现的条件类型: ${c.label}` };
         break;
       case 'week_day': {
         /**
@@ -333,6 +346,14 @@ export function checkConds(ctx: { world: World }, player: Player, raw: unknown, 
         const jsDay = new Date((ctx.world.now() + 8*3600) * 1000).getUTCDay();
         const day = jsDay === 0 ? 7 : jsDay;
         const raw2 = String(c.target_value ?? '');
+        if (opts.strict) {
+          let parsed: unknown;
+          try { parsed = JSON.parse(raw2); } catch { return { ok: false, failed: c, reason: '开放星期配置无效' }; }
+          const strictDays = Array.isArray(parsed) ? parsed : [parsed];
+          if (!strictDays.length || strictDays.some(value => typeof value !== 'number'
+            || !Number.isInteger(value) || value < 1 || value > 7))
+            return { ok: false, failed: c, reason: '开放星期配置无效' };
+        }
         const days = raw2.startsWith('[')
           ? raw2.replace(/[[\]]/g, '').split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n))
           : [Number(raw2)].filter((n) => Number.isFinite(n));
@@ -343,10 +364,28 @@ export function checkConds(ctx: { world: World }, player: Player, raw: unknown, 
         }
         break;
       }
+      case 'dungeon_rune_week_score': {
+        const saved = player.read<{ weekStart?: unknown; score?: unknown }>('mingzhao');
+        const week = weekStartOf(Math.floor(ctx.world.now()));
+        const score = saved?.weekStart === week && typeof saved.score === 'number' && Number.isSafeInteger(saved.score) && saved.score >= 0
+          ? saved.score : 0;
+        if (!Number.isSafeInteger(need) || need < 0 || score < need)
+          return { ok: false, failed: c, reason: `需要冥沼周积分 ${need}` };
+        break;
+      }
+      case 'kfdan_level': {
+        // Cross-server rank is intentionally unavailable in this service. Configured
+        // level 0 is unrestricted; positive thresholds cannot be proven locally.
+        if (!Number.isSafeInteger(need) || need < 0 || (opts.strict && need > 0))
+          return { ok: false, failed: c, reason: `未满足段位等级 ${need}` };
+        break;
+      }
       case 'realm':
         // 转生/境界：target 是属性 id，target_value 形如 "[{2,1}]"，服务端还没有该系统 → 放行
+        if (opts.strict) return { ok: false, failed: c, reason: `未实现的条件类型: ${c.label}` };
         break;
       case 'realm_equal':
+        if (opts.strict) return { ok: false, failed: c, reason: `未实现的条件类型: ${c.label}` };
         break;
       default:
         if (opts.strict) return { ok: false, failed: c, reason: `未实现的条件类型: ${c.label}` };

@@ -109,6 +109,9 @@ required.push('server/tests/consumableDurableState.test.ts', 'server/tools/consu
 docs.push('docs/architecture/mail-reward-bounds-20261103.md');
 required.push('server/tests/mailRewardBounds.test.ts', 'server/tools/mailRewardBoundsBrowserAcceptance.cjs');
 const failures = [];
+
+docs.push('docs/architecture/shop-qualification-20261105.md');
+required.push('server/tests/shopEconomy.test.ts', 'server/tools/shopQualificationBrowserAcceptance.cjs', 'tools/patch_shop_qualification_client.js');
 docs.push('docs/architecture/daily-reward-bounds-20261103.md');
 required.push('server/tests/dailyRewardBounds.test.ts', 'server/tools/dailyRewardBoundsBrowserAcceptance.cjs');
 docs.push('docs/architecture/daily-durable-state-20261103.md');
