@@ -61,7 +61,7 @@ import { unitBossId, unitHeroes, type UnitHeroRow } from '../services/units.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { clearInfo, saveClear } from '../services/dungeonRecords.ts';
 import {assertHardTowerQuotaState,hardTowerQuotaLimits} from '../services/hardTowerQuotaStateValidation.ts';
-import {validateHardTowerRewards,grantHardTowerRewards,hardTowerPurchaseCost} from '../services/hardTowerRewards.ts';
+import {validateHardTowerRewards,grantHardTowerRewards,hardTowerPurchaseCost,assertHardTowerEconomy} from '../services/hardTowerRewards.ts';
 
 /* ------------------------------------------------------------------ */
 /* 常量                                                                */
@@ -393,7 +393,10 @@ export class RgmanModule implements GameModule {
   private withQuotaGuard(ctx: GameContext, action: () => void): void {
     const hard = [11304, 11305, 11309, 11310, 11312].includes(ctx.cmd) || this.isHard(ctx.data);
     if (hard && ctx.session.player) {
-      try { assertHardTowerQuotaState(ctx.session.player, hardTowerQuotaLimits(ctx.world.deps.data)); }
+      try {
+        assertHardTowerQuotaState(ctx.session.player, hardTowerQuotaLimits(ctx.world.deps.data));
+        if ([11304,11306,11307,11308].includes(ctx.cmd)) assertHardTowerEconomy(ctx);
+      }
       catch (error) {
         const msg = error instanceof Error ? error.message : '困难塔次数存档异常，请联系管理员修复';
         ctx.world.log.error(`困难塔拒绝异常次数来源 cmd=${ctx.cmd}: ${msg}`);

@@ -132,6 +132,9 @@ required.push('server/tests/hardTowerWorldClock.test.ts', 'server/tools/hardTowe
 docs.push('docs/architecture/hard-tower-purchase-ui-20261106.md');
 docs.push('docs/architecture/hard-tower-quota-authority-20261106.md');
 docs.push('docs/architecture/hard-tower-progress-authority-20261106.md');
+docs.push('docs/architecture/hard-tower-reward-bounds-20261106.md');
+required.push('server/tests/hardTowerRewardBounds.test.ts', 'server/tools/hardTowerRewardBoundsBrowserAcceptance.cjs');
+
 docs.push('docs/architecture/hard-tower-reward-config-20261106.md');
 required.push('server/src/game/services/hardTowerRewards.ts', 'server/tests/hardTowerRewardConfig.test.ts');
 
