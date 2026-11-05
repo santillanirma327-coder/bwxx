@@ -872,7 +872,13 @@ export class MingzhaoModule implements GameModule {
   private onGetTeam(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
-    const save = getMingzhaoSave(player);
+    let save: MingzhaoSave;
+    try { save = getMingzhaoSave(player); }
+    catch (error) {
+      // R11157 has no failure fields; an empty list would falsely replace the client's formation.
+      ctx.world.log.error(`冥沼布阵读取失败 rid=${player.rid}: ${String(error)}`);
+      return;
+    }
     ctx.session.send(NProto.R11157, {
       list: save.teams.map((t) => ({
         type: t.type,
