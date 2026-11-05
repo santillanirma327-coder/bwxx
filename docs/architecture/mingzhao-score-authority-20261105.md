@@ -10,7 +10,7 @@
 6. [x] 原生`--mingzhao-score-authority`独立21120/21121，`mingzhao-score-native01.log`与`mingzhao-score-authority/optimization-1793883126466`两份report passed，errors/failedRequests空。已打开且可购的原生1701009价签/确认鼠标遇真实SQL字符串积分仍安全拒绝，幽冥果6000不动、不发碎片，坏SQL字节完全保留；原始修复后同按钮精确扣1500果、发1个9104001碎片。真正停服、同库冷启动后好角色再买累计2，坏角色10006在绑定前明确报错，坏SQL保持。已查看暖拒绝货架与冷登录报错截图。自然时间运行，无GM改时钟。
 7. [x] 原冥沼`mingzhao-score-gameplay03.log`与`mingzhao-gameplay/optimization-1793883955530`正常6组/停服重启后6组通过，两份report passed、errors/nativeEventErrors/failedRequests空。真实连续三层获胜、条件及回合积分、3凭证经验、0/3档各300幽冥果、50/100/200元宝购次、第四次拒绝、榜单及最高层真败/重登一致通过。已查看完整胜利积分454及0档已领凭证截图。第二轮创建新隔离角色复验原玩法，不冒称旧角色同库冷可玩性证据；旧角色累计1→2已由步骤6验证。
 8. [x] 文档资源自检1121项0失败，`git diff --check`通过。原玩法native01/02的6组业务均通过但音频ERR_ABORTED使整轮失败，保留原报告不计通过；关闭页面中止请求单独记录，引擎取消音频只有在同一服务独立完整HTTP读取200、audio类型、非空正文后才登记为已核实取消。实际597e59fc.m4a完整511403字节，其他资源失败继续严格拒绝。最终native03完整通过。
-9. [ ] 提交/推送、主线合并及远端核对。
+9. [x] 实施`e2ec0a8`已推送，主线合并`e9e26cf`已推送，`git ls-remote`核对两个远端分支。运行时代码及工具与实施树一致；后续流水提交仅补本记录。
 
 验收命令（在server目录）：
 
