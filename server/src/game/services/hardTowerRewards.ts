@@ -2,6 +2,13 @@ import type {GameData} from '../../data/configLoader.ts';
 import type {GameContext} from '../types.ts';
 import {labelToAttr,resourceLabelOfItem} from './attrs.ts';
 import {grantByDesc,parseDescriptors} from './rewards.ts';
+import {assertEconomicState,assertEconomicRewardState} from './welfareValidation.ts';
+import type {BagSave} from '../modules/initialSave.ts';
+
+/** Verify real SQL as well as pending economics before simulation or a debit. */
+export function assertHardTowerEconomy(ctx:GameContext):void {
+  assertEconomicState(ctx,ctx.cmd===11307?['wallet']:['wallet','bag']);
+}
 
 function fail():never {throw Error('困难塔奖励配置异常，请联系管理员修复');}
 const scalar=(value:unknown)=>typeof value==='number'||typeof value==='string'&&value.trim()!=='';
@@ -27,8 +34,19 @@ export function validateHardTowerRewards(data:GameData,raw:unknown):void {
 /** Caller owns the transaction; a partial delivery must roll back its progress/claim/quota too. */
 export function grantHardTowerRewards(ctx:GameContext,raw:unknown){
   validateHardTowerRewards(ctx.world.deps.data,raw);
-  const got=grantByDesc(ctx.session.player!,raw);
+  const player=ctx.session.player!;
+  const wallet={...player.read<{res:Record<string,number>}>('wallet')?.res};
+  const quantities=new Map(player.read<BagSave>('bag')?.items.map(item=>[item.id,item.num])??[]);
+  const got=grantByDesc(player,raw);
   if(got.items.length+got.assets.length!==parseDescriptors(raw).length)return fail();
+  assertEconomicRewardState(ctx,wallet);
+  // R17000/R17001 encode both instance ID and quantity as signed int32. Preserve
+  // untouched legacy entries, but never create or increase an unrenderable one.
+  for(const item of player.peek<BagSave>('bag')?.items??[]){
+    if(quantities.get(item.id)===item.num)continue;
+    if(!Number.isSafeInteger(item.id)||item.id<1||item.id>0x7fffffff||!Number.isSafeInteger(item.num)||item.num<1||item.num>0x7fffffff)
+      throw Error('困难塔奖励道具超出数量或实例上限，请先整理背包后重试');
+  }
   return got;
 }
 
