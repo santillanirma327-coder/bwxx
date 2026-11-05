@@ -9,7 +9,7 @@
 5. [x] 新原生`--hard-tower-quota-authority`独立21210/21211，`hard-tower-quota-native03.log`暖/冷通过。目录`server/data/runtime-verification/hard-tower-quota-authority/optimization-1793900155841`，暖`quota-browser-1793900157074`、冷`quota-browser-1793900178229`。真实鼠标确认拒绝负数/字符串/已耗大于已购/坏日期，保留SQL且不扣款或伪推面板；修复后精确20元宝购买；较新SQL buy2不被旧缓存buy1覆盖；同角色停服冷保留580元宝/已购1/可购2/metadata；重新加载原登录流程后坏SQL拒绝绑定。两份report passed，errors/nativeErrors/failedRequests均空；关键截图已实看。
 6. [x] 原购次/扫荡套件`hard-tower-quota-purchase01.log`两轮通过，目录`optimization-1793899637707`。原日界套件`hard-tower-quota-clock01.log`两轮通过，目录`optimization-1793900013464`，clockRestored均true。正式实例、正式数据库与系统时钟均保持不变。
 7. [x] 最终专项68项，相关334/0；全仓`hard-tower-quota-full02.log`13199/0，无跳过，124500.7173ms。文档资源1184/0、工具语法/diff通过。
-8. [ ] 实施提交、推送和合并main。
+8. [x] 实施ceffb33，合并f18ff79；已推送实施分支及origin/main，ls-remote核对一致。
 
 原生工具失败记录：native01因连续确认时未等弹窗动画，命中检查拒绝鼠标，不放宽命中规则；native02暖及冷计数通过，但在已登录页调用connectServer不产生新的10006，因此坏登录步骤超时。native03等待动画并重新加载完整登录页后重跑，全程无跳过/不压制错误。
 
