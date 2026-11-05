@@ -60,6 +60,7 @@ import {
 import { unitBossId, unitHeroes, type UnitHeroRow } from '../services/units.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { clearInfo, saveClear } from '../services/dungeonRecords.ts';
+import {assertHardTowerQuotaState,hardTowerQuotaLimits} from '../services/hardTowerQuotaStateValidation.ts';
 
 /* ------------------------------------------------------------------ */
 /* 常量                                                                */
@@ -137,6 +138,7 @@ export interface RgmanSave {
 
 
 export function getRgmanSave(player: Player, now?: number): RgmanSave {
+  assertHardTowerQuotaState(player);
   const s = player.get<RgmanSave>('rgman', () => ({
     hard_pass: 0,
     day: '',
@@ -148,6 +150,9 @@ export function getRgmanSave(player: Player, now?: number): RgmanSave {
   }));
   // Rank projections and other pure readers must not advance a daily period.
   if (now === undefined) return s;
+  for (const key of ['free_used', 'buy', 'buy_used'] as const) {
+    if (s[key] === undefined) { s[key] = 0; player.markDirty('rgman'); }
+  }
   const day = new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10);
   const old = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s.day ?? '');
   if (old) {
@@ -359,18 +364,18 @@ export class RgmanModule implements GameModule {
   readonly name = 'rgman';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S11301, (ctx) => this.onInfo(ctx));
-    reg.on(NProto.S11302, (ctx) => this.onEnemy(ctx));
-    reg.on(NProto.S11303, (ctx) => this.onRecord(ctx));
-    reg.on(NProto.S11304, (ctx) => this.onFight(ctx));
-    reg.on(NProto.S11305, (ctx) => this.onFightStep(ctx));
-    reg.on(NProto.S11306, (ctx) => this.onSweep(ctx));
-    reg.on(NProto.S11307, (ctx) => this.onBuy(ctx));
-    reg.on(NProto.S11308, (ctx) => this.onDraw(ctx));
-    reg.on(NProto.S11309, (ctx) => this.onSaveEmb(ctx));
-    reg.on(NProto.S11310, (ctx) => this.onQueryEmb(ctx));
+    reg.on(NProto.S11301, (ctx) => this.withQuotaGuard(ctx, () => this.onInfo(ctx)));
+    reg.on(NProto.S11302, (ctx) => this.withQuotaGuard(ctx, () => this.onEnemy(ctx)));
+    reg.on(NProto.S11303, (ctx) => this.withQuotaGuard(ctx, () => this.onRecord(ctx)));
+    reg.on(NProto.S11304, (ctx) => this.withQuotaGuard(ctx, () => this.onFight(ctx)));
+    reg.on(NProto.S11305, (ctx) => this.withQuotaGuard(ctx, () => this.onFightStep(ctx)));
+    reg.on(NProto.S11306, (ctx) => this.withQuotaGuard(ctx, () => this.onSweep(ctx)));
+    reg.on(NProto.S11307, (ctx) => this.withQuotaGuard(ctx, () => this.onBuy(ctx)));
+    reg.on(NProto.S11308, (ctx) => this.withQuotaGuard(ctx, () => this.onDraw(ctx)));
+    reg.on(NProto.S11309, (ctx) => this.withQuotaGuard(ctx, () => this.onSaveEmb(ctx)));
+    reg.on(NProto.S11310, (ctx) => this.withQuotaGuard(ctx, () => this.onQueryEmb(ctx)));
     reg.on(NProto.S11311, (ctx) => this.onHardStatus(ctx));
-    reg.on(NProto.S11312, (ctx) => this.onVideo(ctx));
+    reg.on(NProto.S11312, (ctx) => this.withQuotaGuard(ctx, () => this.onVideo(ctx)));
     /** ★ S11313 没有对应的 R11313（客户端关结算界面时发），静默不落盘 */
     reg.on(NProto.S11313, () => undefined);
     /**
@@ -379,6 +384,21 @@ export class RgmanModule implements GameModule {
      *   塔数据只在界面第一次创建时拉过 —— 不补推的话塔一直停在旧的当前层（用户实测）。
      */
     setRgmanRefreshHook((c, isHard) => this.pushInfo(c, isHard));
+  }
+
+  private withQuotaGuard(ctx: GameContext, action: () => void): void {
+    const hard = [11304, 11305, 11309, 11310, 11312].includes(ctx.cmd) || this.isHard(ctx.data);
+    if (hard && ctx.session.player) {
+      try { assertHardTowerQuotaState(ctx.session.player, hardTowerQuotaLimits(ctx.world.deps.data)); }
+      catch (error) {
+        const msg = error instanceof Error ? error.message : '困难塔次数存档异常，请联系管理员修复';
+        ctx.world.log.error(`困难塔拒绝异常次数来源 cmd=${ctx.cmd}: ${msg}`);
+        if ([11304, 11305, 11306, 11307, 11308, 11309, 11312].includes(ctx.cmd))
+          ctx.session.send(ctx.cmd, {res: 0, msg, is_hard: 1, id: Number(ctx.data.id) || 0, index: Number(ctx.data.index) || 0, buy_type: Number(ctx.data.buy_type) || 0});
+        return;
+      }
+    }
+    action();
   }
 
   private isHard(data: Record<string, unknown>): number {

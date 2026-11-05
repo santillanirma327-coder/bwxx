@@ -6,7 +6,6 @@ import {computeFightCapacity} from '../modules/role.ts';
 import {getHangup} from '../modules/hangup.ts';
 import {getArenaSave} from '../modules/arena.ts';
 import {getDungeonSave} from './dungeonState.ts';
-import {getRgmanSave} from '../modules/rgman.ts';
 import {clearedEndlessFloors, endlessFloorsFromSave} from './progress.ts';
 import {previewPlayer} from './previewPlayer.ts';
 
@@ -75,6 +74,6 @@ export class RankSnapshots {
     const player = previewPlayer(source, undefined, fullModules), dungeon = getDungeonSave(player);
     return {player, fc: computeFightCapacity(player, this.world.deps.data), stage: Number(getHangup(player).cur_id ?? 1),
       arenaPoint: Number(getArenaSave(player).point ?? 0), runningMan: clearedEndlessFloors(player),
-      trialBest: dungeon.trial.best, ggzj: Number(getRgmanSave(player).hard_pass ?? 0)};
+      trialBest: dungeon.trial.best, ggzj: Number(player.read<{hard_pass?: number}>('rgman')?.hard_pass ?? 0)};
   }
 }
