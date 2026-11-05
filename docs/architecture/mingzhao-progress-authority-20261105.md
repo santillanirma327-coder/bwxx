@@ -10,7 +10,7 @@
 6. [x] 原生`--mingzhao-progress-authority`独立21160/21161，最终`mingzhao-progress-native02.log`及`mingzhao-progress-authority/optimization-1793891567121`暖/同库停服冷两份report passed，errors/nativeErrors/failedRequests空。原生下一层鼠标拒绝坏层、较新永久层、字符串次数和坏时间，SQL字节/库存保持；修复后真实下一层成功，50元宝购买后550元宝。冷同角色保留永久层/累计次数/metadata，真实已通关标记可见，原生下一层不新增进度和收益；坏角色10006在绑定前拒绝。已实看暖较新层拒绝、冷已通关及冷坏登录截图。首轮暖业务通过但冷工具未等入场自动详情刷新、预期4002实际4003失败；工具等待入场请求并显式核显示层后完整重跑通过，未改生产导航规则。
 7. [x] 原玩法`mingzhao-progress-gameplay01.log`与`mingzhao-gameplay/optimization-1793891179749`正常6组/停服重启后6组通过，两份report passed，errors/nativeEventErrors/failedRequests空。真实双队三胜/掉落积分/凭证经验/0与3档领取/榜单、三档购次/第四次拒绝及真实败局双录像/重登保持。第二轮创建新隔离角色，旧角色同库持久由本专项验证。
 8. [x] 文档资源1145项0失败、差异和工具语法检查通过。
-9. [ ] 实施/主线远端发布核对。
+9. [x] 实施`c802b35`及主线合并`89398eb`均已推送，`git ls-remote`核对两个远端分支。本流水提交仅补交付记录。
 
 验收命令（在server目录）：
 
