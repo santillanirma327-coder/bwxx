@@ -6,6 +6,7 @@ import { parseDescriptors } from './rewards.ts';
 import { dayKeyOf, weekStartOf } from './mingzhaoRules.ts';
 import { pushMailList } from '../modules/mail.ts';
 import { markSystemDirty } from './systemSync.ts';
+import { assertMingzhaoScoreState } from './mingzhaoScoreStateValidation.ts';
 
 export interface MingzhaoRankEntry { rid: number; name: string; zone: number; score: number; time: number }
 export interface MingzhaoRankPeriod { week: number; settled: boolean; entries: MingzhaoRankEntry[] }
@@ -19,6 +20,7 @@ function sort(entries: MingzhaoRankEntry[]): MingzhaoRankEntry[] {
   return entries.slice().sort((a, b) => b.score - a.score || a.time - b.time || a.rid - b.rid);
 }
 function entry(player: Player, week: number): MingzhaoRankEntry | undefined {
+  try { assertMingzhaoScoreState(player); } catch { return; }
   const s = player.read<MingzhaoSave>('mingzhao');
   if (player.lev < 175 || !s || s.weekStart !== week || !Number.isSafeInteger(s.score) || s.score <= 0 ||
     !Number.isSafeInteger(s.scoreTime) || s.scoreTime <= 0 || s.scoreTime >= mingzhaoRankCutoff(week)) return;

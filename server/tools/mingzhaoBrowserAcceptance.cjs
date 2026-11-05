@@ -4,6 +4,7 @@ const { chromium, settings } = require('./browserRuntime.cjs');
 async function main() {
   const runtime = settings(); assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/'));
   const combat = process.argv.includes('--combat');
+  const playable = process.argv.includes('--playable') || process.env.MINGZHAO_PLAYABLE === '1';
   if (combat) assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/mingzhao-combat/'), 'Clock tests require their dedicated database');
   if (process.argv.includes('--monday')) assert.ok(runtime.dbFile.replaceAll('\\', '/').includes('/runtime-verification/mingzhao-records/'), 'Monday replay clock requires its dedicated database');
   const { Db } = await import('../src/db/db.ts'), { Repo } = await import('../src/db/repo.ts'), { Player } = await import('../src/game/player.ts');
@@ -42,10 +43,16 @@ async function main() {
   const login = async fixture => {
     if (page) {
       (report.nativeEventErrors ??= []).push(...await page.evaluate(() => (globalThis.__mzPlayback ?? []).filter(p => p.error)));
+      page.__acceptanceClosing = true;
       await page.close();
     }
     current = fixture; page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
-    page.on('pageerror', e => report.errors.push(e.stack || e.message)); page.on('requestfailed', r => report.failedRequests.push({ url: r.url(), error: r.failure()?.errorText }));
+    const owner = page;
+    page.on('pageerror', e => report.errors.push(e.stack || e.message)); page.on('requestfailed', r => {
+      const failure = { url: r.url(), error: r.failure()?.errorText };
+      if (owner.__acceptanceClosing && failure.error === 'net::ERR_ABORTED') (report.navigationCancellations ??= []).push(failure);
+      else report.failedRequests.push(failure);
+    });
     page.on('console', m => { if (['warning', 'error'].includes(m.type())) (report.consoleWarnings ??= []).push(m.text()); });
     page.on('response', r => { if (r.status() >= 400) report.failedRequests.push({ url: r.url(), status: r.status() }); });
     page.on('websocket', ws => { report.ws = ws.url(); ws.on('framereceived', frame => {
@@ -162,7 +169,7 @@ async function main() {
     for (let i = 0; i < 3; i++) { const r = await native(11153, () => SymbolCtrl.gInst().send11153()); assert.equal(r.res, 1); assert.equal(r.buy_times, 2 - i); }
     assert.equal(saved(strong).gold, 250); assert.equal(saved(strong).save.fightTimes, 4); assert.equal((await native(11153, () => SymbolCtrl.gInst().send11153())).res, 0);
     report.checks.push('Three native purchases charge 50/100/200 gold durably and reject the fourth without another debit');
-    if (process.argv.includes('--playable')) {
+    if (playable) {
       assert.ok(fruits > 0); assert.equal(win.award.find(a => a.base_id === 88).quantity, fruits); assert.ok(win.round_score > 0);
       for (const floor of [firstFloor + 1, firstFloor + 2]) { const result = await challenge(floor); assert.equal(result.is_all_win, 1); assert.ok(result.round > 0); assert.ok(result.round_score > 0); }
       fruits = saved(strong).fruit; assert.equal(saved(strong).save.zlExp, 3);
@@ -179,7 +186,7 @@ async function main() {
     await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true, [ViewConst.symbolZlUi]: true }));
     await page.waitForTimeout(450); await page.screenshot({ path: path.join(output, '03-order-claimed.png') });
     assert.equal((await native(20922, () => SymbolCtrl.gInst().sd20922(0))).res, 0);
-    if (process.argv.includes('--playable')) {
+    if (playable) {
       await page.evaluate(() => ViewMgr.gInst().closeExceptPointView({ [ViewConst.mainUpUi]: true, [ViewConst.symbolZlUi]: true }));
       assert.equal((await native(20922, () => { const list = ViewMgr.gInst().getViewByName(ViewConst.symbolZlUi).cp4;
         for (let i = 0; i < list.numChildren; i++) { const row = list.getChildAt(i); if (row.data?.num === 3) { row.cp4.dispatchEventWith(egret.TouchEvent.TOUCH_TAP, true); return; } } throw Error('Three-exp reward row missing'); })).res, 1);
@@ -212,6 +219,19 @@ async function main() {
     await login(weak); assert.deepEqual(saved(weak), after);
     report.checks.push('Actual native defeat returns two real records without consuming attempts, adding score, advancing progress or granting rewards, including cold login');
     (report.nativeEventErrors ??= []).push(...await page.evaluate(() => (globalThis.__mzPlayback ?? []).filter(p => p.error)));
+    // The audio engine may cancel a sound when switching playback, even while
+    // its page remains open. Accept only an explicitly aborted audio request
+    // whose complete HTTP body is independently verified from this same server.
+    const failures = [];
+    for (const failure of report.failedRequests) {
+      if (failure.error === 'net::ERR_ABORTED' && /\.(m4a|mp3|ogg)$/i.test(new URL(failure.url).pathname)) {
+        const response = await fetch(failure.url), contentType = response.headers.get('content-type');
+        assert.equal(response.status, 200); assert.match(contentType ?? '', /^audio\//);
+        const bytes = (await response.arrayBuffer()).byteLength; assert.ok(bytes > 0);
+        (report.verifiedAudioCancellations ??= []).push({ ...failure, status: response.status, contentType, bytes });
+      } else failures.push(failure);
+    }
+    report.failedRequests = failures;
     assert.deepEqual(report.nativeEventErrors, []); assert.deepEqual(report.errors, []); assert.deepEqual(report.failedRequests, []); report.passed = true;
   } catch (error) { report.passed = false; report.error = error.stack || String(error); if (page) {
     report.debug = await page.evaluate(() => ({ model: SymbolCtrl.gInst().getCurlModel().missonIndex, stage: SymbolCtrl.gInst()._curIndex,
