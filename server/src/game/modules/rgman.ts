@@ -396,7 +396,7 @@ export class RgmanModule implements GameModule {
       catch (error) {
         const msg = error instanceof Error ? error.message : '困难塔次数存档异常，请联系管理员修复';
         ctx.world.log.error(`困难塔拒绝异常次数来源 cmd=${ctx.cmd}: ${msg}`);
-        if ([11304, 11305, 11306, 11307, 11308, 11309, 11312].includes(ctx.cmd))
+        if ([11302, 11303, 11304, 11305, 11306, 11307, 11308, 11309, 11312].includes(ctx.cmd))
           ctx.session.send(ctx.cmd, {res: 0, msg, is_hard: 1, id: Number(ctx.data.id) || 0, index: Number(ctx.data.index) || 0, buy_type: Number(ctx.data.buy_type) || 0});
         return;
       }
@@ -640,6 +640,7 @@ export class RgmanModule implements GameModule {
         foeUnits: enemyUnitsFromBriefs(ctx, enemies[i].map(enemy => ({ ...enemy,
           wake_lev: Number(enemy.weak_lev) || 0 })) as unknown as FoeBrief[]), foeName: `${name}-${i + 1}队` });
       record.record_type = 18;
+      record.hardTower = {stageId: id, index: i + 1};
       return record;
     });
     const allWin = records.every(record => record.result === 1);
@@ -715,15 +716,23 @@ export class RgmanModule implements GameModule {
     const index = Number(ctx.data.index);
     const battle = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000)).battle;
     const record = battle?.id === id && Number.isInteger(index) && index >= 1 && index <= 2
-      ? ctx.world.deps.repo.getBattleRecord(player.row.zone_id, battle.record_ids[index - 1]) : undefined;
+      ? this.hardRecord(ctx, battle.record_ids[index - 1], id, index) : undefined;
     if (!battle || !record || (index === 2 && !battle.played.includes(1))) {
       ctx.session.send(NProto.R11305, { res: 0, msg: '没有可播放的分场战报', id, index });
       return;
     }
     const duplicate = battle.played.includes(index);
     if (!duplicate) {
-      battle.played.push(index);
-      player.markDirty('rgman');
+      try {
+        player.commitMutation(() => {
+          battle.played.push(index);
+          player.markDirty('rgman');
+        });
+      } catch (error) {
+        ctx.world.log.error(`保存困难分场确认失败: ${String(error)}`);
+        ctx.session.send(NProto.R11305, {res: 0, msg: '分场保存失败，请稍后重试', id, index});
+        return;
+      }
     }
     ctx.session.send(NProto.R11305, {
       res: 1,
@@ -1036,6 +1045,19 @@ export class RgmanModule implements GameModule {
   }
 
   /** Replay the latest challenge, or a previously cleared stage, without settling it again. */
+  private hardRecord(ctx: GameContext, recordId: number, stageId: number, index: number): Record<string, any> | undefined {
+    const player = ctx.session.player!;
+    try {
+      const owner = ctx.world.deps.repo.db.get<{rid: number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?', player.row.zone_id, recordId);
+      const record = ctx.world.deps.repo.getBattleRecord(player.row.zone_id, recordId) as Record<string, any> | undefined;
+      if (!record || owner?.rid !== player.rid || record.type !== 32 || Number(record.role_list?.[0]?.id) !== player.rid
+        || !Array.isArray(record.round_list) || !record.round_list.length) return undefined;
+      // Old genuine records predate explicit stage/scene provenance.
+      if (record.hardTower !== undefined && (record.hardTower?.stageId !== stageId || record.hardTower?.index !== index)) return undefined;
+      return record;
+    } catch { return undefined; }
+  }
+
   private onVideo(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
@@ -1044,7 +1066,7 @@ export class RgmanModule implements GameModule {
     const save = getRgmanSave(player, ctx.world.now?.() ?? Math.floor(Date.now()/1000));
     const ids = save.battle?.id === id ? save.battle.record_ids : save.records?.[String(id)]?.record_ids;
     const record = Number.isInteger(index) && index >= 1 && index <= 2 && ids
-      ? ctx.world.deps.repo.getBattleRecord(player.row.zone_id, ids[index - 1]) : undefined;
+      ? this.hardRecord(ctx, ids[index - 1], id, index) : undefined;
     if (!record) {
       ctx.session.send(NProto.R11312, { res: 0, msg: '战报不存在或已过期' });
       return;

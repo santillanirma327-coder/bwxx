@@ -697,6 +697,8 @@ export interface BattleRecord {
   foe_hp_left?: Record<string, number>;
   /** 连战各关的独立播放快照，仅供服务端逐关下发，不进入协议编码。 */
   stage_records?: BattleRecord[];
+  /** Hard tower stage/scene provenance; stored server-side, outside14002 encoding. */
+  hardTower?: {stageId: number; index: number};
 }
 
 /**

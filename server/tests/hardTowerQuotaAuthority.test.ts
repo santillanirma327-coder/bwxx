@@ -63,6 +63,6 @@ for(const source of ['warm','cold','pending'])for(const cmd of [10006,10007])tes
 });
 for(const cmd of [11301,11302,11303,11304,11305,11306,11308,11309,11310,11312])test('all hard entries reject bad source before default panels or replay '+cmd,t=>{
   const f=fixture(t);f.write({...f.good,buy:'1'});const before=f.sql(),r=f.call(cmd,{is_hard:1,id:20,index:1,list:[]});
-  if([11301,11302,11303,11310].includes(cmd))assert.equal(r,undefined);else assert.equal(r.res,0);
+  if([11301,11310].includes(cmd))assert.equal(r,undefined);else assert.equal(r.res,0);
   assert.deepEqual(f.sql(),before);assert.ok(!f.packets.some(p=>[14002,17021].includes(p.cmd)));assert.equal(f.p.saveAll(),false);
 });

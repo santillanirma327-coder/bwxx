@@ -132,6 +132,9 @@ required.push('server/tests/hardTowerWorldClock.test.ts', 'server/tools/hardTowe
 docs.push('docs/architecture/hard-tower-purchase-ui-20261106.md');
 docs.push('docs/architecture/hard-tower-quota-authority-20261106.md');
 docs.push('docs/architecture/hard-tower-progress-authority-20261106.md');
+docs.push('docs/architecture/hard-tower-replay-authority-20261106.md');
+required.push('server/src/game/services/hardTowerReplayStateValidation.ts', 'server/tests/hardTowerReplayAuthority.test.ts', 'server/tools/hardTowerReplayBrowserAcceptance.cjs');
+
 docs.push('docs/architecture/hard-tower-team-authority-20261106.md');
 required.push('server/src/game/services/hardTowerTeamStateValidation.ts', 'server/tests/hardTowerTeamAuthority.test.ts', 'server/tools/hardTowerTeamBrowserAcceptance.cjs');
 required.push('server/src/game/services/hardTowerProgressStateValidation.ts', 'server/tests/hardTowerProgressAuthority.test.ts', 'server/tools/hardTowerProgressBrowserAcceptance.cjs');
