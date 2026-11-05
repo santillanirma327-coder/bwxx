@@ -61,6 +61,7 @@ import { unitBossId, unitHeroes, type UnitHeroRow } from '../services/units.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { clearInfo, saveClear } from '../services/dungeonRecords.ts';
 import {assertHardTowerQuotaState,hardTowerQuotaLimits} from '../services/hardTowerQuotaStateValidation.ts';
+import {validateHardTowerRewards,grantHardTowerRewards,hardTowerPurchaseCost} from '../services/hardTowerRewards.ts';
 
 /* ------------------------------------------------------------------ */
 /* 常量                                                                */
@@ -612,6 +613,8 @@ export class RgmanModule implements GameModule {
     const row = hardStages(data)[String(id)];
     if (!row) return fail('关卡不存在');
     if (id !== save.hard_pass + 1) return fail('请先通关前一关');
+    try { validateHardTowerRewards(data, row.award); validateHardTowerRewards(data, row.first_award); }
+    catch (error) { return fail(error instanceof Error ? error.message : '困难塔奖励配置异常'); }
     /**
      * ★★ **困难挑战不消耗次数**（与普通模式同一口径，2026-10-03 用户实测）：
      *   面板底部的「剩余扫荡次数 / 剩余购买次数」是**扫荡**的预算，
@@ -656,8 +659,8 @@ export class RgmanModule implements GameModule {
           save.records[String(id)] = { record_ids: recordIds,
             fc: Math.min(0xffffffff, Math.max(1, teams.reduce((sum, team) => sum + computeFightCapacity(player, data, team), 0))) };
           saveClear(ctx, 'hardTower', id, recordIds, save.records[String(id)].fc);
-          const got = grantByDesc(player, row.award);
-          const first = grantByDesc(player, row.first_award);
+          const got = grantHardTowerRewards(ctx, row.award);
+          const first = grantHardTowerRewards(ctx, row.first_award);
           rewards = rewardList({ items: [...got.items, ...first.items], assets: [...got.assets, ...first.assets] });
         }
         player.markDirty('rgman');
@@ -805,7 +808,7 @@ export class RgmanModule implements GameModule {
     try {
       got = player.commitMutation(() => {
         consumeTime(times, save);
-        const reward = grantByDesc(player, row.award);
+        const reward = grantHardTowerRewards(ctx, row.award);
         player.markDirty('rgman');
         dailyTaskProgress(player, DAILY_TASK.endless, 1);
         return reward;
@@ -882,7 +885,9 @@ export class RgmanModule implements GameModule {
     const nth = save.buy + 1;
     const tier = hardCostTiers(ctxData)[String(nth)];
     if (!tier) return reply(0, '本日购买次数已达上限', hardTimes(ctx, save));
-    const cost = Number(tier.gold ?? 0);
+    let cost: number;
+    try { cost = hardTowerPurchaseCost(tier.gold); }
+    catch (error) { return reply(0, error instanceof Error ? error.message : '困难塔购买价格配置异常', hardTimes(ctx, save)); }
     if (getRes(player, RES_ATTR.gold) < cost) return reply(0, '元宝不足', hardTimes(ctx, save));
     try {
       player.commitMutation(() => {
@@ -952,7 +957,7 @@ export class RgmanModule implements GameModule {
     let got: GrantResult;
     try {
       got = player.commitMutation(() => {
-        const reward = grantByDesc(player, cfg.gain);
+        const reward = grantHardTowerRewards(ctx, cfg.gain);
         save.draws.push(id);
         player.markDirty('rgman');
         return reward;
