@@ -114,7 +114,7 @@ export class RankModule implements GameModule {
   readonly name = 'rank';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 4, 7].includes(Number(ctx.data.type) || RANK_TYPE.fc)
+    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 7].includes(Number(ctx.data.type) || RANK_TYPE.fc)
       ? enqueueRankQuery(ctx, context => this.onQuery(context)) : this.onQuery(ctx));
     reg.on(NProto.S15006, (ctx) => this.onWorship(ctx));
   }
@@ -213,6 +213,7 @@ export class RankModule implements GameModule {
 
   /** Only compute the score consumed by these boards; other boards retain the full contract. */
   private scoredEntries(ctx: GameContext, type: number): ScoredRankEntry[] {
+    if (type === RANK_TYPE.campaign) return ctx.world.rankEntries('campaign').map(e => ({e, val1: e.stage, desc: `${e.stage}关`}));
     if (type === RANK_TYPE.fc) return ctx.world.rankEntries('fc').map(e => ({e, val1: e.fc, desc: ''}));
     if (type === RANK_TYPE.arena) return ctx.world.rankEntries('arena').map(e => ({e, val1: e.arenaPoint, desc: `${e.arenaPoint}分`}));
     if (type === RANK_TYPE.runningMan) return ctx.world.rankEntries('runningMan').map(e => ({e, val1: e.runningMan, desc: `${e.runningMan}层`}));

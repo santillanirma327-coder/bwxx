@@ -18,6 +18,7 @@ async function main(){
    const p=new Player(repo,repo.createRole({accountId:a.id,zoneId:zone,name:label+String(stamp).slice(-5),lev:200,career:1,sex:1,realm:1,gold:0}));
    const hero=createHero(105010,10,[10,40,80][i],10);hero.stage=[0,2,4][i];
    p.set('hero',{heroes:[hero],next_id:11,max_num:100,buy_count:0});p.set('formation',{pos:{1:10}});
+   const stage=[12,30,50][i];p.set('hangup',{cur_id:stage,passCount:stage-1,last_time:Math.floor(stamp/1000),reward_ids:[],free_used:0,buy_used:0});
    p.set('wallet',{res:{'-2':100000000,'-50':100000000}});
    p.set('look',{cur:{title:0,frame:10000000,head:i?100002:100001,figure:0,bubble:20000001},owned:{title:[],frame:[10000000],head:[100001,100002],figure:[],bubble:[20000001]},expire:{title:{},frame:{},head:{},figure:{},bubble:{}}});p.flush(true);
    return{account,rid:p.rid,name:p.name};
@@ -33,9 +34,9 @@ async function main(){
   await page.evaluate(()=>{globalThis.__rankErrors=[];const n=NetMgr.gInst(),dispatch=n.dispatchEvent;n.dispatchEvent=function(){try{return dispatch.apply(this,arguments);}catch(e){__rankErrors.push(e.stack||String(e));throw e;}};ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});});
   await page.waitForFunction(()=>!!RankCtrl.gInst().getCurlModel().getRankDataByType(2),null,{timeout:90000});return page;
  }
- async function wait(start,cmd,key='owner'){for(let i=0;i<300;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key);if(p)return p.data;await new Promise(r=>setTimeout(r,40));}throw Error('Missing '+cmd+' '+key);}
- async function query(page,type=2){const start=report.packets.length;await page.evaluate(type=>RankCtrl.gInst().send15001(type,1,50),type);return wait(start,15001);}
- async function click(page,view,cp){await page.waitForTimeout(250);const point=await page.evaluate(({view,cp})=>{const v=ViewMgr.gInst().getViewByName(ViewConst[view]),o=v?.[cp];if(!o?.visible||!o.stage)throw Error('Missing visible '+view+'.'+cp);const b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect();return{x:c.left+(b.x+b.width*(cp==='rankGroup5'?.25:.5))*c.width/o.stage.stageWidth,y:c.top+(b.y+b.height*(cp==='rankGroup5'?.2:.5))*c.height/o.stage.stageHeight};},{view,cp});report.lastClick={view,cp,point};await page.mouse.click(point.x,point.y);}
+ async function wait(start,cmd,key='owner',match=()=>true){for(let i=0;i<300;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key&&match(p.data));if(p)return p.data;await new Promise(r=>setTimeout(r,40));}throw Error('Missing '+cmd+' '+key);}
+ async function query(page,type=2){const start=report.packets.length;await page.evaluate(type=>RankCtrl.gInst().send15001(type,1,50),type);return wait(start,15001,'owner',data=>data.type===type);}
+ async function click(page,view,cp){await page.waitForTimeout(250);const point=await page.evaluate(({view,cp})=>{const v=ViewMgr.gInst().getViewByName(ViewConst[view]),o=v?.[cp];if(!o?.visible||!o.stage)throw Error('Missing visible '+view+'.'+cp);const b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect();return{x:c.left+(b.x+b.width*(cp.startsWith('rankGroup')?.25:.5))*c.width/o.stage.stageWidth,y:c.top+(b.y+b.height*(cp.startsWith('rankGroup')?.2:.5))*c.height/o.stage.stageHeight};},{view,cp});report.lastClick={view,cp,point};await page.mouse.click(point.x,point.y);}
  async function open(page){await page.evaluate(()=>RankCtrl.gInst().showRankMainView());await page.waitForFunction(()=>!!ViewMgr.gInst().getViewByName(ViewConst.rankUi)?.rankGroup5);await page.waitForTimeout(700);}
  const shot=async(page,name)=>{await page.waitForTimeout(700);return page.screenshot({path:path.join(output,name+'.png')});};
  const saved=()=>dbCall((repo,db)=>({modules:db.all('SELECT * FROM role_module WHERE rid IN (?,?) ORDER BY rid,module',fixture.target.rid,fixture.foreign.rid),globals:db.all('SELECT * FROM global_kv ORDER BY k')}));
@@ -45,6 +46,13 @@ async function main(){
   let rank=await query(owner);assert.equal(rank.total,2);assert.equal(Number(rank.list[0].id),fixture.target.rid);assert.equal(Number(rank.list[0].val1),fc);assert.equal(rank.list[0].looks.find(l=>l.key===1).val,100002);
   for(const type of [3,4,5,6,7,10,18,20,21,22,23,24,25,26])await query(owner,type);
   assert.deepEqual(saved(),before);report.checks.push('Original15001 boards leave offline target/foreign SQL and globals unchanged; local FC ranks exact real same-zone players with saved avatar and same-team power');
+  const campaign=await query(owner,3);assert.equal(campaign.total,2);assert.equal(Number(campaign.list[0].id),fixture.target.rid);assert.equal(Number(campaign.list[0].val1),30);assert.equal(Number(campaign.self_val1),12);assert.equal(campaign.desc,'12关');
+  await open(owner);await click(owner,'rankUi','rankGroup1');
+  await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.rankCampaginUi)?.first_data?.role_id?.dataNum===rid,fixture.target.rid);
+  report.campaign=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankCampaginUi);return{name:v.nameLab.text,progress:v.progressLab.text,self:v.myProgressLab.text};});
+  assert.equal(report.campaign.name,fixture.target.name);assert.equal(report.campaign.progress,'30关');assert.equal(report.campaign.self,'征战进度：12关');await shot(owner,'00-native-campaign-detail');assert.deepEqual(saved(),before);
+  report.checks.push('Original campaign-rank mouse entry shows the same-zone leader at stage30 and the owner at stage12, including after a real service restart');
+  await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
   await open(owner);await shot(owner,'01-native-rank-main');report.main=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankUi),m=RankCtrl.gInst().getCurlModel(),r=m.getRankDataByType(2),b=v.rankGroup5.getTransformedBounds(v.stage);return{modelTypes:Object.keys(m.rankDataDic),fc:RankConst.RankType.fc,data:r&&{type:r.type,length:r.list.length,name:r.list[0]?.name,id:r.list[0]?.role_id?.dataNum},label:v.rankGroup5.getChildByName('infoGroup').getChildByName('name').text,bounds:{x:b.x,y:b.y,width:b.width,height:b.height}};});await click(owner,'rankUi','rankGroup5');
   await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.first_data?.role_id?.dataNum===rid,fixture.target.rid,{timeout:10000});await owner.waitForTimeout(700);await shot(owner,'02-native-power-detail');
   const rendered=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankFcUi);return{name:v.nameLab.text,power:Number(v.powerLabel.text),items:v.listCollection.length};});assert.equal(rendered.name,fixture.target.name);assert.equal(rendered.power,fc);assert.equal(rendered.items,1);

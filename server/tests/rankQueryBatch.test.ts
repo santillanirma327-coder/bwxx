@@ -60,6 +60,18 @@ test('queued readers observe changes before their batch and a later batch observ
   assert.deepEqual(f.projections, ['fc', 'fc']);
 });
 
+test('concurrent campaign requests share one stage-only projection and observe pending progress', async t => {
+  const f = fixture(t);
+  f.sessions[0].player.set('hangup', {cur_id: 12}); f.sessions[1].player.set('hangup', {cur_id: 30});
+  const requests = [f.call(0, 3), f.call(1, 3)]; assert.equal(f.packets.length, 0);
+  f.sessions[1].player.read('hangup').cur_id = 40;
+  await Promise.all(requests);
+  assert.deepEqual(f.projections, ['campaign']);
+  assert.equal(f.packets[0].value.self_val1, 12); assert.equal(f.packets[0].value.desc, '12关');
+  assert.equal(f.packets[1].value.self_val1, 40); assert.equal(f.packets[1].value.self_rank, 1);
+  assert.deepEqual(f.packets[0].value.list, f.packets[1].value.list);
+});
+
 test('batch projections retain failed offline saves without persisting pending modules or creating defaults', async t => {
   const f = fixture(t), target = f.sessions[1].player;
   f.world.onlineByRid.delete(target.rid); target.read('hero').heroes[0].lev = 80;

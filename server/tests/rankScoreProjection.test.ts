@@ -34,6 +34,34 @@ function fixture(t: TestContext) {
   return {db, repo, world, own, target, foreign, add, state};
 }
 
+test('complete power snapshots retain frozen 903-hero sources and their unread old values', t => {
+  const f = fixture(t), heroes = Array.from({length: 903}, (_, i) => createHero([105010, 205010, 305010, 405010, 105020, 205020][i % 6], i + 1, 150, 10));
+  const saved = {heroes, next_id: 904, max_num: 950, buy_count: 0};
+  f.target.set('hero', saved); f.target.set('formation', {pos: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6}}); assert.ok(f.target.flush(true));
+  const expected = computeFightCapacity(previewPlayer(f.target), data), before = f.state();
+  const freeze = (value: any) => {if (!value || typeof value !== 'object' || Object.isFrozen(value)) return; Object.values(value).forEach(freeze); Object.freeze(value);};
+  freeze(saved);
+  const first = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(first.fc, expected); first.player.read<any>('hero').heroes[0].lev = 1;
+  assert.equal(heroes[0].lev, 150); assert.deepEqual(f.state(), before);
+  const replacement = structuredClone(saved); replacement.heroes[0].lev = 160; f.target.set('hero', replacement);
+  assert.ok(f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!.fc > first.fc);
+  assert.equal(first.player.read<any>('hero').heroes[902].lev, 150);
+});
+
+test('a later cached-module getter cannot change the captured hero equipment used by a power snapshot', t => {
+  const f = fixture(t), hero = f.target.read<any>('hero').heroes[0];
+  hero.eqm_list = [{id: 1000, base_id: 5001010, pos: 1}];
+  const expected = computeFightCapacity(previewPlayer(f.target), data); let reads = 0;
+  const title = {};
+  Object.defineProperty(title, 'owned', {enumerable: true, get() {reads++; hero.eqm_list[0].base_id = 5002010; return {};}});
+  f.target.set('title', title); const before = f.state();
+  const entry = f.world.rankEntries('fc').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(entry.fc, expected); assert.equal(reads, 1);
+  assert.equal(entry.player.read<any>('hero').heroes[0].eqm_list[0].base_id, 5001010);
+  assert.equal(hero.eqm_list[0].base_id, 5002010); assert.deepEqual(f.state(), before);
+});
+
 test('arena projection returns only its declared score, matches full ranking and leaves defaults/pending saves untouched', t => {
   const f = fixture(t);
   getArenaSave(f.target).point = 1200;
@@ -43,6 +71,71 @@ test('arena projection returns only its declared score, matches full ranking and
   for (const entry of entries) assert.deepEqual(Object.keys(entry).sort(), ['arenaPoint', 'player']);
   assert.deepEqual(f.state(), before);
   assert.ok(f.world.rankEntries().every(e => typeof e.fc === 'number' && typeof e.stage === 'number'));
+});
+
+test('campaign packets read only their actual stage and profile instead of unrelated cultivation or dungeon history', t => {
+  const f = fixture(t), handlers = new Map<number, Function>(), packets: any[] = [];
+  f.target.set('hangup', {cur_id: 30, passCount: 29, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0});
+  f.own.set('hangup', {cur_id: 12, passCount: 11, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0});
+  const read = f.target.read.bind(f.target), batch = f.target.readMany.bind(f.target), forbidden = ['hero', 'dungeon', 'arena', 'dgn', 'rgman'];
+  f.target.read = ((key: string) => {assert.ok(!forbidden.includes(key), key); return read(key);}) as Player['read'];
+  f.target.readMany = keys => {assert.ok(!keys.some(key => forbidden.includes(key))); return batch(keys);};
+  new RankModule().register({on: (cmd, handler) => handlers.set(cmd, handler)});
+  const session = {player: f.own, send: (cmd: number, value: unknown) => packets.push({cmd, value})}, before = f.state();
+  handlers.get(15001)!({world: f.world, session, cmd: 15001, data: {type: 3, page: 1, num: 20}});
+  const packet = packets.findLast(p => p.cmd === 15001).value;
+  assert.equal(packet.list.find((r: any) => r.id === f.target.rid)?.val1, 30);
+  assert.equal(packet.self_val1, 12); assert.equal(packet.desc, '12关'); assert.deepEqual(f.state(), before);
+});
+
+test('a legitimate campaign score is independent of malformed unrelated pending hero data', t => {
+  const f = fixture(t), handlers = new Map<number, Function>(), packets: any[] = [];
+  f.target.set('hangup', {cur_id: 30, passCount: 29, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0});
+  f.target.set('hero', {heroes: 'damaged', next_id: 2, max_num: 100, buy_count: 0});
+  new RankModule().register({on: (cmd, handler) => handlers.set(cmd, handler)});
+  const session = {player: f.own, send: (cmd: number, value: unknown) => packets.push({cmd, value})}, before = f.state();
+  handlers.get(15001)!({world: f.world, session, cmd: 15001, data: {type: 3, page: 1, num: 20}});
+  assert.equal(packets.findLast(p => p.cmd === 15001).value.list.find((r: any) => r.id === f.target.rid)?.val1, 30);
+  assert.deepEqual(f.state(), before); assert.equal(f.target.read<any>('hero').heroes, 'damaged');
+});
+
+test('campaign projections preserve exact full scores and keep missing defaults local', t => {
+  const f = fixture(t), before = f.state();
+  const expected = f.world.rankEntries().map(e => [e.player.rid, e.stage]);
+  const entries = f.world.rankEntries('campaign');
+  assert.deepEqual(entries.map(e => [e.player.rid, e.stage]), expected);
+  assert.ok(entries.every(e => Object.keys(e).sort().join(',') === 'player,stage'));
+  assert.equal(f.target.peek('hangup'), undefined); assert.deepEqual(f.state(), before);
+  f.repo.saveModule(f.target.rid, 'hangup', {cur_id: 34, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0});
+  assert.equal(f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)?.stage, 34);
+});
+
+test('campaign online and retained progress refresh without a dirty hint while returned rows stay detached', t => {
+  const f = fixture(t); f.target.set('hangup', {cur_id: 12, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0});
+  const first = f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)!;
+  f.target.read<any>('hangup').cur_id = 30; f.target.row.name = '即时主线';
+  const before = f.state(), next = f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(next.stage, 30); assert.equal(next.player.name, '即时主线');
+  assert.equal(first.stage, 12); assert.equal(first.player.read<any>('hangup').cur_id, 12);
+  next.player.read<any>('hangup').cur_id = 999; next.player.row.name = '污染';
+  assert.equal(f.target.read<any>('hangup').cur_id, 30); assert.deepEqual(f.state(), before);
+  f.world.onlineByRid.delete(f.target.rid); f.world.retainUnsavedPlayer(f.target);
+  f.target.read<any>('hangup').cur_id = 40;
+  assert.equal(f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)?.stage, 40);
+});
+
+test('campaign offline snapshots retain the thirty-second boundary and cannot be polluted by callers', t => {
+  const f = fixture(t); f.target.set('hangup', {cur_id: 12, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0}); assert.ok(f.target.flush(true));
+  f.world.onlineByRid.delete(f.target.rid); t.mock.method(Date, 'now', () => 1800000000000);
+  const first = f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)!;
+  first.player.read<any>('hangup').cur_id = 999;
+  f.repo.saveModule(f.target.rid, 'hangup', {cur_id: 30, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0});
+  const cached = f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(cached.stage, 12); assert.equal(cached.player.read<any>('hangup').cur_id, 12);
+  t.mock.method(Date, 'now', () => 1800000030000);
+  assert.equal(f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)?.stage, 30);
+  f.repo.saveModule(f.target.rid, 'hangup', {cur_id: 40, last_time: 1, reward_ids: [], free_used: 0, buy_used: 0}); f.world.invalidateRank();
+  assert.equal(f.world.rankEntries('campaign').find(e => e.player.rid === f.target.rid)?.stage, 40);
 });
 
 test('arena score never reads unrelated cultivation or history modules, even with large saves', t => {
