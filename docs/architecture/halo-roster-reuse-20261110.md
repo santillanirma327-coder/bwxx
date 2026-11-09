@@ -21,3 +21,7 @@
 扩大混合阶段的 RSS 峰值仍需单独定位。使用已完成的隔离压测库 `mixed-capacity/run-1794241065251/game.db` 复制到独立目录，加载 300 角色全部模块、预热配置后，以 `node --expose-gc data/runtime-verification/rankMemoryAudit.mjs data/runtime-verification/mixed-capacity/run-1794241065251/game.db` 测量三类榜单缓存的持有量。没有修改原压测库或运行服务。
 
 本地诊断 `rank-memory/run-1794242002086/report.json` passed=true：预热无缓存 heapUsed 79.42MiB，战力缓存后 95.56MiB，增加称号后 111.83MiB，再增加完整榜单后 158.36MiB，invalidate 后 79.15MiB；三类缓存合计增加 78.94MiB 并可回收。RSS 在诊断中约 361–363MiB，不能用此离线、强制 GC 结果解释实时服务的 932MiB 峰值，也不能据此宣称泄漏。下一步补充压测期间 heapUsed/heapTotal/external/arrayBuffers 时间序列后再决定运行时修改。
+
+## 主线集成
+
+本批 `772b6b6` 以 `4de5d49` 合并主线，主线与实施分支运行时树同为 `9641301f4b7f91372445e3e2df4d482e602384b3`；合并后相同相关专项 260/0（3645.3421ms），日志 `server/data/runtime-verification/continuous-20261110-halo-merged.log`。差异检查通过。
