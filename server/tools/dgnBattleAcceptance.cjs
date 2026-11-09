@@ -29,7 +29,7 @@ async function main(){
  const login=async()=>{if(page)await page.close();page=await browser.newPage({viewport:{width:900,height:1000}});
   page.on('pageerror',e=>report.errors.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')(report.consoleErrors??=[]).push(m.text())});
   page.on('requestfailed',r=>report.failedRequests.push({url:r.url(),error:r.failure()?.errorText}));page.on('response',r=>{if(r.status()>=400)report.failedRequests.push({url:r.url(),status:r.status()})});
-  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,process.env.WS_PORT);ws.on('framereceived',frame=>{if(typeof frame.payload==='string')return;const b=Buffer.from(frame.payload),cmd=b.readUInt16LE(4);if([14201,14202,14002,14009].includes(cmd))report.packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))})});});
+  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,process.env.WS_PORT);ws.on('framereceived',frame=>{if(typeof frame.payload==='string')return;const b=Buffer.from(frame.payload),cmd=b.readUInt16LE(4);if([14201,14202,14002,14009,20000,20002,12211,12011].includes(cmd))report.packets.push({cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))})});});
   await page.goto(runtime.origin+'/index.html');await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),roles[0].account);
   await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);await page.evaluate(()=>LoginCtrl.gInst().connectServer());await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
   await page.evaluate(()=>{globalThis.__bookErrors=[];globalThis.__bookFinished=[];const net=NetMgr.gInst(),dispatch=net.dispatchEvent;net.dispatchEvent=function(e){try{return dispatch.apply(this,arguments)}catch(error){__bookErrors.push(error.stack||String(error));throw error}};
@@ -56,7 +56,10 @@ async function main(){
   assert.ok(before.enemy_list.some(e=>Number(e.id)===roles[1].rid&&e.is_robot===0));await page.screenshot({path:path.join(output,'01-arena.png')});
   start=report.packets.length;await page.evaluate(rid=>{const e=ArenaCtrl.gInst().m_enemyList.find(e=>Number(e.id.dataNum??e.id)===rid);if(!e)throw Error('Native opponent absent');ArenaCtrl.gInst().reqChnlgeEmy(e.order,e.id)},roles[1].rid);
   assert.equal((await wait(start,14202)).res,1);const wire=await wait(start,14002);assert.equal(wire.type,7);const borrower=wire.role_list[0].hero_list.find(h=>h.id===7);assert.equal(borrower.lev,331);
-  const panel=await page.evaluate(()=>HeroCtrl.gInst().getHeroDataByHeroId(7).attr_list);assert.equal(Number(borrower.hp_max),panel.find(a=>a.key===11).value);
+  // WebSocket receipt precedes the native client's one-packet-per-tick dispatch.
+  // Wait for the real fight to reach its controller before comparing earlier hero pushes.
+  await page.waitForFunction(()=>FightCtrl.gInst().m_roundFightData?.type===7&&FightCtrl.gInst().m_roundFightData.role_list[0].hero_list.some(h=>h.id===7&&h.lev===331));
+  const panel=await page.evaluate(()=>HeroCtrl.gInst().getHeroDataByHeroId(7).attr_list);report.panelAtBattle=panel;assert.equal(Number(borrower.hp_max),panel.find(a=>a.key===11).value);
   const saved=state(),id=Number(saved.arena.logs[0].record_id),record=withRepo(repo=>repo.getBattleRecord(1,id));assert.ok(record);const projected=record.role_list[0].hero_list.find(h=>h.id===7);assert.equal(projected.atk,panel.find(a=>a.key===13).value);assert.equal(projected.dragon_vein_status,1);await fs.writeFile(path.join(output,'record.json'),json(record));
   console.log(json({started:true,rounds:record.round_list.length,actions:record.round_list.reduce((n,r)=>n+r.skill_action_list.length,0)}));
   await page.waitForFunction(()=>EntityMgr.gInst().getIsFighting()&&EntityMgr.gInst().m_roundFrameData&&EntityMgr.gInst().m_roundFightNode?.m_bonesActorGroup?.filter(Boolean).some(a=>a.getBodyIsLoaded()));await page.screenshot({path:path.join(output,'02-playing.png')});report.finished=await settled(1,record);
