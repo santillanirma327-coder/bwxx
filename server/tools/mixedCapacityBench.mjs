@@ -1,5 +1,5 @@
 // Starts ONLY its own isolated server/database; never connects to a supplied production URL.
-// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated]
+// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,7 +100,9 @@ if (args.includes('--worker')) {
   const levels = option('--levels', '50,100,300').split(',').map(Number);
   const seconds = Number(option('--seconds', '30'));
   const fixture = option('--fixture', 'starter');
+  const rankType = Number(option('--rank-type', '2'));
   assert.ok(['starter', 'cultivated'].includes(fixture), 'fixture must be starter or cultivated');
+  assert.ok([2, 3].includes(rankType), 'rank type must be 2 (power) or 3 (campaign)');
   assert.ok(levels.length && levels.every((n, i) => Number.isInteger(n) && n > 0 && n <= 1000 && (!i || n > levels[i - 1])));
   assert.ok(Number.isFinite(seconds) && seconds >= 3 && seconds <= 600);
   const output = path.join(root, 'data/runtime-verification/mixed-capacity', `run-${Date.now()}`);
@@ -114,7 +116,7 @@ if (args.includes('--worker')) {
     profiling: args.includes('--profile'),
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sources: sourceIdentity(),
-    output, levels, seconds, workload: 'closed-loop: heartbeat each 2s; hangup/tax each 6s; rank each 12s; real battle each 10s; gzip JS each 1s',
+    output, levels, seconds, rankType, workload: `closed-loop: heartbeat each 2s; hangup/tax each 6s; rank type ${rankType} each 12s; real battle each 10s; gzip JS each 1s`,
     config: { logLevel: config.logLevel, maxFramesPerSecond: config.maxFramesPerSecond, starter: config.starter }, fixture: { kind: fixture },
     stages: [], failures: [], serverErrors: [], passed: false };
   let child, port, wsPort, requestId = 0, clients = [], phase = new Map();
@@ -256,7 +258,10 @@ if (args.includes('--worker')) {
             const began = performance.now();
             await client.request(10010);
             if (cycle % 3 === 0) { await client.request(14101); await client.request(30701); }
-            if (cycle % 6 === 0) await client.request(15001, { type: 2, page: 1, num: 20 });
+            if (cycle % 6 === 0) {
+              const rank = await client.request(15001, { type: rankType, page: 1, num: 20 });
+              assert.equal(rank.type, rankType); assert.ok(rank.total >= count); assert.ok(rank.list.length > 0);
+            }
             if (cycle % 5 === 0) await client.battle();
             cycle++;
             await delay(Math.max(0, Math.min(deadline - performance.now(), began + 2000 - performance.now())));

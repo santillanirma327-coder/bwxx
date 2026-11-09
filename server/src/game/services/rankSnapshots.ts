@@ -16,11 +16,12 @@ const fullModules = ['dungeon', ...fightModules, 'hangup', 'arena', 'rgman'] as 
 const titleModules = [...fightModules, 'arena'] as const;
 
 export type ArenaRankEntry = Pick<RankEntry, 'player' | 'arenaPoint'>;
+export type CampaignRankEntry = Pick<RankEntry, 'player' | 'stage'>;
 export type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
 export type TowerRankEntry = Pick<RankEntry, 'player' | 'runningMan'>;
 export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'runningMan'>;
-export type ProjectedRankEntry = RankEntry | ArenaRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry;
-export type RankScope = 'full' | 'arena' | 'fc' | 'runningMan' | 'titles';
+export type ProjectedRankEntry = RankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry;
+export type RankScope = 'full' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles';
 
 /** Owns detached offline snapshots and synchronous live projections for one world. */
 export class RankSnapshots {
@@ -55,6 +56,10 @@ export class RankSnapshots {
   }
 
   private project(source: Player, scope: RankScope): ProjectedRankEntry {
+    if (scope === 'campaign') {
+      const player = previewPlayer(source);
+      return {player, stage: Number(getHangup(player).cur_id ?? 1)};
+    }
     if (scope === 'arena') {
       const player = previewPlayer(source);
       return {player, arenaPoint: Number(getArenaSave(player).point ?? 0)};
