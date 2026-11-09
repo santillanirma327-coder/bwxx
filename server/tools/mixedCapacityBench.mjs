@@ -14,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { CapacityClient } from './capacityClient.mjs';
 import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence } from './capacityFixture.mjs';
 import { withLoginKeepAlive } from './capacityLoginGroup.mjs';
+import { createCapacityMemorySeries } from './capacityMemory.mjs';
 
 const here = fileURLToPath(import.meta.url), root = path.resolve(path.dirname(here), '..');
 const args = process.argv.slice(2);
@@ -40,7 +41,7 @@ function sourceIdentity() {
   walk(path.join(root, 'src'));
   walk(path.join(root, 'data/config'));
   walk(path.join(root, 'data/protocol'));
-  for (const relative of ['config.json', 'tools/mixedCapacityBench.mjs', 'tools/capacityClient.mjs', 'tools/capacityFixture.mjs', 'tools/capacityLoginGroup.mjs']) {
+  for (const relative of ['config.json', 'tools/mixedCapacityBench.mjs', 'tools/capacityClient.mjs', 'tools/capacityFixture.mjs', 'tools/capacityLoginGroup.mjs', 'tools/capacityMemory.mjs']) {
     files[relative] = createHash('sha256').update(fs.readFileSync(path.join(root, relative))).digest('hex');
   }
   const manifest = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
@@ -53,7 +54,11 @@ if (args.includes('--worker')) {
   const { world } = await import('../src/main.ts');
   const lag = monitorEventLoopDelay({ resolution: 10 }); lag.enable();
   let cpu = process.cpuUsage(), peak = process.memoryUsage().rss, started = performance.now();
-  const memory = setInterval(() => { peak = Math.max(peak, process.memoryUsage().rss); }, 100);
+  const memorySeries = createCapacityMemorySeries(); memorySeries.reset(started, process.memoryUsage());
+  const memory = setInterval(() => {
+    const usage = process.memoryUsage(); peak = Math.max(peak, usage.rss);
+    memorySeries.observe(performance.now(), usage);
+  }, 100);
   let inspector;
   async function profile(method) {
     return new Promise((resolve, reject) => inspector.post(method, (error, result) => error ? reject(error) : resolve(result)));
@@ -67,11 +72,14 @@ if (args.includes('--worker')) {
           await profile('Profiler.enable'); await profile('Profiler.start');
         }
         lag.reset(); cpu = process.cpuUsage(); peak = process.memoryUsage().rss; started = performance.now();
+        memorySeries.reset(started, process.memoryUsage());
         process.send({ id: message.id, ok: true });
       } else if (message.type === 'metrics') {
-        const result = { elapsedMs: round(performance.now() - started), loopP95Ms: round(lag.percentile(95) / 1e6),
+        const observedAt = performance.now(), usage = process.memoryUsage();
+        const result = { elapsedMs: round(observedAt - started), loopP95Ms: round(lag.percentile(95) / 1e6),
           loopP99Ms: round(lag.percentile(99) / 1e6), loopMaxMs: round(lag.max / 1e6),
-          rssMB: round(process.memoryUsage().rss / 1048576), peakRssMB: round(peak / 1048576),
+          rssMB: round(usage.rss / 1048576), peakRssMB: round(Math.max(peak, usage.rss) / 1048576),
+          memory: memorySeries.snapshot(observedAt, usage),
           cpu: process.cpuUsage(cpu), online: world.onlineCount, sessions: world.sessions.size };
         if (inspector) {
           const data = await profile('Profiler.stop');
