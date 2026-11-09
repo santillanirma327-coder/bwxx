@@ -34,3 +34,7 @@
 通过隔离启动器运行 `node tools/dgnBattleAcceptance.cjs`，21300/21301 独立端口及 `runtime-verification/dgn/optimization-*` 独立库/客户端。前两轮保留失败：`optimization-1794241251532/dgn-arena-1794241253579` 与 `optimization-1794241355465/dgn-arena-1794241357402`，武将面板显示 1251560，真实战报为 1264960。
 
 SQL 复核显示新旧建队算法结果完全一致，服务端面板也为 1264960。第二轮记录了完整相关属性包：旧 20000 为 1251560，新 20000 为 1264960，随后才到 14002；客户端 `NetMgr.checkRecvStream()` 每帧只处理一个包。脚本把 WebSocket 收到战报误当作客户端已分发战报，提前读到了旧值。修正为等待真实 `FightCtrl.m_roundFightData` 接收本场类型/英雄/等级，再比较原有面板断言，没有更改游戏属性或绕过数值检查。
+
+## 主线集成
+
+业务与验收记录 `b18f7b0` 已以 `8c6b649` 合并本地主线；主线与实施分支 `server/src` 树均为 `3401be9c32b3fd23ff13f2627e7aacfd8faa7847`。合并后战斗投影/战力/副本来源/龙脉/榜单专项 367/0（3564.1611ms），日志 `server/data/runtime-verification/continuous-20261110-merged.log`，差异检查通过。下一处阵法测试草案单独保留，未计入本批已完成范围。
