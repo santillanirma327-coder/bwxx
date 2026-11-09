@@ -8,11 +8,11 @@ import { heroMethodEffects } from './heroMethodCombat.ts';
 import { runeCombatOf } from './runeCombat.ts';
 import { soulBookEffectsOf } from './soulBookCombat.ts';
 import { soulBookFlat } from './soulBookState.ts';
-import { dgnEffectiveHero, dgnMembership } from './dgnState.ts';
+import { createDgnProjection } from './dgnState.ts';
 import type { GameContext } from '../types.ts';
 import type { Player } from '../player.ts';
 import { getFormationFor } from '../modules/formation.ts';
-import { currentHalo, findHero, getHeroes } from './heroState.ts';
+import { currentHalo, getHeroes } from './heroState.ts';
 import type { HeroEntity } from './heroState.ts';
 import { titleAttrFlat } from './titleAttributes.ts';
 import { heroAttrs, mergeFlat, teamTalentAuraOf, runeHandbookOf } from './fighting.ts';
@@ -75,12 +75,15 @@ export function ourUnits(
   extraHeroes: HeroEntity[] = []
 ): BattleUnit[] {
   const data = ctx.world.deps.data;
-  const roster = [...getHeroes(player).heroes, ...extraHeroes];
+  const ownHeroes = getHeroes(player).heroes;
+  const roster = [...ownHeroes, ...extraHeroes];
+  // Reuse only this synchronous build's validated roster and dragon view.
+  const dragon = createDgnProjection(data, player);
   const pos = positions ?? getFormationFor(player, formationSign);
   const onField = new Set(Object.values(pos).map(Number));
   // Legacy or bypassed teams cannot fight a reciprocal pair together, including local assists.
   if(heroLinkConflict(data,player,[...onField,...(assist?.heroId?[assist.heroId]:[])]))return [];
-  const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dgnEffectiveHero(data, player, h)));
+  const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dragon.effective(h)));
   const out: BattleUnit[] = [];
   /**
    * ★★★ 国家队加成（halo = 阵法）—— **全体上阵武将吃同一条**。
@@ -91,7 +94,8 @@ export function ourUnits(
    * **百分比本身是服务端施加的** ⇒ 这里和 `hero.ts:attrList()` 用同一个 `currentHalo()`，
    * 保证「武将面板 / 战力 / 战斗」三处一致。
    */
-  const formationHalo = currentHalo(player, data, pos, extraHeroes);
+  // Halo historically gives explicit foreign rows priority over local collisions.
+  const formationHalo = currentHalo(player, data, pos, [...extraHeroes, ...ownHeroes]);
   const guildPer = guildSkillPer(player, data);
   const halo = {
     hpPer: (formationHalo?.hpPer ?? 0) + guildPer.hpPer,
@@ -109,8 +113,9 @@ export function ourUnits(
    *   复制一份必然出现"两套口径"（这个项目已经踩过好几次）。
    */
   const buildUnit = (hero: HeroEntity, slot: number): BattleUnit => {
-    const dragonStatus = dgnMembership(data, player, hero.id).slot > 0 ? 1 : 0;
-    hero = dgnEffectiveHero(data, player, hero);
+    const ownedHero = ownHeroes.find(h => h.id === hero.id);
+    const dragonStatus = dragon.membership(hero.id).slot > 0 ? 1 : 0;
+    hero = dragon.effective(hero);
     const base = (data.record<Record<string, unknown>>('hero_data', 'heroBase', hero.base_id) ?? {}) as Record<string, unknown>;
     const lev = Math.max(1, toNum(hero.lev));
     const star = Math.max(1, toNum(hero.star));
@@ -131,7 +136,7 @@ export function ourUnits(
      */
     const attrs = heroAttrs(data, {
       ...hero, halo, teamAura, attic_attrs:atticAttributes(data,player,Number(base.career??0),true), animal_soul_attack_per: animalSoulAttack(data, player),
-      extraFlat: mergeFlat(teamFlat, tacticsAttrOf(player, data, hero.id)),
+      extraFlat: mergeFlat(teamFlat, tacticsAttrOf(player, data, hero.id, ownedHero)),
     }, base);
     /** 三围取值（配置缺行时的兜底与旧实现一致，保证极端存档不会 0 血 0 攻） */
     const hpMax = attrOr(attrs, 11, 1600);
@@ -233,7 +238,7 @@ export function ourUnits(
    * 本服的 `assist_role_id` 只会是玩家自己的 rid，具体武将见 `modules/help.ts` 的存档。
    */
   if (assist && Number(assist.heroId) > 0 && !out.some((u) => Number(u.id) === Number(assist.heroId))) {
-    const helper = findHero(player, Number(assist.heroId));
+    const helper = ownHeroes.find(h => h.id === Number(assist.heroId));
     if (helper) {
       let slot = toNum(assist.pos);
       if (!Number.isFinite(slot) || slot < 1 || slot > 6 || usedSlots.has(slot)) {
@@ -248,7 +253,7 @@ export function ourUnits(
   }
   // 阵型为空时兜底放一个武将，避免战报没有我方单位
   if (out.length === 0 && positions === undefined) {
-    const first = getHeroes(player).heroes[0];
+    const first = ownHeroes[0];
     if (first) out.push(buildUnit(first, 1));
   }
   return out.sort((a, b) => a.pos - b.pos);

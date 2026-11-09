@@ -399,7 +399,7 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
   if (onField.size === 0) return 0;
 
   const save = getHeroes(player);
-  const halo = currentHalo(player, data, positions);
+  const halo = currentHalo(player, data, positions, save.heroes);
   // Reuse effective deployed heroes within this synchronous calculation only. The full
   // saved roster remains available to dragon-vein and linked-hero donor projections.
   const heroes = dgnEffectiveHeroes(data, player, save.heroes.filter(h => onField.has(h.id)));
@@ -431,7 +431,7 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
         extraFlat: mergeFlat(
           artifact ??= artifactAttrOf(data, player),
           guildActive ??= guildActiveLevelAttr(player, data),
-          tacticsAttrOf(player, data, hero.id),
+          tacticsAttrOf(player, data, hero.id, hero),
           /** ★ 战马图鉴（全队）—— 与 `hero.ts: heroToProto` 同一口径 */
           (horseBook ??= horseHandbookOf(data, player)).flat,
           (runeBook ??= runeHandbookOf(data, player)).flat,
@@ -442,7 +442,7 @@ export function computeFightCapacity(player: Player, data?: GameData | null, pos
         ),
         /** ★ 兵法固定战力（`tactics_data.power` + 图鉴 `power`）+ 战马图鉴 `power` */
         extraFcBonus:
-          tacticsFcBonusOf(player, data, hero.id) +
+          tacticsFcBonusOf(player, data, hero.id, hero) +
           tacticsBookFcOf(player, data, hero.id) +
           horseBook!.fcBonus + runeBook!.fcBonus,
       },

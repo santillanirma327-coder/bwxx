@@ -14,7 +14,7 @@ import { loadProtocol } from './net/protocol.ts';
 import { Gateway, createRegistry } from './net/gateway.ts';
 import { World } from './game/world.ts';
 import { Session } from './game/session.ts';
-import { getDungeonSave } from './game/services/dungeonState.ts';
+import { refreshDungeonDayIfNeeded } from './game/services/dungeonState.ts';
 import { HttpApi } from './http/httpServer.ts';
 import { createModules } from './game/modules/index.ts';
 /** ★ 2026-10-29 武将上限（按 VIP）需要 `GameData` —— 见下面 `initHeroCap(data)` 的注释 */
@@ -59,7 +59,7 @@ const registrar: ModuleRegistrar = {
       if (!(gctx.session as Session).acceptsCommands) return;
       const player = (gctx.session as Session).player;
       if (player) {
-        try { getDungeonSave(player, world.now()); }
+        try { refreshDungeonDayIfNeeded(player, world.now()); }
         catch (error) { world.log.error(`副本日界未更新，保留原档: ${String(error)}`); }
       }
       return handler({

@@ -5,7 +5,7 @@ import type { ServerConfig } from '../core/config.ts';
 import type { ProtocolRegistry } from '../net/protocol.ts';
 import type { Repo, RoleRow } from '../db/repo.ts';
 import type { RankEntry } from './modules/rank.ts';
-import { getDungeonSave } from './modules/dungeon.ts';
+import { refreshDungeonDayIfNeeded } from './services/dungeonState.ts';
 import { settleGuildBoss } from './modules/boss.ts';
 import { settleActBs } from './modules/actBs.ts';
 import { refreshSiege } from './modules/siege.ts';
@@ -255,7 +255,7 @@ export class World {
     catch (error) { this.log.error(`攻城指挥者每日更新失败，将重试: ${String(error)}`); }
     for (const s of this.sessions.values()) {
       if (s.player) {
-        try { getDungeonSave(s.player, this.now()); }
+        try { refreshDungeonDayIfNeeded(s.player, this.now()); }
         catch (error) { this.log.error(`后台副本日界未更新，保留原档: ${String(error)}`); }
         settleOnlineGift(s.player, this.now());
         if (this.modules.some(m => m.name === 'title')) syncTitleAttributes(s);

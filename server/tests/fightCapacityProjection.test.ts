@@ -47,6 +47,18 @@ test('capacity projects only deployed heroes once and shares horse and rune book
   assert.equal(gets.get('rune') ?? 0, 0, 'read-only capacity must not initialize rune ownership');
 });
 
+test('capacity validates its hero roster once and reuses deployed hero rows for halo and tactics', t => {
+  const f = fixture(t), view = previewPlayer(f.p);
+  let heroValidations = 0;
+  const readValidated = view.readValidated.bind(view);
+  view.readValidated = ((key: string, validate: (value: unknown) => void) => {
+    if (key === 'hero') heroValidations++;
+    return readValidated(key, validate);
+  }) as typeof view.readValidated;
+  computeFightCapacity(view, data);
+  assert.equal(heroValidations, 1);
+});
+
 test('all shared bonuses retain baseline arithmetic and native hero panel totals', t => {
   const f = fixture(t, 8);
   f.p.row.vip_lev = 5;
