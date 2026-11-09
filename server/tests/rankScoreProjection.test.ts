@@ -62,6 +62,43 @@ test('a later cached-module getter cannot change the captured hero equipment use
   assert.equal(hero.eqm_list[0].base_id, 5002010); assert.deepEqual(f.state(), before);
 });
 
+for (const scope of ['full', 'arena', 'campaign', 'fc', 'runningMan', 'titles']) {
+  test(`${scope} retries an initially unreadable matching live source in creation order without rescanning offline roles`, t => {
+    const f = fixture(t), last = f.add('末位角色'), read = f.target.read.bind(f.target), batch = f.target.readMany.bind(f.target);
+    const all = f.repo.allRoles.bind(f.repo); let scans = 0, broken = true;
+    f.repo.allRoles = (...args) => {scans++; return all(...args);};
+    f.target.read = ((key: string) => {if (broken) throw Error('temporarily unreadable source'); return read(key);}) as Player['read'];
+    f.target.readMany = keys => {if (broken) throw Error('temporarily unreadable source'); return batch(keys);};
+    const entries = () => Reflect.apply(f.world.rankEntries, f.world, scope === 'full' ? [] : [scope]) as {player: Player}[];
+    assert.deepEqual(entries().map(e => e.player.rid), [f.own.rid, last.rid]);
+    broken = false; f.world.onlineByRid.set(f.target.rid, {player: f.foreign} as never);
+    assert.deepEqual(entries().map(e => e.player.rid), [f.own.rid, last.rid], 'a stale foreign identity cannot repair the missing row');
+    f.world.onlineByRid.set(f.target.rid, {player: f.target} as never); const before = f.state();
+    const recovered = entries(); assert.deepEqual(recovered.map(e => e.player.rid), [f.own.rid, f.target.rid, last.rid]);
+    const row = recovered.find(e => e.player.rid === f.target.rid)!;
+    row.player.row.name = '调用者污染'; row.player.read<any>('hero').heroes[0].lev = 1;
+    assert.equal(entries().find(e => e.player.rid === f.target.rid)?.player.name, f.target.name);
+    assert.equal(f.target.read<any>('hero').heroes[0].lev, 40); assert.deepEqual(f.state(), before);
+    broken = true; assert.deepEqual(entries().map(e => e.player.rid), [f.own.rid, last.rid]);
+    assert.equal(scans, 1);
+  });
+}
+
+test('initially rejected offline power rows wait for expiry or explicit invalidation before retrying repaired SQL', t => {
+  const f = fixture(t); f.world.onlineByRid.delete(f.target.rid); const valid = f.target.read('hero');
+  f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='hero'", JSON.stringify({heroes: 'damaged'}), f.target.rid);
+  let time = 1800000000000; t.mock.method(Date, 'now', () => time);
+  const includesTarget = () => f.world.rankEntries('fc').some(e => e.player.rid === f.target.rid);
+  assert.equal(includesTarget(), false);
+  f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='hero'", JSON.stringify(valid), f.target.rid);
+  time += 29999; assert.equal(includesTarget(), false);
+  time++; assert.equal(includesTarget(), true);
+  f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='hero'", JSON.stringify({heroes: 'damaged'}), f.target.rid);
+  f.world.invalidateRank(); assert.equal(includesTarget(), false);
+  f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='hero'", JSON.stringify(valid), f.target.rid);
+  f.world.invalidateRank(); assert.equal(includesTarget(), true);
+});
+
 test('arena projection returns only its declared score, matches full ranking and leaves defaults/pending saves untouched', t => {
   const f = fixture(t);
   getArenaSave(f.target).point = 1200;

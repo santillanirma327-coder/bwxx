@@ -23,9 +23,11 @@ export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'r
 export type ProjectedRankEntry = RankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry;
 export type RankScope = 'full' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles';
 
+interface CachedRankEntry { row: RoleRow; entry?: ProjectedRankEntry }
+
 /** Owns detached offline snapshots and synchronous live projections for one world. */
 export class RankSnapshots {
-  private caches = new Map<RankScope, {at: number; list: ProjectedRankEntry[]}>();
+  private caches = new Map<RankScope, {at: number; list: CachedRankEntry[]}>();
   private world: Pick<World, 'deps' | 'now'>;
   private live: (row: RoleRow) => Player | undefined;
 
@@ -39,18 +41,27 @@ export class RankSnapshots {
     const now = Date.now();
     let cache = this.caches.get(scope), rebuilt = false;
     if (!cache || now - cache.at >= 30_000) {
-      const list: ProjectedRankEntry[] = [];
+      const list: CachedRankEntry[] = [];
       for (const row of this.world.deps.repo.allRoles(this.world.deps.config.zoneId)) {
-        try { list.push(this.project(this.live(row) ?? new Player(this.world.deps.repo, row, () => this.world.now()), scope)); }
-        catch { /* A corrupt role must not prevent the other real players from ranking. */ }
+        try {
+          const entry = this.project(this.live(row) ?? new Player(this.world.deps.repo, row, () => this.world.now()), scope);
+          list.push({row: entry.player.row, entry});
+        } catch {
+          // Keep only the persisted identity so a repaired live source can be
+          // retried without rebuilding the offline cache or retaining bad data.
+          list.push({row});
+        }
       }
       cache = {at: now, list}; this.caches.set(scope, cache); rebuilt = true;
     }
     // A rebuild already projected each live source once. Subsequent calls still
     // refresh direct, unmarked changes; cached Player objects never escape.
-    return cache.list.flatMap(entry => {
-      const current = rebuilt ? undefined : this.live(entry.player.row);
-      try { return [current ? this.project(current, scope) : {...entry, player: previewPlayer(entry.player)}]; }
+    return cache.list.flatMap(({row, entry}) => {
+      const current = rebuilt ? undefined : this.live(row);
+      try {
+        if (current) return [this.project(current, scope)];
+        return entry ? [{...entry, player: previewPlayer(entry.player)}] : [];
+      }
       catch { return []; }
     });
   }
