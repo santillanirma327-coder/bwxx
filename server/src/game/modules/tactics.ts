@@ -528,9 +528,9 @@ export class TacticsModule implements GameModule {
  *
  * 玩家存档 `TacticsSave.wear` 是 `hero_id -> { pos -> tactics_id }`（见文件头说明）。
  */
-export function tacticsFcBonusOf(player: Player, data: GameData, heroId: number): number {
+export function tacticsFcBonusOf(player: Player, data: GameData, heroId: number, projectedHero?: HeroEntity): number {
   const save = getTacticsSave(player);
-  const hero = getHeroes(player).heroes.find(hero => hero.id === heroId);
+  const hero = projectedHero?.id === heroId ? projectedHero : getHeroes(player).heroes.find(hero => hero.id === heroId);
   const worn = save.wear[String(heroId)] ?? Object.fromEntries((hero?.tactics_list ?? []).map(slot => [String(slot.pos), slot.base_id]));
   let bonus = 0;
   for (const tid of Object.values(worn)) {
@@ -547,10 +547,10 @@ export function tacticsFcBonusOf(player: Player, data: GameData, heroId: number)
  * 已穿戴战法的属性和已领取图鉴的全队属性；原生图鉴展示六人总 power。
  * 返回 `Record<属性id, 值>`（51/53 交给调用方按 per 处理见 `mergeFlat` 用法）。
  */
-export function tacticsAttrOf(player: Player, data: GameData, heroId: number): Record<string, number> {
+export function tacticsAttrOf(player: Player, data: GameData, heroId: number, projectedHero?: HeroEntity): Record<string, number> {
   const out: Record<string, number> = {};
   const save = getTacticsSave(player);
-  const hero = getHeroes(player).heroes.find(hero => hero.id === heroId);
+  const hero = projectedHero?.id === heroId ? projectedHero : getHeroes(player).heroes.find(hero => hero.id === heroId);
   const worn = save.wear[String(heroId)] ?? Object.fromEntries((hero?.tactics_list ?? []).map(slot => [String(slot.pos), slot.base_id]));
   const wornIds = new Set(Object.values(worn).map((x) => Number(x) || 0));
   for (const id of wornIds) {

@@ -4,7 +4,7 @@ import type { Player } from '../player.ts';
 import type { HeroEntity, HeroSave } from '../modules/hero.ts';
 import type { GameContext } from '../types.ts';
 import { applyDgnSharing } from './dgnSharing.ts';
-import {heroLinkEffective,storedLinkedIds} from './heroLinkState.ts';
+import {heroLinkEffective} from './heroLinkState.ts';
 import {braveSoulEffective} from './braveSoulState.ts';
 import { animalSoulEffective } from './animalSoulState.ts';
 import {atticAttributes} from './heroAtticState.ts';
@@ -29,13 +29,22 @@ export function dgnView(data:GameData,p:Pick<Player,'read'>){
     // Empty rows clear native heroDt; passively removed heroes have no cooldown.
     return {index:i+1,hero_id:valid?h.id:0,cd:valid?0:h?0:s?.hero_id?0:Number(s?.cd??0),put_lev:valid?Number(s?.put_lev??h.lev):0};
   });
-  const n=dgnConst(data,'envoy_num'),linked=storedLinkedIds(p),envoyIds=new Set<number>();
+  const n=dgnConst(data,'envoy_num'),linked=linkedIdsFromHeroes(heroes),envoyIds=new Set<number>(),heroBase=data.sheet<any>('hero_data','heroBase');
   const envoys=save.status===2?slots.slice(0,n).filter(s=>s.hero_id).map(s=>({index:s.index,hero_id:s.hero_id})):
-    heroes.filter(h=>!seen.has(h.id)&&Number.isSafeInteger(h.id)&&h.id>0&&!linked.has(h.id)&&data.record<any>('hero_data','heroBase',h.base_id)?.realm!==5)
+    heroes.filter(h=>!seen.has(h.id)&&Number.isSafeInteger(h.id)&&h.id>0&&!linked.has(h.id)&&heroBase[String(h.base_id)]?.realm!==5)
       .sort((a,b)=>b.lev-a.lev||a.id-b.id).filter(h=>{if(envoyIds.has(h.id))return false;envoyIds.add(h.id);return true;})
       .slice(0,n).map((h,i)=>({index:i+1,hero_id:h.id}));
   const level=save.status===2?save.level:envoys.length===n?Math.min(...envoys.map(e=>byId.get(e.hero_id)!.lev)):0;
   return {save,slots,envoys,level,count};
+}
+
+function linkedIdsFromHeroes(heroes:readonly HeroEntity[]):Set<number>{
+  const ids=new Set<number>();
+  for(const h of heroes)if(h.link_id!==undefined&&h.link_id!==0){
+    if(Number.isSafeInteger(h.id)&&h.id>0&&h.id<=0x7fffffff)ids.add(h.id);
+    if(Number.isSafeInteger(h.link_id)&&h.link_id>0&&h.link_id<=0x7fffffff)ids.add(h.link_id);
+  }
+  return ids;
 }
 export function dgnMaxLevel(data:GameData,p:Pick<Player,'read'>):number {
   const unique=new Map<number,HeroEntity>();

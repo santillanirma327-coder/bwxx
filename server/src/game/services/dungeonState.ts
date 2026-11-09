@@ -99,6 +99,15 @@ export function getDungeonSave(player: Player, now?: number): DungeonSave {
   return s;
 }
 
+/** Avoid re-reading and validating unchanged dungeon history for unrelated commands. */
+export function refreshDungeonDayIfNeeded(player: Player, now: number): void {
+  const cached = player.peek<DungeonSave>('dungeon');
+  if (!cached) { getDungeonSave(player, now); return; }
+  const day = new Date((now + 8 * 3600) * 1000).toISOString().slice(0, 10);
+  if (cached.day === day) return;
+  getDungeonSave(player, now);
+}
+
 /** A frozen trial participant must retain its identity until the run ends. */
 export function isTrialHeroLocked(player: Player, heroId: number): boolean {
   return Object.values(getDungeonSave(player).endlessRun?.positions ?? {}).includes(heroId);

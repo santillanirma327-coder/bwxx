@@ -5,7 +5,8 @@ import { Repo } from '../src/db/repo.ts';
 import { Player } from '../src/game/player.ts';
 import { GameData } from '../src/data/configLoader.ts';
 import { AchieveModule } from '../src/game/modules/achieve.ts';
-import { getDungeonSave } from '../src/game/services/dungeonState.ts';
+import { getDungeonSave, refreshDungeonDayIfNeeded } from '../src/game/services/dungeonState.ts';
+import { assertDungeonProgressSave } from '../src/game/services/dungeonProgressValidation.ts';
 import { DungeonModule } from '../src/game/modules/dungeon.ts';
 import { createHero } from '../src/game/modules/hero.ts';
 import { World } from '../src/game/world.ts';
@@ -15,6 +16,14 @@ const data = new GameData('data/config');
 const originalDungeon = () => ({ his: { 1010100: { dungeon_id: 1010100, count: 1, first_time: 1, is_pass_award: 0 } }, todayPass: {}, day: '2026-11-04', buyCount: {}, firstAward: [], endlessAward: [], trial: { best: 100, start: 90, next: 90, status: 1, passed: [] }, metadata: { keep: 'dungeon' } });
 const badDungeon = ['{broken', 'null', '[]', '{}', '{"his":null}', '{"his":[]}', '{"his":{"1010100":null}}', '{"his":{"1010100":{}}}', '{"his":{"1010100":{"count":-1}}}', '{"his":{"1010100":{"count":"1"}}}', '{"his":{"1010100":{"count":1.5}}}', '{"his":{"01010100":{"count":1}}}', '{"his":{},"trial":null}', '{"his":{},"trial":[]}', '{"his":{},"trial":{}}', '{"his":{},"trial":{"best":-1}}', '{"his":{},"trial":{"best":"100"}}', '{"his":{},"trial":{"best":1.5}}', '{"his":{},"endlessAward":null}', '{"his":{},"endlessAward":[-1]}', '{"his":{},"endlessAward":["100"]}'];
 const cases = [{ key: 'dungeon', id: 3301, original: originalDungeon, bad: badDungeon }];
+
+test('dungeon history validation checks own entries without materializing an entries array', () => {
+  const his = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [String(1010001 + i), { count: 1 }]));
+  const inherited = Object.create({ '1012001': { get count() { throw Error('inherited history must be ignored'); } } }); Object.assign(inherited, his);
+  assert.doesNotThrow(() => assertDungeonProgressSave({ his: inherited }));
+  inherited['1012000'] = { count: -1 };
+  assert.throws(() => assertDungeonProgressSave({ his: inherited }), /副本进度来源存档异常/);
+});
 function fixture(t: TestContext) {
   const db = new Db(':memory:'), repo = new Repo(db); t.after(() => db.close());
   const a = repo.findOrCreateAccount({ account: 'achieve-sources', zoneId: 1 });
@@ -87,6 +96,84 @@ for (const warm of [true, false]) test(`dungeon helper validates actual source b
   assert.throws(() => getDungeonSave(f.p, f.world.now()));
   assert.deepEqual(f.sql(), before); assert.deepEqual(f.p.peek('dungeon'), pending); assert.equal(f.p.dirtyCount, dirty);
 });
+test('command day refresh skips unchanged history and validates once when the Shanghai day advances', t => {
+  const f = fixture(t), now = f.world.now();
+  getDungeonSave(f.p, now);
+  let validations = 0;
+  const readValidated = f.p.readValidated.bind(f.p);
+  f.p.readValidated = ((key: string, validate: (value: unknown) => void) => {
+    if (key === 'dungeon') validations++;
+    return readValidated(key, validate);
+  }) as typeof f.p.readValidated;
+  refreshDungeonDayIfNeeded(f.p, now);
+  assert.equal(validations, 0);
+  refreshDungeonDayIfNeeded(f.p, now + 86400);
+  assert.equal(validations, 1);
+  assert.equal(f.p.read<any>('dungeon').day, new Date((now + 86400 + 8 * 3600) * 1000).toISOString().slice(0, 10));
+});
+
+test('command day refresh resets quotas at Shanghai midnight and preserves permanent history', t => {
+  const f = fixture(t), midnight = Date.parse('2026-11-11T00:00:00+08:00') / 1000;
+  const save = getDungeonSave(f.p, midnight - 1);
+  save.todayPass = { 1: 2 }; save.buyCount = { 1: 1 };
+  save.endlessRun = { buffId: 1, buffUntil: 5, hp: { 1: 123 } };
+  f.p.markDirty('dungeon'); assert.ok(f.p.flush(true));
+  const permanent = structuredClone({ his: save.his, firstAward: save.firstAward, endlessAward: save.endlessAward });
+  refreshDungeonDayIfNeeded(f.p, midnight - 1);
+  assert.deepEqual(save.todayPass, { 1: 2 }); assert.deepEqual(save.buyCount, { 1: 1 });
+  refreshDungeonDayIfNeeded(f.p, midnight);
+  assert.equal(save.day, '2026-11-11'); assert.deepEqual(save.todayPass, {}); assert.deepEqual(save.buyCount, {});
+  assert.equal(save.endlessRun, undefined);
+  assert.deepEqual(save.trial, { best: 100, start: 90, next: 90, status: 1, passed: [] });
+  assert.deepEqual({ his: save.his, firstAward: save.firstAward, endlessAward: save.endlessAward }, permanent);
+  assert.ok(f.p.flush(true)); f.cold();
+  assert.deepEqual(getDungeonSave(f.p, midnight).todayPass, {});
+  assert.equal(f.p.read<any>('dungeon').day, '2026-11-11');
+});
+
+test('command day refresh cannot roll back a future day or replenish quotas after clock rollback', t => {
+  const f = fixture(t), now = f.world.now();
+  const save = getDungeonSave(f.p, now + 86400);
+  save.todayPass = { 1: 2 }; save.buyCount = { 1: 1 }; f.p.markDirty('dungeon'); assert.ok(f.p.flush(true));
+  const before = structuredClone(save), sql = f.sql();
+  refreshDungeonDayIfNeeded(f.p, now);
+  assert.deepEqual(save, before); assert.equal(f.p.dirtyCount, 0); assert.deepEqual(f.sql(), sql);
+});
+
+for (const source of ['sql', 'pending']) test(`command day fast path keeps actual dungeon reads and saves protected against bad ${source}`, t => {
+  const f = fixture(t), now = f.world.now(); getDungeonSave(f.p, now); assert.ok(f.p.flush(true));
+  if (source === 'sql') f.corrupt('dungeon', '{broken');
+  else f.p.read<any>('dungeon').his['1010100'].count = -1;
+  const sql = f.sql(), pending = structuredClone(f.p.peek('dungeon'));
+  assert.doesNotThrow(() => refreshDungeonDayIfNeeded(f.p, now));
+  assert.throws(() => getDungeonSave(f.p, now));
+  assert.deepEqual(f.sql(), sql); assert.deepEqual(f.p.peek('dungeon'), pending);
+  f.p.markDirty('dungeon'); assert.equal(f.p.flush(true), false); assert.deepEqual(f.sql(), sql);
+});
+
+test('command midnight refresh preserves corrupt SQL and pending quotas until exact repair', t => {
+  const f = fixture(t), now = Date.parse('2026-11-10T23:59:59+08:00') / 1000;
+  const save = getDungeonSave(f.p, now); save.todayPass = { 1: 2 }; save.buyCount = { 1: 1 };
+  f.p.markDirty('dungeon'); assert.ok(f.p.flush(true));
+  const valid = JSON.stringify(save); f.corrupt('dungeon', '{broken');
+  const pending = structuredClone(save), sql = f.sql(), dirty = f.p.dirtyCount;
+  assert.throws(() => refreshDungeonDayIfNeeded(f.p, now + 1));
+  assert.deepEqual(f.p.peek('dungeon'), pending); assert.deepEqual(f.sql(), sql); assert.equal(f.p.dirtyCount, dirty);
+  f.corrupt('dungeon', valid); refreshDungeonDayIfNeeded(f.p, now + 1);
+  assert.equal(save.day, '2026-11-11'); assert.deepEqual(save.todayPass, {}); assert.deepEqual(save.buyCount, {});
+});
+
+test('command day refresh validates cold sources and canonicalizes legacy days', t => {
+  const f = fixture(t), now = Date.parse('2026-11-04T12:00:00+08:00') / 1000;
+  f.corrupt('dungeon', '{broken'); f.cold(); const sql = f.sql();
+  assert.throws(() => refreshDungeonDayIfNeeded(f.p, now));
+  assert.deepEqual(f.sql(), sql); assert.equal(f.p.peek('dungeon'), undefined);
+  const legacy = { ...originalDungeon(), day: '2026-11-4', todayPass: { 1: 2 }, buyCount: { 1: 1 } };
+  f.corrupt('dungeon', JSON.stringify(legacy)); refreshDungeonDayIfNeeded(f.p, now);
+  const save = f.p.read<any>('dungeon');
+  assert.equal(save.day, '2026-11-04'); assert.deepEqual(save.todayPass, { 1: 2 }); assert.deepEqual(save.buyCount, { 1: 1 });
+});
+
 test('dungeon helper installs save protection on the owning repository even outside world', t => {
   const f = fixture(t), repo = new Repo(f.db), p = new Player(repo, repo.getRole(f.p.rid)!);
   f.corrupt('dungeon', '{broken'); assert.throws(() => getDungeonSave(p));
