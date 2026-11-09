@@ -11,6 +11,7 @@ import { fork, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
+import { getHeapStatistics } from 'node:v8';
 import { CapacityClient } from './capacityClient.mjs';
 import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence } from './capacityFixture.mjs';
 import { withLoginKeepAlive } from './capacityLoginGroup.mjs';
@@ -21,6 +22,7 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const round = n => Math.round(n * 100) / 100;
+const runtimeIdentity = () => ({ execArgv: [...process.execArgv], heapLimitMB: round(getHeapStatistics().heap_size_limit / 1048576) });
 function distribution(values) {
   const sorted = values.toSorted((a, b) => a - b);
   const at = p => round(sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] ?? 0);
@@ -92,7 +94,7 @@ if (args.includes('--worker')) {
     } catch (error) { process.send({ id: message.id, error: String(error) }); }
   });
   const { zoneId, logLevel, maxFramesPerSecond, heartbeatTimeoutMs, openTime, defaultReply, gameWebRoot } = world.deps.config;
-  process.send({ ready: true, pid: process.pid, database: world.deps.config.dbFile,
+  process.send({ ready: true, pid: process.pid, database: world.deps.config.dbFile, runtime: runtimeIdentity(),
     effectiveConfig: { zoneId, logLevel, maxFramesPerSecond, heartbeatTimeoutMs, openTime, defaultReply, gameWebRoot } });
 } else {
   const levels = option('--levels', '50,100,300').split(',').map(Number);
@@ -107,7 +109,7 @@ if (args.includes('--worker')) {
   const config = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
   const protocol = Object.fromEntries(['send', 'recv'].map(name => [name, JSON.parse(fs.readFileSync(path.join(root, 'data/protocol', `${name}.json`), 'utf8'))]));
   protocol.zoneId = config.zoneId ?? 1;
-  const report = { startedAt: new Date().toISOString(), node: process.version,
+  const report = { startedAt: new Date().toISOString(), node: process.version, runtime: runtimeIdentity(), instances: [],
     machine: { platform: process.platform, cpu: os.cpus()[0]?.model, logicalCpus: os.cpus().length, memoryGB: round(os.totalmem() / 1073741824) },
     profiling: args.includes('--profile'),
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
@@ -165,6 +167,7 @@ if (args.includes('--worker')) {
       child.on('message', message => {
         if (message.ready) {
           clearTimeout(timer); assert.equal(message.database, dbFile);
+          report.instances.push({ pid: message.pid, runtime: message.runtime });
           report.effectiveConfig = message.effectiveConfig; resolve();
         }
       });
