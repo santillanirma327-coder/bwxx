@@ -1,6 +1,6 @@
 # 主线进度榜独立只读投影（2026-11-10）
 
-状态：实现、专项、全量、原生暖/冷与300角色改后负载通过，待主线集成复验；持续目标 active。起始运行时为 `c278fc4`，工作分支 `codex/continuous-capacity-20261110`。
+状态：实现、专项、全量、原生暖/冷、300角色改后负载及主线集成复验通过；持续目标 active。起始运行时为 `c278fc4`，工作分支 `codex/continuous-capacity-20261110`。
 
 ## 已复现问题
 
@@ -33,4 +33,6 @@
 
 两轮均为300角色、30秒、cultivated、rank-type3且使用同一压测工具；985份来源文件中仅本次四个运行时文件的哈希不同。失败基线未产生有效混合指标，不计算吞吐/延迟改善比例。该短测证明本轮工作量能完整完成，不替代长期容量结论。
 
-下一步主线集成并在合并后运行相关专项与工具回归。
+主线合并 `e4aa86b`，`server/src` 树为 `474afe025d4ba895f3a60f209b1199db3a1df4aa`，与已验收实施分支一致。合并后命令 `node --test --test-reporter=tap tests/rank*.test.ts tests/fightCapacityProjection.test.ts tests/clonePlainSave.test.ts tests/heroPreviewCopy.test.ts tests/hangupChapterProjection.test.ts tests/capacity*.test.ts`，192/0（2602.3367ms）；日志 `server/data/runtime-verification/continuous-20261110-campaign-merged.log`。
+
+下一步审查榜单初次投影失败角色的恢复行为，先复现再确定是否修改；此前克隆和战力摘要候选已撤回，不继续无证据替换复制实现。
