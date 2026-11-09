@@ -1,0 +1,17 @@
+# 独立阵法查询复用武将档案（2026-11-10）
+
+状态：进行中，持续目标 active。负责人 Codex，工作分支 `codex/continuous-capacity-20261110`，起始主线 `354cbc9`。
+
+## 复现与实施
+
+前批战斗建队优化后的 300 人 profile `mixed-capacity/run-1794241065251` 中仍有 `makeBattleRecord → currentHalo → findHero → getHeroes → readValidated → loadModule` 调用链。独立六站位阵法查询对真实 88 武将存档执行 6 次完整 SQL/pending 校验。
+
+`currentHalo()` 在本次同步调用内首次需要本地英雄时完整读取并校验一次；之后各站位复用这份 roster。显式外部英雄仍优先查找；全部站位由外部英雄提供或空阵型时不读取本地档案。未知英雄、重复站位和数值转换保持原先结果；每次新调用重新读取，直接内存成长与替换阵型立即可见。
+
+## 验证记录
+
+- 新增 `haloProjection.test.ts` 六项，冻结原逐站位 lookup 作为数值基线；修改前 5/1，唯一失败为实际校验 6 次而预期 1 次，日志 `server/data/runtime-verification/continuous-20261110-halo-baseline.log`。
+- 修改后扩大阵法、建队、战力、武将列表、龙脉、称号和榜单专项 260/0（3377.398ms），命令：`node --test --test-reporter=tap tests/haloProjection.test.ts tests/battleUnitProjection.test.ts tests/fightCapacityProjection.test.ts tests/heroRosterProjection.test.ts tests/dgn*.test.ts tests/title*.test.ts tests/rank*.test.ts`。日志 `continuous-20261110-halo-related.log`。
+- 原生实战 `runtime-verification/dgn/optimization-1794241620725/dgn-arena-1794241624713/report.json` passed=true；真人擂台、331 级龙脉/装备/神兵、完整战斗与持久录像的 HP/死亡/御甲、拒绝重复结算和冷浏览器重登三组通过；errors/nativeErrors/failedRequests 均为空，已实看 `03-finished.png`。
+- 全量回归：`node --test --test-reporter=tap tests/*.test.ts`，13630/0（143352.3681ms），日志 `server/data/runtime-verification/continuous-20261110-halo-full.log`。
+- 300 培养型扩大负载运行中：`node tools/mixedCapacityBench.mjs --levels 300 --seconds 120 --profile --fixture cultivated`。把混合阶段目标扩大到 120 秒，待完整落盘与同库冷恢复完成后记录结果；不同于前批 30 秒，不能直接据此计算优化百分比。

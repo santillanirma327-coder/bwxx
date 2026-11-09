@@ -131,8 +131,11 @@ export function isOnFormation(player: Player, heroId: number): boolean {
 export function currentHalo(player: Player, data: GameData, formation?: Record<string, number>, extraHeroes: HeroEntity[] = []): HaloBonus | null {
   const pos = formation ?? player.get<{ pos?: Record<string, number> }>('formation', () => ({ pos: {} }))?.pos ?? {};
   const realms: number[] = [];
+  // Validate lazily once per synchronous projection; explicit external heroes
+  // still take precedence and an entirely external team never reads local state.
+  let ownHeroes: HeroEntity[] | undefined;
   for (const heroId of Object.values(pos)) {
-    const h = extraHeroes.find(h => h.id === toNum(heroId)) ?? findHero(player, toNum(heroId));
+    const h = extraHeroes.find(h => h.id === toNum(heroId)) ?? (ownHeroes ??= getHeroes(player).heroes).find(h => h.id === toNum(heroId));
     if (!h) continue;
     const base = data.record<Record<string, unknown>>('hero_data', 'heroBase', h.base_id);
     if (!base) continue;
