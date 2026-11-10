@@ -10,6 +10,7 @@ import {createHero} from '../src/game/modules/hero.ts';
 import {computeFightCapacity} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
+import {GUILD_POST, postToClient} from '../src/game/services/guildState.ts';
 
 const data = new GameData('data/config');
 function fixture(t: TestContext) {
@@ -23,9 +24,11 @@ function fixture(t: TestContext) {
   });
   const [own, leader, foreign] = players, packets: {cmd: number; data: any}[] = [], handlers = new Map<number, Function>();
   const guild = (id: number, members: Player[], chief = members[0], lev = 1) => {
-    for (const member of members) member.updateRole({guild_id: id});
+    for (const member of members) member.updateRole({guild_id: id, guild_name: '实际军团' + id,
+      guild_job: postToClient(member === chief ? GUILD_POST.leader : GUILD_POST.member)});
     repo.saveGuild({id, name: '实际军团' + id, lev, exp: 0, board: '', banner: '', flagId: 1, joinType: 0, joinLev: 18,
-      leaderId: chief.rid, createTime: world.now(), members: Object.fromEntries(members.map(p => [p.rid, {rid: p.rid}])), applies: [], skills: {}, logs: []});
+      leaderId: chief.rid, createTime: world.now(), members: Object.fromEntries(members.map(p => [p.rid, {rid: p.rid,
+        post: p === chief ? GUILD_POST.leader : GUILD_POST.member, value: 0, dailyValue: 0, enterTime: world.now(), lastLogin: world.now()}])), applies: [], skills: {}, logs: []});
   };
   guild(10, [own, leader], leader); guild(20, [foreign]);
   const session: any = {player: own, world, send: (cmd: number, value: any) => packets.push({cmd, data: structuredClone(value)})};

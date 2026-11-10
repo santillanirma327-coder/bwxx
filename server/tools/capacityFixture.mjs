@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { GUILD_POST, postToClient } from '../src/game/services/guildState.ts';
 
 export function cultivatedYanshanScore(index) {
   assert.ok(Number.isInteger(index) && index > 0 && index <= 1000);
@@ -50,9 +51,10 @@ export async function seedCultivatedFixture(output, count, config, { rankType = 
         const members = guildRoles.slice(offset, offset + 10), leader = members[0], id = 8000000 + offset / 10;
         const name = '合成军团' + String(offset / 10 + 1).padStart(4, '0'), now = Math.floor(Date.now() / 1000);
         repo.saveGuild({id, name, lev: 1, exp: 0, board: '', banner: '', flagId: 1, joinType: 0, joinLev: 18, leaderId: leader.rid, createTime: now,
-          members: Object.fromEntries(members.map((role, i) => [role.rid, {rid: role.rid, post: i === 0 ? 1 : 3, value: 0, dailyValue: 0, enterTime: now, lastLogin: now}])),
+          members: Object.fromEntries(members.map((role, i) => [role.rid, {rid: role.rid, post: i === 0 ? GUILD_POST.leader : GUILD_POST.member, value: 0, dailyValue: 0, enterTime: now, lastLogin: now}])),
           applies: [], skills: {}, logs: []});
-        for (const member of members) repo.updateRoleFields(member.rid, {guild_id: id});
+        for (const member of members) repo.updateRoleFields(member.rid, {guild_id: id, guild_name: name,
+          guild_job: postToClient(member.rid === leader.rid ? GUILD_POST.leader : GUILD_POST.member)});
         guildGroups.push({id, name, leaderRid: leader.rid, leaderName: leader.name, members: members.map(role => role.rid)});
       }
     });
@@ -91,8 +93,10 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 
     }
     if (rankType === 6) {
       assert.ok(Number.isInteger(index) && index > 0);
-      const row = db.prepare('SELECT guild_id,zone_id FROM role WHERE rid=?').get(rid);
+      const row = db.prepare('SELECT guild_id,zone_id,guild_name,guild_job FROM role WHERE rid=?').get(rid);
       assert.equal(row.guild_id, 8000000 + Math.floor((index - 1) / 10)); assert.equal(row.zone_id, zoneId);
+      assert.equal(row.guild_name, '合成军团' + String(Math.floor((index - 1) / 10) + 1).padStart(4, '0'));
+      assert.equal(row.guild_job, postToClient((index - 1) % 10 === 0 ? GUILD_POST.leader : GUILD_POST.member));
     }
   }
   if (rankType === 6) {
@@ -102,7 +106,10 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 
       const members = sorted.slice(i * 10, i * 10 + 10), guild = guilds[i], saved = JSON.parse(guild.members);
       assert.equal(guild.guild_id, 8000000 + i); assert.equal(guild.leader_id, members[0].rid);
       assert.deepEqual(Object.keys(saved).map(Number).sort((a, b) => a - b), members.map(role => Number(role.rid)).sort((a, b) => a - b));
-      for (const member of members) assert.equal(saved[String(member.rid)].rid, Number(member.rid));
+      for (const [j, member] of members.entries()) {
+        assert.equal(saved[String(member.rid)].rid, Number(member.rid));
+        assert.equal(saved[String(member.rid)].post, j === 0 ? GUILD_POST.leader : GUILD_POST.member);
+      }
     }
   }
   return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000,
