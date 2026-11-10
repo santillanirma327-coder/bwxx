@@ -113,7 +113,7 @@ export class RankSnapshots {
       return {player, fc: computeFightCapacity(player, this.world.deps.data)};
     }
     if (scope === 'runningMan' || scope === 'titles') {
-      const player = previewPlayer(source, undefined, scope === 'titles' ? titleModules : undefined);
+      const player = previewPlayer(source, undefined, scope === 'titles' ? titleModules : undefined, scope === 'titles' ? 'hero' : undefined);
       // Normal tower progress is scalar-only. Trial migration and daily resets
       // belong to their own paths and must not force a history clone here.
       const runningMan = endlessFloorsFromSave(source.read('dungeon'));
