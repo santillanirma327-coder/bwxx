@@ -62,6 +62,7 @@ import {assertArtifactSearchState} from '../services/artifactSearchStateValidati
 import {assertEconomicState} from '../services/welfareValidation.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
 import {BagModule,StorageType} from './bag.ts';
+import {ArtifactSearchRewardError,artifactSearchCost,artifactSearchPool,validateArtifactSearchBonus,artifactRewardBefore,assertArtifactSearchReward} from '../services/artifactSearchRewards.ts';
 
 class ArtifactSearchRefusal extends Error {
   readonly response:Record<string,unknown>;
@@ -721,7 +722,7 @@ export class ArtifactModule implements GameModule {
     catch(error){
       ctx.world.log.error(`神器搜寻保存失败 rid=${player.rid}: ${String(error)}`);
       ctx.session.send(NProto.R31402,error instanceof ArtifactSearchRefusal?error.response:
-        {res:0,msg:'神器搜寻存档或保存异常，请修复后重试',module:0,times:0,left_free_times:0,next_free_time:0,left_buy_times:0,item_list:[]});
+        {res:0,msg:error instanceof ArtifactSearchRewardError?error.message:'神器搜寻存档或保存异常，请修复后重试',module:0,times:0,left_free_times:0,next_free_time:0,left_buy_times:0,item_list:[]});
     }
   }
 
@@ -759,14 +760,12 @@ export class ArtifactModule implements GameModule {
 
     /** 读消耗配置（罗盘 / 元宝），以及每档的免费次数 */
     const cfg = data.record<Record<string, unknown>>('search_artifact_data', '1', row.id) ?? {};
-    const lossOf = (key: string): { baseId: number; num: number } => {
-      const raw = cfg[key];
-      const first = Array.isArray(raw) ? raw[0] : Object.values((raw ?? {}) as Record<string, unknown>)[0];
-      const o = (first ?? {}) as Record<string, unknown>;
-      return { baseId: Number(o.base_id ?? 0), num: Math.max(1, Number(o.num ?? 1)) };
-    };
-    const itemLoss = lossOf(ten ? 'multi_item_loss' : 'single_item_loss'); // 罗盘
-    const goldLoss = lossOf(ten ? 'multi_gold_loss' : 'single_gold_loss'); // 元宝
+    const itemLoss = artifactSearchCost(data,cfg[ten ? 'multi_item_loss' : 'single_item_loss'],1000240);
+    const goldLoss = artifactSearchCost(data,cfg[ten ? 'multi_gold_loss' : 'single_gold_loss'],2);
+    const bonus = ten ? cfg.multi_award : cfg.single_award;
+    validateArtifactSearchBonus(data,bonus);
+    const {pool,totalWeight}=artifactSearchPool(data);
+    const rewardBefore=artifactRewardBefore(player);
 
     /** ★ 免费次数已在函数开头算好（含「搜寻神器礼包」特权 id 74 的每天 +3 次） */
     const freeLeft = Math.max(0, freeTotal - save.free_used);
@@ -802,17 +801,6 @@ export class ArtifactModule implements GameModule {
      *   （`picked` 的初值），等于把最后一条的概率放大到 50% —— 掉落分布全错。
      *   正确做法是逐条累加、命中即止，**累加完还没命中就重摇**（最多 3 次）。
      */
-    const pool = data
-      .records<Record<string, unknown>>('search_artifact_data', '4')
-      .map((r) => ({
-        id: Number(r.id ?? 0),
-        item_id: Number(r.item_id ?? 0),
-        number: Math.max(1, Number(r.number ?? 1)),
-        prob: Number(String(r.prob ?? '0').replace('%', '')) || 0,
-      }))
-      .filter((r) => r.item_id > 0);
-    const totalWeight = pool.reduce((a, r) => a + r.prob, 0) || 1;
-
     const itemList: { base_id: number; num: number }[] = [];
     /** 道具配置查询（播报要拿名字和 color） */
     const itemCfgOf = (baseId: number): Record<string, unknown> | undefined =>
@@ -872,8 +860,9 @@ export class ArtifactModule implements GameModule {
     }
     save.total_draws = seq;
     /** 单抽/十连本身的保底奖励（`single_award` / `multi_award`） */
-    const bonus = ten ? cfg.multi_award : cfg.single_award;
-    bonusGot = bonus ? grantByDesc(player, bonus) : undefined;
+    bonusGot = grantByDesc(player, bonus);
+    if(bonusGot.items.length+bonusGot.assets.length!==parseDescriptors(bonus).length)throw Error('神器搜寻附赠奖励发放不完整');
+    assertArtifactSearchReward(ctx,rewardBefore);
     player.markDirty('artifact');
     player.afterCommit(()=>markSystemDirty(player, 'artifact'));
 
