@@ -102,6 +102,25 @@ test('combined title writes roll back every focused grant on failure and retry w
   }
 });
 
+test('a nonrequesting renewal failure does not suppress a healthy title query or save the failing role', async t => {
+  const f = await fixture(t, 3); for (const i of [0, 2]) {
+    getTitleSave(f.players[i]).owned['3000001'].expire = f.world.now() - 1; f.players[i].markDirty('title'); assert.ok(f.players[i].flush(true));
+  }
+  f.players[2].set('nonrequester-pending', {n: 3});
+  const third = f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module', f.players[2].rid), dirty = f.players[2].dirtyCount;
+  const save = f.repo.saveModule.bind(f.repo);
+  f.repo.saveModule = (...args) => {save(...args); if (args[0] === f.players[2].rid && args[1] === 'title') throw Error('nonrequester write-after failure');};
+  try {
+    f.world.invalidateRank(); await f.list(0); await turn();
+    assert.equal(f.packets.filter(p => p.who === 0 && p.cmd === 12211).length, 1);
+    assert.equal(f.repo.loadModule<any>(f.players[0].rid, 'title', undefined).owned['3000001'].expire, f.world.now() + 86399);
+    assert.deepEqual(f.db.all('SELECT * FROM role_module WHERE rid=? ORDER BY module', f.players[2].rid), third); assert.equal(f.players[2].dirtyCount, dirty);
+  } finally {f.repo.saveModule = save;}
+  f.clear(); f.world.invalidateRank(); await f.list(0); await turn();
+  assert.deepEqual(f.repo.loadModule(f.players[2].rid, 'nonrequester-pending', undefined), {n: 3});
+  assert.equal(f.packets.filter(p => p.who === 0 && p.cmd === 12211).length, 1);
+});
+
 test('a newer entry generation cancels an old query without cancelling world-wide reconciliation', async t => {
   const f = await fixture(t), before = f.state(); f.world.invalidateRank(); const old = f.enter(0); f.sessions[0].entryGeneration++;
   await Promise.all([old, f.enter(1)]); await turn();
@@ -118,4 +137,22 @@ test('independent worlds never share global or querying focus', async t => {
   const a = await fixture(t), b = await fixture(t); const beforeA = a.state(), beforeB = b.state();
   a.world.invalidateRank(); b.world.invalidateRank(); await Promise.all([a.enter(), b.enter()]); await turn();
   assert.deepEqual(a.scopes, ['titles']); assert.deepEqual(b.scopes, ['titles']); assert.deepEqual(a.state(), beforeA); assert.deepEqual(b.state(), beforeB);
+});
+
+test('forced title batches stay bounded and leave the next queued reader complete', async t => {
+  const f = await fixture(t), before = f.state(); f.world.invalidateRank();
+  const work = Array.from({length: 1025}, () => f.list(0));
+  assert.equal(f.packets.filter(p => p.cmd === 12211).length, 1024);
+  await Promise.all(work); await turn();
+  assert.equal(f.packets.filter(p => p.cmd === 12211).length, 1025); assert.deepEqual(f.scopes, ['titles', 'titles']); assert.deepEqual(f.state(), before);
+});
+
+test('an offline-only world still transfers unique ownership after invalidation without any query', async t => {
+  const f = await fixture(t); for (const session of f.sessions) session.cleanup(); await turn(); f.clear();
+  const save = f.repo.loadModule<any>(f.players[1].rid, 'dungeon', undefined);
+  save.his[1010002] = {dungeon_id: 1010002, count: 1, first_time: 1, is_pass_award: 1}; f.repo.saveModule(f.players[1].rid, 'dungeon', save);
+  f.world.invalidateRank(); await turn();
+  assert.equal(f.repo.loadModule<any>(f.players[0].rid, 'title', undefined).owned['3000003'], undefined);
+  assert.ok(f.repo.loadModule<any>(f.players[1].rid, 'title', undefined).owned['3000003']);
+  assert.equal(f.packets.length, 0); assert.deepEqual(f.scopes, ['titles', 'titles']);
 });

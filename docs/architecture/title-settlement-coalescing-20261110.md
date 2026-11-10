@@ -1,6 +1,6 @@
 # 世界与查询称号结算同批复用（2026-11-10）
 
-状态：实际World/Session/TitleModule暖状态重复投影基线已复现，尚未修改运行时。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
+状态：同批结算已实现，专项和相关回归通过，待全量/原生/容量与集成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
 
 容量采样`mixed-capacity/run-1794295648782/cpu-login-300.cpuprofile`中，settleRankTitles同时来自称号查询批flush、World失效定时器、World.tick。调用路径分别有33472、31741、3058个包含子调用的采样点，代表采样开销而非调用次数；分析`continuous-20261110-title-login-control-profile.json`，源profile SHA256为`b67eddc1e4fdd2bca3ed8e30de248c5e18afd626d0b93c9292632304c5217652`。仅凭采样不能判断哪些重算必要，故先补真实逻辑证据。
 
@@ -15,3 +15,9 @@
 实施范围明确为World.invalidateRank的延迟结算与网络称号查询共用同一批；World.tick原先同步结算的顺序保留，避免把排在tick其他结算之后的查询提前到半个tick中回复。榜缓存仍同步失效，授予/属性更新触发的下一批资格重算保留。
 
 改前容量复用已通过的`839ac386`/`run-1794296022782`：当前改动前985项应用/工具/配置/协议来源逐一重算无漂移，实际运行时相同；相同命令`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated --rank-type 5 --simulate-activity`为9816有响应命令/900战斗/900查询、0错误/下线、SQL完整性ok、trialJSON300、冷登录/冷榜300通过。正式期限300000、活动间隔30000，后续来源不变再执行改后同命令；单轮观测不作长期容量承诺。
+
+实现仅修改World与rankQueryBatch：同步失效榜缓存，系统与查询共享待执行称号批及原在线focus，先移除当前批再结算，保留授予/属性变化触发的新批。系统先发仍使用原0ms定时器，查询先发仍使用原immediate；统一取消和查询引用生命周期，停止时清理待执行称号工作。新增离线全角色、1025请求有界批次与跨角色失败隔离回归，当前共12项。
+
+实现迭代保留两份失败记录：单纯使用未引用immediate使离线授予后的下一次重算延后，恢复原系统0ms定时语义后通过；世界合并范围中非请求角色写入失败会压住健康查询，新增真实失败探针11/12并在原运行时复验该独立查询契约1/0（739.107ms，临时字节备份/恢复核对一致）。现仅在世界合并结算失败时再按原查询focus独立尝试，正常路径仍一次，失败参与者不落盘；日志`continuous-20261110-title-failure-original-contract.log`/`continuous-20261110-title-settlement-failure-isolation.log`。不以减少投影次数改变原失败隔离语义。
+
+专项`node --test --test-reporter=tap tests/titleSettlementBatch.test.ts tests/rankQueryBatch.test.ts tests/rankTitle.test.ts`为43/0（3015.3552ms）；相关`node --test --test-reporter=tap tests/title*.test.ts tests/rank*.test.ts tests/heroCapacity*.test.ts tests/fightCapacityProjection.test.ts tests/preview*.test.ts tests/capacity*.test.ts tests/idle*.test.ts`为391/0（6763.6637ms），日志`continuous-20261110-title-coalescing-related.log`。待全量、原生称号及榜单暖/真实冷、相同活跃300负载。

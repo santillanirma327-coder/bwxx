@@ -23,6 +23,7 @@ import { Player } from './player.ts';
 import { settleAnimalSoul } from './modules/animalSoul.ts';
 import { settleLookExpiry } from './modules/look.ts';
 import { settleRankTitles } from './services/rankTitles.ts';
+import {cancelTitleSettlement, enqueueWorldTitleSettlement} from './services/rankQueryBatch.ts';
 import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
 import { previewPlayer } from './services/previewPlayer.ts';
@@ -43,7 +44,6 @@ export class World {
   private pendingLogouts = new Map<number, { player: Player; at: number }>();
   private presenceChanges = new Set<number>();
   private presenceTimer: NodeJS.Timeout | null = null;
-  private rankTitleTimer: NodeJS.Timeout | null = null;
   private stopping = false;
   readonly log = createLogger('world');
   readonly startedAt = Date.now();
@@ -216,8 +216,7 @@ export class World {
     this.stopping = true;
     if (this.presenceTimer) clearTimeout(this.presenceTimer);
     this.presenceTimer = null;
-    if (this.rankTitleTimer) clearTimeout(this.rankTitleTimer);
-    this.rankTitleTimer = null;
+    cancelTitleSettlement(this);
     this.presenceChanges.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -320,12 +319,7 @@ export class World {
   /** 数据变化后让榜单缓存失效（升级/通关/擂台得分时调用） */
   invalidateRank(): void {
     this.rankSnapshots.invalidate();
-    if (this.stopping || this.rankTitleTimer || !this.modules.some(m => m.name === 'title')) return;
-    this.rankTitleTimer = setTimeout(() => {
-      this.rankTitleTimer = null;
-      if (!this.stopping) settleRankTitles(this,
-        [...this.onlineByRid.values()].filter(s => !s.isClosed && !!s.player).map(s => s.player!));
-    }, 0);
-    this.rankTitleTimer.unref();
+    if (this.stopping || !this.modules.some(m => m.name === 'title')) return;
+    enqueueWorldTitleSettlement(this);
   }
 }
