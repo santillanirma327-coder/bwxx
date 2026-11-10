@@ -1,6 +1,6 @@
 # 榜单初次坏源修复恢复（2026-11-10）
 
-状态：最终实现通过相关237项、全量13651项及原生暖冷，待最终300角色负载与集成。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`621e5a4`，持续目标active。
+状态：最终实现通过相关237项、全量13651项、原生暖冷及300角色负载，待主线集成复验。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`621e5a4`，持续目标active。
 
 真实15001战力榜首次构建时，坏pending英雄被正确排除，但缓存只保留成功投影的角色。合法修复后，后续读取仅遍历成功条目，未重新尝试该在线/失败保存保留源，因此直到30秒过期或外部统一失效才恢复。
 
@@ -20,11 +20,17 @@
 
 已在后台重试全部完成后，对成功释放的保留源统一失效一次榜单；失败时继续保留当前来源、不额外失效。首版300负载完成后才实施`world.ts`改动，避免运行期间来源不一致。补充失败事务、真实tick落盘和成功后查询只读均通过。
 
-## 最终版本验证（待300负载）
+## 最终版本验证
 
 - 相关命令在首版命令后增加`tests/logoutPresence.test.ts tests/player*.test.ts`，237/0（2793.7916ms），日志`server/data/runtime-verification/continuous-20261110-rank-recovery-final-related.log`。
 - 全量13651/0（151352.7306ms），日志`continuous-20261110-rank-recovery-final-full.log`。
 - 原生`--rank`输出NATIVE_OK，目录`server/data/runtime-verification/rank-query/optimization-1794247008367`；暖报告`rank-query-browser-1794247011219`、真实重启冷报告`rank-query-browser-1794247045708`均passed=true，errors/nativeErrors/resources全空。已实看最终冷战力榜截图，榜首26121、本人16244且名次2；原生主线30/12、头像详情、真实成长及重启持久同时通过。
 - 坏pending的复现和修复恢复由真实World/Repo的协议测试验证；原生用于复验榜单显示、即时合法成长、查询只读与重启持久，不将常规原生流程标为已注入坏pending。
 
-下一步以最终来源版本重新执行`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated`，完成后集成主线。
+最终运行时提交`8387cc6`，`server/src`树`d2f0ce284973fd4b59ec7e65acbb79358dbbace6`。命令`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated`，隔离目录`server/data/runtime-verification/mixed-capacity/run-1794274357545`；实际退出0，于`2026-11-10T01:37:31.647Z`完成、passed=true、failures/serverErrors全空。
+
+300角色、10051条命令、900场战斗（900胜）及900次实际type2查询完成；333.37条/秒，事件循环p95/p99/max为157.16/302.25/881.85ms，RSS峰值844.02MiB，CPU23.391秒。主线进度/培养存档落盘核300角色、300关卡、900战斗且SQL quick_check为ok；培养夹具每人88武将、6上阵、1000历史，300/300同库真实重启冷恢复。父进程和首启/冷启服务均为默认execArgv空、V8总堆4288MiB。
+
+报告来源SHA-256为`4cbe5df3cfcb72878b063f3d0d65168ba3f5c094b6213821bdd167ef39b1eb0a`，结束后985个来源文件逐一核对无差异。本轮用于验证正常大存档下的恢复改动没有阻止完整流程，不将短测视作长期容量结论，也不据单轮RSS变化宣称优化收益。
+
+下一步合并主线并复验相关/工具回归；后续审查已测量的未实现榜单多余完整投影及无关膜拜坏源导致无空回包的问题。
