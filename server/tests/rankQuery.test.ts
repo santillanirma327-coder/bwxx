@@ -32,6 +32,25 @@ test('all supported15001 boards read without default creation or mutation of pla
  const f=fixture(t);f.own.set('pending-rank-proof',{n:1});const before=f.state();
  for(const type of [2,3,4,5,6,7,10,18,20,21,22,23,24,25,26,999]){assert.ok(f.call(type));assert.deepEqual(f.state(),before,'board '+type);}
 });
+for(const type of [8,9,11,12,13,14,15,16,17,19,27,999])test(`unimplemented rank ${type} returns the exact empty packet without player projections or module SQL`,t=>{
+ const f=fixture(t),before=f.state(),entries=f.world.rankEntries.bind(f.world),get=f.db.get.bind(f.db),all=f.db.all.bind(f.db);let projections=0,reads=0;
+ f.world.rankEntries=((...args: any[])=>{projections++;return Reflect.apply(entries,f.world,args);}) as typeof f.world.rankEntries;
+ f.db.get=((sql:string,...args:unknown[])=>{if(sql.includes('FROM role_module'))reads++;return get(sql,...args);}) as typeof f.db.get;
+ f.db.all=((sql:string,...args:unknown[])=>{if(sql.includes('FROM role_module'))reads++;return all(sql,...args);}) as typeof f.db.all;
+ assert.deepEqual(f.call(type,3,7),{type,page:3,num:7,total:0,list:[],self_rank:0,self_val1:0,self_val2:0,self_val3:0,self_val4:0,desc:'',is_worship:1});
+ assert.equal(projections,0);assert.equal(reads,0);assert.deepEqual(f.state(),before);
+});
+
+for(const durable of [false,true])test(`unimplemented rank ignores malformed unrelated ${durable?'SQL':'pending'} worship state`,t=>{
+ const f=fixture(t);if(durable)f.db.run('INSERT INTO role_module(rid,module,data,updated_at) VALUES(?,?,?,?)',f.own.rid,'rankWorship',JSON.stringify({day:'9999-12-31',types:null}),0);else f.own.set('rankWorship',null);
+ const before=f.state(),reply=f.call(999);assert.equal(reply.type,999);assert.equal(reply.total,0);assert.deepEqual(reply.list,[]);assert.equal(reply.is_worship,1);assert.deepEqual(f.state(),before);
+});
+
+for(const type of [7,21,22,23,24,25])test(`non-worship rank ${type} does not depend on the owner's unrelated malformed worship module`,t=>{
+ const f=fixture(t);f.own.set('rankWorship',null);const before=f.state(),reply=f.call(type);
+ assert.equal(reply.type,type);assert.equal(reply.is_worship,1);if(type===7)assert.equal(reply.total,2);assert.deepEqual(f.state(),before);
+});
+
 test('cached local rank immediately reflects online unsaved growth and row identity within30seconds',t=>{
  const f=fixture(t);const first=f.call().list.find((r:any)=>r.id===f.target.rid),beforeSql=f.db.all('SELECT * FROM role_module ORDER BY rid,module');
  f.target.row.name='即时榜名';f.target.row.lev=201;f.target.read<any>('hero').heroes[0].lev=80;f.target.markDirty('hero');

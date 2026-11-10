@@ -46,6 +46,16 @@ async function main(){
   let rank=await query(owner);assert.equal(rank.total,2);assert.equal(Number(rank.list[0].id),fixture.target.rid);assert.equal(Number(rank.list[0].val1),fc);assert.equal(rank.list[0].looks.find(l=>l.key===1).val,100002);
   for(const type of [3,4,5,6,7,10,18,20,21,22,23,24,25,26])await query(owner,type);
   assert.deepEqual(saved(),before);report.checks.push('Original15001 boards leave offline target/foreign SQL and globals unchanged; local FC ranks exact real same-zone players with saved avatar and same-team power');
+  const emptyTypes=[8,9,11,12,13,14,15,16,17,19];
+  for(const type of emptyTypes){const empty=await query(owner,type);assert.equal(empty.total,0);assert.deepEqual(empty.list,[]);assert.equal(empty.self_rank,0);assert.equal(Number(empty.self_val1),0);assert.equal(empty.is_worship,1);}
+  const worship=()=>dbCall((repo,db)=>db.get("SELECT * FROM role_module WHERE rid=? AND module='rankWorship'",fixture.owner.rid));
+  assert.equal(worship(),undefined,'read-only rank queries must not create the owner worship save');
+  const malformedWorship=JSON.stringify({day:'9999-12-31',types:null});
+  dbCall((repo,db)=>db.run('INSERT INTO role_module(rid,module,data,updated_at) VALUES(?,?,?,?)',fixture.owner.rid,'rankWorship',malformedWorship,0));
+  try{const empty=await query(owner,19);assert.equal(empty.total,0);assert.deepEqual(empty.list,[]);assert.equal(empty.is_worship,1);assert.equal(worship().data,malformedWorship);}
+  finally{dbCall((repo,db)=>db.run("DELETE FROM role_module WHERE rid=? AND module='rankWorship'",fixture.owner.rid));}
+  assert.equal(worship(),undefined);assert.deepEqual(saved(),before);
+  report.checks.push('Original15001 unimplemented enum boards return empty non-worship packets; malformed unrelated SQL worship state is ignored without rewriting it and is restored before normal boards');
   const campaign=await query(owner,3);assert.equal(campaign.total,2);assert.equal(Number(campaign.list[0].id),fixture.target.rid);assert.equal(Number(campaign.list[0].val1),30);assert.equal(Number(campaign.self_val1),12);assert.equal(campaign.desc,'12关');
   await open(owner);await click(owner,'rankUi','rankGroup1');
   await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.rankCampaginUi)?.first_data?.role_id?.dataNum===rid,fixture.target.rid);
