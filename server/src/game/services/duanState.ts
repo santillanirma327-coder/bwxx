@@ -7,7 +7,8 @@ import {assertDuanCombatEnvelope,type DuanPrepared} from './duanCombatEvidence.t
 type Row=Record<string,any>;
 export interface DuanStats {wins:number;losses:number;kingWins:number;kingLosses:number;streak:number;maxStreak:number;maxDamage:number;maxHero:number;maxPoint:number}
 export interface DuanBattle {nonce:number;kind:1|2;opponentId:number;time:number;recordIds:number[];recordHashes:string[];old:DuanProgress;next:DuanProgress;win:boolean}
-export interface DuanSnapshot {version:1;season:ReturnType<typeof duanWindow>&{anchor:number};progress:DuanProgress;quota:DuanQuota;order:DuanOrderRights;stats:DuanStats;rewards:number[];records:number[];settledHalf:boolean;settledEnd:boolean;metadata?:unknown;battles?:DuanBattle[];initialLevel?:number}
+export interface DuanSettlement {cutoff:number;level:number;mailId:number;attachmentHash:string}
+export interface DuanSnapshot {version:1;season:ReturnType<typeof duanWindow>&{anchor:number};progress:DuanProgress;quota:DuanQuota;order:DuanOrderRights;stats:DuanStats;rewards:number[];records:number[];settledHalf:boolean;settledEnd:boolean;metadata?:unknown;battles?:DuanBattle[];initialLevel?:number;observedAt?:number;settlements?:{half?:DuanSettlement;end?:DuanSettlement}}
 export interface DuanSave extends DuanSnapshot {teams:Record<string,Record<string,number>>;archive:DuanSnapshot[];lastNonce?:number;skip?:number;playback?:{nonce:number;seen:number[]};match?:{nonce:number;kind:number;opponentId:number;expires:number;skip:number;prepared:DuanPrepared}}
 const clocks=new WeakMap<Repo,()=>number>();
 const object=(v:unknown):v is Row=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -25,6 +26,8 @@ function snapshotShape(value:unknown):asserts value is DuanSnapshot {
  if(stats.streak>stats.maxStreak||o.wins!==stats.wins+stats.kingWins||o.played!==stats.wins+stats.losses+stats.kingWins+stats.kingLosses)fail();
  list(value.rewards,2,22);list(value.records,1,Number.MAX_SAFE_INTEGER);if(typeof value.settledHalf!=='boolean'||typeof value.settledEnd!=='boolean')fail();
  if(value.initialLevel!==undefined){integer(value.initialLevel,1,p.maxLevel);if(value.rewards.some((n:number,i:number)=>n!==value.initialLevel+i+1||n>p.maxLevel))fail();}
+ if(value.observedAt!==undefined)integer(value.observedAt,s.start,s.end-1);
+ if(value.settlements!==undefined){if(!object(value.settlements)||Object.keys(value.settlements).some(k=>!['half','end'].includes(k)))fail();for(const key of ['half','end'] as const){const receipt=value.settlements[key];if(receipt!==undefined){if(!object(receipt)||receipt.cutoff!==s[key]||!value[key==='half'?'settledHalf':'settledEnd']||typeof receipt.attachmentHash!=='string'||!/^[a-f0-9]{64}$/.test(receipt.attachmentHash))fail();integer(receipt.level,1,p.maxLevel);integer(receipt.mailId,1,Number.MAX_SAFE_INTEGER);}}}
  if(value.battles!==undefined){
   if(!Array.isArray(value.battles)||value.battles.length>o.played)fail();const nonces=new Set<number>(),recordIds=new Set<number>();
   for(const b of value.battles){
@@ -47,8 +50,10 @@ function shape(value:unknown):asserts value is DuanSave|undefined {
 }
 function retained(before:DuanSnapshot,after:DuanSnapshot):void {
  if(before.settledHalf&&!after.settledHalf||before.settledEnd&&!after.settledEnd)fail();
- if(!isDeepStrictEqual({...before,settledHalf:false,settledEnd:false},{...after,settledHalf:false,settledEnd:false}))fail();
+ retainSettlements(before,after);
+ if(!isDeepStrictEqual({...before,settledHalf:false,settledEnd:false,settlements:undefined},{...after,settledHalf:false,settledEnd:false,settlements:undefined}))fail();
 }
+function retainSettlements(before:DuanSnapshot,after:DuanSnapshot):void {for(const key of ['half','end'] as const)if(before.settlements?.[key]&&!isDeepStrictEqual(before.settlements[key],after.settlements?.[key]))fail();}
 const archiveOf=(s:DuanSave):DuanSnapshot=>{const {teams,archive,match,lastNonce,skip,playback,...snapshot}=structuredClone(s);return snapshot;};
 /** Forward transitions cannot erase claims, committed results or still-owed settlement journals. */
 export function assertDuanSave(raw:unknown,previous?:unknown,now=Math.floor(Date.now()/1000)):void {
@@ -61,6 +66,8 @@ export function assertDuanSave(raw:unknown,previous?:unknown,now=Math.floor(Date
  }
  if(!isDeepStrictEqual(after.season,before.season)||after.progress.maxLevel<before.progress.maxLevel)fail();
  if(before.initialLevel!==undefined&&after.initialLevel!==before.initialLevel)fail();
+ if(before.observedAt!==undefined&&after.observedAt!==before.observedAt)fail();
+ retainSettlements(before,after);
  for(const b of before.battles??[])if(!isDeepStrictEqual(b,after.battles?.find(n=>n.nonce===b.nonce)))fail();
  if(before.playback&&after.playback?.nonce===before.playback.nonce&&before.playback.seen.some(id=>!after.playback!.seen.includes(id)))fail();
  for(const key of ['wins','played'])if(after.order[key]<before.order[key])fail();if(before.order.advanced&&!after.order.advanced)fail();
@@ -82,7 +89,7 @@ export function assertDuanSource(p:Player,clock=p.now){
  for(const source of [durable,pending])if(source?.match?.prepared&&source.match.prepared.owner!==p.rid)fail();return{durable,pending};
 }
 function fresh(anchor:number,now:number):DuanSave {
- const season={...duanWindow(anchor,now),anchor};return{version:1,season,initialLevel:1,progress:{level:1,exp:0,cache:0,maxLevel:1,point:1000,adv:[]},quota:{day:duanDay(now),freeUsed:0,bought:0,paidUsed:0},order:{term:Math.min(4,season.id),wins:0,played:0,advanced:false,normal:[],premium:[]},stats:{wins:0,losses:0,kingWins:0,kingLosses:0,streak:0,maxStreak:0,maxDamage:0,maxHero:0,maxPoint:1000},rewards:[],records:[],settledHalf:false,settledEnd:false,teams:{},archive:[]};
+ const season={...duanWindow(anchor,now),anchor};return{version:1,season,initialLevel:1,observedAt:now,progress:{level:1,exp:0,cache:0,maxLevel:1,point:1000,adv:[]},quota:{day:duanDay(now),freeUsed:0,bought:0,paidUsed:0},order:{term:Math.min(4,season.id),wins:0,played:0,advanced:false,normal:[],premium:[]},stats:{wins:0,losses:0,kingWins:0,kingLosses:0,streak:0,maxStreak:0,maxDamage:0,maxHero:0,maxPoint:1000},rewards:[],records:[],settledHalf:false,settledEnd:false,teams:{},archive:[]};
 }
 /** Detached projection: new/default/daily/season effects become durable only in a successful owning action. */
 export function duanState(ctx:GameContext):DuanSave {

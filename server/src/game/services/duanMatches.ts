@@ -18,6 +18,7 @@ export function startDuanMatch(ctx:GameContext):DuanSave {
   if(typeof ctx.data.type!=='number'||!Number.isInteger(ctx.data.type)||ctx.data.type< -128||ctx.data.type>127||![0,1].includes(ctx.data.is_skip as number))throw Error('匹配参数异常');
   if((now+28800)%86400>=23*3600+30*60)throw Error('每日23:30后停止匹配');
   if(s.match)throw Error('已在匹配中');if(q.left<1)throw Error('挑战次数不足');
+  if(now<Math.max(s.observedAt??s.season.start,s.battles?.at(-1)?.time??s.season.start))throw Error('服务器时间早于段位赛已记录的时间');
   if(s.order.played>=65535)throw Error('本赛季战绩已达存储上限');
   const nonce=(s.lastNonce??0)+1,prepared=prepareDuanCombat(ctx,s,nonce);assertDuanCombat(prepared,ctx,s);
   const counter=prepared.kind===2?prepared.result.win?'kingWins':'kingLosses':prepared.result.win?'wins':'losses';
