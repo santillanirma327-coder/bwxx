@@ -69,6 +69,13 @@ for (const [i, type] of types.entries()) {
     const f = fixture(t); f.own.set('rankWorship', null); const before = f.state();
     assert.equal(f.call(type).is_worship, 1); assert.equal(f.worship(type).res, 0); assert.deepEqual(f.state(), before);
   });
+  test(`country ${type} limits scores to cleared layers 1..600 in its own range`, t => {
+    const f = fixture(t), first = (type + 87) * 10000, save = getDungeonSave(f.target);
+    save.his = {[first]: history(first), [first + 601]: history(first + 601), [first + 600]: {...history(first + 600), count: 0}, 1010600: history(1010600)};
+    const before = f.state(); assert.equal(f.call(type).total, 1); assert.deepEqual(f.state(), before);
+    save.his[first + 1] = {...history(first + 1), count: 8}; assert.equal(f.call(type).self_rank, 1); assert.equal(f.call(type).list[1].val1, 1);
+    save.his[first + 600].count = 1; assert.equal(f.call(type).list[0].val1, 600);
+  });
 }
 
 test('country rank preserves legacy sparse history and old daily period in a detached view', t => {

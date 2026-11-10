@@ -15,6 +15,13 @@ export function cultivatedHardTowerProgress(index) {
   return {hard_pass: index, day: '', free_used: 0, buy: 0, buy_used: 0, draws: [], emb: {}};
 }
 
+export function cultivatedCountryHistory(index, rankType) {
+  assert.ok(Number.isInteger(index) && index > 0 && index <= 600);
+  assert.ok([21, 22, 23, 24].includes(rankType));
+  const id = (rankType + 87) * 10000 + index;
+  return {[id]: {dungeon_id: id, count: 1, first_time: 1700000000, is_pass_award: 1}};
+}
+
 export function cultivatedYanshanScore(index) {
   assert.ok(Number.isInteger(index) && index > 0 && index <= 1000);
   return { difficulty: (index - 1) % 3, stars: ((index - 1) % 3 + 1) * 3 };
@@ -30,6 +37,8 @@ function cultivatedYanshanSave(index) {
 export async function seedCultivatedFixture(output, count, config, { rankType = 2 } = {}) {
   const dbFile = path.join(output, 'game.db');
   assert.ok(Number.isInteger(count) && count > 0 && count <= 1000);
+  const country = [21, 22, 23, 24].includes(rankType);
+  assert.ok(!country || count <= 600, 'country fixture supports configured floors 1..600');
   assert.ok(fs.existsSync(output) && fs.readdirSync(output).length === 0, 'fixture requires an empty isolated output directory');
   const [{ Db }, { Repo }, { GameData }, { buildInitialSave }] = await Promise.all([
     import('../src/db/db.ts'), import('../src/db/repo.ts'), import('../src/data/configLoader.ts'),
@@ -56,6 +65,11 @@ export async function seedCultivatedFixture(output, count, config, { rankType = 
         initial.modules.dungeon = { his: Object.fromEntries(historyIds.map(id => [id, { dungeon_id: id, count: 1, first_time: 1700000000, is_pass_award: 1 }])),
           todayPass: {}, day: '', buyCount: {}, firstAward: [], endlessAward: [], trial: { best: 0, start: 1, next: 1, status: 1, passed: [] } };
         if (rankType === 5) initial.modules.dungeon.trial = cultivatedTrialProgress(i);
+        if (country) {
+          const history = cultivatedCountryHistory(i, rankType);
+          assert.ok(data.record('dungeon_data', 'baseConfig', Object.keys(history)[0]), 'fixture country stage must exist in the real configuration');
+          Object.assign(initial.modules.dungeon.his, history);
+        }
         if (rankType === 25) {
           assert.ok(data.record('hard_tower_data', '2', i), 'fixture hard stage must exist in the real configuration');
           initial.modules.rgman = cultivatedHardTowerProgress(i);
@@ -74,7 +88,8 @@ export async function seedCultivatedFixture(output, count, config, { rankType = 
         guildGroups.push({id, name, leaderRid: leader.rid, leaderName: leader.name, members: members.map(role => role.rid)});
       }
     });
-    return { kind: 'cultivated', synthetic: true, roles: count, heroCount: 88, deployed: 6, heroLevel: 150, heroStar: 10, heroStage: 6, roleLevel: 220, historyCount: historyIds.length,
+    return { kind: 'cultivated', synthetic: true, roles: count, heroCount: 88, deployed: 6, heroLevel: 150, heroStar: 10, heroStage: 6, roleLevel: 220, historyCount: historyIds.length + (country ? 1 : 0),
+      ...(country ? {country: {syntheticProgress: true, rankType, minimum: 1, maximum: count}} : {}),
       ...(rankType === 5 ? { trial: { syntheticProgress: true, minimum: 1, maximum: count } } : {}),
       ...(rankType === 25 ? { hardTower: { syntheticProgress: true, minimum: 1, maximum: count } } : {}),
       ...(rankType === 26 ? { yanshan: { difficulties: [0, 1, 2], stars: [3, 6, 9] } } : {}),
@@ -91,6 +106,7 @@ export function assertCultivatedLogin(client) {
 
 export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 1 } = {}) {
   const get = db.prepare('SELECT data FROM role_module WHERE rid=? AND module=?');
+  const country = [21, 22, 23, 24].includes(rankType), historyCount = country ? 1001 : 1000;
   let quick;
   if (rankType === 10) {
     const row = db.prepare('SELECT v FROM global_kv WHERE k=?').get('quickActivity:season:' + zoneId);
@@ -103,7 +119,9 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 
     assert.equal(heroes.length, 88);
     assert.ok(heroes.every(h => h.lev === 150 && h.star === 10 && h.stage === 6));
     assert.deepEqual(JSON.parse(get.get(rid, 'formation').data).pos, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 });
-    assert.equal(Object.keys(JSON.parse(get.get(rid, 'dungeon').data).his).length, 1000);
+    const dungeon = JSON.parse(get.get(rid, 'dungeon').data);
+    assert.equal(Object.keys(dungeon.his).length, historyCount);
+    if (country) assert.deepEqual(Object.fromEntries(Object.entries(dungeon.his).filter(([id]) => Number(id) >= 1080000 && Number(id) < 1120000)), cultivatedCountryHistory(index, rankType));
     if (rankType === 5) assert.deepEqual(JSON.parse(get.get(rid, 'dungeon').data).trial, cultivatedTrialProgress(index));
     if (rankType === 25) assert.deepEqual(JSON.parse(get.get(rid, 'rgman').data), cultivatedHardTowerProgress(index));
     if (rankType === 26) assert.deepEqual(JSON.parse(get.get(rid, 'yanshan').data), cultivatedYanshanSave(index));
@@ -132,7 +150,8 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 
       }
     }
   }
-  return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000,
+  return { verified: roles.length, heroCount: 88, deployed: 6, historyCount,
+    ...(country ? {countryVerified: roles.length, rankType} : {}),
     ...(rankType === 5 ? { trialVerified: roles.length } : {}),
     ...(rankType === 25 ? { hardTowerVerified: roles.length } : {}),
     ...(rankType === 10 ? { quickVerified: roles.length, quickTermStart: quick.term.start } : {}),
