@@ -1,6 +1,6 @@
 # 称号投影来源读取计数（2026-11-10）
 
-状态：按需hero触发批读候选已实现，专项14/0，实际计数600单SQL/300批SQL、数值/来源语义保持；待相关、全量、原生及同参数300负载验收。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`59c3187c`，持续目标active。
+状态：业务`f9c32760`专项14/0、相关853/0、全量13806/0、原生及活跃300验收通过，待主线集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`59c3187c`，持续目标active。
 
 前批枚举候选无安全收益，未进入运行时，主线已推送且与origin/main一致。当前src仍`a53628042388aae45273ffa186ff5942ea73898d`。继续针对已通过300负载profile中的loadModule耗时，先区分实际SQL和JSON次数，不能据采样直接断言调用次数或跳过SQL来源守卫。
 
@@ -37,3 +37,7 @@
 扩大相关853/0、0跳过（28739.6146ms），日志`continuous-20261110-title-source-related.log`。最终全量13806/0、0跳过（128138.1467ms），日志`continuous-20261110-title-source-full.log`。正在原生`--titles`及`--rank`暖/真实停服同库冷验收，之后同工具活跃300；尚未标为最终通过。
 
 原生`--titles`与`--rank`均exit0/NATIVE_OK。称号暖4/真实冷1核实际普通塔胜利、唯一称号转移/旧持有者移除/新持有者佩戴/同库冷保持；排行榜暖13/真实冷11核正常成长、四国/困难塔/守卫/军团/速战等现有流程。四报告errors/nativeErrors/resources均0。已看实际胜利、旧称号移除/新佩戴、冷保持及暖战力24572→26121与冷26121等关键截图。称号目录`rank-title-settlement/optimization-1794316577891`，暖`rank-title-settlement-browser-1794316578789`、冷`...1794316618276`；排行目录`rank-query/optimization-1794316640324`，暖`rank-query-browser-1794316641180`、冷`...1794316679363`。日志`continuous-20261110-title-source-native-titles.log`、`...-native-rank.log`，路径均位于`server/data/runtime-verification/`。待同工具活跃300及主线集成复验。
+
+业务`f9c327609d8e57adb31f7fa231d6c0d824e4cab3`执行`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated --rank-type 21 --simulate-activity`，13:19:25.231至13:23:13.913 UTC，exit0、passed=true。10018有响应命令/900真实战斗/900定向type21查询，0请求失败/服务端错误/下线提示；SQL完整性ok、主线300/本国完整记录JSON300一致，实际停服同库冷登录300/逐角色冷榜300均通过。活动信号另计589/299/674，正式idleTimeoutMs=300000、默认execArgv=[]/V8总堆4288MiB均保持。985来源漂移0、前后仅previewPlayer/rankSnapshots两运行时文件变化，工具/配置/协议/夹具一致。
+
+相同来源基线`run-1794313916278`与本轮`run-1794316765225`的单轮观察：登录117273.78→92155.03ms、首轮服务端CPU134.577→106.937秒、混合事件循环p99 554.70→397.15ms、已测首启/混合RSS峰值969.38→919.66MiB。只记录同输入单轮，不据此承诺稳定收益或长期容量达标；可靠的组件证据仍为实际冷投影SQL1201→901及JSON解析量不变。原始目录与日志`server/data/runtime-verification/mixed-capacity/run-1794316765225`、`continuous-20261110-title-source-capacity-after.log`、紧凑指纹/结果复核`continuous-20261110-title-source-capacity-comparison.json`。待主线集成后继续扩大持续负载时长。
