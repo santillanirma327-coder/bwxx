@@ -1,6 +1,6 @@
 # 榜单初次坏源修复恢复（2026-11-10）
 
-状态：实现、专项、全量与原生暖冷通过，待300角色负载。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`621e5a4`，持续目标active。
+状态：最终实现通过相关237项、全量13651项及原生暖冷，待最终300角色负载与集成。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`621e5a4`，持续目标active。
 
 真实15001战力榜首次构建时，坏pending英雄被正确排除，但缓存只保留成功投影的角色。合法修复后，后续读取仅遍历成功条目，未重新尝试该在线/失败保存保留源，因此直到30秒过期或外部统一失效才恢复。
 
@@ -8,8 +8,23 @@
 
 已修改`rankSnapshots.ts`缓存记录：成功条目仍保留独立快照，初次失败仅保留持久角色身份，后续仅对匹配的在线/失败保存保留源重新投影。离线失败仍遵循30秒缓存或显式失效；不回退到坏源、不重扫全体角色，按原创建顺序返回。失败记录不持有坏Player或坏模块图，不能借用其他区域的错误会话恢复角色。
 
-相关命令`node --test --test-reporter=tap tests/rank*.test.ts tests/fightCapacityProjection.test.ts tests/clonePlainSave.test.ts tests/heroPreviewCopy.test.ts tests/hangupChapterProjection.test.ts`，192/0（2114.4738ms）；日志`server/data/runtime-verification/continuous-20261110-rank-recovery-related.log`。新增9项：两个真实协议修复恢复，full/arena/campaign/fc/runningMan/titles六种scope的初次失败、错误身份拒绝、顺序/只读/单次角色扫描，以及离线29999/30000ms和显式失效边界。
+首版相关命令`node --test --test-reporter=tap tests/rank*.test.ts tests/fightCapacityProjection.test.ts tests/clonePlainSave.test.ts tests/heroPreviewCopy.test.ts tests/hangupChapterProjection.test.ts`，192/0（2114.4738ms）；日志`server/data/runtime-verification/continuous-20261110-rank-recovery-related.log`。新增9项：两个真实协议修复恢复，full/arena/campaign/fc/runningMan/titles六种scope的初次失败、错误身份拒绝、顺序/只读/单次角色扫描，以及离线29999/30000ms和显式失效边界。
 
-原生`node tools/runOptimizationAcceptance.cjs --rank`实际退出0，目录`server/data/runtime-verification/rank-query/optimization-1794246524840`，暖报告`rank-query-browser-1794246527652`、冷报告`rank-query-browser-1794246552668`均passed=true，errors/nativeErrors/resources全空。已实看冷启动`02-native-power-detail.png`，真实榜首26121、本人16244且名次2，主线榜30/12、头像详情、真实武将40→41成长与同角色冷持久同时通过。
+首版原生`node tools/runOptimizationAcceptance.cjs --rank`实际退出0，目录`server/data/runtime-verification/rank-query/optimization-1794246524840`，暖报告`rank-query-browser-1794246527652`、冷报告`rank-query-browser-1794246552668`均passed=true，errors/nativeErrors/resources全空。已实看冷启动`02-native-power-detail.png`，真实榜首26121、本人16244且名次2，主线榜30/12、头像详情、真实武将40→41成长与同角色冷持久同时通过。
 
-全量`node --test --test-reporter=tap tests/*.test.ts`实际退出0，13650/0（144529.1189ms），日志`server/data/runtime-verification/continuous-20261110-rank-recovery-full.log`。坏pending的复现和修复恢复由真实World/Repo的协议测试验证；原生用于复验真实榜单显示、即时合法成长、查询只读与重启持久，不把常规原生流程标为已注入坏pending。下一步300默认战力榜负载，最后同步主线。
+首版全量`node --test --test-reporter=tap tests/*.test.ts`实际退出0，13650/0（144529.1189ms），日志`server/data/runtime-verification/continuous-20261110-rank-recovery-full.log`。首版`2629294`隔离负载目录`server/data/runtime-verification/mixed-capacity/run-1794246694980`，300培养型30秒默认type2，实际退出0、passed=true，900战斗、0请求与服务端错误、SQL完整性ok、300/300同库冷恢复，事件循环p99为317.19ms、RSS峰值883.97MiB。此结果不替代补充保存修复后的最终验收。
+
+## 后台保存补充边界
+
+复核发现`World.retrySaves()`成功保存后直接移除保留Player，未失效原离线缓存。真实后台tick及15001补充基线为1通过/2失败：原始合法缓存12关，保留源成长到30关，保存失败时仍正确显示30；重试成功SQL已经30，但榜单退回12。初次坏源占位恢复后，也会在成功保存释放保留源时再次消失。命令`node --test --test-reporter=tap --test-name-pattern='initially rejected power|failed background rank saves' tests/rankQuery.test.ts`，日志`server/data/runtime-verification/continuous-20261110-rank-recovery-save-baseline.log`。
+
+已在后台重试全部完成后，对成功释放的保留源统一失效一次榜单；失败时继续保留当前来源、不额外失效。首版300负载完成后才实施`world.ts`改动，避免运行期间来源不一致。补充失败事务、真实tick落盘和成功后查询只读均通过。
+
+## 最终版本验证（待300负载）
+
+- 相关命令在首版命令后增加`tests/logoutPresence.test.ts tests/player*.test.ts`，237/0（2793.7916ms），日志`server/data/runtime-verification/continuous-20261110-rank-recovery-final-related.log`。
+- 全量13651/0（151352.7306ms），日志`continuous-20261110-rank-recovery-final-full.log`。
+- 原生`--rank`输出NATIVE_OK，目录`server/data/runtime-verification/rank-query/optimization-1794247008367`；暖报告`rank-query-browser-1794247011219`、真实重启冷报告`rank-query-browser-1794247045708`均passed=true，errors/nativeErrors/resources全空。已实看最终冷战力榜截图，榜首26121、本人16244且名次2；原生主线30/12、头像详情、真实成长及重启持久同时通过。
+- 坏pending的复现和修复恢复由真实World/Repo的协议测试验证；原生用于复验榜单显示、即时合法成长、查询只读与重启持久，不将常规原生流程标为已注入坏pending。
+
+下一步以最终来源版本重新执行`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated`，完成后集成主线。

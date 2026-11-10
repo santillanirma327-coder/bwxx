@@ -274,9 +274,12 @@ export class World {
   }
 
   private retrySaves(): void {
+    let saved = false;
     for (const [rid, player] of this.unsavedPlayers) {
-      if (player.flush(true)) this.unsavedPlayers.delete(rid);
+      if (player.flush(true)) { this.unsavedPlayers.delete(rid); saved = true; }
     }
+    // Released live sources now read from SQL; discard their older offline snapshots.
+    if (saved) this.invalidateRank();
     for (const rid of this.pendingLogouts.keys()) this.saveLogout(rid);
   }
 
