@@ -19,12 +19,13 @@ const titleModules = [...fightModules, 'arena'] as const;
 export type ArenaRankEntry = Pick<RankEntry, 'player' | 'arenaPoint'>;
 export type ProfileRankEntry = Pick<RankEntry, 'player'>;
 export type CampaignRankEntry = Pick<RankEntry, 'player' | 'stage'>;
+export type TrialRankEntry = Pick<RankEntry, 'player'> & { trialBest: number };
 export type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
 export type TowerRankEntry = Pick<RankEntry, 'player' | 'runningMan'>;
 export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'runningMan'>;
 export type YanshanRankEntry = Pick<RankEntry, 'player'> & { difficulty: number | undefined; stars: number };
-export type ProjectedRankEntry = RankEntry | ProfileRankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
-export type RankScope = 'full' | 'profile' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
+export type ProjectedRankEntry = RankEntry | ProfileRankEntry | ArenaRankEntry | CampaignRankEntry | TrialRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
+export type RankScope = 'full' | 'profile' | 'arena' | 'campaign' | 'trial' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
 
 interface CachedRankEntry { row: RoleRow; entry?: ProjectedRankEntry }
 
@@ -79,6 +80,10 @@ export class RankSnapshots {
     if (scope === 'campaign') {
       const player = previewPlayer(source);
       return {player, stage: Number(getHangup(player).cur_id ?? 1)};
+    }
+    if (scope === 'trial') {
+      const player = previewPlayer(source);
+      return {player, trialBest: getDungeonSave(player).trial.best};
     }
     if (scope === 'arena') {
       const player = previewPlayer(source);
