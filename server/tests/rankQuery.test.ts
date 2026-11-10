@@ -61,6 +61,34 @@ test('retained offline failed saves stay visible to ranking without flushing or 
  const f=fixture(t);f.world.onlineByRid.delete(f.target.rid);f.world.rankEntries();f.target.read<any>('hero').heroes[0].lev=80;f.target.markDirty('hero');f.world.retainUnsavedPlayer(f.target);const before=f.state();
  const row=f.world.rankEntries().find(e=>e.player.rid===f.target.rid)!;assert.equal(row.fc,computeFightCapacity(previewPlayer(f.target),data));assert.deepEqual(f.state(),before);
 });
+for(const retained of [false,true])test(`a repaired ${retained?'retained failed-save':'online'} player reappears after an initially rejected power projection without cache expiry`,t=>{
+ const f=fixture(t),valid=structuredClone(f.target.read('hero'));
+ if(retained){f.world.onlineByRid.delete(f.target.rid);f.world.retainUnsavedPlayer(f.target);}
+ f.target.set('hero',{heroes:'damaged',next_id:11,max_num:100,buy_count:0});
+ assert.ok(!f.call().list.some((row:any)=>row.id===f.target.rid),'bad source stays excluded while other real players rank');
+ f.target.set('hero',valid);const before=f.state(),expected=computeFightCapacity(previewPlayer(f.target),data);
+ const repaired=f.call().list.find((row:any)=>row.id===f.target.rid);
+ assert.ok(repaired,'a corrected live source must be retried before the offline cache expires');
+ assert.equal(repaired.val1,expected);assert.deepEqual(f.state(),before);
+ if(retained){
+  (f.world as any).tick();assert.deepEqual(f.repo.loadModule(f.target.rid,'hero',undefined),valid);
+  const saved=f.state(),afterSave=f.call().list.find((row:any)=>row.id===f.target.rid);
+  assert.ok(afterSave,'a recovered role must remain ranked after background persistence releases its retained source');
+  assert.equal(afterSave.val1,expected);assert.deepEqual(f.state(),saved);
+ }
+});
+
+test('failed background rank saves retain current progress and a successful retry refreshes the offline snapshot',t=>{
+ const f=fixture(t);f.world.onlineByRid.delete(f.target.rid);getHangup(f.target).cur_id=12;f.target.markDirty('hangup');assert.ok(f.target.flush(true));
+ f.world.retainUnsavedPlayer(f.target);const score=()=>f.call(3).list.find((row:any)=>row.id===f.target.rid)?.val1;
+ assert.equal(score(),12);getHangup(f.target).cur_id=30;f.target.markDirty('hangup');assert.equal(score(),30);
+ const save=f.repo.saveModule.bind(f.repo);let unavailable=true;
+ f.repo.saveModule=(rid,module,value)=>{if(unavailable&&rid===f.target.rid&&module==='hangup')throw Error('rank persistence unavailable');save(rid,module,value);};
+ (f.world as any).tick();assert.equal(f.repo.loadModule<any>(f.target.rid,'hangup',undefined).cur_id,12);assert.equal(score(),30);
+ unavailable=false;(f.world as any).tick();assert.equal(f.repo.loadModule<any>(f.target.rid,'hangup',undefined).cur_id,30);
+ const saved=f.state();assert.equal(score(),30,'successful retained saves must not fall back to the older offline score');assert.deepEqual(f.state(),saved);
+});
+
 test('login adds a newly created real player to an existing local cache and logout invalidates its saved snapshot',t=>{
  const f=fixture(t);f.world.rankEntries();const newcomer=f.add('新在线者'),s:any={player:newcomer};f.world.addOnline(s);
  assert.ok(f.world.rankEntries().some(e=>e.player.rid===newcomer.rid));newcomer.updateRole({name:'已保存新名'});f.world.removeOnline(s);
