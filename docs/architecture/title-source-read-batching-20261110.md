@@ -1,6 +1,6 @@
 # 称号投影来源读取计数（2026-11-10）
 
-状态：业务`f9c32760`专项14/0、相关853/0、全量13806/0、原生及活跃300验收通过，待主线集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`59c3187c`，持续目标active。
+状态：业务`f9c32760`已验收并合入主线`97843baf`；专项14/0、相关853/0、全量13806/0、原生及活跃300通过，合并后853/0。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`59c3187c`，持续目标active。
 
 前批枚举候选无安全收益，未进入运行时，主线已推送且与origin/main一致。当前src仍`a53628042388aae45273ffa186ff5942ea73898d`。继续针对已通过300负载profile中的loadModule耗时，先区分实际SQL和JSON次数，不能据采样直接断言调用次数或跳过SQL来源守卫。
 
@@ -41,3 +41,5 @@
 业务`f9c327609d8e57adb31f7fa231d6c0d824e4cab3`执行`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated --rank-type 21 --simulate-activity`，13:19:25.231至13:23:13.913 UTC，exit0、passed=true。10018有响应命令/900真实战斗/900定向type21查询，0请求失败/服务端错误/下线提示；SQL完整性ok、主线300/本国完整记录JSON300一致，实际停服同库冷登录300/逐角色冷榜300均通过。活动信号另计589/299/674，正式idleTimeoutMs=300000、默认execArgv=[]/V8总堆4288MiB均保持。985来源漂移0、前后仅previewPlayer/rankSnapshots两运行时文件变化，工具/配置/协议/夹具一致。
 
 相同来源基线`run-1794313916278`与本轮`run-1794316765225`的单轮观察：登录117273.78→92155.03ms、首轮服务端CPU134.577→106.937秒、混合事件循环p99 554.70→397.15ms、已测首启/混合RSS峰值969.38→919.66MiB。只记录同输入单轮，不据此承诺稳定收益或长期容量达标；可靠的组件证据仍为实际冷投影SQL1201→901及JSON解析量不变。原始目录与日志`server/data/runtime-verification/mixed-capacity/run-1794316765225`、`continuous-20261110-title-source-capacity-after.log`、紧凑指纹/结果复核`continuous-20261110-title-source-capacity-comparison.json`。待主线集成后继续扩大持续负载时长。
+
+主线合并`97843bafb7031bde5ab47d4a1226fa5b3eac1ca2`，src运行时树`233688659cef8db13c0b4a2a912fd3f6e88dac96`与实测分支一致；合并后同扩大相关853/0、0跳过（28747.5044ms），日志`continuous-20261110-title-source-merged.log`。下一步保持运行时/工具/正式堆预算，扩大到300角色10分钟混合阶段，验证更多GC周期、缺失模块即时性与持续战斗/落盘冷恢复，再决定内存措施。
