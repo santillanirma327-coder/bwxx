@@ -152,6 +152,13 @@ test('an offline-only world still transfers unique ownership after invalidation 
   const save = f.repo.loadModule<any>(f.players[1].rid, 'dungeon', undefined);
   save.his[1010002] = {dungeon_id: 1010002, count: 1, first_time: 1, is_pass_award: 1}; f.repo.saveModule(f.players[1].rid, 'dungeon', save);
   f.world.invalidateRank(); await turn();
+  // A busy first settlement may outlast turn()'s 20ms timer. Its newly
+  // scheduled post-grant timer then runs after that already-due timer.
+  const deadline = Date.now() + 5000;
+  while (f.scopes.length < 2) {
+    assert.ok(Date.now() < deadline, 'post-grant settlement must run without a query');
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
   assert.equal(f.repo.loadModule<any>(f.players[0].rid, 'title', undefined).owned['3000003'], undefined);
   assert.ok(f.repo.loadModule<any>(f.players[1].rid, 'title', undefined).owned['3000003']);
   assert.equal(f.packets.length, 0); assert.deepEqual(f.scopes, ['titles', 'titles']);

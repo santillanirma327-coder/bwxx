@@ -11,6 +11,7 @@ async function main(){
  const {RES_ATTR}=await import('../src/game/services/attrs.ts');
  const {GUILD_POST,postToClient}=await import('../src/game/services/guildState.ts');
  const {getDungeonSave}=await import('../src/game/services/dungeonState.ts');
+ const {getRgmanSave}=await import('../src/game/modules/rgman.ts');
  const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
  const gameData=new GameData('data/config'),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
  const output=path.join(rt.outputRoot,'rank-query-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
@@ -25,6 +26,7 @@ async function main(){
    p.set('hero',{heroes:[hero],next_id:11,max_num:100,buy_count:0});p.set('formation',{pos:{1:10}});
    const stage=[12,30,50][i];p.set('hangup',{cur_id:stage,passCount:stage-1,last_time:Math.floor(stamp/1000),reward_ids:[],free_used:0,buy_used:0});
    getDungeonSave(p).trial.best=stage;p.markDirty('dungeon');
+   getRgmanSave(p,Math.floor(stamp/1000)).hard_pass=stage;p.markDirty('rgman');
    const round={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};
    for(let b=1;b<=10;b++){round.stars[b]=b<=i+1?3:0;if(b<=i+1){round.cond[b]=[1,1,1];round.passed[b]=1;round.firstGot[b]=1;}}
    p.set('yanshan',{difficulty:i,rounds:{[i]:round},teams:[],perfect:0,notice:0,needReset:0,opened:1,nextReset:nextYanshanReset(Math.floor(stamp/1000))});
@@ -109,6 +111,17 @@ async function main(){
   assert.equal(report.trial.name,fixture.target.name);assert.equal(report.trial.progress,'已通关:30');assert.equal(report.trial.self,'12层');assert.equal(report.trial.rank,2);
   await shot(owner,'00-native-trial-detail');assert.deepEqual(saved(),before);
   report.checks.push('Original trial-rank mouse button renders independently preseeded same-zone leader30 and owner12 with exact own rank2, while preserving offline SQL and original empty desc after warm and actual cold restart');
+  await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
+  const hard=await query(owner,25);assert.equal(hard.total,2);assert.equal(Number(hard.list[0].role_id),fixture.target.rid);assert.equal(Number(hard.list[0].val1),30);
+  assert.equal(hard.self_rank,2);assert.equal(Number(hard.self_val1),12);assert.equal(hard.desc,'');assert.equal(hard.is_worship,1);
+  await owner.evaluate(()=>DailyDungeonCtrl.gInst().openRunManUi(0,true,1));
+  await owner.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.runningManUi);return v?.visible&&v._isHard===1&&v._zjInfo?.type===1&&v.lookLab?.visible;});
+  const hardStart=report.packets.length;await click(owner,'runningManUi','lookLab');await wait(hardStart,15001,'owner',data=>data.type===25&&data.num===50);
+  await owner.waitForFunction(rid=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankRunningManUi);return v?.visible&&v.first_data?.role_id?.dataNum===rid&&v.cp4?.text==='12层'&&v.listCol?.length===1;},fixture.target.rid);
+  report.hard=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankRunningManUi);return{name:v.cp2.text,progress:v.cp3.text,self:v.cp4.text,rank:Number(v.cp5.text),title:v.cp11.text,mode:RgManCtrl.gInst().rkHdType,total:v.listCol.length+1};});
+  assert.equal(report.hard.name,fixture.target.name);assert.equal(report.hard.progress,'已通关:30');assert.equal(report.hard.self,'12层');assert.equal(report.hard.rank,2);assert.equal(report.hard.mode,1);
+  await shot(owner,'00-native-hard-tower-rank');assert.deepEqual(saved(),before);
+  report.checks.push('Original hard-tower panel details mouse link requests type25 and renders preseeded same-zone leader30 and owner12/rank2 with non-worship and empty desc preserved after warm and actual cold restart');
   await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
   const flame=await query(owner,26);assert.equal(flame.total,2);assert.equal(Number(flame.list[0].id),fixture.target.rid);assert.equal(Number(flame.list[0].val1),1);assert.equal(flame.list[0].val2,6);assert.equal(flame.self_rank,2);assert.equal(Number(flame.self_val1),0);assert.equal(flame.self_val2,3);
   await owner.evaluate(()=>YsyjCtrl.gInst().opMain());
