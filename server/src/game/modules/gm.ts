@@ -17,6 +17,7 @@ import { grantByDesc } from '../services/rewards.ts';
 import { resourceLabelOfItem } from '../services/attrs.ts';
 import type { Player } from '../player.ts';
 import { getArtifactSave, artifactAttrOf } from './artifact.ts';
+import {resetArtifactSearchQuota} from '../services/artifactSearchStateValidation.ts';
 /** ★ 引导存档（`跳过引导` / `复位引导` 用） */
 import { getGuideSave } from './guide.ts';
 import { getTacticsSave } from './tactics.ts';
@@ -573,11 +574,7 @@ export class GmModule implements GameModule {
         const what = String(args || '').trim();
         const done: string[] = [];
         if (!what || what.includes('神器')) {
-          const s = getArtifactSave(player);
-          s.free_used = 0;
-          s.buy_used = 0;
-          s.day = '';
-          player.markDirty('artifact');
+          resetArtifactSearchQuota(player);
           done.push('神器搜寻');
         }
         if (!what || what.includes('擂台')) {

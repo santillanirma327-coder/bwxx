@@ -8,6 +8,7 @@ import type { Repo, RoleRow } from '../db/repo.ts';
 import { createLogger } from '../core/log.ts';
 import { assertActivitySourceSave } from './services/activityChargeStateValidation.ts';
 import {installYanshanValidator} from './services/yanshanStateValidation.ts';
+import {installArtifactSearchValidator} from './services/artifactSearchStateValidation.ts';
 
 const FLUSH_INTERVAL_MS = 20_000;
 
@@ -33,6 +34,7 @@ export class Player {
     // stale warm caches cannot replace durable legacy claim evidence.
     this.repo.setModuleValidator('activity', assertActivitySourceSave);
     installYanshanValidator(this.repo,this.now);
+    installArtifactSearchValidator(this.repo);
   }
 
   get rid(): number {
