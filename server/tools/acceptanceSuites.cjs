@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--artifact-star-ui': { ports: [21350,21351], directory: 'artifact-star-ui', tool: 'artifactCultivationSourceBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', ARTIFACT_STAR_UI_ACCEPTANCE: '1' }) },
   '--artifact-cultivation-bounds': { ports: [21340,21341], directory: 'artifact-cultivation-bounds', tool: 'artifactCultivationBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--artifact-cultivation-source': { ports: [21330,21331], directory: 'artifact-cultivation-source', tool: 'artifactCultivationSourceBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--artifact-search-world-clock': { ports: [21320,21321], directory: 'artifact-search-world-clock', tool: 'artifactSearchWorldClockBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
