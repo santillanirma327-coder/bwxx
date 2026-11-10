@@ -1,6 +1,6 @@
 # 炎山榜独立只读进度投影（2026-11-10）
 
-状态：实现、相关299项、全量13680项、原生暖冷及300定向负载通过，待主线集成复验。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`f3a2a99`，持续目标active。
+状态：实现、专项、全量、原生暖冷、300定向负载及主线集成复验通过。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`f3a2a99`，持续目标active。
 
 独立World/Repo/type26已观测到：合法难度1/3星正常上榜，pending英雄变坏后整个角色被隐藏，修复英雄后再次上榜，查询SQL不变。本地证据`server/data/runtime-verification/continuous-20261110-yanshan-world-baseline.json`。原因是炎山榜先构建包含战力/副本的完整投影，而实际只消费炎山难度与星数。
 
@@ -37,4 +37,8 @@
 
 实际同库停服重启后300/300冷登录恢复，并逐角色实际发送type26，共300次冷榜查询，精确核自身难度、星数和名次存在，0失败，冷榜p99为25.81ms。父/首启/冷启进程均默认execArgv空、V8总堆4288MiB。前后985来源仅本次四个运行时文件不同；结束后按报告逐文件核对无差异，来源SHA-256为`b5e678592204f42399f01338940da29e5250199e3404d25f9de363973c0972d0`。
 
-失败基线未形成有效混合指标，不比较收益比例；本轮短测及冷验证不替代长期容量结论。下一步主线集成并复验相关范围。
+失败基线未形成有效混合指标，不比较收益比例；本轮短测及冷验证不替代长期容量结论。
+
+主线合并`cb0fe3f`，运行时树与已验收实施分支一致；合并后同相关命令299/0（4186.9671ms），日志`server/data/runtime-verification/continuous-20261110-yanshan-rank-merged.log`。
+
+下一批实际World/Repo/14105/type10已复现速战榜类似依赖：真实快速作战成功、全局排名次数1，健康时总数1；无关pending英雄损坏后总数0但自身名次/次数仍为1，修复英雄后总数恢复1，查询SQL不变。无参与者的空速战榜也仍调用1次完整投影。证据`server/data/runtime-verification/continuous-20261110-quick-rank-world-baseline.json`，本地命令`node data/runtime-verification/quickRankWorldBaseline20261110.mjs`；只在内存World固定活动测试时间，未改变系统时钟或正式实例。先补公开协议回归后再实施，此基线不计入本批通过结果。
