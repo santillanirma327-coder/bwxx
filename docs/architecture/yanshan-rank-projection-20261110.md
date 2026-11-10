@@ -1,6 +1,6 @@
 # 炎山榜独立只读进度投影（2026-11-10）
 
-状态：实现、相关299项、全量13680项及原生暖冷通过，待300改后负载。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`f3a2a99`，持续目标active。
+状态：实现、相关299项、全量13680项、原生暖冷及300定向负载通过，待主线集成复验。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`f3a2a99`，持续目标active。
 
 独立World/Repo/type26已观测到：合法难度1/3星正常上榜，pending英雄变坏后整个角色被隐藏，修复英雄后再次上榜，查询SQL不变。本地证据`server/data/runtime-verification/continuous-20261110-yanshan-world-baseline.json`。原因是炎山榜先构建包含战力/副本的完整投影，而实际只消费炎山难度与星数。
 
@@ -29,4 +29,12 @@
 - 原生`node tools/runOptimizationAcceptance.cjs --rank`实际退出0、NATIVE_OK，隔离目录`server/data/runtime-verification/rank-query/optimization-1794276678752`，暖报告`rank-query-browser-1794276679703`、真实重启冷报告`rank-query-browser-1794276702223`各6项均通过，errors/nativeErrors/resources全空，server.log ERROR行0。
 - 已实看冷启动`00-native-flame-rank.png`：原炎山面板真实鼠标按钮打开排行榜，同区榜首难度1/6星、本人难度0/3星且名次2，外区排除。原主线30/12、战力/头像详情、真实40→41成长与冷持久同时通过。
 
-下一步以相同工具、夹具与命令执行300改后type26负载，必须核SQL、300冷登录及300次冷榜查询，之后才集成主线。
+## 300改后定向负载
+
+业务`80d9c76`，运行时树`f202f31118aa82f3a14e388945a74019dc26764a`。使用同命令、工具及夹具，目录`server/data/runtime-verification/mixed-capacity/run-1794276929370`；实际退出0，于`2026-11-10T02:20:11.177Z`完成、passed=true、failures/serverErrors全空。
+
+300角色、10200条命令、900场真实战斗（900胜）、900次type26查询；339.37条/秒，事件循环p95/p99/max为14.11/229.64/842.01ms、峰值RSS821.43MiB、CPU15.344秒。榜单响应p95/p99为979.14/984.25ms。SQL quick_check为ok，核300角色/300关卡/900战斗、每人88武将/6上阵/1000副本历史，300份炎山完整JSON与合成夹具精确一致。
+
+实际同库停服重启后300/300冷登录恢复，并逐角色实际发送type26，共300次冷榜查询，精确核自身难度、星数和名次存在，0失败，冷榜p99为25.81ms。父/首启/冷启进程均默认execArgv空、V8总堆4288MiB。前后985来源仅本次四个运行时文件不同；结束后按报告逐文件核对无差异，来源SHA-256为`b5e678592204f42399f01338940da29e5250199e3404d25f9de363973c0972d0`。
+
+失败基线未形成有效混合指标，不比较收益比例；本轮短测及冷验证不替代长期容量结论。下一步主线集成并复验相关范围。
