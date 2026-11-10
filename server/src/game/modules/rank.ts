@@ -114,7 +114,7 @@ export class RankModule implements GameModule {
   readonly name = 'rank';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 7, 10, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
+    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 6, 7, 10, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
       ? enqueueRankQuery(ctx, context => this.onQuery(context)) : this.onQuery(ctx));
     reg.on(NProto.S15006, (ctx) => this.onWorship(ctx));
   }
@@ -382,13 +382,13 @@ export class RankModule implements GameModule {
   /** Durable guild roster, including offline members; the native panel expects leader identity and total FC. */
   private guildRows(ctx:GameContext):RankRow[]{
     const own=ctx.session.player;if(!own)return [];
-    const entries=ctx.world.rankEntries(),byId=new Map(entries.map(e=>[e.player.rid,e]));
+    const entries=ctx.world.rankEntries('fc'),byId=new Map(entries.map(e=>[e.player.rid,e]));
     const rows:RankRow[]=[];
     for(const guild of ctx.world.deps.repo.allGuilds()){
       const leader=byId.get(guild.leader_id)?.player;
       if(!leader||leader.row.zone_id!==own.row.zone_id)continue;
       let members:Record<string,{rid:number}>;try{members=JSON.parse(guild.members);}catch{continue;}
-      const actual=Object.keys(members).map(id=>byId.get(Number(id))).filter((e):e is RankEntry=>!!e&&e.player.row.zone_id===own.row.zone_id&&e.player.row.guild_id===guild.guild_id);
+      const actual=Object.keys(members).map(id=>byId.get(Number(id))).filter((e):e is (typeof entries)[number]=>!!e&&e.player.row.zone_id===own.row.zone_id&&e.player.row.guild_id===guild.guild_id);
       if(!actual.length)continue;
       const capacity=ctx.world.deps.data.record<{member_num:number}>('guild_data','4',Math.max(1,guild.lev))?.member_num??20;
       rows.push({rank:0,id:guild.guild_id,role_id:leader.rid,name:leader.name,zone_id:own.row.zone_id,platform:'',lev:leader.lev,

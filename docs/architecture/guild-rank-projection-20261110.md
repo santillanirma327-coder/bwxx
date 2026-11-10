@@ -1,10 +1,10 @@
 # 军团榜复用独立战力范围（2026-11-10）
 
-状态：建立真实World公开协议失败基线，尚未修改运行时。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`18868a2`，持续目标active。
+状态：运行时修复、相关和全量回归通过，待原生和容量验收。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`18868a2`，持续目标active。
 
 已复现健康成员查询type6：两人军团战力始终41044，但仅团长pending副本历史坏时整个军团被隐藏，修复后恢复，SQL不变。独立战力函数在坏历史时仍41044；证据`server/data/runtime-verification/continuous-20261110-guild-rank-leader-baseline.json`。现有军团算术/膜拜回归使用手写战力条目，不能证明真实World投影无关依赖。
 
-新增`guildRankProjection.test.ts`使用实际World、真实角色/军团SQL、独立战力计算及健康查询者，补坏团长副本和禁止无关进度读取两项失败基线。计划`rank.ts`复用已有fc范围、`rankQueryBatch.ts`允许同批查询共用战力，保留真实成员、区域、团长、排序、自身军团、分页、战力来源拒绝与膜拜经济契约，不引入跨请求战力缓存。
+新增`guildRankProjection.test.ts`使用实际World、真实角色/军团SQL、独立战力计算及健康查询者，补坏团长副本和禁止无关进度读取两项失败基线。`rank.ts`已复用已有fc范围，并将type6接入现有网络批处理；无需修改`rankQueryBatch.ts`。保留真实成员、区域、团长、排序、自身军团、分页、战力来源拒绝与膜拜经济契约，不引入跨请求战力缓存。
 
 验证将补实际来源成长/成员变化、离线及失败保存恢复、混合战力/军团请求批次；定向300角色负载使用合成合法军团关系并校验真实回包、SQL成员和冷榜，原生用实际军团排行榜按钮核团长/总战力/人数与冷恢复，同时保留既有排名/快速作战/成长验收。通过全量、原生、负载和集成复验后才同步主线。
 
@@ -17,3 +17,9 @@
 校准后工具文件专项6/0（1034.9905ms），双角色3秒`run-1794287536618` passed=true、2场战斗、SQL完整性ok、成员核2、冷登录/冷榜各2，SQL只读战力oracle1432321精确一致。正式300改前基线在`1fe05c5`启动，执行期间保持运行时及负载来源不变。
 
 扩大真实World回归改前4/7通过、3项失败（758.9374ms）：坏团长副本、禁止无关读取及混合战力/军团未共享同批读取；当前成员/区域及跨页自身身份、必要坏英雄拒绝/合法修复、即时成长/失败保存/成功释放、离线30秒SQL刷新原契约通过。日志`continuous-20261110-guild-rank-expanded-baseline.log`。
+
+正式改前`1fe05c5`：`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated --rank-type 6`，`run-1794287550958`于05:12:30–05:17:11 UTC完成退出，304失败（含HTTP整体期限及R15001超时），0服务端错误，无有效阶段/落盘和冷恢复，不计算性能收益。来源在执行期间保持不变。
+
+改后相关命令`node --test --test-reporter=tap tests/guildRankProjection.test.ts tests/rank*.test.ts tests/yanshanRanking.test.ts tests/quickActivity*.test.ts tests/previewPlayer.test.ts tests/fightCapacityProjection.test.ts tests/capacity*.test.ts`：336/0（2951.5803ms），日志`continuous-20261110-guild-related.log`。待全量与原生，运行时仅`server/src/game/modules/rank.ts`三处行级变化。
+
+全量`node --test --test-reporter=tap tests/*.test.ts`：13698/0、0跳过（138818.1529ms），日志`continuous-20261110-guild-full.log`。原生使用既有`node tools/runOptimizationAcceptance.cjs --rank`独立19510/19511新库验收。
