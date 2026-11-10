@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--yanshan-reward-bounds': { ports: [21280,21281], directory: 'yanshan-reward-bounds', tool: 'yanshanRewardBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--yanshan-state-authority': { ports: [21270,21271], directory: 'yanshan-state-authority', tool: 'yanshanStateBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--normal-tower-stage-scope': { ports: [21260,21261], directory: 'normal-tower-stage-scope', tool: 'normalTowerStageScopeBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--hard-tower-reward-bounds': { ports: [21250,21251], directory: 'hard-tower-reward-bounds', tool: 'hardTowerRewardBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
