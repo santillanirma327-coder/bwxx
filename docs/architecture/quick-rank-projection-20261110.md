@@ -1,6 +1,6 @@
 # 速战榜独立角色信息读取（2026-11-10）
 
-状态：实现、相关318项、全量13690项、原生暖冷及300定向负载通过，待主线集成复验。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`139cce0`，持续目标active。
+状态：实现、专项、全量、原生暖冷、300定向负载及主线集成复验通过。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`139cce0`，持续目标active。
 
 已有实际World/Repo/14105/type10观测：快速作战成功、全局计数1，健康时总数1；无关pending英雄损坏后总数0但自身名次/次数仍1，修复英雄后总数恢复1，查询SQL不变。空速战榜也仍调用一次完整战力/副本投影。证据`server/data/runtime-verification/continuous-20261110-quick-rank-world-baseline.json`。
 
@@ -37,4 +37,8 @@
 
 SQL quick_check为ok，核300角色/300关卡/900战斗，每人88武将/6上阵/1000历史，并核当前区300份个人start/times=1/claimed与全局scores一一一致（周期start=1794153600）。同库真实停服重启后300/300冷登录，并实际逐角色查询type10共300次，精确核总数200、自身次数及原RID稳定名次，0失败，冷榜p99为43.44ms。
 
-父/首启/冷启均默认execArgv空、V8总堆4288MiB，隔离服务有效OPEN_TIME=0。前后985来源仅本次4个运行时文件变化；结束后按报告逐文件核对无差异，来源SHA-256为`67a992d37c777f9b26adc1fe60592a89f16c25faf1f9d73d0983107edf8d8134`。失败基线无有效混合指标，不计算收益比例，也不把短测当作长期容量结论。下一步主线集成复验。
+父/首启/冷启均默认execArgv空、V8总堆4288MiB，隔离服务有效OPEN_TIME=0。前后985来源仅本次4个运行时文件变化；结束后按报告逐文件核对无差异，来源SHA-256为`67a992d37c777f9b26adc1fe60592a89f16c25faf1f9d73d0983107edf8d8134`。失败基线无有效混合指标，不计算收益比例，也不把短测当作长期容量结论。
+
+主线合并`5d60093`，运行时树与已验收实施分支一致。合并后同相关命令318/0（3196.3143ms），日志`server/data/runtime-verification/continuous-20261110-quick-rank-merged.log`。
+
+下一批实际World/Repo/type6处理器已复现：健康成员查询，两人军团战力始终为41044；仅团长pending副本历史损坏时整个军团被隐藏，修复历史后恢复，SQL不变。战力函数在坏历史时独立核算仍41044，说明榜单依赖了无关副本投影。证据`server/data/runtime-verification/continuous-20261110-guild-rank-leader-baseline.json`，本地命令`node data/runtime-verification/guildRankWorldLeaderBaseline20261110.mjs`；先补公开协议失败回归再确定改动，不将下一批基线计入本批通过项。
