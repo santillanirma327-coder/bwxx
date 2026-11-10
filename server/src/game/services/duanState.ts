@@ -7,7 +7,7 @@ import {assertDuanCombatEnvelope,type DuanPrepared} from './duanCombatEvidence.t
 type Row=Record<string,any>;
 export interface DuanStats {wins:number;losses:number;kingWins:number;kingLosses:number;streak:number;maxStreak:number;maxDamage:number;maxHero:number;maxPoint:number}
 export interface DuanBattle {nonce:number;kind:1|2;opponentId:number;time:number;recordIds:number[];recordHashes:string[];old:DuanProgress;next:DuanProgress;win:boolean}
-export interface DuanSnapshot {version:1;season:ReturnType<typeof duanWindow>&{anchor:number};progress:DuanProgress;quota:DuanQuota;order:DuanOrderRights;stats:DuanStats;rewards:number[];records:number[];settledHalf:boolean;settledEnd:boolean;metadata?:unknown;battles?:DuanBattle[]}
+export interface DuanSnapshot {version:1;season:ReturnType<typeof duanWindow>&{anchor:number};progress:DuanProgress;quota:DuanQuota;order:DuanOrderRights;stats:DuanStats;rewards:number[];records:number[];settledHalf:boolean;settledEnd:boolean;metadata?:unknown;battles?:DuanBattle[];initialLevel?:number}
 export interface DuanSave extends DuanSnapshot {teams:Record<string,Record<string,number>>;archive:DuanSnapshot[];lastNonce?:number;skip?:number;playback?:{nonce:number;seen:number[]};match?:{nonce:number;kind:number;opponentId:number;expires:number;skip:number;prepared:DuanPrepared}}
 const clocks=new WeakMap<Repo,()=>number>();
 const object=(v:unknown):v is Row=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -24,6 +24,7 @@ function snapshotShape(value:unknown):asserts value is DuanSnapshot {
  integer(stats.maxDamage,0,Number.MAX_SAFE_INTEGER);integer(stats.maxHero);integer(stats.maxPoint,0,32767);
  if(stats.streak>stats.maxStreak||o.wins!==stats.wins+stats.kingWins||o.played!==stats.wins+stats.losses+stats.kingWins+stats.kingLosses)fail();
  list(value.rewards,2,22);list(value.records,1,Number.MAX_SAFE_INTEGER);if(typeof value.settledHalf!=='boolean'||typeof value.settledEnd!=='boolean')fail();
+ if(value.initialLevel!==undefined){integer(value.initialLevel,1,p.maxLevel);if(value.rewards.some((n:number,i:number)=>n!==value.initialLevel+i+1||n>p.maxLevel))fail();}
  if(value.battles!==undefined){
   if(!Array.isArray(value.battles)||value.battles.length>o.played)fail();const nonces=new Set<number>(),recordIds=new Set<number>();
   for(const b of value.battles){
@@ -59,6 +60,7 @@ export function assertDuanSave(raw:unknown,previous?:unknown,now=Math.floor(Date
   if(now<before.season.end||after.season.id!==duanWindow(before.season.anchor,now).id)fail();const archived=after.archive.find(a=>a.season.id===before.season.id);if(!archived)fail();retained(archiveOf(before),archived);return;
  }
  if(!isDeepStrictEqual(after.season,before.season)||after.progress.maxLevel<before.progress.maxLevel)fail();
+ if(before.initialLevel!==undefined&&after.initialLevel!==before.initialLevel)fail();
  for(const b of before.battles??[])if(!isDeepStrictEqual(b,after.battles?.find(n=>n.nonce===b.nonce)))fail();
  if(before.playback&&after.playback?.nonce===before.playback.nonce&&before.playback.seen.some(id=>!after.playback!.seen.includes(id)))fail();
  for(const key of ['wins','played'])if(after.order[key]<before.order[key])fail();if(before.order.advanced&&!after.order.advanced)fail();
@@ -80,7 +82,7 @@ export function assertDuanSource(p:Player,clock=p.now){
  for(const source of [durable,pending])if(source?.match?.prepared&&source.match.prepared.owner!==p.rid)fail();return{durable,pending};
 }
 function fresh(anchor:number,now:number):DuanSave {
- const season={...duanWindow(anchor,now),anchor};return{version:1,season,progress:{level:1,exp:0,cache:0,maxLevel:1,point:1000,adv:[]},quota:{day:duanDay(now),freeUsed:0,bought:0,paidUsed:0},order:{term:Math.min(4,season.id),wins:0,played:0,advanced:false,normal:[],premium:[]},stats:{wins:0,losses:0,kingWins:0,kingLosses:0,streak:0,maxStreak:0,maxDamage:0,maxHero:0,maxPoint:1000},rewards:[],records:[],settledHalf:false,settledEnd:false,teams:{},archive:[]};
+ const season={...duanWindow(anchor,now),anchor};return{version:1,season,initialLevel:1,progress:{level:1,exp:0,cache:0,maxLevel:1,point:1000,adv:[]},quota:{day:duanDay(now),freeUsed:0,bought:0,paidUsed:0},order:{term:Math.min(4,season.id),wins:0,played:0,advanced:false,normal:[],premium:[]},stats:{wins:0,losses:0,kingWins:0,kingLosses:0,streak:0,maxStreak:0,maxDamage:0,maxHero:0,maxPoint:1000},rewards:[],records:[],settledHalf:false,settledEnd:false,teams:{},archive:[]};
 }
 /** Detached projection: new/default/daily/season effects become durable only in a successful owning action. */
 export function duanState(ctx:GameContext):DuanSave {
@@ -93,7 +95,7 @@ export function duanState(ctx:GameContext):DuanSave {
  // A reserved match must settle in its owning season before inheritance/archiving.
  if(window.id>state.season.id&&!state.match){
   const archived=archiveOf(state),history=[...state.archive,archived];let level=state.progress.level;for(let i=state.season.id;i<window.id&&level>1;i++)level=duanInheritance(level);
-  const next=fresh(anchor,now);next.progress.level=level;next.progress.maxLevel=level;next.progress.point=c.basePoint;next.stats.maxPoint=c.basePoint;next.archive=history;next.teams=state.teams;if(state.metadata!==undefined)next.metadata=state.metadata;if(state.lastNonce!==undefined)next.lastNonce=state.lastNonce;if(state.skip!==undefined)next.skip=state.skip;if(state.playback)next.playback=state.playback;state=next;
+  const next=fresh(anchor,now);next.initialLevel=level;next.progress.level=level;next.progress.maxLevel=level;next.progress.point=c.basePoint;next.stats.maxPoint=c.basePoint;next.archive=history;next.teams=state.teams;if(state.metadata!==undefined)next.metadata=state.metadata;if(state.lastNonce!==undefined)next.lastNonce=state.lastNonce;if(state.skip!==undefined)next.skip=state.skip;if(state.playback)next.playback=state.playback;state=next;
  }
  const quota=duanQuota(state.quota,now,c.free,c.buy);state.quota={day:quota.day,freeUsed:quota.freeUsed,bought:quota.bought,paidUsed:quota.paidUsed};
  const rows=duanOrderRows(data);for(const snapshot of [state,...state.archive]){

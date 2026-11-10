@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import type {GameContext} from '../types.ts';
 import {duanState,duanSave,type DuanBattle,type DuanSave} from './duanState.ts';
-import {duanConfig,duanQuota,duanProgress} from './duanRules.ts';
+import {duanConfig,duanQuota,duanProgress,duanAdvList} from './duanRules.ts';
 import {prepareDuanCombat,assertDuanCombat} from './duanCombat.ts';
 
 export const DUAN_LOCAL_MATCH_SECONDS=3;
@@ -48,7 +48,7 @@ export function settleDuanMatch(ctx:GameContext,nonce?:number):DuanBattle|undefi
   s.records.push(...recordIds);s.battles??=[];s.battles.push(battle);s.playback={nonce:match.nonce,seen:[]};delete s.match;duanSave(ctx,s);return battle;
  });
 }
-export function duanResultPacket(b:DuanBattle,ids=b.recordIds){return{result:b.win?1:2,record_ids:ids.map(id=>({id})),old_level:b.old.level,new_level:b.next.level,old_exp:b.old.exp,new_exp:b.next.exp,old_point:b.old.point,new_point:b.next.point,old_cache_exp:b.old.cache,new_cache_exp:b.next.cache,adv_res_list:b.next.adv.map(res=>({res})),award:[],match_type:b.kind,sys_type:1};}
+export function duanResultPacket(b:DuanBattle,ids=b.recordIds){return{result:b.win?1:2,record_ids:ids.map(id=>({id})),old_level:b.old.level,new_level:b.next.level,old_exp:b.old.exp,new_exp:b.next.exp,old_point:b.old.point,new_point:b.next.point,old_cache_exp:b.old.cache,new_cache_exp:b.next.cache,adv_res_list:duanAdvList(b.next.adv),award:[],match_type:b.kind,sys_type:1};}
 export function duanPendingResult(ctx:GameContext):ReturnType<typeof duanResultPacket>|undefined {
  const s=duanState(ctx),delivery=s.playback;if(!delivery)return;const b=[...(s.battles??[]),...s.archive.flatMap(a=>a.battles??[])].find(b=>b.nonce===delivery.nonce);if(!b)return;
  const ids=b.recordIds.filter(id=>!delivery.seen.includes(id));return ids.length?duanResultPacket(b,ids):undefined;

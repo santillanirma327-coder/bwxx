@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--duan-native-first': { ports: [21380,21381], directory: 'duan-native-first', tool: 'duanBrowserAcceptance.cjs', serverTool: 'tools/duanAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor((stamp/1000+28800)/86400)*86400-28800-9*86400), WORLD_LEVEL: '160', DUAN_NATIVE_ACCEPTANCE: '1', DUAN_NATIVE_FIRST: '1' }) },
   '--duan-native-king': { ports: [21370,21371], directory: 'duan-native-king', tool: 'duanBrowserAcceptance.cjs', serverTool: 'tools/duanAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor((stamp/1000+28800)/86400)*86400-28800-18*86400), WORLD_LEVEL: '160', DUAN_NATIVE_ACCEPTANCE: '1', DUAN_NATIVE_KING: '1' }) },
   '--duan-native': { ports: [21360,21361], directory: 'duan-native', tool: 'duanBrowserAcceptance.cjs', serverTool: 'tools/duanAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor((stamp/1000+28800)/86400)*86400-28800-9*86400), WORLD_LEVEL: '160', DUAN_NATIVE_ACCEPTANCE: '1' }) },
   '--artifact-star-ui': { ports: [21350,21351], directory: 'artifact-star-ui', tool: 'artifactCultivationSourceBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', ARTIFACT_STAR_UI_ACCEPTANCE: '1' }) },

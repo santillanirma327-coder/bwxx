@@ -94,3 +94,15 @@
 执行`node tools/runOptimizationAcceptance.cjs --duan-native`（21360/21361）和`--duan-native-king`（21370/21371），只通过`tools/duanAcceptanceBoot.ts`为两个隔离实例安装真实模块及开放状态，默认主线不动。最终两套暖/同角色实际停服再启冷验均通过：原生按钮报价50元宝、购次后3免费/1购入待用、真人实际防守、type18战斗与胜利页；王者从符合门槛的18段夹具开始，胜场为0，原生拖动保存20/21两队，实际播放两场车轮战，只记一场胜利和一次扣次；两套都验证普通领奖、隐藏坏背包拒领、较新钱包拒买、修复后原按钮重试、1302权益和进阶补领，最终5950元宝、2张普通券和1张高级券，冷页面首档显示已领取。已实际查看普通战斗、王者布阵及冷领奖截图。
 
 证据：`continuous-20261111-duan-native-final.log`、`continuous-20261111-duan-native-king-final.log`，对应各套`optimization-1794349354525`内暖冷报告；四个隔离监听端口均已退出。最终相关729/0（6054.0189ms，`continuous-20261111-duan-native-related-final.log`），全仓14467/0、0跳过（168188.3807ms，`continuous-20261111-duan-figure-full-final.log`）。赛季奖励、首达、榜单及镜像仍待验收，暂不合入main。
+
+## 首达奖励与升段图标进行中
+
+原生普通/王者及战令验收已保存工作分支`eaa2f12f`。继续补S14312，使用原`new_first_award`完整描述符，仅按下一档顺序且实际已达到最高段位才能领取；奖励、真实经济来源及领取历史同事务落盘，失败不发奖励成功通知。每日/赛季不清除已观察旧季领取，初始段位`initialLevel`随新季继承保存且同季不可修改。面板将继承以下段位列为不可领，实际rewards只记真正发放档位；旧WIP缺初始字段时从归档继承计算，不在缺证据的后期赛季猜初始1级。
+
+真实单测三胜：第一次20经验，第二次满30进入1局1胜晋级，第三次升2段后原奖励3×1000090、50×1000600、400荣誉到账，冷后拒重。另验继承10段不领2..10，先11后12、坏配置不部分发奖、部分SQL回滚重试、荣誉精确uint32上限、初始字段/领取历史不可回退。
+
+原生专项`node tools/runOptimizationAcceptance.cjs --duan-native-first`使用独立21380/21381，真正鼠标三次匹配胜利后原生按钮14312领奖，再接普通/进阶战令与实际停服冷恢复；最终3真实胜场/3战报，首达2段标记及400荣誉持久。初次实看截图发现pending晋级被画成“败”：内部0待打/1胜/2负与客户端1胜/0负/其他待打不同。新增`duanAdvList`只作协议映射，R14301与R14306同时改正，存档/战斗规则保持。最终原生再次通过，直接检查待打图标`kf_icon_jinji3`，证据`continuous-20261111-duan-native-first-rank-final.log`及`duan-native-first/optimization-1794350749013`内暖冷报告。
+
+最终相关744/0、0跳过（6107.0174ms，`continuous-20261111-duan-first-related-final.log`），全量与旧默认验收启动方式回归继续记录后续结果。下一步仍是半季准确时点/赛末奖励与称号、真实排名/战绩/战报列表，以及单场物品奖励、镜像来源；整个排位目标未完成，main入口仍关闭。
+
+本段最终全仓14482/0、0跳过（166859.9635ms），`node --test --test-reporter=tap tests/*.test.ts`，`continuous-20261111-duan-first-full-final.log`。原默认启动方式的神器升星`node tools/runOptimizationAcceptance.cjs --artifact-star-ui`暖冷通过，`continuous-20261111-duan-harness-artifact-regression.log`，`artifact-star-ui/optimization-1794350841398`。最终晋级待打空圈、升2段后下一档奖励页、冷3胜/已领取截图已实看；21380/21381及本次回归21350/21351隔离服务均正常保存退出。继续WIP提交工作分支，不合main。

@@ -39,6 +39,8 @@ export function duanQuota(raw:DuanQuota|undefined,now:number,free=3,buy=5){
 const inherited=[1,1,1,1,1,1,2,3,3,4,5,6,6,7,8,9,9,10,11,12,13,13];
 export function duanInheritance(level:number):number{return inherited[integer(level,1,22)-1];}
 export interface DuanProgress {level:number;exp:number;cache:number;maxLevel:number;point:number;adv:number[]}
+/** Storage0=pending/1=win/2=loss; native setResultList uses1=win/0=loss/other=pending. */
+export function duanAdvList(adv:readonly number[]){if(adv.some(n=>![0,1,2].includes(n)))fail();return adv.map(n=>({res:n===0?2:n===1?1:0}));}
 export interface DuanResult {win:boolean;experience:number;points:number;promotionLoss:number}
 export function assertDuanProgress(data:GameData,old:DuanProgress):void {
   const {ranks}=duanConfig(data);if(!object(old))fail();
@@ -75,7 +77,7 @@ export function duanProgress(data:GameData,old:DuanProgress,result:DuanResult):D
   return next;
 }
 
-function gains(data:GameData,raw:unknown):Descriptor[]{
+export function duanGains(data:GameData,raw:unknown):Descriptor[]{
   if(raw==='')return[];if(!object(raw))fail();const entries='type' in raw?[raw]:Object.values(raw),ds=parseDescriptors(raw);
   if(!entries.length||entries.length!==ds.length)fail();
   for(const d of ds){if(d.type!=='gain'||d.label!=='item'||!data.record('item_data','get_data',integer(d.base_id,1))||d.bind!==undefined&&d.bind!==0&&d.bind!==1)fail();integer(d.num,1,0x7fffffff);}
@@ -88,7 +90,7 @@ export function duanOrderRows(data:GameData){
   const rows=data.records<Row>('duan_war_order_data','award').map(row=>{
     if(!object(row)||!seen.has(row.term_id))fail();integer(row.win_num,0,32767);integer(row.condi,0,1);
     const key=row.term_id+':'+row.win_num;if(tiers.has(key)||conditions.has(row.term_id)&&conditions.get(row.term_id)!==row.condi)fail();tiers.add(key);conditions.set(row.term_id,row.condi);
-    return{...row,term_id:row.term_id as number,win_num:row.win_num as number,condi:row.condi as number,normal:gains(data,row.award),premium:gains(data,row.award2)};
+    return{...row,term_id:row.term_id as number,win_num:row.win_num as number,condi:row.condi as number,normal:duanGains(data,row.award),premium:duanGains(data,row.award2)};
   });
   if(conditions.size!==seen.size)fail();return rows.sort((a,b)=>a.term_id-b.term_id||a.win_num-b.win_num);
 }
