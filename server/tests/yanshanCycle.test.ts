@@ -12,7 +12,7 @@ import { WORLD_DEPS } from '../tools/testEnv.ts';
 
 const data = new GameData('data/config'), monday = Date.parse('2026-10-26T00:00:00+08:00') / 1000, week = 604800;
 const blank = (): YanshanRound => ({ cond: {}, stars: {}, passed: {}, firstGot: {}, starClaimed: [], passClaimed: 0 });
-function fixture(t: TestContext, difficulty = 0, complete = false) {
+function fixture(t: TestContext, difficulty = 0, complete = false, seed?: (save: ReturnType<typeof getYanshanSave>) => void) {
   const db = new Db(':memory:'), repo = new Repo(db); t.after(() => db.close());
   const a = repo.findOrCreateAccount({ account: 'ys-cycle', zoneId: 1 });
   const p = new Player(repo, repo.createRole({ accountId: a.id, zoneId: 1, name: 'Cycle', lev: 220, career: 0, sex: 1, realm: 0, gold: 0 }));
@@ -24,7 +24,7 @@ function fixture(t: TestContext, difficulty = 0, complete = false) {
   const bases = [105090, 105100, 105110, 105120, 105060, 105070, 205090, 205100, 205110, 205120, 205060, 205070];
   p.set('hero', { heroes: bases.map((id, i) => createHero(id, i + 1, 220, 9)), next_id: 13, max_num: 200, buy_count: 0 });
   s.teams = [48, 49].map((type, i) => ({ type, pos_list: [1, 2, 3, 4, 5, 6].map(pos => ({ pos, id: pos + i * 6 })) }));
-  p.markDirty('yanshan'); p.flush(true);
+  seed?.(s); p.markDirty('yanshan'); assert.ok(p.flush(true));
   const handlers = new Map<number, any>(), packets: any[] = [];
   let now = monday - 1, invalidations = 0;
   const world: any = { deps: { ...WORLD_DEPS(data), repo }, now: () => now, log: { info() {}, error() {} }, invalidateRank() { invalidations++; } };
@@ -41,7 +41,7 @@ test('local reset is exactly Monday Shanghai midnight, with strict next boundary
 });
 
 test('legacy panel migrates next reset durably without clearing its progress or pending rewards', t => {
-  const f = fixture(t, 0, true), s = getYanshanSave(f.p); delete s.nextReset; s.rounds['0'].starClaimed = [10, 20]; f.p.markDirty('yanshan'); f.p.flush(true);
+  const f = fixture(t, 0, true, s => {delete s.nextReset; s.rounds['0'].starClaimed = [10, 20];}), s = getYanshanSave(f.p);
   const before = structuredClone(s); const r = f.call(); assert.equal(r.reset_time, monday); assert.equal(r.all_stars, 30); assert.equal(r.is_reset, 0);
   assert.deepEqual(getYanshanSave(f.cold()), { ...before, nextReset: monday });
 });
@@ -76,9 +76,9 @@ test('incomplete tier resets in place, retaining teams, other tier history and i
 });
 
 for (const pending of [10, 20, 30, 9999]) test(`overdue pending reward ${pending} remains claimable once before highest-tier reset`, t => {
-  const f = fixture(t, 29, true), s = getYanshanSave(f.p);
-  if (pending === 9999) s.rounds['29'].passClaimed = 0; else s.rounds['29'].starClaimed = s.rounds['29'].starClaimed.filter(v => v !== pending);
-  f.p.markDirty('yanshan'); f.p.flush(true); f.now(monday + 1);
+  const f = fixture(t, 29, true, s => {
+    if (pending === 9999) s.rounds['29'].passClaimed = 0; else s.rounds['29'].starClaimed = s.rounds['29'].starClaimed.filter(v => v !== pending);
+  }), s = getYanshanSave(f.p); f.now(monday + 1);
   const before = structuredClone(s); let r = f.call(); assert.equal(r.is_reset, 0); assert.equal(r.all_stars, 30); assert.equal(r.reset_time, monday);
   assert.deepEqual(getYanshanSave(f.cold()), before); assert.equal(f.call(11336, { star: pending }).res, 1);
   assert.equal(f.call(11336, { star: pending }).res, 0); r = f.call(); assert.equal(r.is_reset, 1); assert.equal(r.notice_type, 4); assert.equal(r.all_stars, 0);

@@ -10,6 +10,9 @@ import {getBag,countItem} from '../src/game/services/item.ts';
 import {createHero} from '../src/game/modules/hero.ts';
 import {nextYanshanReset} from '../src/game/services/yanshanRules.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
+import {Session} from '../src/game/session.ts';
+import {LoginModule} from '../src/game/modules/login.ts';
+import {assertYanshanSave} from '../src/game/services/yanshanStateValidation.ts';
 
 const data=new GameData('data/config');
 function fixture(t:TestContext,fullPass=false){
@@ -69,4 +72,64 @@ test('a fresh repository and Player protect durable claims before any yanshan ge
   const f=fixture(t);f.tamper(save=>{save.rounds[0].starClaimed=[10];});const coldRepo=new Repo(f.db),cold=new Player(coldRepo,coldRepo.getRole(f.p.rid)!);
   cold.set('yanshan',structuredClone(f.initial));const before=f.db.all('SELECT * FROM role_module ORDER BY rid,module');
   assert.equal(cold.flush(true),false);assert.deepEqual(f.db.all('SELECT * FROM role_module ORDER BY rid,module'),before);assert.equal(cold.dirtyCount,1);
+});
+
+test('repairing actual SQL allows the same warm player to retry exactly once',t=>{
+  const f=fixture(t);f.writeRaw('{broken');assert.equal(f.call().res,0);
+  f.writeRaw(JSON.stringify(f.initial));assert.equal(f.call().res,1);assert.equal(countItem(f.p,1000140),500);
+  assert.equal(f.call().res,0);assert.equal(countItem(f.p,1000140),500);
+});
+
+for(const source of ['warm','cold','pending'])for(const cmd of [10006,10007])test(`bad Yanshan source rejects login/takeover before binding ${source}/${cmd} and repair retries`,async t=>{
+  const f=fixture(t),world=f.world,packets:any[]=[],handlers=new Map<number,any>();
+  const session=new Session({id:'ys-new',close(){}} as any,{sendFrame(){}} as any,world);
+  session.account=f.repo.getAccountById(f.p.row.account_id)!;session.state=1;world.addSession(session);
+  const old=new Session({id:'ys-old',close(){}} as any,{sendFrame(){}} as any,world);
+  if(source!=='cold'){old.player=f.p;old.account=session.account;world.addSession(old);world.addOnline(old);}
+  if(source==='pending'){const bad=structuredClone(f.initial);bad.rounds[0].stars[1]=-1;f.p.set('yanshan',bad);}else f.writeRaw('{broken');
+  const before=f.state();new LoginModule().register({on:(id,h)=>handlers.set(id,h)});
+  const ctx:any={cmd,data:{rid:f.p.rid},world,session,reply:(_id:number,value:any)=>packets.push(value)};
+  await handlers.get(cmd)!(ctx);assert.equal(packets.at(-1).code,0);assert.match(packets.at(-1).msg,/炎山/);
+  assert.equal(session.player,null);assert.equal(world.getOnline(f.p.rid),source==='cold'?undefined:old);assert.deepEqual(f.state(),before);
+  if(source==='pending')f.p.set('yanshan',structuredClone(f.initial));else f.writeRaw(JSON.stringify(f.initial));
+  await handlers.get(cmd)!(ctx);assert.equal(packets.at(-1).code,1);assert.equal(world.getOnline(f.p.rid),session);
+});
+
+test('same-period first-clear, pass, stars and condition evidence cannot be removed by a dirty save',t=>{
+  const f=fixture(t);const before=structuredClone(f.initial);before.rounds[0].cond={1:[1,1,1]};
+  for(const key of ['firstGot','passed','stars','cond','starClaimed','passClaimed']){
+    const old=structuredClone(before),pending=structuredClone(before);
+    if(key==='starClaimed'){old.rounds[0].starClaimed=[10];}else if(key==='passClaimed'){old.rounds[0].passClaimed=1;}
+    else delete (pending.rounds[0] as any)[key][1];
+    assert.throws(()=>assertYanshanSave(pending,old,f.world.now()),/炎山/,key);
+  }
+});
+
+test('forged weekly boundaries cannot erase current or historical claims before or after the due time',t=>{
+  const f=fixture(t,true),old=structuredClone(f.initial);old.rounds[0].starClaimed=[10,20,30];old.rounds[0].passClaimed=1;
+  const blank={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};
+  const pending=structuredClone(old);pending.rounds[0]=blank;
+  assert.throws(()=>assertYanshanSave(pending,old,f.world.now()),/炎山/);
+  pending.nextReset=nextYanshanReset(old.nextReset!);assert.throws(()=>assertYanshanSave(pending,old,f.world.now()),/炎山/);
+  assert.doesNotThrow(()=>assertYanshanSave(pending,old,old.nextReset!));
+  assert.throws(()=>assertYanshanSave(old,pending,old.nextReset!),/炎山/,'old cache cannot restore the previous period');
+  const unclaimed=structuredClone(old);unclaimed.rounds[0].starClaimed=[10,20];
+  assert.throws(()=>assertYanshanSave(pending,unclaimed,old.nextReset!),/炎山/);
+  const historical=structuredClone(old);historical.difficulty=1;historical.rounds[1]=blank;
+  const lost=structuredClone(historical);lost.nextReset=pending.nextReset;lost.rounds[0]=blank;
+  assert.throws(()=>assertYanshanSave(lost,historical,old.nextReset!),/炎山/);
+});
+
+for(const raw of [null,[],{rounds:[]},{difficulty:30},{rounds:{0:{stars:{1:-1}}}},{rounds:{0:{stars:{11:1}}}},{rounds:{0:{stars:{1:'3'}}}},{rounds:{0:{cond:{1:[1,2,0]}}}},{rounds:{0:{starClaimed:[10,10]}}},{rounds:{0:{starClaimed:[40]}}},{rounds:{0:{passClaimed:2}}},{nextReset:1}])test('invalid economic source is rejected '+JSON.stringify(raw),()=>{
+  assert.throws(()=>assertYanshanSave(raw),/炎山/);
+});
+test('missing optional legacy fields are accepted and preserved until the existing getter/panel migration',()=>{
+  for(const raw of [undefined,{}, {difficulty:0,rounds:{0:{stars:{1:3}}}}])assert.doesNotThrow(()=>assertYanshanSave(raw));
+});
+
+test('fresh repository background flush uses its owning Player clock before any Yanshan request',t=>{
+  const f=fixture(t,true),boundary=f.initial.nextReset!;f.tamper(save=>{save.rounds[0].starClaimed=[10,20,30];save.rounds[0].passClaimed=1;});
+  const repo=new Repo(f.db),p=new Player(repo,repo.getRole(f.p.rid)!,()=>boundary);
+  const pending=structuredClone(f.initial);pending.rounds[0]={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};pending.nextReset=nextYanshanReset(boundary);
+  p.set('yanshan',pending);assert.equal(p.flush(true),true);assert.deepEqual(repo.loadModule(p.rid,'yanshan',null),pending);
 });

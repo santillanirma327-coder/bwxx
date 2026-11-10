@@ -7,6 +7,7 @@
 import type { Repo, RoleRow } from '../db/repo.ts';
 import { createLogger } from '../core/log.ts';
 import { assertActivitySourceSave } from './services/activityChargeStateValidation.ts';
+import {installYanshanValidator} from './services/yanshanStateValidation.ts';
 
 const FLUSH_INTERVAL_MS = 20_000;
 
@@ -31,6 +32,7 @@ export class Player {
     // logout, takeover). Install its source guard at player ownership time so
     // stale warm caches cannot replace durable legacy claim evidence.
     this.repo.setModuleValidator('activity', assertActivitySourceSave);
+    installYanshanValidator(this.repo,this.now);
   }
 
   get rid(): number {
