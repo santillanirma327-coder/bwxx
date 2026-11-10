@@ -1,8 +1,8 @@
 # 神器搜寻自身来源与次数保护（2026-11-11）
 
-状态：进行中。负责人Codex，分支 `codex/continuous-capacity-20261110`，起点 `dc69e832`。目标继续补齐8827可玩性，本批先修已复现的31402错误来源发奖。
+状态：已合main，合并 `5c8f6bbe`。负责人Codex，分支 `codex/continuous-capacity-20261110`，起点 `dc69e832`。目标继续补齐8827可玩性，本批先修已复现的31402错误来源发奖。
 
-业务已提交 `e537b44c`，src树 `328a480231bc352efe8f3bbefc9dc9f7b10ae69d`。实现与全量/原生验收通过，待主线集成；最终同套件复跑 `continuous-20261111-artifact-search-native-final.log`、`artifact-search-authority/optimization-1794331124048` 再次完整NATIVE_OK，暖2/冷2、错误全空。
+业务已提交 `e537b44c`，src树 `328a480231bc352efe8f3bbefc9dc9f7b10ae69d`，主线与验收分支一致；合并后扩大相关2236/2236通过（11356.7312ms，`continuous-20261111-artifact-search-postmerge.log`）。最终同套件复跑 `continuous-20261111-artifact-search-native-final.log`、`artifact-search-authority/optimization-1794331124048` 再次完整NATIVE_OK，暖2/冷2、错误全空，最终暖付费/冷付费截图已查看。
 
 前批4份真实SQLite/World/公开31402分别确认：实际SQL免费/元宝额度已用完、坏JSON、负免费次数，以及pending字符串抽取游标，均仍res=1单抽发奖并覆盖来源。脚本 `server/data/runtime-verification/artifactSearchProbe20261111.mjs`，报告 `artifact-search-probe-1794328585819/report.json`、日志 `continuous-20261111-artifact-search-probe.log`。
 
