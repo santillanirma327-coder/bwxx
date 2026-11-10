@@ -97,7 +97,7 @@ const suites = {
   '--welfare-background': { ports: [20360,20361], directory: 'welfare-background', tool: 'welfareBackgroundBrowserAcceptance.cjs' },
   '--shu-treasure-gift': { ports: [20350,20351], directory: 'shu-treasure-gift', tool: 'shuTreasureGiftBrowserAcceptance.cjs' },
   '': { ports: [29780, 29781], directory: 'hangup-stage-award-audit', tool: 'hangupStageBrowserAcceptance.cjs' },
-  '--rank': { ports: [19510, 19511], directory: 'rank-query', tool: 'rankQueryBrowserAcceptance.cjs', env: () => ({ WORLD_LEVEL: '108' }) },
+  '--rank': { ports: [19510, 19511], directory: 'rank-query', tool: 'rankQueryBrowserAcceptance.cjs', env: () => ({ WORLD_LEVEL: '108', OPEN_TIME: '0' }) },
   '--arena': { ports: [19720, 19721], directory: 'arena-rank', tool: 'arenaBrowserAcceptance.cjs', coldArg: '--reenter-only', env: stamp => ({ BROWSER_ACCOUNT: `arena-rank-${stamp}` }) },
   '--titles': { ports: [29690, 29691], directory: 'rank-title-settlement', tool: 'rankTitleBrowserAcceptance.cjs', env: () => ({ WORLD_LEVEL: '108' }) },
   '--idle': { ports: [19730, 19731], directory: 'idle-session', tool: 'idleBrowserAcceptance.cjs', env: () => ({ IDLE_TIMEOUT_MS: '6000' }) },

@@ -57,8 +57,15 @@ export function assertCultivatedLogin(client) {
   assert.ok(heroes.every(h => Number(h.lev) === 150 && Number(h.star) === 10), 'cultivated levels must survive real login');
 }
 
-export function verifyCultivatedPersistence(db, roles, { rankType = 2 } = {}) {
+export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 1 } = {}) {
   const get = db.prepare('SELECT data FROM role_module WHERE rid=? AND module=?');
+  let quick;
+  if (rankType === 10) {
+    const row = db.prepare('SELECT v FROM global_kv WHERE k=?').get('quickActivity:season:' + zoneId);
+    assert.ok(row, 'actual quick season must exist'); quick = JSON.parse(row.v);
+    assert.equal(quick.term.local, true); assert.ok(Number.isSafeInteger(quick.term.start)); assert.equal(quick.settled, false);
+    assert.equal(Object.keys(quick.scores).length, roles.length);
+  }
   for (const { rid, index } of roles) {
     const heroes = JSON.parse(get.get(rid, 'hero').data).heroes;
     assert.equal(heroes.length, 88);
@@ -66,7 +73,12 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2 } = {}) {
     assert.deepEqual(JSON.parse(get.get(rid, 'formation').data).pos, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 });
     assert.equal(Object.keys(JSON.parse(get.get(rid, 'dungeon').data).his).length, 1000);
     if (rankType === 26) assert.deepEqual(JSON.parse(get.get(rid, 'yanshan').data), cultivatedYanshanSave(index));
+    if (rankType === 10) {
+      assert.equal(quick.scores[String(rid)], 1);
+      assert.deepEqual(JSON.parse(get.get(rid, 'quickActivity').data), { start: quick.term.start, times: 1, claimed: [] });
+    }
   }
   return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000,
+    ...(rankType === 10 ? { quickVerified: roles.length, quickTermStart: quick.term.start } : {}),
     ...(rankType === 26 ? { yanshanVerified: roles.length } : {}) };
 }

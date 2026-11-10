@@ -17,13 +17,14 @@ const fullModules = ['dungeon', ...fightModules, 'hangup', 'arena', 'rgman'] as 
 const titleModules = [...fightModules, 'arena'] as const;
 
 export type ArenaRankEntry = Pick<RankEntry, 'player' | 'arenaPoint'>;
+export type ProfileRankEntry = Pick<RankEntry, 'player'>;
 export type CampaignRankEntry = Pick<RankEntry, 'player' | 'stage'>;
 export type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
 export type TowerRankEntry = Pick<RankEntry, 'player' | 'runningMan'>;
 export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'runningMan'>;
 export type YanshanRankEntry = Pick<RankEntry, 'player'> & { difficulty: number | undefined; stars: number };
-export type ProjectedRankEntry = RankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
-export type RankScope = 'full' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
+export type ProjectedRankEntry = RankEntry | ProfileRankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
+export type RankScope = 'full' | 'profile' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
 
 interface CachedRankEntry { row: RoleRow; entry?: ProjectedRankEntry }
 
@@ -69,6 +70,7 @@ export class RankSnapshots {
   }
 
   private project(source: Player, scope: RankScope): ProjectedRankEntry {
+    if (scope === 'profile') return {player: previewPlayer(source)};
     if (scope === 'yanshan') {
       const player = previewPlayer(source);
       const score = player.lev < 185 ? undefined : ysyjRankOf(player, this.world.deps.data);
