@@ -39,8 +39,10 @@ Repo.saveModules新增可选事务内前置回调，使后台来源检查与写�
 - 搜寻补验`--artifact-search-authority`：暖2/真冷2通过，`artifact-search-authority/optimization-1794335391082`，日志`continuous-20261111-artifact-cultivation-search-native.log`，免费3/罗盘1/220及冷5560/buy2/cursor6保持。
 - 分解补验`--artifact-dismantle`：暖3/真冷2通过，`artifact-dismantle/optimization-1794335391101`，日志`continuous-20261111-artifact-cultivation-dismantle-native.log`，原返还/备用身份及冷1440铁/600元宝保持。两套补验冷截图实际查看，报告错误均空，独立监听已退出。
 
-原始数据库/账号/图片/日志留在忽略的`server/data/runtime-verification`，不提交。正式端口/数据库/时钟未变。主线集成待完成，持续目标active。
+原始数据库/账号/图片/日志留在忽略的`server/data/runtime-verification`，不提交。正式端口/数据库/时钟未变。主线已合并`5449a390`，src树与业务精确一致；合并后相同相关命令1050/0、5069.7153ms，日志`continuous-20261111-artifact-cultivation-source-postmerge.log`。持续目标active。
 
 ## 下一批证据
 
 `continuous-20261111-artifact-cultivation-reward-probe.json`四SQLite/真实World：2008升级价num=-5或缺整行描述仍免费8→9；8级2星重生在4294966295石上返5600到4294971895（超uint32）且扣500元宝、消耗主件；level.return={}时仍扣500、消耗主件但不返5600石。待补正式失败回归、完整价目/返还与变化后上限守卫，再原生/冷恢复验证。
+
+另有原生截图证据：升星后SQL魂数990，而当前升星页下一档材料显示仍1000/20；本批不将SQL核对宣称为该面板计数已同步。后续核R31304与普通背包快照的到达/消费次序，并补原生断言，避免把后台最终推包当成界面已更新。
