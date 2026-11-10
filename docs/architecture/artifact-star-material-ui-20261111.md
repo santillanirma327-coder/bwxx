@@ -8,7 +8,7 @@
 
 ## 实施与验收
 
-业务`27addaab`，src树`ca976422e28fffccec95c088504c4ade08b9b15c`，待主线集成。运行时仅两行：成功R31304之前追加一个独立afterCommit普通背包快照。费用/落盘完成后才发，失败事务丢弃；独立通知异常沿用Player效果隔离，不阻止已持久成功回包。
+业务`27addaab`、主线合并`7fece577`，src树`ca976422e28fffccec95c088504c4ade08b9b15c`精确一致；合并后相关1108/0、5849.7695ms，日志`continuous-20261111-artifact-star-ui-postmerge.log`。运行时仅两行：成功R31304之前追加一个独立afterCommit普通背包快照。费用/落盘完成后才发，失败事务丢弃；独立通知异常沿用Player效果隔离，不阻止已持久成功回包。
 
 原客户端`GACtrl.on31304`立即exeMainUi，升星页从PropsCtrl取材料。改前真实包序storage4→31304→storage2，PropsCtrl最终990而页面固定1000/20；修复storage4→storage2→31304，仍打开的页面990/20，无须重开/刷新。
 
@@ -28,4 +28,4 @@
 
 ## 下一步取证
 
-转向真实功能覆盖：客户端GzlCtrl主动请求19158并通过19160领奖，GzlModel读取`duan_war_order_data`，服务端全85模块/611处理器实际注册中两者均不存在。配置含phase4期和award表，查询只能落默认零包而隐藏战令；证据`continuous-20261111-cross-fight-order-registration-probe.json`。下一批先核段位战令的期次、胜场与实际战斗来源、普通/进阶奖及现有充值入口契约，再建立公开协议与原生复现，不把新增一个默认响应当作玩法完成。
+转向真实功能覆盖：客户端GzlCtrl主动请求19158并通过19160领奖，GzlModel读取`duan_war_order_data`，服务端全85模块/611处理器实际注册中两者均不存在。配置含phase4期和award86行，默认零包不能建立战令期次；证据`continuous-20261111-cross-fight-order-registration-probe.json`。下一批先核段位战令的期次、胜场与实际战斗来源、普通/进阶奖及现有充值入口契约，再建立公开协议与原生复现，不把新增一个默认响应当作玩法完成。
