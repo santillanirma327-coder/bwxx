@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--artifact-search-reward-bounds': { ports: [21310,21311], directory: 'artifact-search-reward-bounds', tool: 'artifactSearchRewardBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--artifact-search-authority': { ports: [21300,21301], directory: 'artifact-search-authority', tool: 'artifactSearchAuthorityBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--artifact-dismantle': { ports: [21290,21291], directory: 'artifact-dismantle', tool: 'artifactDismantleBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--yanshan-reward-bounds': { ports: [21280,21281], directory: 'yanshan-reward-bounds', tool: 'yanshanRewardBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
