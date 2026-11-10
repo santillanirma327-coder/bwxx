@@ -159,9 +159,14 @@ test('flame retained progress survives failed background writes and remains exac
 
 test('malformed legacy scores cannot inflate or poison the whole leaderboard', t => {
   const f = fixture(t); f.add(0, 3);
-  for (const d of [-1, 0.5, 30, Number.MAX_SAFE_INTEGER]) f.add(d, 30);
+  // Corrupt legacy fixtures bypass the production writer intentionally.
+  for (const d of [-1, 0.5, 30, Number.MAX_SAFE_INTEGER]) {
+    const p=f.add(0,30),s=p.read<any>('yanshan');s.difficulty=d;
+    f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='yanshan'",JSON.stringify(s),p.rid);
+  }
   const bad = f.add(1, 0), s = bad.read<any>('yanshan');
-  s.rounds['1'].stars = { '1': 900, '2': -3, '3': 2.5, '4': 3, '11': 999 }; bad.markDirty('yanshan'); bad.flush(true);
+  s.rounds['1'].stars = { '1': 900, '2': -3, '3': 2.5, '4': 3, '11': 999 };
+  f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='yanshan'",JSON.stringify(s),bad.rid);
   const r = f.rank(); assert.equal(r.total, 2); assert.deepEqual(r.list.map((r: any) => [r.val1, r.val2]), [[1, 3], [0, 3]]);
 });
 

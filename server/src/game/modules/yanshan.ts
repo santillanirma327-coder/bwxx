@@ -1,4 +1,5 @@
 import {heroLinkConflict} from '../services/heroLinkState.ts';
+import {assertYanshanState} from '../services/yanshanStateValidation.ts';
 /**
  * 炎山焰径（YsyjCtrl，S11330~S11337）。
  * 依据：原客户端 YsyjCtrl / SymbolChallUi / YsyjMn，以及 dungeon_flame_path_data 分表2/3/4。
@@ -131,6 +132,7 @@ function emptyRound(): YanshanRound {
 }
 
 export function getYanshanSave(player: Player): YanshanSave {
+  assertYanshanState(player);
   const s = player.get<YanshanSave>('yanshan', () => ({
     difficulty: 0,
     rounds: {},
@@ -544,6 +546,7 @@ export class YanshanModule implements GameModule {
       player.afterCommit(() => ctx.session.send(cmd, saved));
     };
     try { player.commitMutation(() => {
+      assertYanshanState(player,()=>ctx.world.now());
       action({ ...ctx, session, reply: session.send });
       player.afterCommit(() => ctx.world.invalidateRank());
     }); }
