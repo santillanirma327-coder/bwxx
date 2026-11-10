@@ -1,5 +1,7 @@
 import {heroLinkConflict} from '../services/heroLinkState.ts';
 import {assertYanshanState} from '../services/yanshanStateValidation.ts';
+import {assertEconomicState, assertEconomicRewardState} from '../services/welfareValidation.ts';
+import type {BagSave} from './initialSave.ts';
 /**
  * 炎山焰径（YsyjCtrl，S11330~S11337）。
  * 依据：原客户端 YsyjCtrl / SymbolChallUi / YsyjMn，以及 dungeon_flame_path_data 分表2/3/4。
@@ -504,12 +506,25 @@ function grant(ctx: GameContext, raw: unknown, out: { base_id: number; quantity:
   if (descriptors.length === 0 || descriptors.length !== entries.length) throw Error('炎山奖励配置不完整');
   for (const d of descriptors) {
     const amount = Number(d.num), id = Number(d.base_id), attr = labelToAttr(d.label);
-    if (d.type !== 'gain' || !Number.isSafeInteger(amount) || amount <= 0 ||
-      (d.label === 'item' ? !Number.isSafeInteger(id) || id <= 0 || !ctx.world.deps.data.record('item_data', 'get_data', id)
+    const scalar = (v: unknown) => typeof v === 'number' || typeof v === 'string' && v.trim() !== '';
+    if (d.type !== 'gain' || !scalar(d.num) || !Number.isSafeInteger(amount) || amount <= 0 || amount > 0xffffffff ||
+      (d.label === 'item' ? !scalar(d.base_id) || !Number.isSafeInteger(id) || id <= 0 || id > 0x7fffffff || !ctx.world.deps.data.record('item_data', 'get_data', id)
+        || d.bind !== undefined && d.bind !== 0 && d.bind !== 1
         : attr === undefined || attr >= 0)) throw Error('炎山奖励配置无效');
   }
+  const wallet = {...player.read<{res: Record<string, number>}>('wallet')?.res};
+  const quantities = new Map(player.read<BagSave>('bag')?.items.map(item => [item.id, item.num]) ?? []);
   const got = grantByDesc(player, raw);
   if (got.items.length + got.assets.length !== descriptors.length) throw Error('炎山奖励发放不完整');
+  assertEconomicRewardState(ctx, wallet);
+  // The bag protocol encodes instance IDs and quantities as signed int32.
+  // Preserve untouched legacy entries; a new or increased stack must render exactly.
+  for (const item of player.peek<BagSave>('bag')?.items ?? []) {
+    if (quantities.get(item.id) === item.num) continue;
+    if (!Number.isSafeInteger(item.id) || item.id < 1 || item.id > 0x7fffffff ||
+      !Number.isSafeInteger(item.num) || item.num < 1 || item.num > 0x7fffffff)
+      throw Error('炎山奖励道具超出数量或实例上限，请先整理背包后重试');
+  }
   out.push(...rewardList(got));
   pushGainPopup(ctx.session, got);
 }
@@ -547,6 +562,7 @@ export class YanshanModule implements GameModule {
     };
     try { player.commitMutation(() => {
       assertYanshanState(player,()=>ctx.world.now());
+      if ([NProto.S11331, NProto.S11336].includes(ctx.cmd)) assertEconomicState(ctx, ['wallet', 'bag']);
       action({ ...ctx, session, reply: session.send });
       player.afterCommit(() => ctx.world.invalidateRank());
     }); }
