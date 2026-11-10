@@ -8,6 +8,7 @@ import {getArenaSave} from '../modules/arena.ts';
 import {getDungeonSave} from './dungeonState.ts';
 import {clearedEndlessFloors, endlessFloorsFromSave} from './progress.ts';
 import {previewPlayer} from './previewPlayer.ts';
+import {ysyjRankOf} from '../modules/yanshan.ts';
 
 // A request-local SQL batch, not a cache of authoritative module state.
 const fightModules = ['dgn', 'animalSoul', 'heroMethod', 'heroAttic', 'artifact',
@@ -20,8 +21,9 @@ export type CampaignRankEntry = Pick<RankEntry, 'player' | 'stage'>;
 export type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
 export type TowerRankEntry = Pick<RankEntry, 'player' | 'runningMan'>;
 export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'runningMan'>;
-export type ProjectedRankEntry = RankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry;
-export type RankScope = 'full' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles';
+export type YanshanRankEntry = Pick<RankEntry, 'player'> & { difficulty: number | undefined; stars: number };
+export type ProjectedRankEntry = RankEntry | ArenaRankEntry | CampaignRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
+export type RankScope = 'full' | 'arena' | 'campaign' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
 
 interface CachedRankEntry { row: RoleRow; entry?: ProjectedRankEntry }
 
@@ -67,6 +69,11 @@ export class RankSnapshots {
   }
 
   private project(source: Player, scope: RankScope): ProjectedRankEntry {
+    if (scope === 'yanshan') {
+      const player = previewPlayer(source);
+      const score = player.lev < 185 ? undefined : ysyjRankOf(player, this.world.deps.data);
+      return {player, difficulty: score?.difficulty, stars: score?.stars ?? 0};
+    }
     if (scope === 'campaign') {
       const player = previewPlayer(source);
       return {player, stage: Number(getHangup(player).cur_id ?? 1)};

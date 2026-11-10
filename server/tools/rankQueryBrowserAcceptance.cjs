@@ -6,6 +6,7 @@ async function main(){
  assert.equal(new URL(rt.origin).hostname,'127.0.0.1');assert.equal(new URL(rt.origin).port,'19510');assert.equal(process.env.WS_PORT,'19511');
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const {createHero}=await import('../src/game/modules/hero.ts'),{computeFightCapacity}=await import('../src/game/modules/role.ts');
+ const {nextYanshanReset}=await import('../src/game/services/yanshanRules.ts');
  const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
  const gameData=new GameData('data/config'),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
  const output=path.join(rt.outputRoot,'rank-query-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
@@ -19,6 +20,9 @@ async function main(){
    const hero=createHero(105010,10,[10,40,80][i],10);hero.stage=[0,2,4][i];
    p.set('hero',{heroes:[hero],next_id:11,max_num:100,buy_count:0});p.set('formation',{pos:{1:10}});
    const stage=[12,30,50][i];p.set('hangup',{cur_id:stage,passCount:stage-1,last_time:Math.floor(stamp/1000),reward_ids:[],free_used:0,buy_used:0});
+   const round={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};
+   for(let b=1;b<=10;b++){round.stars[b]=b<=i+1?3:0;if(b<=i+1){round.cond[b]=[1,1,1];round.passed[b]=1;round.firstGot[b]=1;}}
+   p.set('yanshan',{difficulty:i,rounds:{[i]:round},teams:[],perfect:0,notice:0,needReset:0,opened:1,nextReset:nextYanshanReset(Math.floor(stamp/1000))});
    p.set('wallet',{res:{'-2':100000000,'-50':100000000}});
    p.set('look',{cur:{title:0,frame:10000000,head:i?100002:100001,figure:0,bubble:20000001},owned:{title:[],frame:[10000000],head:[100001,100002],figure:[],bubble:[20000001]},expire:{title:{},frame:{},head:{},figure:{},bubble:{}}});p.flush(true);
    return{account,rid:p.rid,name:p.name};
@@ -62,6 +66,15 @@ async function main(){
   report.campaign=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankCampaginUi);return{name:v.nameLab.text,progress:v.progressLab.text,self:v.myProgressLab.text};});
   assert.equal(report.campaign.name,fixture.target.name);assert.equal(report.campaign.progress,'30关');assert.equal(report.campaign.self,'征战进度：12关');await shot(owner,'00-native-campaign-detail');assert.deepEqual(saved(),before);
   report.checks.push('Original campaign-rank mouse entry shows the same-zone leader at stage30 and the owner at stage12, including after a real service restart');
+  await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
+  const flame=await query(owner,26);assert.equal(flame.total,2);assert.equal(Number(flame.list[0].id),fixture.target.rid);assert.equal(Number(flame.list[0].val1),1);assert.equal(flame.list[0].val2,6);assert.equal(flame.self_rank,2);assert.equal(Number(flame.self_val1),0);assert.equal(flame.self_val2,3);
+  await owner.evaluate(()=>YsyjCtrl.gInst().opMain());
+  await owner.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.ysyjui)?.cp14?.visible&&ViewMgr.gInst().getViewByName(ViewConst.ysyjui)?.visible);
+  const flameStart=report.packets.length;await click(owner,'ysyjui','cp14');await wait(flameStart,15001,'owner',data=>data.type===26);
+  await owner.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.faRankUi);return v?.visible&&v.cp3.text==='难度0  3星'&&v.listCol?.length===2;});
+  report.flame=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.faRankUi),first=v.listCol.getItemAt(0);return{self:v.cp3.text,total:v.listCol.length,first:{name:first.name,difficulty:Number(first.val1.dataNum),stars:first.val2}};});
+  assert.equal(report.flame.first.name,fixture.target.name);assert.equal(report.flame.first.difficulty,1);assert.equal(report.flame.first.stars,6);await shot(owner,'00-native-flame-rank');assert.deepEqual(saved(),before);
+  report.checks.push('Original flame-panel rank mouse button renders same-zone offline leader difficulty1/6stars and owner difficulty0/3stars with exact self rank, including after service restart');
   await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
   await open(owner);await shot(owner,'01-native-rank-main');report.main=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankUi),m=RankCtrl.gInst().getCurlModel(),r=m.getRankDataByType(2),b=v.rankGroup5.getTransformedBounds(v.stage);return{modelTypes:Object.keys(m.rankDataDic),fc:RankConst.RankType.fc,data:r&&{type:r.type,length:r.list.length,name:r.list[0]?.name,id:r.list[0]?.role_id?.dataNum},label:v.rankGroup5.getChildByName('infoGroup').getChildByName('name').text,bounds:{x:b.x,y:b.y,width:b.width,height:b.height}};});await click(owner,'rankUi','rankGroup5');
   await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.first_data?.role_id?.dataNum===rid,fixture.target.rid,{timeout:10000});await owner.waitForTimeout(700);await shot(owner,'02-native-power-detail');

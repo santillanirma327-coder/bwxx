@@ -72,6 +72,20 @@ test('concurrent campaign requests share one stage-only projection and observe p
   assert.deepEqual(f.packets[0].value.list, f.packets[1].value.list);
 });
 
+test('concurrent flame-path queries share one progress projection and keep exact own difficulty and stars', async t => {
+  const f = fixture(t);
+  f.sessions[0].player.set('yanshan', {opened: 1, difficulty: 0, rounds: {0: {stars: {1: 3}}}});
+  f.sessions[1].player.set('yanshan', {opened: 1, difficulty: 1, rounds: {1: {stars: {1: 3, 2: 3}}}});
+  const work = [f.call(0, 26), f.call(1, 26)]; assert.equal(f.packets.length, 0);
+  f.sessions[1].player.read('yanshan').rounds[1].stars[3] = 3;
+  await Promise.all(work); assert.deepEqual(f.projections, ['yanshan']);
+  assert.equal(f.packets[0].value.self_rank, 2); assert.equal(f.packets[0].value.self_val1, 0); assert.equal(f.packets[0].value.self_val2, 3);
+  assert.equal(f.packets[1].value.self_rank, 1); assert.equal(f.packets[1].value.self_val1, 1); assert.equal(f.packets[1].value.self_val2, 9);
+  assert.deepEqual(f.packets[0].value.list, f.packets[1].value.list);
+  f.sessions[1].player.read('yanshan').rounds[1].stars[4] = 3; await f.call(1, 26);
+  assert.equal(f.packets.at(-1)!.value.self_val2, 12); assert.deepEqual(f.projections, ['yanshan', 'yanshan']);
+});
+
 test('batch projections retain failed offline saves without persisting pending modules or creating defaults', async t => {
   const f = fixture(t), target = f.sessions[1].player;
   f.world.onlineByRid.delete(target.rid); target.read('hero').heroes[0].lev = 80;

@@ -1,5 +1,5 @@
 // Starts ONLY its own isolated server/database; never connects to a supplied production URL.
-// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3]
+// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3|26]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { getHeapStatistics } from 'node:v8';
 import { CapacityClient } from './capacityClient.mjs';
-import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence } from './capacityFixture.mjs';
+import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence, cultivatedYanshanScore } from './capacityFixture.mjs';
 import { withLoginKeepAlive } from './capacityLoginGroup.mjs';
 import { createCapacityMemorySeries } from './capacityMemory.mjs';
 
@@ -102,7 +102,8 @@ if (args.includes('--worker')) {
   const fixture = option('--fixture', 'starter');
   const rankType = Number(option('--rank-type', '2'));
   assert.ok(['starter', 'cultivated'].includes(fixture), 'fixture must be starter or cultivated');
-  assert.ok([2, 3].includes(rankType), 'rank type must be 2 (power) or 3 (campaign)');
+  assert.ok([2, 3, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign) or 26 (flame path)');
+  assert.ok(rankType !== 26 || fixture === 'cultivated', 'flame-path ranking requires the cultivated progress fixture');
   assert.ok(levels.length && levels.every((n, i) => Number.isInteger(n) && n > 0 && n <= 1000 && (!i || n > levels[i - 1])));
   assert.ok(Number.isFinite(seconds) && seconds >= 3 && seconds <= 600);
   const output = path.join(root, 'data/runtime-verification/mixed-capacity', `run-${Date.now()}`);
@@ -125,6 +126,13 @@ if (args.includes('--worker')) {
     entry.ms.push(ms); if (!ok) entry.failures++; phase.set(key, entry);
   };
   const summaries = () => Object.fromEntries([...phase].map(([cmd, stats]) => [cmd, { ...distribution(stats.ms), failures: stats.failures }]));
+  function verifyRankReply(client, rank, count) {
+    assert.equal(rank.type, rankType); assert.ok(rank.total >= count); assert.ok(rank.list.length > 0);
+    if (rankType === 26) {
+      const expected = cultivatedYanshanScore(client.index);
+      assert.equal(Number(rank.self_val1), expected.difficulty); assert.equal(rank.self_val2, expected.stars); assert.ok(rank.self_rank > 0);
+    }
+  }
   async function freePort() {
     const server = net.createServer();
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
@@ -229,7 +237,7 @@ if (args.includes('--worker')) {
   }
   try {
     console.log(`CAPACITY_OUTPUT ${output}`);
-    if (fixture === 'cultivated') report.fixture = await seedCultivatedFixture(output, levels.at(-1), config);
+    if (fixture === 'cultivated') report.fixture = await seedCultivatedFixture(output, levels.at(-1), config, { rankType });
     await start();
     for (const count of levels) {
       phase = new Map();
@@ -260,7 +268,7 @@ if (args.includes('--worker')) {
             if (cycle % 3 === 0) { await client.request(14101); await client.request(30701); }
             if (cycle % 6 === 0) {
               const rank = await client.request(15001, { type: rankType, page: 1, num: 20 });
-              assert.equal(rank.type, rankType); assert.ok(rank.total >= count); assert.ok(rank.list.length > 0);
+              verifyRankReply(client, rank, count);
             }
             if (cycle % 5 === 0) await client.battle();
             cycle++;
@@ -299,7 +307,7 @@ if (args.includes('--worker')) {
       const battles = db.prepare('SELECT count(*) AS n FROM battle_record').get().n;
       assert.equal(battles, expected.reduce((n, c) => n + c.battles, 0));
       report.persistence = { integrity: 'ok', roles: clients.length, checkedStages: expected.length, battles, bytes: fs.statSync(dbFile).size };
-      if (fixture === 'cultivated') report.persistence.fixture = verifyCultivatedPersistence(db, expected);
+      if (fixture === 'cultivated') report.persistence.fixture = verifyCultivatedPersistence(db, expected, { rankType });
     } finally { db.close(); }
     await start();
     clients = []; phase = new Map();
@@ -311,7 +319,11 @@ if (args.includes('--worker')) {
       client.loginReady = true;
     }));
     assert.equal((await httpRequest('/health')).body.online, expected.length);
-    report.coldRestart = { verified: clients.length, requests: summaries() };
+    if (rankType === 26) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
+      verifyRankReply(client, await client.request(15001, { type: rankType, page: 1, num: 20 }), expected.length);
+    }));
+    report.coldRestart = { verified: clients.length, requests: summaries(),
+      ...(rankType === 26 ? { rankType, rankVerified: clients.length } : {}) };
     await Promise.all(clients.map(client => client.close()));
     await stop();
     report.passed = report.failures.length === 0 && report.serverErrors.length === 0;

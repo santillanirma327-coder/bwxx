@@ -28,7 +28,6 @@ import { artifactCollectionScore, heroCollectionScore, compareCollection, crossR
 import type { CollectionScore, RankExtra } from '../services/crossRank.ts';
 import { rankDetailsHidden } from '../services/systemSettings.ts';
 import { quickRanked, quickTerm } from '../services/quickActivity.ts';
-import { ysyjRankOf } from './yanshan.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import {enqueueRankQuery} from '../services/rankQueryBatch.ts';
 
@@ -115,7 +114,7 @@ export class RankModule implements GameModule {
   readonly name = 'rank';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 7].includes(Number(ctx.data.type) || RANK_TYPE.fc)
+    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 7, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
       ? enqueueRankQuery(ctx, context => this.onQuery(context)) : this.onQuery(ctx));
     reg.on(NProto.S15006, (ctx) => this.onWorship(ctx));
   }
@@ -311,11 +310,10 @@ export class RankModule implements GameModule {
   /** Native flame-path board: difficulty first, then stars; include persisted offline progress. */
   private onYanshanQuery(ctx: GameContext, page: number, num: number): void {
     const player = ctx.session.player;
-    const scored = ctx.world.rankEntries().flatMap(entry => {
+    const scored = ctx.world.rankEntries('yanshan').flatMap(entry => {
       const p = entry.player;
-      if (p.lev < 185 || (player && p.row.zone_id !== player.row.zone_id)) return [];
-      const score = ysyjRankOf(p, ctx.world.deps.data);
-      return score ? [{ player: p, ...score }] : [];
+      if (entry.difficulty === undefined || (player && p.row.zone_id !== player.row.zone_id)) return [];
+      return [{ player: p, difficulty: entry.difficulty, stars: entry.stars }];
     }).sort((a, b) => b.difficulty - a.difficulty || b.stars - a.stars || a.player.rid - b.player.rid);
     const start = (page - 1) * num;
     const list: RankRow[] = scored.slice(start, start + num).map((score, i) => {

@@ -62,7 +62,7 @@ test('a later cached-module getter cannot change the captured hero equipment use
   assert.equal(hero.eqm_list[0].base_id, 5002010); assert.deepEqual(f.state(), before);
 });
 
-for (const scope of ['full', 'arena', 'campaign', 'fc', 'runningMan', 'titles']) {
+for (const scope of ['full', 'arena', 'campaign', 'fc', 'runningMan', 'titles', 'yanshan']) {
   test(`${scope} retries an initially unreadable matching live source in creation order without rescanning offline roles`, t => {
     const f = fixture(t), last = f.add('末位角色'), read = f.target.read.bind(f.target), batch = f.target.readMany.bind(f.target);
     const all = f.repo.allRoles.bind(f.repo); let scans = 0, broken = true;
