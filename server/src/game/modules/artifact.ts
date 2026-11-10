@@ -172,6 +172,8 @@ export class ArtifactModule implements GameModule {
     session.send=(code:number,data:Record<string,unknown>)=>{
       const payload=structuredClone(data);
       if(code===cmd&&payload.res===0)throw new ArtifactCultivationRefusal(payload);
+      // Original on31304 rebuilds the still-open cost page immediately from PropsCtrl.
+      if(code===NProto.R31304&&payload.res===1)player.afterCommit(()=>new BagModule().pushChange(ctx,StorageType.backpack));
       player.afterCommit(()=>ctx.session.send(code,payload));
     };
     try {player.commitMutation(()=>{
