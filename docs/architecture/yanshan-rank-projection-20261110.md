@@ -1,6 +1,6 @@
 # 炎山榜独立只读进度投影（2026-11-10）
 
-状态：建立真实World公开协议失败基线，尚未修改运行时。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`f3a2a99`，持续目标active。
+状态：实现、相关299项、全量13680项及原生暖冷通过，待300改后负载。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`f3a2a99`，持续目标active。
 
 独立World/Repo/type26已观测到：合法难度1/3星正常上榜，pending英雄变坏后整个角色被隐藏，修复英雄后再次上榜，查询SQL不变。本地证据`server/data/runtime-verification/continuous-20261110-yanshan-world-baseline.json`。原因是炎山榜先构建包含战力/副本的完整投影，而实际只消费炎山难度与星数。
 
@@ -14,4 +14,19 @@
 
 工具增加`--rank-type 26`（限定cultivated）；仅该选项种入三组难度0/1/2及星数3/6/9的合成炎山进度，默认type2/3夹具不变。混合阶段核实际回包类型、人数、自身难度与星数，落盘核完整炎山JSON且冷重启后逐角色再查询真实type26。此为合成负载存档，不声称真实逐关获得。
 
-工具专项10/0（644.0641ms），双角色3秒type26烟测passed=true、SQL完整性ok且同库冷恢复与冷榜单各2。下一步在未改运行时的同工具版本建立300角色type26基线；运行期间保持来源文件不变，再实施独立投影。
+工具专项10/0（644.0641ms），双角色3秒type26烟测passed=true、SQL完整性ok且同库冷恢复与冷榜单各2，目录`server/data/runtime-verification/mixed-capacity/run-1794276175444`。工具及真实失败回归提交`e2be355`，主线尚未合入未完成工作。
+
+## 300改前基线
+
+命令`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated --rank-type 26`，目录`server/data/runtime-verification/mixed-capacity/run-1794276217508`，实际退出1，`2026-11-10T02:08:14.479Z`结束且passed=false。303项失败：HTTP2、15001超时232、14002超时52、10010超时15、指标控制超时1、优雅停服超时1。serverErrors日志0不能视为通过，未产生有效混合阶段、持久核验或冷恢复，不据此计算p99和收益比例。只由工具结束其自启隔离子进程，未操作正式实例。
+
+## 实现与验证
+
+`yanshan`独立范围只在185级及以上读取炎山只读快照，使用原`ysyjRankOf`规则，返回difficulty/stars标量；其他模块不参与。未上榜记录保留角色身份，在线直接变化、坏源修复和失败保存保留源沿用已有刷新语义，离线保留30秒缓存与统一失效。type26加入已有同步网络读取批次，不跨批缓存评分，原完整/战力范围及炎山战斗结算未改。
+
+- 相关命令`node --test --test-reporter=tap tests/rank*.test.ts tests/yanshan*.test.ts tests/fightCapacityProjection.test.ts tests/clonePlainSave.test.ts tests/heroPreviewCopy.test.ts tests/hangupChapterProjection.test.ts tests/capacity*.test.ts`，299/0（4173.2042ms），日志`server/data/runtime-verification/continuous-20261110-yanshan-rank-related.log`。覆盖实际坏英雄/禁止无关读取、原排序分页、区域/185级、旧档与坏分值、标量对照、嵌套隔离、未标记成长、29999/30000ms、失败保存及成功释放、所有scope坏源恢复、同批精确自身分值和后续批次即时成长。
+- 全量`node --test --test-reporter=tap tests/*.test.ts`实际退出0，13680/0（145043.0542ms），日志`continuous-20261110-yanshan-rank-full.log`。
+- 原生`node tools/runOptimizationAcceptance.cjs --rank`实际退出0、NATIVE_OK，隔离目录`server/data/runtime-verification/rank-query/optimization-1794276678752`，暖报告`rank-query-browser-1794276679703`、真实重启冷报告`rank-query-browser-1794276702223`各6项均通过，errors/nativeErrors/resources全空，server.log ERROR行0。
+- 已实看冷启动`00-native-flame-rank.png`：原炎山面板真实鼠标按钮打开排行榜，同区榜首难度1/6星、本人难度0/3星且名次2，外区排除。原主线30/12、战力/头像详情、真实40→41成长与冷持久同时通过。
+
+下一步以相同工具、夹具与命令执行300改后type26负载，必须核SQL、300冷登录及300次冷榜查询，之后才集成主线。

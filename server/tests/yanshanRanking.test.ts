@@ -9,6 +9,7 @@ import { RankModule } from '../src/game/modules/rank.ts';
 import { YanshanModule, getYanshanSave, ysyjRankOf } from '../src/game/modules/yanshan.ts';
 import { createHero } from '../src/game/modules/hero.ts';
 import { countItem } from '../src/game/services/item.ts';
+import { previewPlayer } from '../src/game/services/previewPlayer.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
 
 const data = new GameData('data/config');
@@ -103,6 +104,57 @@ test('real World flame packets read progress and profile without unrelated comba
   target.readMany = keys => {assert.ok(!keys.some(key => forbidden.includes(key))); return batch(keys);};
   const before = f.state(), packet = f.rank();
   assert.equal(packet.list.find((row: any) => row.id === target.rid)?.val2, 6); assert.deepEqual(f.state(), before);
+});
+
+test('flame scalar snapshots match the existing reader and keep unopened and level-locked sources local', t => {
+  const f = fixture(t); f.add(0, 3); const target = f.add(1, 6), locked = f.add(2, 9, 1, 184), missing = f.add(); f.add(2, 9, 2);
+  const expected = f.players.filter(p => p.row.zone_id === 1).map(player => ({rid: player.rid,
+    score: player.lev < 185 ? undefined : ysyjRankOf(previewPlayer(player), data)}));
+  const read = locked.read.bind(locked); locked.read = ((key: string) => {assert.notEqual(key, 'yanshan'); return read(key);}) as Player['read'];
+  const before = f.state(), entries = f.world.rankEntries('yanshan');
+  assert.deepEqual(entries.map(e => ({rid: e.player.rid, difficulty: e.difficulty, stars: e.stars})),
+    expected.map(({rid, score}) => ({rid, difficulty: score?.difficulty, stars: score?.stars ?? 0})));
+  assert.ok(entries.every(e => Object.keys(e).sort().join(',') === 'difficulty,player,stars'));
+  assert.equal(missing.peek('yanshan'), undefined); assert.deepEqual(f.state(), before);
+  locked.read = read; locked.row.lev = 185;
+  assert.equal(f.rank().list.find((row: any) => row.id === locked.rid)?.val2, 9);
+  assert.equal(f.world.rankEntries('yanshan').find(e => e.player.rid === target.rid)?.stars, 6);
+});
+
+test('flame snapshots isolate captured scalar and nested progress while unmarked online growth is immediate', t => {
+  const f = fixture(t); f.add(0, 3); const target = f.add(1, 6);
+  const first = f.world.rankEntries('yanshan').find(e => e.player.rid === target.rid)!;
+  target.read<any>('yanshan').rounds['1'].stars['3'] = 3; target.row.name = '即时炎山身份';
+  const before = f.state(), next = f.world.rankEntries('yanshan').find(e => e.player.rid === target.rid)!;
+  assert.equal(first.stars, 6); assert.equal(first.player.read<any>('yanshan').rounds['1'].stars['3'], 0);
+  assert.equal(next.stars, 9); assert.equal(next.player.name, '即时炎山身份');
+  first.stars = 999; first.player.row.name = '调用者污染'; first.player.read<any>('yanshan').rounds['1'].stars['3'] = 999;
+  assert.equal(f.world.rankEntries('yanshan').find(e => e.player.rid === target.rid)?.stars, 9);
+  assert.equal(target.read<any>('yanshan').rounds['1'].stars['3'], 3); assert.deepEqual(f.state(), before);
+});
+
+test('flame offline snapshots retain the exact thirty-second boundary and reject caller pollution', t => {
+  const f = fixture(t); f.add(0, 3); const target = f.add(1, 6); f.world.onlineByRid.delete(target.rid);
+  let time = 1800000000000; t.mock.method(Date, 'now', () => time);
+  const entry = () => f.world.rankEntries('yanshan').find(e => e.player.rid === target.rid)!;
+  const first = entry(); first.stars = 999; first.player.read<any>('yanshan').rounds['1'].stars['3'] = 999;
+  const updated = structuredClone(target.read<any>('yanshan')); updated.rounds['1'].stars['3'] = 3;
+  f.repo.saveModule(target.rid, 'yanshan', updated); time += 29999;
+  assert.equal(entry().stars, 6); assert.equal(entry().player.read<any>('yanshan').rounds['1'].stars['3'], 0);
+  time++; assert.equal(entry().stars, 9);
+  updated.rounds['1'].stars['4'] = 3; f.repo.saveModule(target.rid, 'yanshan', updated); f.world.invalidateRank();
+  const before = f.state(); assert.equal(entry().stars, 12); assert.deepEqual(f.state(), before);
+});
+
+test('flame retained progress survives failed background writes and remains exact after successful release to SQL', t => {
+  const f = fixture(t); f.add(0, 3); const target = f.add(1, 6); f.world.onlineByRid.delete(target.rid); f.world.retainUnsavedPlayer(target);
+  const score = () => f.rank().list.find((row: any) => row.id === target.rid)?.val2;
+  assert.equal(score(), 6); target.read<any>('yanshan').rounds['1'].stars['3'] = 3; target.markDirty('yanshan'); assert.equal(score(), 9);
+  const save = f.repo.saveModule.bind(f.repo); let unavailable = true;
+  f.repo.saveModule = (rid, module, value) => {if (unavailable && rid === target.rid && module === 'yanshan') throw Error('flame save unavailable'); save(rid, module, value);};
+  (f.world as any).tick(); assert.equal(score(), 9); assert.equal(f.repo.loadModule<any>(target.rid, 'yanshan', undefined).rounds['1'].stars['3'], 0);
+  unavailable = false; (f.world as any).tick(); const before = f.state();
+  assert.equal(score(), 9); assert.equal(f.repo.loadModule<any>(target.rid, 'yanshan', undefined).rounds['1'].stars['3'], 3); assert.deepEqual(f.state(), before);
 });
 
 test('malformed legacy scores cannot inflate or poison the whole leaderboard', t => {
