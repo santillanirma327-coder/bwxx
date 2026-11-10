@@ -106,9 +106,10 @@ if (args.includes('--worker')) {
   assert.ok(Number.isInteger(activityIntervalMs) && activityIntervalMs >= 1000 && activityIntervalMs <= 60000, 'activity interval must be 1000..60000ms');
   assert.ok(simulateActivity || !args.includes('--activity-interval-ms'), 'activity interval requires --simulate-activity');
   assert.ok(['starter', 'cultivated'].includes(fixture), 'fixture must be starter or cultivated');
-  assert.ok([2, 3, 5, 6, 10, 25, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign), 5 (trial), 6 (guild), 10 (quick), 25 (hard tower) or 26 (flame path)');
-  assert.ok(![5, 6, 10, 25, 26].includes(rankType) || fixture === 'cultivated', 'trial/guild/quick/hard-tower/flame-path ranking requires the cultivated fixture');
+  assert.ok([2, 3, 5, 6, 10, 21, 22, 23, 24, 25, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign), 5 (trial), 6 (guild), 10 (quick), 21..24 (country), 25 (hard tower) or 26 (flame path)');
+  assert.ok(![5, 6, 10, 21, 22, 23, 24, 25, 26].includes(rankType) || fixture === 'cultivated', 'trial/guild/quick/country/hard-tower/flame-path ranking requires the cultivated fixture');
   assert.ok(levels.length && levels.every((n, i) => Number.isInteger(n) && n > 0 && n <= 1000 && (!i || n > levels[i - 1])));
+  assert.ok(![21, 22, 23, 24].includes(rankType) || levels.at(-1) <= 600, 'country fixture supports configured floors 1..600');
   assert.ok(Number.isFinite(seconds) && seconds >= 3 && seconds <= 600);
   const output = path.join(root, 'data/runtime-verification/mixed-capacity', `run-${Date.now()}`);
   fs.mkdirSync(output, { recursive: true });
@@ -142,7 +143,7 @@ if (args.includes('--worker')) {
   const summaries = () => Object.fromEntries([...phase].map(([cmd, stats]) => [cmd, { ...distribution(stats.ms), failures: stats.failures }]));
   function verifyRankReply(client, rank, count) {
     assert.equal(rank.type, rankType); assert.ok(rank.list.length > 0);
-    if ([5, 25].includes(rankType)) {
+    if ([5, 21, 22, 23, 24, 25].includes(rankType)) {
       assert.equal(rank.total, report.fixture.roles); assert.equal(Number(rank.self_val1), client.index); assert.equal(rank.self_rank, report.fixture.roles - client.index + 1);
       assert.equal(rank.desc, '');
       for (const row of rank.list) {
@@ -368,11 +369,11 @@ if (args.includes('--worker')) {
       client.loginReady = true;
     }));
     assert.equal((await httpRequest('/health')).body.online, expected.length);
-    if ([5, 6, 10, 25, 26].includes(rankType)) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
+    if ([5, 6, 10, 21, 22, 23, 24, 25, 26].includes(rankType)) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
       verifyRankReply(client, await client.request(15001, { type: rankType, page: 1, num: 20 }), expected.length);
     }));
     report.coldRestart = { verified: clients.length, syntheticActivitySignals: activityCount(), requests: summaries(),
-      ...([5, 6, 10, 25, 26].includes(rankType) ? { rankType, rankVerified: clients.length } : {}) };
+      ...([5, 6, 10, 21, 22, 23, 24, 25, 26].includes(rankType) ? { rankType, rankVerified: clients.length } : {}) };
     await Promise.all(clients.map(client => client.close()));
     await stop();
     report.passed = report.failures.length === 0 && report.serverErrors.length === 0;

@@ -4,7 +4,31 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers, cultivatedTrialProgress, cultivatedHardTowerProgress } from '../tools/capacityFixture.mjs';
+import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers, cultivatedTrialProgress, cultivatedHardTowerProgress, cultivatedCountryHistory } from '../tools/capacityFixture.mjs';
+
+for (const rankType of [21, 22, 23, 24]) test(`country ${rankType} fixture verifies exact country history and rejects a different country or changed record`, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
+  t.after(() => {
+    assert.equal(path.dirname(dir), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^bwxx-fixture-/);
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  const fixture = await seedCultivatedFixture(dir, 3, JSON.parse(fs.readFileSync('config.json', 'utf8')), {rankType});
+  assert.equal(fixture.historyCount, 1001); assert.deepEqual(fixture.country, {syntheticProgress: true, rankType, minimum: 1, maximum: 3});
+  assert.equal(Object.keys(cultivatedCountryHistory(600, rankType))[0], String((rankType + 87) * 10000 + 600));
+  assert.throws(() => cultivatedCountryHistory(0, rankType)); assert.throws(() => cultivatedCountryHistory(601, rankType)); assert.throws(() => cultivatedCountryHistory(1, 20));
+  const db = new DatabaseSync(path.join(dir, 'game.db'));
+  try {
+    const roles = db.prepare('SELECT rid FROM role ORDER BY rid').all().map((row, i) => ({rid: row.rid, index: i + 1}));
+    assert.equal(verifyCultivatedPersistence(db, roles, {rankType}).countryVerified, 3);
+    const row = db.prepare("SELECT data FROM role_module WHERE rid=? AND module='dungeon'").get(roles[0].rid), original = JSON.parse(String(row!.data));
+    const id = (rankType + 87) * 10000 + 1, save = structuredClone(original); save.his[id].count = 2;
+    const update = db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='dungeon'"); update.run(JSON.stringify(save), roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType}));
+    delete save.his[id]; Object.assign(save.his, cultivatedCountryHistory(1, rankType === 24 ? 21 : rankType + 1)); update.run(JSON.stringify(save), roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType}));
+    update.run(JSON.stringify(original), roles[0].rid); assert.equal(verifyCultivatedPersistence(db, roles, {rankType}).countryVerified, 3);
+  } finally {db.close();}
+});
 
 test('cultivated fixture refuses occupied directories before touching existing files', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
