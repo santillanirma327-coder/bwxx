@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin } from '../tools/capacityFixture.mjs';
+import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers } from '../tools/capacityFixture.mjs';
 
 test('cultivated fixture refuses occupied directories before touching existing files', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
@@ -96,5 +96,36 @@ test('quick capacity verification requires matching real participation and globa
     const season = JSON.parse(String(seasonRow!.v)); season.scores[String(roles[0].rid)] = 2;
     db.prepare('UPDATE global_kv SET v=? WHERE k=?').run(JSON.stringify(season), 'quickActivity:season:2');
     assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 10, zoneId: 2}));
+  } finally {db.close();}
+});
+
+test('guild capacity fixture verifies real membership and computes a SQL-only exact power oracle', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
+  t.after(() => {
+    assert.equal(path.dirname(dir), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^bwxx-fixture-/);
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  const config = JSON.parse(fs.readFileSync('config.json', 'utf8')), fixture = await seedCultivatedFixture(dir, 11, config, {rankType: 6});
+  assert.deepEqual(fixture.guild.groups.map(group => group.members.length), [10, 1]);
+  const db = new DatabaseSync(path.join(dir, 'game.db'));
+  try {
+    const roles = db.prepare('SELECT rid FROM role ORDER BY rid').all().map((row, i) => ({rid: row.rid, index: i + 1}));
+    assert.equal(verifyCultivatedPersistence(db, roles, {rankType: 6}).guildVerified, 11);
+    const oracle = await readCultivatedGuildPowers(db); assert.equal(oracle.length, 2);
+    assert.ok(oracle.every(group => group.power > 0)); assert.equal(oracle[0].power, oracle[1].power * 10);
+    const before = db.prepare('SELECT * FROM role_module ORDER BY rid,module').all(); await readCultivatedGuildPowers(db);
+    assert.deepEqual(db.prepare('SELECT * FROM role_module ORDER BY rid,module').all(), before);
+    db.prepare('UPDATE role SET guild_id=0 WHERE rid=?').run(roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
+    db.prepare('UPDATE role SET guild_id=? WHERE rid=?').run(8000000, roles[0].rid);
+    db.prepare('UPDATE role SET guild_job=10 WHERE rid=?').run(roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
+    db.prepare('UPDATE role SET guild_job=100 WHERE rid=?').run(roles[0].rid);
+    const guild = db.prepare('SELECT members FROM guild WHERE guild_id=?').get(8000000), members = JSON.parse(String(guild!.members));
+    members[String(roles[0].rid)].post = 1; db.prepare('UPDATE guild SET members=? WHERE guild_id=?').run(JSON.stringify(members), 8000000);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
+    members[String(roles[0].rid)].post = 2;
+    delete members[String(roles[1].rid)]; db.prepare('UPDATE guild SET members=? WHERE guild_id=?').run(JSON.stringify(members), 8000000);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
   } finally {db.close();}
 });

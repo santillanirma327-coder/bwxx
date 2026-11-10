@@ -1,5 +1,5 @@
 // Starts ONLY its own isolated server/database; never connects to a supplied production URL.
-// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3|10|26]
+// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3|6|10|26]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { getHeapStatistics } from 'node:v8';
 import { CapacityClient } from './capacityClient.mjs';
-import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence, cultivatedYanshanScore } from './capacityFixture.mjs';
+import { seedCultivatedFixture, assertCultivatedLogin, verifyCultivatedPersistence, cultivatedYanshanScore, readCultivatedGuildPowers } from './capacityFixture.mjs';
 import { withLoginKeepAlive } from './capacityLoginGroup.mjs';
 import { createCapacityMemorySeries } from './capacityMemory.mjs';
 
@@ -102,8 +102,8 @@ if (args.includes('--worker')) {
   const fixture = option('--fixture', 'starter');
   const rankType = Number(option('--rank-type', '2'));
   assert.ok(['starter', 'cultivated'].includes(fixture), 'fixture must be starter or cultivated');
-  assert.ok([2, 3, 10, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign), 10 (quick) or 26 (flame path)');
-  assert.ok(![10, 26].includes(rankType) || fixture === 'cultivated', 'quick/flame-path ranking requires the cultivated fixture');
+  assert.ok([2, 3, 6, 10, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign), 6 (guild), 10 (quick) or 26 (flame path)');
+  assert.ok(![6, 10, 26].includes(rankType) || fixture === 'cultivated', 'guild/quick/flame-path ranking requires the cultivated fixture');
   assert.ok(levels.length && levels.every((n, i) => Number.isInteger(n) && n > 0 && n <= 1000 && (!i || n > levels[i - 1])));
   assert.ok(Number.isFinite(seconds) && seconds >= 3 && seconds <= 600);
   const output = path.join(root, 'data/runtime-verification/mixed-capacity', `run-${Date.now()}`);
@@ -121,6 +121,7 @@ if (args.includes('--worker')) {
     config: { logLevel: config.logLevel, maxFramesPerSecond: config.maxFramesPerSecond, starter: config.starter }, fixture: { kind: fixture },
     stages: [], failures: [], serverErrors: [], passed: false };
   let child, port, wsPort, requestId = 0, clients = [], phase = new Map();
+  let guildOracle;
   const observe = (cmd, ms, ok) => {
     const key = String(cmd), entry = phase.get(key) ?? { ms: [], failures: 0 };
     entry.ms.push(ms); if (!ok) entry.failures++; phase.set(key, entry);
@@ -128,7 +129,20 @@ if (args.includes('--worker')) {
   const summaries = () => Object.fromEntries([...phase].map(([cmd, stats]) => [cmd, { ...distribution(stats.ms), failures: stats.failures }]));
   function verifyRankReply(client, rank, count) {
     assert.equal(rank.type, rankType); assert.ok(rank.list.length > 0);
-    if (rankType === 10) {
+    if (rankType === 6) {
+      const groups = report.fixture.guild.groups, own = groups[Math.floor((client.index - 1) / 10)];
+      assert.equal(rank.total, groups.length); assert.equal(rank.desc, own.name); assert.equal(rank.self_val3, own.members.length);
+      assert.ok(rank.self_rank > 0 && rank.self_rank <= groups.length); assert.ok(Number(rank.self_val1) > 0);
+      for (const row of rank.list) {
+        const expected = groups.find(group => group.id === Number(row.id)); assert.ok(expected);
+        assert.equal(Number(row.role_id), expected.leaderRid); assert.equal(row.desc, expected.name); assert.equal(row.val3, expected.members.length); assert.ok(Number(row.val1) > 0);
+        if (guildOracle) assert.equal(Number(row.val1), guildOracle.find(group => group.id === expected.id).power);
+      }
+      if (guildOracle) {
+        const expected = guildOracle.find(group => group.id === own.id);
+        assert.equal(Number(rank.self_val1), expected.power); assert.equal(rank.self_rank, expected.rank);
+      }
+    } else if (rankType === 10) {
       assert.equal(rank.total, Math.min(count, 200)); assert.equal(Number(rank.self_val1), 1); assert.equal(rank.self_rank, client.index);
     } else assert.ok(rank.total >= count);
     if (rankType === 26) {
@@ -321,6 +335,7 @@ if (args.includes('--worker')) {
       assert.equal(battles, expected.reduce((n, c) => n + c.battles, 0));
       report.persistence = { integrity: 'ok', roles: clients.length, checkedStages: expected.length, battles, bytes: fs.statSync(dbFile).size };
       if (fixture === 'cultivated') report.persistence.fixture = verifyCultivatedPersistence(db, expected, { rankType, zoneId: protocol.zoneId });
+      if (rankType === 6) report.persistence.guildPowerOracle = guildOracle = await readCultivatedGuildPowers(db, protocol.zoneId);
     } finally { db.close(); }
     await start();
     clients = []; phase = new Map();
@@ -332,11 +347,11 @@ if (args.includes('--worker')) {
       client.loginReady = true;
     }));
     assert.equal((await httpRequest('/health')).body.online, expected.length);
-    if ([10, 26].includes(rankType)) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
+    if ([6, 10, 26].includes(rankType)) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
       verifyRankReply(client, await client.request(15001, { type: rankType, page: 1, num: 20 }), expected.length);
     }));
     report.coldRestart = { verified: clients.length, requests: summaries(),
-      ...([10, 26].includes(rankType) ? { rankType, rankVerified: clients.length } : {}) };
+      ...([6, 10, 26].includes(rankType) ? { rankType, rankVerified: clients.length } : {}) };
     await Promise.all(clients.map(client => client.close()));
     await stop();
     report.passed = report.failures.length === 0 && report.serverErrors.length === 0;
