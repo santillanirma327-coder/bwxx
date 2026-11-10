@@ -1,5 +1,6 @@
 // Starts ONLY its own isolated server/database; never connects to a supplied production URL.
-// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3|6|10|26]
+// node tools/mixedCapacityBench.mjs --levels 50,100,300 --seconds 30 [--profile] [--fixture cultivated] [--rank-type 2|3|5|6|10|26]
+// --simulate-activity explicitly models active bots; default clients send no synthetic user-activity signals.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -93,17 +94,20 @@ if (args.includes('--worker')) {
       }
     } catch (error) { process.send({ id: message.id, error: String(error) }); }
   });
-  const { zoneId, logLevel, maxFramesPerSecond, heartbeatTimeoutMs, openTime, defaultReply, gameWebRoot } = world.deps.config;
+  const { zoneId, logLevel, maxFramesPerSecond, heartbeatTimeoutMs, idleTimeoutMs, openTime, defaultReply, gameWebRoot } = world.deps.config;
   process.send({ ready: true, pid: process.pid, database: world.deps.config.dbFile, runtime: runtimeIdentity(),
-    effectiveConfig: { zoneId, logLevel, maxFramesPerSecond, heartbeatTimeoutMs, openTime, defaultReply, gameWebRoot } });
+    effectiveConfig: { zoneId, logLevel, maxFramesPerSecond, heartbeatTimeoutMs, idleTimeoutMs, openTime, defaultReply, gameWebRoot } });
 } else {
   const levels = option('--levels', '50,100,300').split(',').map(Number);
   const seconds = Number(option('--seconds', '30'));
   const fixture = option('--fixture', 'starter');
   const rankType = Number(option('--rank-type', '2'));
+  const simulateActivity = args.includes('--simulate-activity'), activityIntervalMs = Number(option('--activity-interval-ms', '30000'));
+  assert.ok(Number.isInteger(activityIntervalMs) && activityIntervalMs >= 1000 && activityIntervalMs <= 60000, 'activity interval must be 1000..60000ms');
+  assert.ok(simulateActivity || !args.includes('--activity-interval-ms'), 'activity interval requires --simulate-activity');
   assert.ok(['starter', 'cultivated'].includes(fixture), 'fixture must be starter or cultivated');
-  assert.ok([2, 3, 6, 10, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign), 6 (guild), 10 (quick) or 26 (flame path)');
-  assert.ok(![6, 10, 26].includes(rankType) || fixture === 'cultivated', 'guild/quick/flame-path ranking requires the cultivated fixture');
+  assert.ok([2, 3, 5, 6, 10, 26].includes(rankType), 'rank type must be 2 (power), 3 (campaign), 5 (trial), 6 (guild), 10 (quick) or 26 (flame path)');
+  assert.ok(![5, 6, 10, 26].includes(rankType) || fixture === 'cultivated', 'trial/guild/quick/flame-path ranking requires the cultivated fixture');
   assert.ok(levels.length && levels.every((n, i) => Number.isInteger(n) && n > 0 && n <= 1000 && (!i || n > levels[i - 1])));
   assert.ok(Number.isFinite(seconds) && seconds >= 3 && seconds <= 600);
   const output = path.join(root, 'data/runtime-verification/mixed-capacity', `run-${Date.now()}`);
@@ -118,9 +122,18 @@ if (args.includes('--worker')) {
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sources: sourceIdentity(),
     output, levels, seconds, rankType, workload: `closed-loop: heartbeat each 2s; hangup/tax each 6s; rank type ${rankType} each 12s; real battle each 10s; gzip JS each 1s`,
+    activitySimulation: {enabled: simulateActivity, intervalMs: activityIntervalMs, description: 'Opt-in synthetic S10016 signals during protocol traffic; not trusted browser input; server idle policy remains unchanged.'},
     config: { logLevel: config.logLevel, maxFramesPerSecond: config.maxFramesPerSecond, starter: config.starter }, fixture: { kind: fixture },
-    stages: [], failures: [], serverErrors: [], passed: false };
+    stages: [], failures: [], serverErrors: [], disconnectNotices: [], passed: false };
   let child, port, wsPort, requestId = 0, clients = [], phase = new Map();
+  const activityCount = () => clients.reduce((sum, client) => sum + client.syntheticActivitySignals, 0);
+  const capturedDisconnects = new Set();
+  const captureDisconnects = () => {
+    for (const client of clients) if (client.disconnectNotice && !capturedDisconnects.has(client)) {
+      capturedDisconnects.add(client);
+      report.disconnectNotices.push({index: client.index, rid: client.rid, notice: client.disconnectNotice, close: client.closeInfo});
+    }
+  };
   let guildOracle;
   const observe = (cmd, ms, ok) => {
     const key = String(cmd), entry = phase.get(key) ?? { ms: [], failures: 0 };
@@ -129,7 +142,14 @@ if (args.includes('--worker')) {
   const summaries = () => Object.fromEntries([...phase].map(([cmd, stats]) => [cmd, { ...distribution(stats.ms), failures: stats.failures }]));
   function verifyRankReply(client, rank, count) {
     assert.equal(rank.type, rankType); assert.ok(rank.list.length > 0);
-    if (rankType === 6) {
+    if (rankType === 5) {
+      assert.equal(rank.total, report.fixture.roles); assert.equal(Number(rank.self_val1), client.index); assert.equal(rank.self_rank, report.fixture.roles - client.index + 1);
+      assert.equal(rank.desc, '');
+      for (const row of rank.list) {
+        const best = report.fixture.roles - row.rank + 1;
+        assert.equal(Number(row.val1), best); assert.equal(row.name, '高养成' + String(best).padStart(4, '0')); assert.equal(row.desc, best + '关');
+      }
+    } else if (rankType === 6) {
       const groups = report.fixture.guild.groups, own = groups[Math.floor((client.index - 1) / 10)];
       assert.equal(rank.total, groups.length); assert.equal(rank.desc, own.name); assert.equal(rank.self_val3, own.members.length);
       assert.ok(rank.self_rank > 0 && rank.self_rank <= groups.length); assert.ok(Number(rank.self_val1) > 0);
@@ -262,7 +282,7 @@ if (args.includes('--worker')) {
       await control('startMetrics');
       const loginStart = performance.now();
       await withLoginKeepAlive(clients, () => mapLimit(Array.from({ length: count - clients.length }), 10, async () => {
-        const client = new CapacityClient(`ws://127.0.0.1:${wsPort}`, clients.length + 1, protocol, observe);
+        const client = new CapacityClient(`ws://127.0.0.1:${wsPort}`, clients.length + 1, protocol, observe, {simulateActivity, activityIntervalMs});
         clients.push(client); await client.login(fixture === 'cultivated');
         if (fixture === 'cultivated') assertCultivatedLogin(client);
         client.loginReady = true;
@@ -276,11 +296,11 @@ if (args.includes('--worker')) {
         }));
         report.fixture.quick = { actual14105: clients.filter(client => client.quickReady).length, timesPerRole: 1, openTime: 0, localWeekly: true };
       }
-      const login = { ms: round(performance.now() - loginStart), requests: summaries(), server: await control('metrics', `login-${count}`) };
+      const login = { ms: round(performance.now() - loginStart), syntheticActivitySignals: activityCount(), requests: summaries(), server: await control('metrics', `login-${count}`) };
       assert.equal((await httpRequest('/health')).body.online, count);
       phase = new Map();
       await control('startMetrics');
-      const startTime = performance.now(), deadline = startTime + seconds * 1000;
+      const startTime = performance.now(), deadline = startTime + seconds * 1000, activityBefore = activityCount();
       const clientLag = monitorEventLoopDelay({ resolution: 10 }); clientLag.enable();
       const clientCpu = process.cpuUsage();
       const httpTimes = [], healthTimes = []; let bytes = 0;
@@ -313,7 +333,7 @@ if (args.includes('--worker')) {
       const elapsed = performance.now() - startTime, metrics = await control('metrics', `mixed-${count}`);
       clientLag.disable();
       const requests = summaries();
-      report.stages.push({ count, login, mixed: { elapsedMs: round(elapsed), requests,
+      report.stages.push({ count, login, mixed: { elapsedMs: round(elapsed), requests, syntheticActivitySignals: activityCount() - activityBefore,
         requestsPerSecond: round(Object.values(requests).reduce((n, r) => n + r.count, 0) / (elapsed / 1000)),
         httpMs: distribution(httpTimes), healthMs: distribution(healthTimes), httpBytes: bytes, server: metrics,
         client: { cpu: process.cpuUsage(clientCpu), loopP95Ms: round(clientLag.percentile(95) / 1e6), loopMaxMs: round(clientLag.max / 1e6) } },
@@ -338,20 +358,21 @@ if (args.includes('--worker')) {
       if (rankType === 6) report.persistence.guildPowerOracle = guildOracle = await readCultivatedGuildPowers(db, protocol.zoneId);
     } finally { db.close(); }
     await start();
+    captureDisconnects();
     clients = []; phase = new Map();
     await withLoginKeepAlive(clients, () => mapLimit(expected, 10, async previous => {
-      const client = new CapacityClient(`ws://127.0.0.1:${wsPort}`, previous.index, protocol, observe);
+      const client = new CapacityClient(`ws://127.0.0.1:${wsPort}`, previous.index, protocol, observe, {simulateActivity, activityIntervalMs});
       clients.push(client); await client.login(true);
       if (fixture === 'cultivated') assertCultivatedLogin(client);
       assert.equal(client.rid, previous.rid); assert.equal(client.stage, previous.stage);
       client.loginReady = true;
     }));
     assert.equal((await httpRequest('/health')).body.online, expected.length);
-    if ([6, 10, 26].includes(rankType)) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
+    if ([5, 6, 10, 26].includes(rankType)) await withLoginKeepAlive(clients, () => mapLimit(clients, 10, async client => {
       verifyRankReply(client, await client.request(15001, { type: rankType, page: 1, num: 20 }), expected.length);
     }));
-    report.coldRestart = { verified: clients.length, requests: summaries(),
-      ...([6, 10, 26].includes(rankType) ? { rankType, rankVerified: clients.length } : {}) };
+    report.coldRestart = { verified: clients.length, syntheticActivitySignals: activityCount(), requests: summaries(),
+      ...([5, 6, 10, 26].includes(rankType) ? { rankType, rankVerified: clients.length } : {}) };
     await Promise.all(clients.map(client => client.close()));
     await stop();
     report.passed = report.failures.length === 0 && report.serverErrors.length === 0;
@@ -360,6 +381,7 @@ if (args.includes('--worker')) {
   } finally {
     await Promise.allSettled(clients.map(client => client.close()));
     try { await stop(); } catch (error) { report.failures.push(String(error)); }
+    captureDisconnects();
     report.finishedAt = new Date().toISOString();
     fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   }

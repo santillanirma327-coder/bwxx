@@ -5,7 +5,7 @@ import { ByteReader, ByteWriter, decode, encode, packFrame } from '../src/net/co
 import { ByteQueue } from '../src/net/byteQueue.ts';
 
 export class CapacityClient {
-  constructor(url, index, protocol, observe) {
+  constructor(url, index, protocol, observe, {simulateActivity = false, activityIntervalMs = 30000} = {}) {
     this.url = url;
     this.index = index;
     this.protocol = protocol;
@@ -17,6 +17,9 @@ export class CapacityClient {
     this.battles = 0;
     this.wins = 0;
     this.account = `capacity_${index}`;
+    this.simulateActivity = simulateActivity;
+    this.activityIntervalMs = activityIntervalMs;
+    this.syntheticActivitySignals = 0;
   }
 
   async connect() {
@@ -36,6 +39,7 @@ export class CapacityClient {
           const data = decode(schema, new ByteReader(body));
           assert.ok(data, `Incomplete receive ${cmd}`);
           this.received++;
+          if (cmd === 12021) this.disconnectNotice = data;
           if ([12011, 20000, 14101].includes(cmd)) this.latest.set(cmd, data);
           for (const waiter of this.waiters) {
             if (waiter.cmd === cmd && waiter.match(data)) waiter.finish(null, data);
@@ -46,7 +50,10 @@ export class CapacityClient {
       }
     });
     this.ws.addEventListener('error', () => this.fail(new Error(`WebSocket error, client ${this.index}`)));
-    this.ws.addEventListener('close', () => this.fail(new Error(`WebSocket closed, client ${this.index}`)));
+    this.ws.addEventListener('close', event => {
+      this.closeInfo = {code: event.code, reason: event.reason};
+      this.fail(new Error(`WebSocket closed, client ${this.index}, code ${event.code}, reason ${event.reason}, notice ${this.disconnectNotice?.code ?? ''}`));
+    });
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.ws.close(); reject(new Error('WebSocket connect timeout')); }, 30000);
       this.ws.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
@@ -83,6 +90,7 @@ export class CapacityClient {
     const started = performance.now();
     const response = this.wait(cmd);
     try {
+      this.noteSyntheticActivity();
       this.send(cmd, data);
       const result = await response;
       this.observe(cmd, performance.now() - started, true);
@@ -94,6 +102,16 @@ export class CapacityClient {
       await response.catch(() => {});
       throw error;
     }
+  }
+
+  /** Explicit active-bot scenario; never claim these are trusted browser input events. */
+  noteSyntheticActivity() {
+    if (!this.simulateActivity || !this.entered) return;
+    const now = Date.now();
+    if (this.lastSyntheticActivityAt !== undefined && now - this.lastSyntheticActivityAt < this.activityIntervalMs) return;
+    this.send(10016);
+    this.lastSyntheticActivityAt = now;
+    this.syntheticActivitySignals++;
   }
 
   async login(existing = false) {
@@ -122,6 +140,7 @@ export class CapacityClient {
     const [enter, , heroes] = await Promise.all([entered, initialHangup, initialHeroes]);
     assert.equal(enter.code, 1, String(enter.msg));
     assert.ok(heroes.list.length > 0, 'real starter heroes must exist');
+    this.entered = true;
     await this.request(10010);
     this.stage = Number((await this.request(14101)).cur_id);
   }

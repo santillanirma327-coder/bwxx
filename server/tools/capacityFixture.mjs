@@ -4,6 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GUILD_POST, postToClient } from '../src/game/services/guildState.ts';
 
+export function cultivatedTrialProgress(index) {
+  assert.ok(Number.isInteger(index) && index > 0 && index <= 1000);
+  const start = Math.max(1, index - 10);
+  return {best: index, start, next: start, status: 1, passed: []};
+}
+
 export function cultivatedYanshanScore(index) {
   assert.ok(Number.isInteger(index) && index > 0 && index <= 1000);
   return { difficulty: (index - 1) % 3, stars: ((index - 1) % 3 + 1) * 3 };
@@ -44,6 +50,7 @@ export async function seedCultivatedFixture(output, count, config, { rankType = 
         initial.modules.formation.pos = Object.fromEntries(Array.from({ length: 6 }, (_, n) => [n + 1, n + 1]));
         initial.modules.dungeon = { his: Object.fromEntries(historyIds.map(id => [id, { dungeon_id: id, count: 1, first_time: 1700000000, is_pass_award: 1 }])),
           todayPass: {}, day: '', buyCount: {}, firstAward: [], endlessAward: [], trial: { best: 0, start: 1, next: 1, status: 1, passed: [] } };
+        if (rankType === 5) initial.modules.dungeon.trial = cultivatedTrialProgress(i);
         if (rankType === 26) initial.modules.yanshan = cultivatedYanshanSave(i);
         for (const [key, value] of Object.entries(initial.modules)) repo.saveModule(role.rid, key, value);
       }
@@ -59,6 +66,7 @@ export async function seedCultivatedFixture(output, count, config, { rankType = 
       }
     });
     return { kind: 'cultivated', synthetic: true, roles: count, heroCount: 88, deployed: 6, heroLevel: 150, heroStar: 10, heroStage: 6, roleLevel: 220, historyCount: historyIds.length,
+      ...(rankType === 5 ? { trial: { syntheticProgress: true, minimum: 1, maximum: count } } : {}),
       ...(rankType === 26 ? { yanshan: { difficulties: [0, 1, 2], stars: [3, 6, 9] } } : {}),
       ...(rankType === 6 ? { guild: { syntheticMembership: true, groupSize: 10, groups: guildGroups } } : {}),
       description: 'All roles are seeded before the first start; not a simulation of earning upgrades. Actual login, battle and persistence use unchanged server handlers.' };
@@ -86,6 +94,7 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 
     assert.ok(heroes.every(h => h.lev === 150 && h.star === 10 && h.stage === 6));
     assert.deepEqual(JSON.parse(get.get(rid, 'formation').data).pos, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 });
     assert.equal(Object.keys(JSON.parse(get.get(rid, 'dungeon').data).his).length, 1000);
+    if (rankType === 5) assert.deepEqual(JSON.parse(get.get(rid, 'dungeon').data).trial, cultivatedTrialProgress(index));
     if (rankType === 26) assert.deepEqual(JSON.parse(get.get(rid, 'yanshan').data), cultivatedYanshanSave(index));
     if (rankType === 10) {
       assert.equal(quick.scores[String(rid)], 1);
@@ -113,6 +122,7 @@ export function verifyCultivatedPersistence(db, roles, { rankType = 2, zoneId = 
     }
   }
   return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000,
+    ...(rankType === 5 ? { trialVerified: roles.length } : {}),
     ...(rankType === 10 ? { quickVerified: roles.length, quickTermStart: quick.term.start } : {}),
     ...(rankType === 6 ? { guildVerified: roles.length, guildCount: Math.ceil(roles.length / 10) } : {}),
     ...(rankType === 26 ? { yanshanVerified: roles.length } : {}) };

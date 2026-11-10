@@ -24,7 +24,7 @@ function flush(world: World, batch: Batch): void {
   // and the event loop cannot run growth/settlement between these readers.
   const entries = new Map<string, unknown>();
   const view: World = batch.kind === 'rank' ? Object.create(world) : world;
-  if (batch.kind === 'rank') view.rankEntries = ((...args: [] | ['profile'] | ['fc'] | ['arena'] | ['campaign'] | ['runningMan'] | ['yanshan']) => {
+  if (batch.kind === 'rank') view.rankEntries = ((...args: [] | ['profile'] | ['fc'] | ['arena'] | ['campaign'] | ['trial'] | ['runningMan'] | ['yanshan']) => {
     const key = args[0] ?? 'full';
     if (!entries.has(key)) entries.set(key, Reflect.apply(world.rankEntries, world, args));
     return entries.get(key);
