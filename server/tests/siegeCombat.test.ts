@@ -326,7 +326,7 @@ test('siege forbids enemy headquarters, defense does not grant repeat damage, an
     f.setup(); const before = structuredClone(f.state());
     f.call(31914, { city_id: 2, type: 41 }); assert.equal(f.last(31914).res, 0); assert.deepEqual(f.state(), before);
     f.call(31912); const initial = Number(f.last(31912).embattle_list[0].fc);
-    f.player.set('artifact', { owned: { '13020010': 1 }, equips: { '1': { id: 13020010, help_id: 0, lev: 1, star: 0, change_lev: 0 } } });
+    f.player.set('artifact', { ...f.player.read<any>('artifact'), owned: { '13020010': 1 }, equips: { '1': { id: 13020010, help_id: 0, lev: 1, star: 0, change_lev: 0 } } });
     f.call(31912); assert.equal(Number(f.last(31912).embattle_list[0].fc), initial);
     f.call(31911, { list: [f.saveTeam(41, 1)] }); assert.equal(f.last(31911).res, 1);
     f.call(31912); const fc = Number(f.last(31912).embattle_list[0].fc);

@@ -58,6 +58,22 @@ import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSyn
 /** ★ 神器升级后要刷主城战力（R12011）+ 武将列表（R20000） */
 import { pushRoleData } from './role.ts';
 import {dismantleArtifacts} from '../services/artifactDismantle.ts';
+import {assertArtifactSearchState} from '../services/artifactSearchStateValidation.ts';
+import {assertEconomicState} from '../services/welfareValidation.ts';
+import {previewPlayer} from '../services/previewPlayer.ts';
+import {BagModule,StorageType} from './bag.ts';
+
+class ArtifactSearchRefusal extends Error {
+  readonly response:Record<string,unknown>;
+  constructor(response:Record<string,unknown>){super(String(response.msg));this.response=response;}
+}
+
+/** Original GALtUi hides paid single unless an exhausted free quota has a future refresh timestamp. */
+function nextSearchFreeTime(save:ArtifactSave,freeLeft:number):number {
+  if(freeLeft>0)return save.next_free_time;
+  const next=new Date();next.setHours(24,0,0,0);
+  return Math.max(save.next_free_time,Math.floor(next.getTime()/1000));
+}
 
 export class ArtifactModule implements GameModule {
   readonly name = 'artifact';
@@ -611,7 +627,10 @@ export class ArtifactModule implements GameModule {
   /** 按玩家等级选档（`lev_min`/`lev_max`），并做每日重置 */
   private rowFor(ctx: GameContext, player: Player, save: ArtifactSave): SearchRow | null {
     const today = todayKey();
-    if (save.day !== today) {
+    save.day ??= today;
+    save.free_used ??= 0;save.buy_used ??= 0;save.total_draws ??= 0;
+    save.next_free_time ??= 0;save.active ??= 0;save.owned ??= {};
+    if (save.day < today) {
       save.day = today;
       save.free_used = 0;
       save.buy_used = 0;
@@ -638,6 +657,14 @@ export class ArtifactModule implements GameModule {
   }
 
   private pushInfo(ctx: GameContext): void {
+    const player=ctx.session.player;if(!player)return;
+    try {assertArtifactSearchState(player);}
+    catch(error){ctx.world.log.error(`神器搜寻查询拒绝 rid=${player.rid}: ${String(error)}`);return;}
+    const session=Object.create(ctx.session);session.player=previewPlayer(player);
+    this.pushSearchInfo({...ctx,session});
+  }
+
+  private pushSearchInfo(ctx:GameContext):void {
     const player = ctx.session.player;
     if (!player) return;
     const save = getArtifactSave(player);
@@ -652,7 +679,7 @@ export class ArtifactModule implements GameModule {
     const goldTotal = row?.gold_times ?? 0;
     ctx.session.send(NProto.R31401, {
       left_free_times: Math.max(0, freeTotal - save.free_used),
-      next_free_time: save.next_free_time,
+      next_free_time: nextSearchFreeTime(save,freeTotal-save.free_used),
       left_buy_times: Math.max(0, goldTotal - save.buy_used),
       active: hasPrivilege(player, PRIVILEGE.artifact) ? 1 : save.active,
     });
@@ -677,6 +704,28 @@ export class ArtifactModule implements GameModule {
    *   免费次数 `free_times` = 3（每天），元宝次数上限 `gold_times` = 10（每天）。
    */
   private onDraw(ctx: GameContext): void {
+    const player=ctx.session.player;if(!player)return;
+    const session=Object.create(ctx.session);
+    session.send=(cmd:number,data:Record<string,unknown>)=>{
+      const payload=structuredClone(data);
+      if(cmd===NProto.R31402&&payload.res===0)throw new ArtifactSearchRefusal(payload);
+      player.afterCommit(()=>{
+        if(cmd===NProto.R31402){new BagModule().pushChange(ctx,StorageType.backpack);pushRoleData(ctx.session);}
+        ctx.session.send(cmd,payload);
+      });
+    };
+    try {player.commitMutation(()=>{
+      assertArtifactSearchState(player);assertEconomicState(ctx,['wallet','bag']);
+      this.draw({...ctx,session});
+    });}
+    catch(error){
+      ctx.world.log.error(`神器搜寻保存失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R31402,error instanceof ArtifactSearchRefusal?error.response:
+        {res:0,msg:'神器搜寻存档或保存异常，请修复后重试',module:0,times:0,left_free_times:0,next_free_time:0,left_buy_times:0,item_list:[]});
+    }
+  }
+
+  private draw(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
     const data = ctx.world.deps.data;
@@ -692,7 +741,7 @@ export class ArtifactModule implements GameModule {
       ctx.session.send(NProto.R31402, {
         module: 0,
         left_free_times: Math.max(0, freeTotal - save.free_used),
-        next_free_time: save.next_free_time,
+        next_free_time: nextSearchFreeTime(save,freeTotal-save.free_used),
         left_buy_times: Math.max(0, (row?.gold_times ?? 0) - save.buy_used),
         item_list: [],
         ...payload,
@@ -772,7 +821,6 @@ export class ArtifactModule implements GameModule {
     const rareGot = new Map<number, { name: string; num: number }>();
     let seq = save.total_draws;
     let bonusGot: ReturnType<typeof grantByDesc> | undefined;
-    try { player.commitMutation(() => {
     if (payment === 'free') save.free_used += times;
     else if (payment === 'compass') {
       if (!removeItem(player, itemLoss.baseId, itemLoss.num)) throw new Error('罗盘不足');
@@ -827,11 +875,7 @@ export class ArtifactModule implements GameModule {
     const bonus = ten ? cfg.multi_award : cfg.single_award;
     bonusGot = bonus ? grantByDesc(player, bonus) : undefined;
     player.markDirty('artifact');
-    }); } catch (e) {
-      ctx.world.log.error(`神器搜寻保存失败 rid=${player.rid}: ${(e as Error).message}`);
-      reply({ res: 0, msg: '搜寻失败，请重试', times: 0 }); return;
-    }
-    markSystemDirty(player, 'artifact');
+    player.afterCommit(()=>markSystemDirty(player, 'artifact'));
 
     reply({ res: 1, msg: '', times, item_list: itemList });
     /**
@@ -840,8 +884,8 @@ export class ArtifactModule implements GameModule {
      *   （用户反馈：抽到东西要有提示，泛游那边也是这样）
      */
     pushGainPopup(ctx.session, bonusGot ?? { items: [], assets: [] }, itemList);
-    ctx.world.log.info(
+    player.afterCommit(()=>ctx.world.log.info(
       `神器搜寻 rid=${player.rid} times=${times} 抽到 ${itemList.length} 件，剩余免费 ${Math.max(0, row.free_times - save.free_used)} / 元宝 ${Math.max(0, row.gold_times - save.buy_used)}`
-    );
+    ));
   }
 }

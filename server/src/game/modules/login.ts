@@ -32,6 +32,7 @@ import {assertElrShopState} from '../services/elrShopStateValidation.ts';
 import {assertMingzhaoScoreState} from '../services/mingzhaoScoreStateValidation.ts';
 import {assertHardTowerQuotaState,hardTowerQuotaLimits} from '../services/hardTowerQuotaStateValidation.ts';
 import {assertYanshanState} from '../services/yanshanStateValidation.ts';
+import {assertArtifactSearchState} from '../services/artifactSearchStateValidation.ts';
 import {mingzhaoQuotaLimits} from '../services/mingzhaoQuotaStateValidation.ts';
 import { assertJadeDrawState, assertPointDrawState, assertConsumeState, assertUpLevelState, assertChargeState, assertWeekendState } from '../services/activityDrawStateValidation.ts';
 import { assertArtifactPavilionState } from '../services/artifactPavilionStateValidation.ts';
@@ -362,6 +363,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录炎山存档异常，保留原档: ${String(error)}`);
       reply(rcmd, {code: 0, msg: '炎山存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel});
+      return;
+    }
+    try { assertArtifactSearchState(candidate); }
+    catch (error) {
+      world.log.error(`登录神器搜寻存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, {code:0,msg:'神器搜寻存档异常，请联系管理员修复',timestamp:nowSec(),world_lev:cfg.worldLevel});
       return;
     }
     try { assertHardTowerQuotaState(candidate, hardTowerQuotaLimits(world.deps.data)); }
