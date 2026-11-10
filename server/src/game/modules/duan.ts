@@ -9,6 +9,7 @@ import {RES_ATTR} from '../services/attrs.ts';
 import {costRes} from '../services/wallet.ts';
 import {duanMatchingPacket} from '../services/duanCombat.ts';
 import {startDuanMatch,cancelDuanMatch,skipDuanMatch,settleDuanMatch,duanPendingResult,duanResultPacket} from '../services/duanMatches.ts';
+import {duanOrderNotice} from '../services/duanOrder.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -53,6 +54,7 @@ export class DuanModule implements GameModule {
  private sync(ctx:GameContext,nonce?:number):boolean {
   const completed=settleDuanMatch(ctx,nonce);
   if(completed)this.notify(ctx,()=>{this.panel(ctx);ctx.reply(NProto.R14309,{match_status:0,sys_type:1});ctx.reply(NProto.R14306,duanResultPacket(completed));});
+  if(completed)this.notify(ctx,()=>{const {packet,red}=duanOrderNotice(ctx);ctx.reply(NProto.R19158,packet);if(red)ctx.reply(NProto.R19161,{});});
   this.arm(ctx);return !!completed;
  }
  private arm(ctx:GameContext):void {

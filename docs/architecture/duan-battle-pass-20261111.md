@@ -68,3 +68,21 @@
 最终补强待结算比赛不能丢弃真实prepared战报、后台保存拒绝损坏摘要，扩大相关`node --test --test-reporter=tap tests/duan*.test.ts tests/player*.test.ts tests/heroLink*.test.ts tests/artifactCultivation*.test.ts tests/dragonArena.test.ts`435/0、0跳过（4443.9684ms），证据`continuous-20261111-duan-matches-related.log`。6进程恢复复跑通过，`continuous-20261111-duan-process-recovery-final.log`、`duan-match-recovery-fIz7dz/report.json`。
 
 全仓`node --test --test-reporter=tap tests/*.test.ts`首轮14409/0（134056.7784ms）；最终形态补强后复跑14410/0、0跳过（137570.2688ms），证据`continuous-20261111-duan-matches-full-final.log`。全部使用内存或runtime-verification独立库，无正式端口/库/时钟修改。仍按WIP提交工作分支，未合main；下一段优先19158/19160真实累计对应领奖与1302权益，再补首达/榜单/赛季奖励和原生实际入口验收。单场奖励原依据继续取证，不以空award宣称完整恢复。
+
+## 战令领奖及1302进行中
+
+上述真实匹配/车轮战、来源/回放与6进程恢复已保存到工作分支`51e31070`。接续增加独立`DuanOrderModule`和`duanOrder.ts`：19158只读共同赛季及原4期权利，前3期输出真实胜场，第4期输出真实挑战场次；19160只领取指定原档，普通及进阶分别记账，失败同事务回滚，成功保存后19159更新领取行、19160确认及17021弹奖。原第4期0场普通1券保持，空普通高档不能免费领取进阶。真实比赛成功提交后143xx同时推最新19158，存在可领奖时再推19161，不依靠客户端重开刷新进度。
+
+新增`grantDuanRewards`在发奖前验证wallet/bag实际SQL与pending及来源指纹，发奖后校验变更钱包uint32、变更背包数量/实例signed int32；未改变的合法旧高数量保持。实际段位胜利→首档1券、真正败局第4期只增场次、不增胜场、普通后再激活只领进阶、冷后拒重、精确两种上限、失败SQL与坏源均有专项。
+
+1302只允许原商品type17/price128/gold1280/gift0，每赛季1份；复用已有本地商品支付约定：先付1280元宝，随后返原商品配置1280元宝，余额不足不能借返利激活，不产生现金累计/日充/VIP。权益与支付/返利同外层充值事务提交，失败不通知、不留激活；赛季转换保留原购买及领取历史，新季权益重新购买。`buy_preview/preview`仍仅有展示证据，不作为立即物品发放来源；先激活逐档进阶领取权，预览即时奖仍需取证。
+
+为了不让正式主线出现“可购买但无玩法入口”，充值校验仅在world.modules同时真正装入`kfLol`及`duanOrder`时接受1302；目前默认主线85模块未注册这两模块，1302仍明确拒绝，既有90项未开放商品契约保持。尚不开放kfdan_status，不把后端专项等同原生闭环。
+
+战令专项及原未开放商品/秘境购买相关359/0（3236.116ms，`continuous-20261111-duan-order-purchase-related.log`）；扩大段位/Player/链接/神器/龙战/充值与秘境724/0、0跳过（5733.5813ms，`continuous-20261111-duan-order-expanded.log`）。下一段继续原生真实战令按钮、支付与领奖的暖冷验证，再补首达、真实榜单、上半/赛末发奖/称号及单场奖励原依据。
+
+复核再加“1302坏type0不得转普通充值”回归，固定SKU先于通用商品类型分支校验，原90项未开放商品仍全部保持。最终扩大725/0、0跳过（6038.8042ms，`continuous-20261111-duan-order-expanded-final.log`）。战令6独立进程链路`node tools/duanOrderRecoveryProbe.ts`暖/冷两轮通过：真实100级武将击败实际1级防守→领普通1券→激活部分SQL失败→冷购买成功→冷只补进阶1券及1张高级券→冷拒绝重复购买/领取；最终1真实胜场/1挑战/1战报，普通券合计2、高级券1，元宝1280，不生成现金/日充，证据`continuous-20261111-duan-order-process-recovery-final.log`及`duan-order-recovery-xkgMjO/report.json`。不是GM增加胜场，也不是原生浏览器验收。
+
+下一批首达奖励须补赛季初始段位证据（原帮助明确只领初始段位以上），不能仅凭当前/最高段位把继承来的低档奖励全领。半季结算须使用真实历史时点的进度及配对时间，不能用赛末当前等级冒充上半结束等级；继续保留现有未结算账本和观察赛季。
+
+战令这一段全仓首轮14462/0（142731.5056ms），SKU类型补强后最终全仓14463/0、0跳过（141127.9639ms），`node --test --test-reporter=tap tests/*.test.ts`，证据`continuous-20261111-duan-order-full-final.log`。工作分支WIP保存；本次代码没有全局注册两个模块、没有打开原生入口和默认1302，也没有合main。原生暖冷与整个排位剩余奖励/排名/赛季闭环仍未验收，持续目标保持active。

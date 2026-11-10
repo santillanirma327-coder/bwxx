@@ -16,7 +16,7 @@ function fixture(t:TestContext){
 }
 test('native matching packet sequence follows durable reservation and server countdown automatically settles',t=>{
  const f=fixture(t);assert.equal(f.call().res,1);assert.deepEqual(f.packets.map(p=>p.cmd),[14302,14301,14309,14303]);assert.equal(f.packets.at(-1).data.role_list.length,2);assert.equal(f.state().quota.freeUsed,1);assert.equal(f.jobs.at(-1)!.delay,3000);
- f.packets.length=0;f.advance();f.fire();assert.deepEqual(f.packets.map(p=>p.cmd),[14301,14309,14306]);assert.equal(f.state().order.played,1);assert.equal(f.state().records.length,1);assert.ok(f.state().stats.maxDamage>0);
+ f.packets.length=0;f.advance();f.fire();assert.deepEqual(f.packets.map(p=>p.cmd),[14301,14309,14306,19158]);assert.equal(f.packets.at(-1).data.win_num,f.state().order.wins);assert.equal(f.state().order.played,1);assert.equal(f.state().records.length,1);assert.ok(f.state().stats.maxDamage>0);
  const before=f.sql();f.fire();assert.deepEqual(f.sql(),before);assert.equal(f.packets.filter(p=>p.cmd===14306).length,1);
 });
 test('automatic settlement partial failure retries once with no premature success',t=>{const f=fixture(t);f.call();f.advance();const before=f.sql(),save=f.repo.saveModule.bind(f.repo);f.repo.saveModule=(...args)=>{save(...args);if(args[1]==='kfLol')throw Error('timer-partial');};f.packets.length=0;f.fire();assert.deepEqual(f.sql(),before);assert.equal(f.packets.length,0);assert.equal(f.jobs.at(-1)!.delay,1000);f.repo.saveModule=save;f.fire();assert.equal(f.state().order.played,1);assert.equal(f.packets.filter(p=>p.cmd===14306).length,1);});
