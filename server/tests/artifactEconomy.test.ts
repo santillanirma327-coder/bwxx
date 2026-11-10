@@ -276,7 +276,7 @@ test('artifact transformation gates, atomic payment, seventh star and rebirth re
   const f = fixture(); try {
     const id = 13040010; const save = getArtifactSave(f.player); save.owned[String(id)] = 18; save.progress![String(id)] = { lev: 1, star: 2 };
     addItem(f.player, 13040080, 10); addItem(f.player, 1000260, 3000); f.player.markDirty('artifact'); f.player.flush(true);
-    assert.equal(f.call(31310, { id }).res, 0); save.progress![String(id)].star = 3;
+    assert.equal(f.call(31310, { id }).res, 0); getArtifactSave(f.player).progress![String(id)].star = 3;
     f.player.row.lev = 159; assert.equal(f.call(31310, { id }).res, 0); f.player.row.lev = 160;
     f.player.markDirty('artifact'); f.player.flush(true); const before = f.snapshot(); const persist = f.repo.saveModule.bind(f.repo); let writes = 0;
     f.repo.saveModule = (rid, mod, value) => { persist(rid, mod, value); if (++writes === 2) throw new Error('injected transform failure'); };

@@ -252,8 +252,9 @@ export class Repo {
     );
   }
 
-  saveModules(rid: number, modules: Iterable<[string, unknown]>): void {
+  saveModules(rid: number, modules: Iterable<[string, unknown]>, beforeSave?: () => void): void {
     this.db.tx(() => {
+      beforeSave?.();
       for (const [module, value] of modules) this.saveModule(rid, module, value);
     });
   }

@@ -69,6 +69,11 @@ class ArtifactSearchRefusal extends Error {
   constructor(response:Record<string,unknown>){super(String(response.msg));this.response=response;}
 }
 
+class ArtifactCultivationRefusal extends Error {
+  readonly response:Record<string,unknown>;
+  constructor(response:Record<string,unknown>){super(String(response.msg));this.response=response;}
+}
+
 /** Original GALtUi hides paid single unless an exhausted free quota has a future refresh timestamp. */
 function nextSearchFreeTime(save:ArtifactSave,freeLeft:number,now:number):number {
   if(freeLeft>0)return save.next_free_time;
@@ -112,14 +117,14 @@ export class ArtifactModule implements GameModule {
      * ★★★ **神器升级** `S31303 {id, to_lev}` → `R31303 {res, msg, id, lev}`（2026-10-04 新增）。
      * 消耗 = `god_animal_data#3[color*1000 + lev].item_cost` 里 `label='item'` 的 `{base_id, num}`。
      */
-    reg.on(NProto.S31303, (ctx) => this.onUpgrade(ctx));
-    reg.on(NProto.S31304, (ctx) => this.onStarUp(ctx));
+    reg.on(NProto.S31303, (ctx) => this.onCultivation(ctx,31303,next=>this.onUpgrade(next)));
+    reg.on(NProto.S31304, (ctx) => this.onCultivation(ctx,31304,next=>this.onStarUp(next)));
     reg.on(NProto.S31305, (ctx) => this.onDismantle(ctx));
-    reg.on(NProto.S31306, (ctx) => this.onRebirth(ctx));
+    reg.on(NProto.S31306, (ctx) => this.onCultivation(ctx,31306,next=>this.onRebirth(next)));
     reg.on(NProto.S31307, (ctx) => this.onWearArtifact(ctx));
     reg.on(NProto.S31308, (ctx) => this.onActivateHandbook(ctx));
     reg.on(NProto.S31309, (ctx) => this.onTakeOffArtifact(ctx));
-    reg.on(NProto.S31310, (ctx) => this.onTransform(ctx));
+    reg.on(NProto.S31310, (ctx) => this.onCultivation(ctx,31310,next=>this.onTransform(next)));
     reg.on(NProto.S31311, (ctx) => this.onSetHelp(ctx));
     reg.on(NProto.S31312, (ctx) => this.onRemoveHelp(ctx));
     /**
@@ -151,12 +156,33 @@ export class ArtifactModule implements GameModule {
      * 原生BackpackModel.getGodAnimalCombData读取comb_data#6；
      * num为需求量、god_animal_id为产物，当前需求为20/30/80。
      */
-    reg.on(NProto.S17055, (ctx) => this.onCombineFragment(ctx));
+    reg.on(NProto.S17055, (ctx) => this.onCultivation(ctx,17055,next=>this.onCombineFragment(next)));
   }
 
   onEnter(ctx: GameContext): void {
     this.pushInfo(ctx);
     this.pushArtifactList(ctx);
+  }
+
+  /** All reads/defaults, fees, inventory changes and notifications belong to one cultivation transaction. */
+  private onCultivation(ctx:GameContext,cmd:number,action:(ctx:GameContext)=>void):void {
+    const player=ctx.session.player;if(!player)return;
+    const session=Object.create(ctx.session);
+    session.send=(code:number,data:Record<string,unknown>)=>{
+      const payload=structuredClone(data);
+      if(code===cmd&&payload.res===0)throw new ArtifactCultivationRefusal(payload);
+      player.afterCommit(()=>ctx.session.send(code,payload));
+    };
+    try {player.commitMutation(()=>{
+      assertArtifactSearchState(player,()=>ctx.world.now());assertEconomicState(ctx,['wallet','bag']);
+      for(const module of ['artifact','wallet','bag'] as const)player.assertModuleSource(module);
+      action({...ctx,session});
+    });}
+    catch(error){
+      ctx.world.log.error(`神器培养${cmd}拒绝 rid=${player.rid}: ${String(error)}`);
+      const id=Number(ctx.data.id),fallback={res:0,msg:'神器材料或存档来源异常，请修复后重试',...(cmd!==17055?{id:Number.isSafeInteger(id)?id:0}:{}),...([31303,31304].includes(cmd)?{lev:0}:{})};
+      ctx.session.send(cmd,error instanceof ArtifactCultivationRefusal?error.response:fallback);
+    }
   }
 
   /* ==================== 神器碎片合成（17055） ==================== */
@@ -198,14 +224,14 @@ export class ArtifactModule implements GameModule {
 
     /** ④ 扣碎片 + 记入 `owned`（这样 31301 才能上阵） */
     const had = artifactCountOf(player, artifactId);
-    try { player.commitMutation(() => {
+    try {
       if (!removeItem(player, fragId, need)) throw new Error('碎片不足');
       const mirror = countItem(player, artifactId);
       if (mirror < had) addItem(player, artifactId, had - mirror);
       addItem(player, artifactId, groups);
       save.owned[String(artifactId)] = had + groups;
       player.markDirty('artifact');
-    }); } catch (e) {
+    } catch (e) {
       ctx.world.log.error(`神器合成保存失败 rid=${player.rid}: ${(e as Error).message}`);
       return fail('合成失败，请重试');
     }
@@ -219,9 +245,9 @@ export class ArtifactModule implements GameModule {
       items: [{ base_id: artifactId, num: groups }],
       assets: [],
     } as unknown as Parameters<typeof pushGainPopup>[1]);
-    ctx.world.log.info(
+    player.afterCommit(()=>ctx.world.log.info(
       `神器碎片合成 rid=${player.rid} 碎片${fragId}×${need} → 神器${artifactId}×${groups}（color${color} 需${needPerGroup}/组）`
-    );
+    ));
   }
 
   /* ==================== 神器本体 313xx ==================== */
@@ -293,12 +319,10 @@ export class ArtifactModule implements GameModule {
     const payment = [...need].map(([base_id, num]) => ({ type: 'loss', label: 'item', base_id, num }));
     if (!canAfford(player, payment).ok) return reply(0, '升级材料不足');
     try {
-      player.commitMutation(() => {
-        if (!costByDesc(player, payment)) throw new Error('升级材料不足');
-        save.progress![String(id)] = { ...progress, lev: toLev };
-        for (const eq of Object.values(save.equips ?? {})) if (eq.id === id) eq.lev = toLev;
-        player.markDirty('artifact');
-      });
+      if (!costByDesc(player, payment)) throw new Error('升级材料不足');
+      save.progress![String(id)] = { ...progress, lev: toLev };
+      for (const eq of Object.values(save.equips ?? {})) if (eq.id === id) eq.lev = toLev;
+      player.markDirty('artifact');
     } catch (e) {
       ctx.world.log.error(`神器升级保存失败 rid=${player.rid}: ${(e as Error).message}`);
       return reply(0, '升级失败，请重试');
@@ -309,7 +333,7 @@ export class ArtifactModule implements GameModule {
     pushRoleData(ctx.session);
     this.pushArtifactWarehouse(ctx);
     ctx.session.send(NProto.R31303, { res: 1, msg: '', id, lev: toLev });
-    ctx.world.log.info(`神器升级 rid=${player.rid} 神器=${id} ${cur} → ${toLev}（材料 ${[...need].map(([b, n]) => `${b}x${n}`).join('+') || '无'}）`);
+    player.afterCommit(()=>ctx.world.log.info(`神器升级 rid=${player.rid} 神器=${id} ${cur} → ${toLev}（材料 ${[...need].map(([b, n]) => `${b}x${n}`).join('+') || '无'}）`));
   }
 
   /** Costs are read from the current-star row, just like GACtrl.getStUpCost. */
@@ -331,7 +355,7 @@ export class ArtifactModule implements GameModule {
     const copies = Number(loss[1]); const total = artifactCountOf(player, id);
     if (total < copies + 1) return reply(0, '同名神器不足');
     if (!canAfford(player, row.item_loss).ok) return reply(0, '升星材料不足');
-    try { player.commitMutation(() => {
+    try {
       if (!costByDesc(player, row.item_loss)) throw new Error('升星材料不足');
       // Old saves mirrored copies into bag and owned. Keep one canonical count after spending.
       const bagCopies = countItem(player, id);
@@ -341,7 +365,7 @@ export class ArtifactModule implements GameModule {
       save.progress![String(id)] = { ...progress, star: star + 1 };
       for (const eq of Object.values(save.equips ?? {})) if (eq.id === id) eq.star = star + 1;
       player.markDirty('artifact');
-    }); } catch (e) {
+    } catch (e) {
       ctx.world.log.error(`神器升星保存失败 rid=${player.rid}: ${(e as Error).message}`);
       return reply(0, '升星失败，请重试');
     }
@@ -382,12 +406,12 @@ export class ArtifactModule implements GameModule {
     if (Object.values(save.equips ?? {}).some(eq => eq.help_id === id)) return reply(0, '助战神器无法幻形');
     const config = data.record<{ item_loss: unknown }>('god_animal_data', '9', 1);
     if (!config || !canAfford(player, config.item_loss).ok) return reply(0, '幻形材料不足');
-    try { player.commitMutation(() => {
+    try {
       if (!costByDesc(player, config.item_loss)) throw new Error('幻形材料不足');
       save.progress![String(id)] = { ...progress, change_lev: 1 };
       for (const eq of Object.values(save.equips ?? {})) if (eq.id === id) eq.change_lev = 1;
       player.markDirty('artifact');
-    }); } catch (e) {
+    } catch (e) {
       ctx.world.log.error(`神器幻形保存失败 rid=${player.rid}: ${(e as Error).message}`);
       return reply(0, '幻形失败，请重试');
     }
@@ -416,7 +440,7 @@ export class ArtifactModule implements GameModule {
       ...parseDescriptors(level.return), ...parseDescriptors(starred.return),
       ...parseDescriptors(transform?.item_loss).map(d => ({ ...d, type: 'gain' as const }))];
     const total = artifactCountOf(player, id); let got: ReturnType<typeof grantByDesc>;
-    try { got = player.commitMutation(() => {
+    try {
       if (!costByDesc(player, fee)) throw new Error('元宝不足');
       const mirror = countItem(player, id); if (mirror < total) addItem(player, id, total - mirror);
       if (!removeItem(player, id, 1)) throw new Error('神器数量异常');
@@ -426,8 +450,8 @@ export class ArtifactModule implements GameModule {
         else if (eq.help_id === id) eq.help_id = 0;
       }
       player.markDirty('artifact');
-      return grantByDesc(player, returns);
-    }); } catch (e) {
+      got = grantByDesc(player, returns);
+    } catch (e) {
       ctx.world.log.error(`神器重生保存失败 rid=${player.rid}: ${(e as Error).message}`);
       return reply(0, '重生失败，请重试');
     }

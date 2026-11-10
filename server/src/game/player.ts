@@ -9,8 +9,12 @@ import { createLogger } from '../core/log.ts';
 import { assertActivitySourceSave } from './services/activityChargeStateValidation.ts';
 import {installYanshanValidator} from './services/yanshanStateValidation.ts';
 import {installArtifactSearchValidator} from './services/artifactSearchStateValidation.ts';
+import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
+type SourceModule='wallet'|'bag'|'artifact';
+const sourceModules=new Set<string>(['wallet','bag','artifact']);
+const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {
   readonly row: RoleRow;
@@ -19,6 +23,9 @@ export class Player {
   private dirty = new Set<string>();
   private lastFlush = Date.now();
   private mutationEffects: (() => void)[] | null = null;
+  // Only three compact fingerprints per real player, never a second inventory snapshot.
+  private moduleSources = new Map<string,string>();
+  private guardedSources = new Set<string>();
   private log;
 
   private repo: Repo;
@@ -53,7 +60,8 @@ export class Player {
   get<T>(module: string, factory: () => T): T {
     const hit = this.cache.get(module);
     if (hit !== undefined) return hit as T;
-    const loaded = this.repo.loadModule<T | null>(this.rid, module, null);
+    const loaded = this.repo.loadModule<T | undefined>(this.rid, module, undefined);
+    this.rememberSource(module,loaded);
     if (loaded !== null && loaded !== undefined) {
       this.cache.set(module, loaded);
       return loaded;
@@ -73,8 +81,9 @@ export class Player {
   read<T>(module: string): T | undefined {
     const hit = this.cache.get(module);
     if (hit !== undefined) return hit as T;
-    const loaded = this.repo.loadModule<T | null>(this.rid, module, null);
+    const loaded = this.repo.loadModule<T | undefined>(this.rid, module, undefined);
     if (loaded === null || loaded === undefined) return undefined;
+    this.rememberSource(module,loaded);
     this.cache.set(module, loaded);
     return loaded;
   }
@@ -103,6 +112,7 @@ export class Player {
       for (const key of missing) {
         const value = loaded.get(key);
         if (value === undefined || value === null) continue;
+        this.rememberSource(key,value);
         this.cache.set(key, value);
         values.set(key, value);
       }
@@ -111,6 +121,7 @@ export class Player {
   }
 
   set<T>(module: string, value: T): void {
+    if(sourceModules.has(module)&&!this.cache.has(module))this.rememberSource(module,this.repo.loadModule(this.rid,module,undefined));
     this.cache.set(module, value);
     this.dirty.add(module);
   }
@@ -121,6 +132,30 @@ export class Player {
 
   get dirtyCount(): number {
     return this.dirty.size;
+  }
+
+  private rememberSource(module:string,value:unknown):void {
+    if(sourceModules.has(module))this.moduleSources.set(module,sourceFingerprint(value));
+  }
+
+  /** Explicit opt-in: compare SQL with the source we read, not with legitimate mutable pending gains. */
+  assertModuleSource(module:SourceModule):void {
+    this.guardedSources.add(module);
+    const durable=this.repo.loadModule<unknown>(this.rid,module,undefined);
+    if(durable===undefined&&this.repo.listModules(this.rid).includes(module))throw Error(`持久存档无法读取: ${module}`);
+    if(!this.moduleSources.has(module)){
+      if(this.cache.has(module))throw Error(`存档来源缺失: ${module}`);
+      this.rememberSource(module,durable);
+    }
+    if(this.moduleSources.get(module)!==sourceFingerprint(durable))throw Error(`存档来源已变化，请重新读取后重试: ${module}`);
+  }
+
+  private assertGuardedSources(modules:Iterable<string>):void {
+    for(const module of modules)if(this.guardedSources.has(module))this.assertModuleSource(module as SourceModule);
+  }
+
+  private advanceSources(modules:Iterable<string>):void {
+    for(const module of modules)if(this.cache.has(module))this.rememberSource(module,this.cache.get(module));
   }
 
   /** Defer notifications until the enclosing mutation is durable; discard them on rollback. */
@@ -143,10 +178,12 @@ export class Player {
       return {player, values};
     });
     repo.transaction(() => {
+      for(const {player,values} of plans)player.assertGuardedSources(values.keys());
       for (const {player, values} of plans) for (const [key, value] of values) repo.saveModule(player.rid, key, value);
     });
     for (const {player, values} of plans) for (const [key, value] of values) {
       player.cache.set(key, value);
+      player.rememberSource(key,value);
       player.dirty.delete(key);
     }
   }
@@ -157,6 +194,7 @@ export class Player {
     if (action.constructor.name === 'AsyncFunction') throw new Error('玩家结算事务必须同步执行');
     const cache = structuredClone(this.cache);
     const dirty = new Set(this.dirty);
+    const sources = new Map(this.moduleSources);
     const row = structuredClone(this.row);
     const effects: (() => void)[] = [];
     this.mutationEffects = effects;
@@ -165,16 +203,19 @@ export class Player {
       result = this.repo.transaction(() => {
         const value = action();
         if (value && typeof (value as { then?: unknown }).then === 'function') throw new Error('玩家结算事务不能返回 Promise');
+        this.assertGuardedSources(this.dirty);
         for (const module of this.dirty) {
           if (this.cache.has(module)) this.repo.saveModule(this.rid, module, this.cache.get(module));
         }
         return value;
       });
+      this.advanceSources(this.dirty);
       this.dirty.clear();
       this.lastFlush = Date.now();
     } catch (error) {
       this.cache = cache;
       this.dirty = dirty;
+      this.moduleSources = sources;
       Object.assign(this.row, row);
       throw error;
     } finally {
@@ -215,7 +256,8 @@ export class Player {
     if (!force && Date.now() - this.lastFlush < FLUSH_INTERVAL_MS) return false;
     const modules = [...this.dirty];
     try {
-      this.repo.saveModules(this.rid, modules.filter(module => this.cache.has(module)).map(module => [module, this.cache.get(module)]));
+      this.repo.saveModules(this.rid, modules.filter(module => this.cache.has(module)).map(module => [module, this.cache.get(module)]),()=>this.assertGuardedSources(modules));
+      this.advanceSources(modules);
       for (const module of modules) this.dirty.delete(module);
     } catch (e) {
       this.log.error(`存档失败，保留 ${modules.length} 个模块待重试: ${(e as Error).message}`);
