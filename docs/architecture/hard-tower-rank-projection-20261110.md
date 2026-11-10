@@ -1,6 +1,6 @@
 # 困难塔排行榜独立进度投影（2026-11-10）
 
-状态：独立投影已实现，专项14/0、相关779/0；全量、原生及改后300容量验收待完成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`c057bc8`，持续目标active。
+状态：业务`42dc8c03`专项14/0、相关779/0、最终全量13739/0；原生暖12/真实冷10及活跃300容量验收通过，待主线集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`c057bc8`，持续目标active。
 
 实际World/Repo中，健康12层查询者请求type25，实际榜首为30层；仅榜首pending英雄结构坏时，榜单总数2→1、查询者名次2→1，修复英雄后恢复。独立`getRgmanSave(previewPlayer(target)).hard_pass`在坏英雄时仍为30，查询SQL始终不变。版本`c057bc8b72464044cda0012d5fc59ea138b03f5a`，证据为本机忽略目录`server/data/runtime-verification/hardRankWorldBaseline20261110.mjs`及`continuous-20261110-hard-rank-world-baseline.json`。
 
@@ -23,3 +23,5 @@
 最终全量13739/0，0跳过，142453.5125ms，日志`continuous-20261110-hard-rank-full-final.log`；正在执行`node tools/runOptimizationAcceptance.cjs --rank`原生暖/真实停服同库冷验收。
 
 原生验收exit0、NATIVE_OK，暖12项/真实停服同库冷10项通过，两报告errors/nativeErrors/resources均0；实际困难塔面板详情鼠标点击发type25（完整榜请求num50），榜首预置30、本人12层/名次2，非膜拜、原空desc及离线SQL保持。两张`00-native-hard-tower-rank.png`已实际查看，显示完整榜首/本人/底部排名。目录`server/data/runtime-verification/rank-query/optimization-1794310611926/`，暖`rank-query-browser-1794310612951`、冷`rank-query-browser-1794310646267`，总日志`continuous-20261110-hard-native.log`。待同工具活跃300负载及集成复验。
+
+业务`42dc8c0372ff424bea8f5b2d53d2ffa2f6a4ffc4`以相同正式命令完成300改后，11:40:23.355至11:43:57.612 UTC，exit0、passed=true：10200有响应命令、900真实战斗、900困难榜查询；0请求失败/服务端错误/下线提示，SQL完整性ok、角色300/主线300/完整rgman JSON300一致，实际停服同库冷登录300及逐角色冷榜300通过。显式活动信号分别582/299/572另计，正式期限仍300000ms。首轮登录91990.29ms，混合事件循环p99 153.22ms，已测首启/混合RSS峰值736.14MiB，只记本场景短时观测，不与失败基线计算百分比、不宣称长期容量达标。目录`server/data/runtime-verification/mixed-capacity/run-1794310823348`，日志`continuous-20261110-hard-capacity-after.log`，紧凑复核`continuous-20261110-hard-capacity-comparison.json`。985来源全部与实测时指纹一致、漂移0，前后恰为上述4运行时文件变化，工具/配置/协议/夹具相同。
