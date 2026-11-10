@@ -41,3 +41,24 @@ test('cultivated login validation rejects truncated or downgraded protocol roste
   heroes[0].lev = 1; assert.throws(() => assertCultivatedLogin(client), /levels/);
   heroes.pop(); assert.throws(() => assertCultivatedLogin(client), /roster/);
 });
+
+test('flame-path capacity fixture verifies exact persisted progress and rejects score corruption', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
+  t.after(() => {
+    assert.equal(path.dirname(dir), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^bwxx-fixture-/);
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  const config = JSON.parse(fs.readFileSync('config.json', 'utf8'));
+  const fixture = await seedCultivatedFixture(dir, 3, config, {rankType: 26});
+  assert.deepEqual(fixture.yanshan, {difficulties: [0, 1, 2], stars: [3, 6, 9]});
+  const db = new DatabaseSync(path.join(dir, 'game.db'));
+  try {
+    const roles = db.prepare('SELECT rid FROM role ORDER BY rid').all().map((row, index) => ({rid: row.rid, index: index + 1}));
+    assert.equal(verifyCultivatedPersistence(db, roles, {rankType: 26}).yanshanVerified, 3);
+    const row = db.prepare("SELECT data FROM role_module WHERE rid=? AND module='yanshan'").get(roles[0].rid);
+    const save = JSON.parse(String(row!.data)); save.rounds['0'].stars['1'] = 2;
+    db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='yanshan'").run(JSON.stringify(save), roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 26}));
+    assert.equal(verifyCultivatedPersistence(db, roles.slice(1), {rankType: 26}).yanshanVerified, 2);
+  } finally {db.close();}
+});

@@ -3,7 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export async function seedCultivatedFixture(output, count, config) {
+export function cultivatedYanshanScore(index) {
+  assert.ok(Number.isInteger(index) && index > 0 && index <= 1000);
+  return { difficulty: (index - 1) % 3, stars: ((index - 1) % 3 + 1) * 3 };
+}
+
+function cultivatedYanshanSave(index) {
+  const { difficulty, stars } = cultivatedYanshanScore(index);
+  return { difficulty, rounds: { [difficulty]: { cond: {},
+    stars: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, Math.max(0, Math.min(3, stars - i * 3))])),
+    passed: {}, firstGot: {}, starClaimed: [], passClaimed: 0 } }, teams: [], perfect: 0, notice: 0, needReset: 0, opened: 1 };
+}
+
+export async function seedCultivatedFixture(output, count, config, { rankType = 2 } = {}) {
   const dbFile = path.join(output, 'game.db');
   assert.ok(Number.isInteger(count) && count > 0 && count <= 1000);
   assert.ok(fs.existsSync(output) && fs.readdirSync(output).length === 0, 'fixture requires an empty isolated output directory');
@@ -29,10 +41,12 @@ export async function seedCultivatedFixture(output, count, config) {
         initial.modules.formation.pos = Object.fromEntries(Array.from({ length: 6 }, (_, n) => [n + 1, n + 1]));
         initial.modules.dungeon = { his: Object.fromEntries(historyIds.map(id => [id, { dungeon_id: id, count: 1, first_time: 1700000000, is_pass_award: 1 }])),
           todayPass: {}, day: '', buyCount: {}, firstAward: [], endlessAward: [], trial: { best: 0, start: 1, next: 1, status: 1, passed: [] } };
+        if (rankType === 26) initial.modules.yanshan = cultivatedYanshanSave(i);
         for (const [key, value] of Object.entries(initial.modules)) repo.saveModule(role.rid, key, value);
       }
     });
     return { kind: 'cultivated', synthetic: true, roles: count, heroCount: 88, deployed: 6, heroLevel: 150, heroStar: 10, heroStage: 6, roleLevel: 220, historyCount: historyIds.length,
+      ...(rankType === 26 ? { yanshan: { difficulties: [0, 1, 2], stars: [3, 6, 9] } } : {}),
       description: 'All roles are seeded before the first start; not a simulation of earning upgrades. Actual login, battle and persistence use unchanged server handlers.' };
   } finally { db.close(); }
 }
@@ -43,14 +57,16 @@ export function assertCultivatedLogin(client) {
   assert.ok(heroes.every(h => Number(h.lev) === 150 && Number(h.star) === 10), 'cultivated levels must survive real login');
 }
 
-export function verifyCultivatedPersistence(db, roles) {
+export function verifyCultivatedPersistence(db, roles, { rankType = 2 } = {}) {
   const get = db.prepare('SELECT data FROM role_module WHERE rid=? AND module=?');
-  for (const { rid } of roles) {
+  for (const { rid, index } of roles) {
     const heroes = JSON.parse(get.get(rid, 'hero').data).heroes;
     assert.equal(heroes.length, 88);
     assert.ok(heroes.every(h => h.lev === 150 && h.star === 10 && h.stage === 6));
     assert.deepEqual(JSON.parse(get.get(rid, 'formation').data).pos, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 });
     assert.equal(Object.keys(JSON.parse(get.get(rid, 'dungeon').data).his).length, 1000);
+    if (rankType === 26) assert.deepEqual(JSON.parse(get.get(rid, 'yanshan').data), cultivatedYanshanSave(index));
   }
-  return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000 };
+  return { verified: roles.length, heroCount: 88, deployed: 6, historyCount: 1000,
+    ...(rankType === 26 ? { yanshanVerified: roles.length } : {}) };
 }
