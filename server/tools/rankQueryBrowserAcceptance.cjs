@@ -67,7 +67,7 @@ async function main(){
  const guildPower=()=>dbCall(repo=>[fixture.owner.rid,fixture.target.rid].reduce((sum,rid)=>sum+computeFightCapacity(previewPlayer(new Player(repo,repo.getRole(rid))),gameData),0));
  async function guildView(page,label){
   const power=guildPower(),before=saved(),packet=await query(page,6);
-  assert.equal(packet.total,1);assert.equal(packet.list[0].id,fixture.guild.id);assert.equal(Number(packet.list[0].role_id),fixture.target.rid);
+  assert.equal(packet.total,1);assert.equal(Number(packet.list[0].id),fixture.guild.id);assert.equal(Number(packet.list[0].role_id),fixture.target.rid);
   assert.equal(Number(packet.list[0].val1),power);assert.equal(packet.list[0].val3,2);assert.equal(packet.self_rank,1);assert.equal(Number(packet.self_val1),power);assert.equal(packet.desc,fixture.guild.name);
   await page.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));await open(page);await click(page,'rankUi','rankGroup4');
   await page.waitForFunction(({rid,power})=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankGuildUi);return v?.visible&&v.first_data?.role_id?.dataNum===rid&&Number(v.myFightLab?.text)===power&&v.fightLab?.text==='总战力：'+power;},{rid:fixture.target.rid,power});
