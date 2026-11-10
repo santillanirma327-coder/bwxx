@@ -57,6 +57,7 @@ import { hasPrivilege, PRIVILEGE } from './recharge.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 /** ★ 神器升级后要刷主城战力（R12011）+ 武将列表（R20000） */
 import { pushRoleData } from './role.ts';
+import {dismantleArtifacts} from '../services/artifactDismantle.ts';
 
 export class ArtifactModule implements GameModule {
   readonly name = 'artifact';
@@ -96,6 +97,7 @@ export class ArtifactModule implements GameModule {
      */
     reg.on(NProto.S31303, (ctx) => this.onUpgrade(ctx));
     reg.on(NProto.S31304, (ctx) => this.onStarUp(ctx));
+    reg.on(NProto.S31305, (ctx) => this.onDismantle(ctx));
     reg.on(NProto.S31306, (ctx) => this.onRebirth(ctx));
     reg.on(NProto.S31307, (ctx) => this.onWearArtifact(ctx));
     reg.on(NProto.S31308, (ctx) => this.onActivateHandbook(ctx));
@@ -333,6 +335,20 @@ export class ArtifactModule implements GameModule {
 
   private pushArtifactWarehouse(ctx: GameContext): void {
     if (ctx.session.player) ctx.session.send(NProto.R17000, { storagetype: 4, volume: 200, items: artifactWarehouseItems(ctx.session.player) });
+  }
+
+  /** Original resolve UI sends storage-4 identities; persist removal and all configured refunds together. */
+  private onDismantle(ctx:GameContext):void {
+    const player=ctx.session.player;if(!player)return;
+    let got:ReturnType<typeof grantByDesc>;
+    try {got=player.commitMutation(()=>dismantleArtifacts(ctx));}
+    catch(error){
+      ctx.world.log.error(`神器分解失败 rid=${player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R31305,{res:0,msg:error instanceof Error?error.message:'分解失败，请重试'});return;
+    }
+    this.pushArtifactWarehouse(ctx);this.pushHandbook(ctx);
+    markSystemDirty(player,'artifact');pushRoleData(ctx.session);
+    pushGainPopup(ctx.session,got);ctx.session.send(NProto.R31305,{res:1,msg:''});
   }
 
   private onTransform(ctx: GameContext): void {
