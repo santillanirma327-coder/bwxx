@@ -28,7 +28,7 @@ import { pushMailList } from './modules/mail.ts';
 import { createLogger } from '../core/log.ts';
 import { previewPlayer } from './services/previewPlayer.ts';
 
-import {RankSnapshots, type RankScope, type ProjectedRankEntry, type ProfileRankEntry, type ArenaRankEntry, type CampaignRankEntry, type TrialRankEntry, type FightRankEntry, type TowerRankEntry, type TitleRankEntry, type YanshanRankEntry} from './services/rankSnapshots.ts';
+import {RankSnapshots, type RankScope, type ProjectedRankEntry, type ProfileRankEntry, type ArenaRankEntry, type CampaignRankEntry, type TrialRankEntry, type HardTowerRankEntry, type FightRankEntry, type TowerRankEntry, type TitleRankEntry, type YanshanRankEntry} from './services/rankSnapshots.ts';
 
 export interface WorldDeps {
   config: ServerConfig;
@@ -302,6 +302,7 @@ export class World {
   rankEntries(scope: 'arena'): ArenaRankEntry[];
   rankEntries(scope: 'campaign'): CampaignRankEntry[];
   rankEntries(scope: 'trial'): TrialRankEntry[];
+  rankEntries(scope: 'hardTower'): HardTowerRankEntry[];
   rankEntries(scope: 'fc'): FightRankEntry[];
   rankEntries(scope: 'runningMan'): TowerRankEntry[];
   rankEntries(scope: 'titles'): TitleRankEntry[];

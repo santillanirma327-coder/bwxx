@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers, cultivatedTrialProgress } from '../tools/capacityFixture.mjs';
+import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers, cultivatedTrialProgress, cultivatedHardTowerProgress } from '../tools/capacityFixture.mjs';
 
 test('cultivated fixture refuses occupied directories before touching existing files', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
@@ -33,6 +33,27 @@ test('trial capacity fixture verifies exact independent persisted progress and r
     save.trial.best++; db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='dungeon'").run(JSON.stringify(save), roles[0].rid);
     assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 5}));
     assert.equal(verifyCultivatedPersistence(db, roles.slice(1), {rankType: 5}).trialVerified, 11);
+  } finally {db.close();}
+});
+
+test('hard-tower fixture verifies complete real-schema progress and quota data without changing default fixtures', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
+  t.after(() => {
+    assert.equal(path.dirname(dir), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^bwxx-fixture-/);
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  const fixture = await seedCultivatedFixture(dir, 3, JSON.parse(fs.readFileSync('config.json', 'utf8')), {rankType: 25});
+  assert.deepEqual(fixture.hardTower, {syntheticProgress: true, minimum: 1, maximum: 3});
+  assert.deepEqual(cultivatedHardTowerProgress(3), {hard_pass: 3, day: '', free_used: 0, buy: 0, buy_used: 0, draws: [], emb: {}});
+  assert.throws(() => cultivatedHardTowerProgress(0)); assert.throws(() => cultivatedHardTowerProgress(1001));
+  const db = new DatabaseSync(path.join(dir, 'game.db'));
+  try {
+    const roles = db.prepare('SELECT rid FROM role ORDER BY rid').all().map((row, i) => ({rid: row.rid, index: i + 1}));
+    assert.equal(verifyCultivatedPersistence(db, roles, {rankType: 25}).hardTowerVerified, 3);
+    const row = db.prepare("SELECT data FROM role_module WHERE rid=? AND module='rgman'").get(roles[0].rid), save = JSON.parse(String(row!.data));
+    save.buy_used = 1; db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='rgman'").run(JSON.stringify(save), roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 25}));
+    assert.equal(verifyCultivatedPersistence(db, roles.slice(1), {rankType: 25}).hardTowerVerified, 2);
   } finally {db.close();}
 });
 
