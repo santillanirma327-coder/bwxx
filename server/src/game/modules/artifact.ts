@@ -63,6 +63,7 @@ import {assertEconomicState} from '../services/welfareValidation.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
 import {BagModule,StorageType} from './bag.ts';
 import {ArtifactSearchRewardError,artifactSearchCost,artifactSearchPool,validateArtifactSearchBonus,artifactRewardBefore,assertArtifactSearchReward} from '../services/artifactSearchRewards.ts';
+import {ArtifactCultivationError,cultivationInteger,cultivationItems,assertCultivationRewards} from '../services/artifactCultivationRewards.ts';
 
 class ArtifactSearchRefusal extends Error {
   readonly response:Record<string,unknown>;
@@ -176,11 +177,13 @@ export class ArtifactModule implements GameModule {
     try {player.commitMutation(()=>{
       assertArtifactSearchState(player,()=>ctx.world.now());assertEconomicState(ctx,['wallet','bag']);
       for(const module of ['artifact','wallet','bag'] as const)player.assertModuleSource(module);
+      const before=artifactRewardBefore(player);
       action({...ctx,session});
+      assertCultivationRewards(ctx,before);
     });}
     catch(error){
       ctx.world.log.error(`神器培养${cmd}拒绝 rid=${player.rid}: ${String(error)}`);
-      const id=Number(ctx.data.id),fallback={res:0,msg:'神器材料或存档来源异常，请修复后重试',...(cmd!==17055?{id:Number.isSafeInteger(id)?id:0}:{}),...([31303,31304].includes(cmd)?{lev:0}:{})};
+      const id=Number(ctx.data.id),fallback={res:0,msg:error instanceof ArtifactCultivationError?error.message:'神器材料或存档来源异常，请修复后重试',...(cmd!==17055?{id:Number.isSafeInteger(id)?id:0}:{}),...([31303,31304].includes(cmd)?{lev:0}:{})};
       ctx.session.send(cmd,error instanceof ArtifactCultivationRefusal?error.response:fallback);
     }
   }
@@ -211,14 +214,13 @@ export class ArtifactModule implements GameModule {
     }
     /** ② Read the same combination configuration as the native client. */
     const combine = ctx.world.deps.data.record<{ num?: number; god_animal_id?: number }>('comb_data', '6', fragId);
-    const artifactId = Number(combine?.god_animal_id);
-    if (!artifactIds(ctx).has(artifactId)) return fail('该碎片没有对应的神器');
+    const artifactId = cultivationInteger(combine?.god_animal_id);
+    if (!artifactIds(ctx).has(artifactId)||artifactId!==fragId-1000000) return fail('该碎片没有对应的神器');
 
     /** The actual item description specifies 20/30/80 pieces; do not infer 40 for purple. */
     const color = Number(fragRow.color ?? 0) || 2;
-    const needPerGroup = Number(combine?.num);
-    if (!Number.isSafeInteger(needPerGroup) || needPerGroup <= 0) return fail('合成配置缺失');
-    const need = needPerGroup * groups;
+    const needPerGroup = cultivationInteger(combine?.num);
+    const need = cultivationInteger(needPerGroup * groups);
     const have = countItem(player, fragId);
     if (have < need) return fail(`碎片不足（${have}/${need}）`);
 
@@ -308,12 +310,9 @@ export class ArtifactModule implements GameModule {
     for (let lev = cur; lev < toLev; lev++) {
       const row = data.record<{ item_cost?: unknown }>('god_animal_data', '3', color * 1000 + lev);
       if (!row) return reply(0, '已达最高等级');
-      const cost = (row.item_cost ?? {}) as Record<string, { label?: unknown; base_id?: unknown; num?: unknown }>;
-      for (const it of Object.values(cost)) {
-        if (!it || String(it.label ?? '') !== 'item') continue;
-        const baseId = Number(it.base_id ?? 0);
-        const num = Number(it.num ?? 0);
-        if (baseId > 0 && num > 0) need.set(baseId, (need.get(baseId) ?? 0) + num);
+      for (const it of cultivationItems(data,row.item_cost,'loss',[63])) {
+        const baseId=Number(it.base_id),num=Number(it.num);
+        need.set(baseId,cultivationInteger((need.get(baseId)??0)+num,1,0xffffffff));
       }
     }
     const payment = [...need].map(([base_id, num]) => ({ type: 'loss', label: 'item', base_id, num }));
@@ -352,11 +351,12 @@ export class ArtifactModule implements GameModule {
     if (Math.max(1, progress.lev ?? 1) < Number(row.lev_limit ?? 0)) return reply(0, '神器等级不足');
     const loss = /^\{self,(\d+)\}$/.exec(row.loss ?? '');
     if (!loss) return reply(0, '升星配置不正确');
-    const copies = Number(loss[1]); const total = artifactCountOf(player, id);
+    const copies = cultivationInteger(loss[1]); const total = artifactCountOf(player, id);
     if (total < copies + 1) return reply(0, '同名神器不足');
-    if (!canAfford(player, row.item_loss).ok) return reply(0, '升星材料不足');
+    const payment=cultivationItems(data,row.item_loss,'loss',color===4&&star>=5?[1000260,13040080]:[1000260]);
+    if (!canAfford(player, payment).ok) return reply(0, '升星材料不足');
     try {
-      if (!costByDesc(player, row.item_loss)) throw new Error('升星材料不足');
+      if (!costByDesc(player, payment)) throw new Error('升星材料不足');
       // Old saves mirrored copies into bag and owned. Keep one canonical count after spending.
       const bagCopies = countItem(player, id);
       if (bagCopies < total) addItem(player, id, total - bagCopies);
@@ -405,9 +405,11 @@ export class ArtifactModule implements GameModule {
     if ((progress.star ?? 0) < 3) return reply(0, '神器达到三星后才能幻形');
     if (Object.values(save.equips ?? {}).some(eq => eq.help_id === id)) return reply(0, '助战神器无法幻形');
     const config = data.record<{ item_loss: unknown }>('god_animal_data', '9', 1);
-    if (!config || !canAfford(player, config.item_loss).ok) return reply(0, '幻形材料不足');
+    if (!config) return reply(0, '幻形材料不足');
+    const payment=cultivationItems(data,config.item_loss,'loss',[13040080]);
+    if (!canAfford(player, payment).ok) return reply(0, '幻形材料不足');
     try {
-      if (!costByDesc(player, config.item_loss)) throw new Error('幻形材料不足');
+      if (!costByDesc(player, payment)) throw new Error('幻形材料不足');
       save.progress![String(id)] = { ...progress, change_lev: 1 };
       for (const eq of Object.values(save.equips ?? {})) if (eq.id === id) eq.change_lev = 1;
       player.markDirty('artifact');
@@ -436,9 +438,10 @@ export class ArtifactModule implements GameModule {
     if (!base || !level || !starred || !Number.isSafeInteger(star) || star < 0 || star > maxStar || progress.change_lev && !transform) return reply(0, '该神器重生配置尚未支持');
     const fee = { type: 'loss', label: 'gold', num: ARTIFACT_REBIRTH_GOLD };
     if (!canAfford(player, fee).ok) return reply(0, '元宝不足');
-    const returns = [...parseDescriptors(base.return).map(d => ({ ...d, num: Number(d.num) * Number(starred.num) })),
-      ...parseDescriptors(level.return), ...parseDescriptors(starred.return),
-      ...parseDescriptors(transform?.item_loss).map(d => ({ ...d, type: 'gain' as const }))];
+    const returns = [...cultivationItems(data,base.return,'gain',[id+1000000],cultivationInteger(starred.num)),
+      ...cultivationItems(data,level.return,'gain',lev===1?[]:[63]),
+      ...cultivationItems(data,starred.return,'gain',star===0?[]:color===4&&star>=6?[1000260,13040080]:[1000260]),
+      ...(transform?cultivationItems(data,transform.item_loss,'loss',[13040080]).map(d=>({...d,type:'gain' as const})):[])];
     const total = artifactCountOf(player, id); let got: ReturnType<typeof grantByDesc>;
     try {
       if (!costByDesc(player, fee)) throw new Error('元宝不足');
