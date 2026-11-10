@@ -441,3 +441,5 @@ git push -u origin HEAD
 武将转化已接入40条原配方，精确材料和培养返还、同ID神兵转换、锦囊/战马退回及冷登录均已验收，见[武将转化记录](docs/reverse/hero-conversion-settlement.md)。
 
 首次自动布阵已修正即时保存及武将上阵标记、队伍战力同步，原生保护提示与冷登录已验收，见[初始布阵同步记录](docs/reverse/initial-formation-sync.md)。
+2026-11-10 炎山进度/领奖记录来源保护已合入main：拒绝暖缓存遮蔽SQL已领证据或坏JSON再发500，后台保存及登录前校验覆盖fresh Repo，合法周重置/推进保持。专项105/0、相关770/0、全量13837/0，原生炎山及共享排行暖/同库停服冷复验通过。见[炎山来源保护](docs/architecture/yanshan-state-authority-20261110.md)。继续修复已复现的炎山经济来源与奖励数量边界，持续目标active。
+

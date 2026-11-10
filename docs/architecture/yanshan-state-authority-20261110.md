@@ -1,6 +1,6 @@
 # 炎山存档来源与领奖证据保护（2026-11-10）
 
-状态：来源保护已实施，最终全量与炎山/共享排行原生验收通过，准备合入main。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`6fd7f008`，持续目标active。本批优先级为已复现的经济/持久化问题。
+状态：已合入main，合并`c92b5ff1`，src树与已验收业务版本一致，合并后相关770/770通过（6704.4368ms，`continuous-20261110-yanshan-postmerge.log`）。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`6fd7f008`，持续目标active。本批完成已复现的炎山进度/领奖记录来源保护。
 
 ## 实际问题
 
@@ -36,4 +36,4 @@
 
 补验`node tools/runOptimizationAcceptance.cjs --rank`完整NATIVE_OK：`continuous-20261110-yanshan-rank-native.log`、`rank-query/optimization-1794321568671`，暖13/真实停服冷11项，page/native/resource错误全空。主线、困难、守卫、四国、军团、速战与炎山原生入口、头像及真实成长保持；已查看炎山暖冷榜首1/6星、本人0/3星/名次2和冷主榜截图。src保持上述树，未因本批变更排行26只读标量提供器。
 
-剩余：合并后复验相关，记录main与远端一致后完成本批。后续奖励边界已在当前业务版本独立复现：SQL背包坏JSON被健康暖缓存覆盖仍发500并消耗星档；合法材料2147483547再领500写成2147484047，超过背包signed int32上限，仍res=1且领取已消耗。探测使用实际World/Repo/公开S11336，脚本`yanshanRewardProbe20261110.mjs`、`continuous-20261110-yanshan-reward-probe.json/log`，均为忽略的本地隔离证据；无正式数据变更。下一批先补失败回归，再复用已有经济来源与写入边界服务保护领奖/首通；不把本批进度来源保护当作已覆盖全部奖励边界。持续目标active，512候选和正式启动参数结论不变。
+后续奖励边界已在当前业务版本独立复现：SQL背包坏JSON被健康暖缓存覆盖仍发500并消耗星档；合法材料2147483547再领500写成2147484047，超过背包signed int32上限，仍res=1且领取已消耗。探测使用实际World/Repo/公开S11336，脚本`yanshanRewardProbe20261110.mjs`、`continuous-20261110-yanshan-reward-probe.json/log`，均为忽略的本地隔离证据；无正式数据变更。下一批先补失败回归，再复用已有经济来源与写入边界服务保护领奖/首通；不把本批进度来源保护当作已覆盖全部奖励边界。持续目标active，512候选和正式启动参数结论不变。
