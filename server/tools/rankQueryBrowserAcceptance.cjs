@@ -4,9 +4,11 @@ async function main(){
  const rt=settings(),cold=process.argv.includes('--cold'),stamp=Date.now();
  assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/rank-query/'));
  assert.equal(new URL(rt.origin).hostname,'127.0.0.1');assert.equal(new URL(rt.origin).port,'19510');assert.equal(process.env.WS_PORT,'19511');
+ assert.equal(process.env.OPEN_TIME,'0');
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts');
  const {createHero}=await import('../src/game/modules/hero.ts'),{computeFightCapacity}=await import('../src/game/modules/role.ts');
  const {nextYanshanReset}=await import('../src/game/services/yanshanRules.ts');
+ const {RES_ATTR}=await import('../src/game/services/attrs.ts');
  const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
  const gameData=new GameData('data/config'),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
  const output=path.join(rt.outputRoot,'rank-query-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
@@ -23,7 +25,7 @@ async function main(){
    const round={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};
    for(let b=1;b<=10;b++){round.stars[b]=b<=i+1?3:0;if(b<=i+1){round.cond[b]=[1,1,1];round.passed[b]=1;round.firstGot[b]=1;}}
    p.set('yanshan',{difficulty:i,rounds:{[i]:round},teams:[],perfect:0,notice:0,needReset:0,opened:1,nextReset:nextYanshanReset(Math.floor(stamp/1000))});
-   p.set('wallet',{res:{'-2':100000000,'-50':100000000}});
+   p.set('wallet',{res:{[RES_ATTR.coin]:100000000,[RES_ATTR.gold]:10000,[RES_ATTR.hero_exp]:100000000}});
    p.set('look',{cur:{title:0,frame:10000000,head:i?100002:100001,figure:0,bubble:20000001},owned:{title:[],frame:[10000000],head:[100001,100002],figure:[],bubble:[20000001]},expire:{title:{},frame:{},head:{},figure:{},bubble:{}}});p.flush(true);
    return{account,rid:p.rid,name:p.name};
   });return{owner:roles[0],target:roles[1],foreign:roles[2]};
@@ -33,16 +35,24 @@ async function main(){
  async function login(role,key){
   const page=await browser.newPage({viewport:{width:900,height:1000}});pages.push(page);
   page.on('pageerror',e=>report.errors.push(e.stack||e.message));page.on('requestfailed',r=>report.resources.push({url:r.url(),error:r.failure()?.errorText}));page.on('response',r=>{if(r.status()>=400)report.resources.push({url:r.url(),status:r.status()});});
-  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,'19511');ws.on('framereceived',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if([15001,15006,12064,20004].includes(cmd)&&recv[cmd])report.packets.push({key,cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});});});
+  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,'19511');ws.on('framereceived',f=>{if(typeof f.payload==='string')return;const b=Buffer.from(f.payload),cmd=b.readUInt16LE(4);if([15001,15006,12064,20004,14105].includes(cmd)&&recv[cmd])report.packets.push({key,cmd,data:decode(recv[cmd],new ByteReader(b.subarray(6)))});});});
   await page.goto(rt.origin+'/index.html');await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),role.account);await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);await page.evaluate(()=>LoginCtrl.gInst().connectServer());await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0);
   await page.evaluate(()=>{globalThis.__rankErrors=[];const n=NetMgr.gInst(),dispatch=n.dispatchEvent;n.dispatchEvent=function(){try{return dispatch.apply(this,arguments);}catch(e){__rankErrors.push(e.stack||String(e));throw e;}};ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});});
   await page.waitForFunction(()=>!!RankCtrl.gInst().getCurlModel().getRankDataByType(2),null,{timeout:90000});return page;
  }
  async function wait(start,cmd,key='owner',match=()=>true){for(let i=0;i<300;i++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key&&match(p.data));if(p)return p.data;await new Promise(r=>setTimeout(r,40));}throw Error('Missing '+cmd+' '+key);}
  async function query(page,type=2){const start=report.packets.length;await page.evaluate(type=>RankCtrl.gInst().send15001(type,1,50),type);return wait(start,15001,'owner',data=>data.type===type);}
- async function click(page,view,cp){await page.waitForTimeout(250);const point=await page.evaluate(({view,cp})=>{const v=ViewMgr.gInst().getViewByName(ViewConst[view]),o=v?.[cp];if(!o?.visible||!o.stage)throw Error('Missing visible '+view+'.'+cp);const b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect();return{x:c.left+(b.x+b.width*(cp.startsWith('rankGroup')?.25:.5))*c.width/o.stage.stageWidth,y:c.top+(b.y+b.height*(cp.startsWith('rankGroup')?.2:.5))*c.height/o.stage.stageHeight};},{view,cp});report.lastClick={view,cp,point};await page.mouse.click(point.x,point.y);}
+ async function click(page,view,cp){await page.waitForTimeout(250);const point=await page.evaluate(({view,cp})=>{const v=ViewMgr.gInst().getViewByName(ViewConst[view]),o=cp.split('.').reduce((value,key)=>value?.[key],v);if(!o?.visible||!o.stage)throw Error('Missing visible '+view+'.'+cp);const b=o.getTransformedBounds(o.stage),c=document.querySelector('canvas').getBoundingClientRect();return{x:c.left+(b.x+b.width*(cp.startsWith('rankGroup')?.25:.5))*c.width/o.stage.stageWidth,y:c.top+(b.y+b.height*(cp.startsWith('rankGroup')?.2:.5))*c.height/o.stage.stageHeight};},{view,cp});report.lastClick={view,cp,point};await page.mouse.click(point.x,point.y);}
  async function open(page){await page.evaluate(()=>RankCtrl.gInst().showRankMainView());await page.waitForFunction(()=>!!ViewMgr.gInst().getViewByName(ViewConst.rankUi)?.rankGroup5);await page.waitForTimeout(700);}
  const shot=async(page,name)=>{await page.waitForTimeout(700);return page.screenshot({path:path.join(output,name+'.png')});};
+ async function fast(page,key){
+  await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});HangupCtrl.gInst().openQuickView();});
+  await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.hgQuickUi)?.visible&&ViewMgr.gInst().getViewByName(ViewConst.hgQuickUi)?.quickBtnGroup?.visible);
+  const start=report.packets.length;await click(page,'hgQuickUi','quickBtnGroup');assert.equal((await wait(start,14105,key)).res,1);
+  await page.waitForTimeout(750);await page.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
+ }
+ const quickState=()=>dbCall(repo=>({owner:repo.loadModule(fixture.owner.rid,'quickActivity',undefined),target:repo.loadModule(fixture.target.rid,'quickActivity',undefined),
+  season:JSON.parse(repo.getGlobal('quickActivity:season:1')||'null'),ownerGold:Number(repo.loadModule(fixture.owner.rid,'wallet',{}).res?.[RES_ATTR.gold]??0),targetGold:Number(repo.loadModule(fixture.target.rid,'wallet',{}).res?.[RES_ATTR.gold]??0)}));
  const saved=()=>dbCall((repo,db)=>({modules:db.all('SELECT * FROM role_module WHERE rid IN (?,?) ORDER BY rid,module',fixture.target.rid,fixture.foreign.rid),globals:db.all('SELECT * FROM global_kv ORDER BY k')}));
  const targetFc=()=>dbCall(repo=>computeFightCapacity(previewPlayer(new Player(repo,repo.getRole(fixture.target.rid))),gameData));
  try{
@@ -82,11 +92,23 @@ async function main(){
   let start=report.packets.length;await click(owner,'rankFcUi','item');const detail=await wait(start,12064);assert.equal(Number(detail.rid),fixture.target.rid);assert.equal(detail.fc,fc);await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.roleInfoUi)?.roleData?.id?.dataNum===rid,fixture.target.rid);await shot(owner,'03-native-rank-avatar-profile');assert.deepEqual(saved(),before);
   report.checks.push('Real main-rank mouse button opens populated FC view; actual portrait click queries exact12064 and agrees with visible name power and saved avatar');
   if(!cold){
-   const target=await login(fixture.target,'target');await query(owner);start=report.packets.length;await target.evaluate(()=>NetMgr.gInst().sendMsg(20004,{id:10}));const upgrade=await wait(start,20004,'target');assert.equal(upgrade.res,1);assert.equal(upgrade.lev,41);
+   const target=await login(fixture.target,'target'),gold=quickState();await fast(owner,'owner');await fast(target,'target');await fast(target,'target');
+   const quick=quickState();assert.equal(quick.owner.times,1);assert.equal(quick.target.times,2);assert.equal(quick.ownerGold,gold.ownerGold);assert.equal(quick.targetGold,gold.targetGold-50);
+   report.checks.push('Actual original quick-button mouse clicks record owner1 and target2 participation, with exact free/free/50gold costs before ranking');
+   await query(owner);start=report.packets.length;await target.evaluate(()=>NetMgr.gInst().sendMsg(20004,{id:10}));const upgrade=await wait(start,20004,'target');assert.equal(upgrade.res,1);assert.equal(upgrade.lev,41);
    rank=await query(owner);const grown=Number(rank.list.find(r=>Number(r.id)===fixture.target.rid).val1);assert.ok(grown>fc);assert.equal(grown,targetFc());fixture.grownFc=grown;await fs.writeFile(fixtureFile,JSON.stringify(fixture));
    await owner.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});RankCtrl.gInst().showRankView(RankConst.RankType.fc);});await owner.waitForFunction(value=>Number(ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.powerLabel?.text)===value,grown);await shot(owner,'04-live-grown-power');
    report.checks.push('Second original client real20004 upgrade charges and saves level41; immediate query inside30seconds refreshes online FC and visible rank without waiting for old cache');
   }else{assert.ok(fixture.grownFc);assert.equal(fc,fixture.grownFc);report.checks.push('Actual service restart and cold original login retain level41 saved power, same-zone order and exact native profile');}
+  const quickBefore=quickState();assert.equal(quickBefore.owner.times,1);assert.equal(quickBefore.target.times,2);assert.equal(quickBefore.season.scores[fixture.owner.rid],1);assert.equal(quickBefore.season.scores[fixture.target.rid],2);
+  const quickRank=await query(owner,10);assert.equal(quickRank.total,2);assert.equal(Number(quickRank.list[0].id),fixture.target.rid);assert.equal(Number(quickRank.list[0].val1),2);assert.equal(quickRank.self_rank,2);assert.equal(Number(quickRank.self_val1),1);
+  await owner.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});DesenoActivityCtrl.gInst().openDesenoActivityUi(7);});
+  await owner.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.desenoActivityUi)?.m_pageGroup[7]?.rankBtn?.visible);
+  const quickStart=report.packets.length;await click(owner,'desenoActivityUi','m_pageGroup.7.rankBtn');await wait(quickStart,15001,'owner',data=>data.type===10);
+  await owner.waitForFunction(rid=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankQuickUi);return v?.visible&&v.listCollection?.length===1&&v.first_data?.role_id?.dataNum===rid&&Number(v.myRankLab.text)===2&&Number(v.myScoreLab.text)===1;},fixture.target.rid);
+  report.quick=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankQuickUi);return{total:v.listCollection.length+1,first:{name:v.nameLab.text,times:Number(v.first_data.val1.dataNum),label:v.scoreLab.text},self:{rank:Number(v.myRankLab.text),times:Number(v.myScoreLab.text)}};});
+  assert.equal(report.quick.first.name,fixture.target.name);assert.equal(report.quick.first.times,2);assert.equal(report.quick.first.label,'速战次数：2');await shot(owner,'05-native-quick-rank');assert.deepEqual(quickState(),quickBefore);
+  report.checks.push('Original quick-activity rank mouse button renders persisted target2/owner1 participation with exact own rank and leaves personal/global SQL unchanged after warm and real cold restart');
   for(const page of pages)report.nativeErrors.push(...await page.evaluate(()=>__rankErrors));assert.deepEqual(report.errors,[]);assert.deepEqual(report.nativeErrors,[]);assert.deepEqual(report.resources,[]);report.passed=true;
  }catch(e){report.passed=false;report.error=e.stack||String(e);process.exitCode=1;for(let i=0;i<pages.length;i++){report.nativeErrors.push(...await pages[i].evaluate(()=>globalThis.__rankErrors||[]).catch(()=>[]));await shot(pages[i],'failure-'+i).catch(()=>{});}}
  finally{await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,(_,v)=>typeof v==='bigint'?String(v):v,2));await browser.close();}

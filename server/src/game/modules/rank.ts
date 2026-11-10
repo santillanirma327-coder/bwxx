@@ -114,7 +114,7 @@ export class RankModule implements GameModule {
   readonly name = 'rank';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 7, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
+    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 7, 10, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
       ? enqueueRankQuery(ctx, context => this.onQuery(context)) : this.onQuery(ctx));
     reg.on(NProto.S15006, (ctx) => this.onWorship(ctx));
   }
@@ -331,7 +331,7 @@ export class RankModule implements GameModule {
   /** Real collection rankings over the local database, with privacy enforced on the wire. */
   private onQuickQuery(ctx:GameContext,page:number,num:number):void{
     const rows=quickRanked(ctx.world,quickTerm(ctx.world));
-    const entries=new Map(ctx.world.rankEntries().map(e=>[e.player.rid,e]));
+    const entries=new Map((rows.length?ctx.world.rankEntries('profile'):[]).map(e=>[e.player.rid,e]));
     const list:RankRow[]=rows.slice(0,200).flatMap(row=>{
       const e=entries.get(row.rid);if(!e)return [];
       const p=e.player;

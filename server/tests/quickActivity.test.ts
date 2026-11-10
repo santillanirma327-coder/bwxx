@@ -15,7 +15,7 @@ import { MailModule } from '../src/game/modules/mail.ts';
 import { addByLabel,getByLabel } from '../src/game/services/wallet.ts';
 import { countItem } from '../src/game/services/item.ts';
 import { createHero } from '../src/game/modules/hero.ts';
-import { quickTerm,quickSave,quickSeason,settleQuickActivity } from '../src/game/services/quickActivity.ts';
+import { quickTerm,quickSave,quickSeason,settleQuickActivity,recordQuickBattle } from '../src/game/services/quickActivity.ts';
 import { encode,ByteWriter } from '../src/net/codec.ts';
 const data=new GameData('data/config'),schema=JSON.parse(readFileSync('data/protocol/recv.json','utf8'));
 function fixture(){
@@ -110,6 +110,21 @@ test('quick rank after actual participation reads profile only instead of combat
   player.read=((key:string)=>{assert.equal(key,'look');return read(key);}) as Player['read'];
   player.readMany=keys=>{assert.ok(keys.every(key=>key==='look'));return batch(keys);};
   const before=f.state();f.call(15001,{type:10});assert.equal(f.last(15001).total,1);assert.equal(f.last(15001).list[0].id,player.rid);assert.deepEqual(f.state(),before);
+ }finally{f.db.close();}
+});
+
+test('quick rank preserves the two-hundred entry cap pagination and own score beyond the visible board',()=>{
+ const f=fixture();try{
+  for(let i=f.players.length;i<205;i++){
+   const account=f.repo.findOrCreateAccount({account:'quick-cap-'+i,zoneId:1});
+   f.players.push(new Player(f.repo,f.repo.createRole({accountId:account.id,zoneId:1,name:'参与者'+i,lev:200,career:0,sex:1,realm:0,gold:0})));
+  }
+  for(const player of f.players)player.commitMutation(()=>recordQuickBattle(f.world,player));
+  f.world.onlineByRid.delete(f.players[0].rid);f.session.player=f.players.at(-1)!;f.world.onlineByRid.set(f.session.player.rid,f.session);
+  const before=f.state();f.call(15001,{type:10,page:2,num:50});const rank=f.last(15001);
+  assert.equal(rank.total,200);assert.equal(rank.list.length,50);assert.equal(rank.self_rank,205);assert.equal(rank.self_val1,1);
+  assert.deepEqual(rank.list.map((row:any)=>row.id),f.players.slice(50,100).map(player=>player.rid));assert.deepEqual(rank.list.map((row:any)=>row.rank),Array.from({length:50},(_,i)=>i+51));
+  f.call(15001,{type:10,page:5,num:50});assert.equal(f.last(15001).total,200);assert.deepEqual(f.last(15001).list,[]);assert.equal(f.last(15001).self_rank,205);assert.deepEqual(f.state(),before);
  }finally{f.db.close();}
 });
 

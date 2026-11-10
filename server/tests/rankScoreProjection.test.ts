@@ -8,7 +8,7 @@ import {GameData} from '../src/data/configLoader.ts';
 import {ArenaModule, getArenaSave} from '../src/game/modules/arena.ts';
 import {createHero} from '../src/game/modules/hero.ts';
 import {RankModule} from '../src/game/modules/rank.ts';
-import {computeFightCapacity} from '../src/game/modules/role.ts';
+import {computeFightCapacity, buildLooks} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
 import {uniqueRankTitleAllowed, settleRankTitles} from '../src/game/services/rankTitles.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
@@ -33,6 +33,64 @@ function fixture(t: TestContext) {
     players: [own, target, foreign].map(player => ({dirty: player.dirtyCount, arena: player.peek('arena')}))});
   return {db, repo, world, own, target, foreign, add, state};
 }
+
+function profileLook(head: number) {
+  return {cur: {title: 0, frame: 10000000, head, figure: 0, bubble: 20000001},
+    owned: {title: [], frame: [10000000], head: [100001, 100002], figure: [], bubble: [20000001]},
+    expire: {title: {}, frame: {}, head: {}, figure: {}, bubble: {}}};
+}
+
+test('profile rows read no modules and isolate row and appearance while direct online changes refresh', t => {
+  const f = fixture(t); f.target.set('look', profileLook(100001)); assert.ok(f.target.flush(true));
+  const read = f.target.read.bind(f.target), batch = f.target.readMany.bind(f.target);
+  f.target.read = () => {throw Error('profile row must not read a module');};
+  f.target.readMany = () => {throw Error('profile row must not batch modules');};
+  const entries = f.world.rankEntries('profile');
+  assert.deepEqual(entries.map(e => e.player.rid), [f.own.rid, f.target.rid]); assert.ok(entries.every(e => Object.keys(e).join(',') === 'player'));
+  f.target.read = read; f.target.readMany = batch;
+  const first = entries.find(e => e.player.rid === f.target.rid)!;
+  assert.equal(buildLooks(first.player).find(l => l.key === 1)?.val, 100001);
+  f.target.row.name = '即时角色信息'; f.target.read<any>('look').cur.head = 100002;
+  const before = f.state(), next = f.world.rankEntries('profile').find(e => e.player.rid === f.target.rid)!;
+  assert.equal(first.player.name, '竞技场对手'); assert.equal(buildLooks(first.player).find(l => l.key === 1)?.val, 100001);
+  assert.equal(next.player.name, '即时角色信息'); assert.equal(buildLooks(next.player).find(l => l.key === 1)?.val, 100002);
+  next.player.row.name = '调用者污染'; next.player.read<any>('look').cur.head = 100001;
+  assert.equal(f.target.name, '即时角色信息'); assert.equal(f.target.read<any>('look').cur.head, 100002); assert.deepEqual(f.state(), before);
+});
+
+test('profile offline metadata and selected appearance retain expiry and cannot be poisoned by callers', t => {
+  const f = fixture(t); f.target.set('look', profileLook(100001)); assert.ok(f.target.flush(true)); f.world.onlineByRid.delete(f.target.rid);
+  let time = 1800000000000; t.mock.method(Date, 'now', () => time);
+  const entry = () => f.world.rankEntries('profile').find(e => e.player.rid === f.target.rid)!;
+  const first = entry(); assert.equal(buildLooks(first.player).find(l => l.key === 1)?.val, 100001);
+  first.player.row.name = '离线污染'; first.player.read<any>('look').cur.head = 100002;
+  f.repo.updateRoleFields(f.target.rid, {name: '已保存新身份'}); f.repo.saveModule(f.target.rid, 'look', profileLook(100002)); time += 29999;
+  assert.equal(entry().player.name, '竞技场对手'); assert.equal(buildLooks(entry().player).find(l => l.key === 1)?.val, 100001);
+  time++; const before = f.state(); assert.equal(entry().player.name, '已保存新身份'); assert.equal(buildLooks(entry().player).find(l => l.key === 1)?.val, 100002); assert.deepEqual(f.state(), before);
+});
+
+test('profile initial row-clone rejection retries only a matching repaired identity without rescanning', t => {
+  const f = fixture(t), all = f.repo.allRoles.bind(f.repo); let scans = 0;
+  f.repo.allRoles = (...args) => {scans++; return all(...args);};
+  Object.defineProperty(f.target.row, 'profileCloneFailure', {enumerable: true, configurable: true, value() {}});
+  const ids = () => f.world.rankEntries('profile').map(e => e.player.rid);
+  assert.deepEqual(ids(), [f.own.rid]); delete (f.target.row as any).profileCloneFailure;
+  f.world.onlineByRid.set(f.target.rid, {player: f.foreign} as never); assert.deepEqual(ids(), [f.own.rid]);
+  f.world.onlineByRid.set(f.target.rid, {player: f.target} as never); const before = f.state();
+  assert.deepEqual(ids(), [f.own.rid, f.target.rid]); assert.equal(scans, 1); assert.deepEqual(f.state(), before);
+});
+
+test('profile retained appearance remains current through failed saves and successful offline release', t => {
+  const f = fixture(t); f.target.set('look', profileLook(100001)); assert.ok(f.target.flush(true));
+  f.world.onlineByRid.delete(f.target.rid); f.world.retainUnsavedPlayer(f.target);
+  const head = () => buildLooks(f.world.rankEntries('profile').find(e => e.player.rid === f.target.rid)!.player).find(l => l.key === 1)?.val;
+  assert.equal(head(), 100001); f.target.read<any>('look').cur.head = 100002; f.target.markDirty('look'); assert.equal(head(), 100002);
+  const save = f.repo.saveModule.bind(f.repo); let unavailable = true;
+  f.repo.saveModule = (rid, key, value) => {if (unavailable && rid === f.target.rid && key === 'look') throw Error('profile save unavailable'); save(rid, key, value);};
+  (f.world as any).tick(); assert.equal(head(), 100002); assert.equal(f.repo.loadModule<any>(f.target.rid, 'look', undefined).cur.head, 100001);
+  unavailable = false; (f.world as any).tick(); const before = f.state();
+  assert.equal(head(), 100002); assert.equal(f.repo.loadModule<any>(f.target.rid, 'look', undefined).cur.head, 100002); assert.deepEqual(f.state(), before);
+});
 
 test('complete power snapshots retain frozen 903-hero sources and their unread old values', t => {
   const f = fixture(t), heroes = Array.from({length: 903}, (_, i) => createHero([105010, 205010, 305010, 405010, 105020, 205020][i % 6], i + 1, 150, 10));

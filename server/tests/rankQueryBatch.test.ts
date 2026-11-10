@@ -9,6 +9,7 @@ import {RankModule} from '../src/game/modules/rank.ts';
 import {TitleModule} from '../src/game/modules/title.ts';
 import {computeFightCapacity} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
+import {recordQuickBattle} from '../src/game/services/quickActivity.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
 
 const data = new GameData('data/config');
@@ -84,6 +85,18 @@ test('concurrent flame-path queries share one progress projection and keep exact
   assert.deepEqual(f.packets[0].value.list, f.packets[1].value.list);
   f.sessions[1].player.read('yanshan').rounds[1].stars[4] = 3; await f.call(1, 26);
   assert.equal(f.packets.at(-1)!.value.self_val2, 12); assert.deepEqual(f.projections, ['yanshan', 'yanshan']);
+});
+
+test('concurrent quick queries share profile rows and read committed participation before each batch', async t => {
+  const f = fixture(t); f.world.deps.config.openTime = 0; f.world.now = () => Date.parse('2026-10-23T12:00:00+08:00') / 1000;
+  for (const session of f.sessions) session.player.commitMutation(() => recordQuickBattle(f.world, session.player));
+  f.packets.length = 0; const work = [f.call(0, 10), f.call(1, 10)]; assert.equal(f.packets.length, 0);
+  f.sessions[1].player.commitMutation(() => recordQuickBattle(f.world, f.sessions[1].player)); await Promise.all(work);
+  const replies = f.packets.filter(p => p.cmd === 15001); assert.equal(replies.length, 2); assert.deepEqual(f.projections, ['profile']);
+  assert.equal(replies[0].value.total, 2); assert.equal(replies[0].value.self_rank, 2); assert.equal(replies[0].value.self_val1, 1);
+  assert.equal(replies[1].value.self_rank, 1); assert.equal(replies[1].value.self_val1, 2); assert.deepEqual(replies[0].value.list, replies[1].value.list);
+  f.sessions[1].player.commitMutation(() => recordQuickBattle(f.world, f.sessions[1].player)); await f.call(1, 10);
+  assert.equal(f.packets.filter(p => p.cmd === 15001).at(-1)!.value.self_val1, 3); assert.deepEqual(f.projections, ['profile', 'profile']);
 });
 
 test('batch projections retain failed offline saves without persisting pending modules or creating defaults', async t => {
