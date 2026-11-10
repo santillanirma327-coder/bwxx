@@ -1,6 +1,6 @@
 # 守卫荆州榜独立进度投影（2026-11-10）
 
-状态：业务`e3d0ba8`，专项、相关、最终全量、原生及300活跃场景通过，待集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`a09e2ae`，持续目标active。
+状态：业务`e3d0ba8`，专项、相关、最终全量、原生及300活跃场景通过，主线合并`5a245b8`，合并后524/0。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`a09e2ae`，持续目标active。
 
 健康查询者12关、实际榜首30关：仅榜首pending英雄结构坏时type5由两人榜变成一人，查询者自身名次2→1；修复英雄立即恢复。独立`getDungeonSave(previewPlayer(target)).trial.best`在坏英雄时仍30，真实SQL始终不变。证据为本机忽略目录`server/data/runtime-verification/trialRankWorldBaseline20261110.mjs`及`continuous-20261110-trial-rank-world-baseline.json`，实际版本`a09e2ae61d69cd88e40afce7b78fee0d4406160a`。
 
@@ -33,3 +33,5 @@
 本轮首轮登录147245.66ms、混合事件循环p99 634.91ms、守卫榜请求p99 2528.99ms、RSS峰值936.16MiB，仅为活跃机器人短测观测，不宣称长期容量或延迟目标达标，改前无有效阶段也不计算收益。另一次最新登录采样显示称号批查询、World失效定时器和世界心跳都调用settleRankTitles，后续先用无变更暖数据证明重复计算再决定合并调度，不能删掉授予称号后必要的资格重算。
 
 含新增活动模拟工具的最终全量`node --test --test-reporter=tap tests/*.test.ts`：13712/0、0跳过（145007.4722ms），日志`continuous-20261110-trial-final-full.log`；此前13709/0对应原工具阶段，记录均保留。运行时树保持`1b386210f740504d0f95eaac3d4a1bb29270807b`，待主线合并后复验。
+
+集成：工作分支fetch/merge origin/main无新变化；主线`5a245b8`与候选运行时树同为`1b386210f740504d0f95eaac3d4a1bb29270807b`，相同相关命令含新增工具为524/0（22711.1065ms），日志`continuous-20261110-trial-postmerge.log`。流水更新后推送并核远端一致。旧控制分支仅保存实验来源，未合入主线。
