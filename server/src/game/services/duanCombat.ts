@@ -31,8 +31,16 @@ function side(ctx:GameContext,p:Player,s:DuanSave,kind:1|2,training=false):Side 
  const units=types.map(type=>ourUnits(ctx,view,undefined,1,teams[type]));
  if(units.some((u,i)=>!u.length||u.length!==Object.keys(teams[types[i]]??{}).length))throw Error('请先完成段位赛出战队伍');
  const roleId=training?0:p.rid,name=training?'演武陪练':p.name,ga=equippedArtifactsOf(ctx.world.deps.data,view);
+ const looks=buildLooks(view),figure=looks.find(row=>row.key===3)!;
+ // Native gMatRoleInfo dereferences figure_data immediately, even for its ordinary unset(0) look.
+ const data=ctx.world.deps.data;
+ if(!data.record('figure_data','1',figure.val)){
+  const models=data.records<{id:number;base_id:number}>('figure_data','1'),baseIds=units.flat().map(u=>u.base_id);
+  const model=baseIds.map(id=>models.find(row=>row.base_id===id)).find(Boolean)??data.record<{id:number}>('figure_data','1',10101001);
+  if(!model)throw Error('段位赛展示模型配置异常');figure.val=model.id;
+ }
  const brief={role_id:roleId,name,lev:p.lev,fc:units.reduce((sum,u)=>sum+teamFc(u),0),zone_id:p.row.zone_id,level:s.progress.level,
-  looks:training?[]:buildLooks(view),ga_list:ga.map(g=>({base_id:g.base_id,lev:g.lev,star:g.star,change_status:g.change_lev})),
+  looks,ga_list:ga.map(g=>({base_id:g.base_id,lev:g.lev,star:g.star,change_status:g.change_lev})),
   embattle_list:units.map(u=>({fc:teamFc(u),hero_list:u.map(h=>({id:h.id,base_id:h.base_id,lev:h.lev,star:h.star,skin_id:h.skin_id,wake_lev:h.wake_lev,dragon_vein_status:h.dragon_vein_status??0})),pos_list:u.map(h=>({pos:h.pos,id:h.id}))}))};
  if(brief.fc>0xffffffff)throw Error('段位赛总战力超出协议范围');
  return{view,teams,level:s.progress.level,roleId,name,units,brief};

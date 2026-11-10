@@ -4,6 +4,8 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--duan-native-king': { ports: [21370,21371], directory: 'duan-native-king', tool: 'duanBrowserAcceptance.cjs', serverTool: 'tools/duanAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor((stamp/1000+28800)/86400)*86400-28800-18*86400), WORLD_LEVEL: '160', DUAN_NATIVE_ACCEPTANCE: '1', DUAN_NATIVE_KING: '1' }) },
+  '--duan-native': { ports: [21360,21361], directory: 'duan-native', tool: 'duanBrowserAcceptance.cjs', serverTool: 'tools/duanAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor((stamp/1000+28800)/86400)*86400-28800-9*86400), WORLD_LEVEL: '160', DUAN_NATIVE_ACCEPTANCE: '1' }) },
   '--artifact-star-ui': { ports: [21350,21351], directory: 'artifact-star-ui', tool: 'artifactCultivationSourceBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0', ARTIFACT_STAR_UI_ACCEPTANCE: '1' }) },
   '--artifact-cultivation-bounds': { ports: [21340,21341], directory: 'artifact-cultivation-bounds', tool: 'artifactCultivationBoundsBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
   '--artifact-cultivation-source': { ports: [21330,21331], directory: 'artifact-cultivation-source', tool: 'artifactCultivationSourceBrowserAcceptance.cjs', env: () => ({ OPEN_TIME: '0' }) },
@@ -174,6 +176,7 @@ function chooseAcceptanceSuite(args, stamp) {
   assert.ok(selected.length <= 1, 'Choose one acceptance suite');
   const suite = suites[selected[0] ?? ''];
   return { ports: [...suite.ports], browserTool: 'tools/' + suite.tool, directory: suite.directory,
+    serverTool: suite.serverTool ?? 'src/start.mjs',
     coldArg: suite.coldArg ?? '--cold', env: suite.env?.(stamp) ?? {},
     ...(suite.normalStopExitCode === undefined ? {} : {normalStopExitCode: suite.normalStopExitCode, normalStopLog: suite.normalStopLog}) };
 }

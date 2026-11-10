@@ -49,7 +49,7 @@ async function start() {
   const log = fs.createWriteStream(path.join(base, 'server.log'), { flags: 'a' });
   // Windows does not deliver POSIX SIGTERM. IPC invokes the same graceful shutdown handler.
   server = spawn(process.execPath, ['--input-type=module', '-e',
-    "process.on('message', () => process.emit('SIGTERM')); await import('./src/start.mjs');"], {
+    "process.on('message', () => process.emit('SIGTERM')); await import(process.argv[1]);", './' + suite.serverTool], {
     cwd: serverRoot, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
   });
   let spawnError;

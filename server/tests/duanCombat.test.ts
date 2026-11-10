@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test,type TestContext} from 'node:test';
 import {Db} from '../src/db/db.ts';import {Repo} from '../src/db/repo.ts';import {Player} from '../src/game/player.ts';import {GameData} from '../src/data/configLoader.ts';import {WORLD_DEPS} from '../tools/testEnv.ts';
 import {createHero} from '../src/game/services/heroState.ts';import {duanState,duanSave} from '../src/game/services/duanState.ts';
-import {prepareDuanCombat,assertDuanCombat,duanKind} from '../src/game/services/duanCombat.ts';
+import {prepareDuanCombat,assertDuanCombat,duanKind,duanMatchingPacket} from '../src/game/services/duanCombat.ts';
 import {duanProgress} from '../src/game/services/duanRules.ts';
 
 const anchor=Date.parse('2026-11-02T00:00:00+08:00')/1000;
@@ -13,6 +13,10 @@ function fixture(t:TestContext){
   p.set('hero',{heroes:[createHero(105010,1,lev,1),createHero(105020,2,lev,1)],next_id:3,max_num:100,buy_count:0});p.set('formation',{pos:{1:1}});assert.ok(p.flush(true));return p;}
  const p=player('排位实际战斗'),ctx:any={world,session:{world,player:p},data:{},cmd:14302};return{db,repo,data,p,ctx,world,player,state:()=>duanState(ctx),clock(n:number){now=n;},sql:()=>db.all('SELECT * FROM role_module ORDER BY rid,module')};
 }
+test('native matching has a configured figure for an unset look without granting or saving appearance',t=>{const f=fixture(t),s=f.state(),before=f.sql(),packet=duanMatchingPacket(f.ctx,s),figure=packet.role_list[0].looks.find((r:any)=>r.key===3);assert.ok(figure.val>0);assert.equal(f.data.record<any>('figure_data','1',figure.val)?.base_id,105010);assert.equal(f.p.peek('look'),undefined);assert.deepEqual(f.sql(),before);});
+test('real defender and explicitly named training copy both retain a drawable figure',t=>{const f=fixture(t),s=f.state(),trainer=prepareDuanCombat(f.ctx,s,1);assert.ok(trainer.roles[1].looks.some((r:any)=>r.key===3&&!!f.data.record('figure_data','1',r.val)));f.player('有模型的实际防守',1);const real=prepareDuanCombat(f.ctx,s,2);assert.ok(real.roles.every(r=>r.looks.some((v:any)=>v.key===3&&!!f.data.record('figure_data','1',v.val))));});
+test('matching preserves a configured current figure and the original appearance save',t=>{const f=fixture(t);f.p.set('look',{cur:{figure:10101001},metadata:{keep:7}});assert.ok(f.p.flush(true));const before=f.sql(),packet=duanMatchingPacket(f.ctx,f.state());assert.equal(packet.role_list[0].looks.find((r:any)=>r.key===3).val,10101001);assert.deepEqual(f.sql(),before);assert.deepEqual(f.p.read('look'),{cur:{figure:10101001},metadata:{keep:7}});});
+test('a combat hero without a figure still matches using a display-only configured model',t=>{const f=fixture(t);f.p.set('hero',{heroes:[createHero(505010,1,100,1)],next_id:2,max_num:100,buy_count:0});f.p.set('look',{cur:{figure:99999999}});assert.ok(f.p.flush(true));const before=f.sql(),packet=duanMatchingPacket(f.ctx,f.state());assert.equal(packet.role_list[0].looks.find((r:any)=>r.key===3).val,10101001);assert.equal(packet.role_list[0].embattle_list[0].hero_list[0].base_id,505010);assert.deepEqual(f.sql(),before);});
 test('named training opponent uses a real simulated lineup and preparation writes no SQL or defaults',t=>{
  const f=fixture(t),s=f.state(),before=f.sql(),dirty=f.p.dirtyCount,prepared=prepareDuanCombat(f.ctx,s,1);assertDuanCombat(prepared,f.ctx,s);
  assert.equal(prepared.opponentId,0);assert.equal(prepared.roles[1].name,'演武陪练');assert.equal(prepared.records.length,1);assert.equal(prepared.records[0].type,18);assert.ok(prepared.records[0].round_list.length>0);assert.ok(prepared.records[0].hero_stat!.some(h=>h.group===1&&Number(h.total_dmg)>0));
