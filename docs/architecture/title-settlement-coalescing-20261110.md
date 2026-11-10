@@ -1,6 +1,6 @@
 # 世界与查询称号结算同批复用（2026-11-10）
 
-状态：业务`d85a3fc`，专项、相关、全量、原生及300活跃容量通过，待集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
+状态：业务`d85a3fc`，专项、相关、全量、原生及300活跃容量通过，主线合并`784495d`，合并后391/0。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
 
 容量采样`mixed-capacity/run-1794295648782/cpu-login-300.cpuprofile`中，settleRankTitles同时来自称号查询批flush、World失效定时器、World.tick。调用路径分别有33472、31741、3058个包含子调用的采样点，代表采样开销而非调用次数；分析`continuous-20261110-title-login-control-profile.json`，源profile SHA256为`b67eddc1e4fdd2bca3ed8e30de248c5e18afd626d0b93c9292632304c5217652`。仅凭采样不能判断哪些重算必要，故先补真实逻辑证据。
 
@@ -39,3 +39,5 @@
 | 混合RSS峰值（MiB） | 936.16 | 945.50 |
 
 固定战斗和守卫查询均900，闭环心跳应答数4116→4310，因此不把总命令数差直接作吞吐收益。首轮CPU及登录耗时下降支持本次去重，内存没有改善，仍不宣称长期容量/延迟达标。精确改前采样中settleRankTitles来自查询flush27440/世界定时器26410/世界tick1890个包含子调用的采样点；改后仅共同flush29770及原tick1498，采样点不是调用次数。完整profile哈希和路径见`continuous-20261110-title-coalescing-login-profiles.json`，必要授予后重算及心跳同步语义保留。
+
+集成：fetch/merge origin/main无新变化；主线`784495d`与验收分支运行时树同为`30c6ab1e22d27eb618e82491833b2eeeb4b4c6f9`，相同相关命令合并后391/0（5973.1501ms），日志`continuous-20261110-title-coalescing-postmerge.log`。流水更新后推送并核远端引用。下一步先核剩余困难塔type25完整摘要对无关模块的依赖，内存和长期容量仍待推进。
