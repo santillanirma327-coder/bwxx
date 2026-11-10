@@ -72,8 +72,8 @@ test('future saved quota cannot be rewound by query or an attempted draw',t=>{
 });
 test('exhausted free quota reports next daily refresh so the original native client can display compass/paid single',t=>{
   const f=fixture(t);for(let i=0;i<3;i++)assert.equal(f.call().res,1);
-  const before=f.state(),panel=f.call(31401),next=new Date();next.setHours(24,0,0,0);
-  assert.equal(panel.left_free_times,0);assert.equal(panel.next_free_time,Math.floor(next.getTime()/1000));assert.deepEqual(f.state(),before);
+  const before=f.state(),panel=f.call(31401),next=Math.floor((f.world.now()+28800)/86400)*86400-28800+86400;
+  assert.equal(panel.left_free_times,0);assert.equal(panel.next_free_time,next);assert.deepEqual(f.state(),before);
 });
 test('consumed last compass is published before success so the original search view selects the actual paid confirmation',t=>{
   const f=fixture(t);f.p.set('artifact',{...f.initial,free_used:3});getBag(f.p).items.push({id:1000,base_id:1000240,num:1,bind:1});getBag(f.p).next_id=1001;f.p.markDirty('bag');assert.ok(f.p.flush(true));

@@ -365,7 +365,7 @@ export class LoginModule implements GameModule {
       reply(rcmd, {code: 0, msg: '炎山存档异常，请联系管理员修复', timestamp: nowSec(), world_lev: cfg.worldLevel});
       return;
     }
-    try { assertArtifactSearchState(candidate); }
+    try { assertArtifactSearchState(candidate,()=>ctx.world.now()); }
     catch (error) {
       world.log.error(`登录神器搜寻存档异常，保留原档: ${String(error)}`);
       reply(rcmd, {code:0,msg:'神器搜寻存档异常，请联系管理员修复',timestamp:nowSec(),world_lev:cfg.worldLevel});

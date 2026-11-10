@@ -34,7 +34,7 @@ export class Player {
     // stale warm caches cannot replace durable legacy claim evidence.
     this.repo.setModuleValidator('activity', assertActivitySourceSave);
     installYanshanValidator(this.repo,this.now);
-    installArtifactSearchValidator(this.repo);
+    installArtifactSearchValidator(this.repo,this.now);
   }
 
   get rid(): number {

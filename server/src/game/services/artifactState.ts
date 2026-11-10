@@ -60,8 +60,7 @@ export interface ArtifactSave {
 }
 
 export function todayKey(now = Date.now()): string {
-  const d = new Date(now);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new Date(now + 28800 * 1000).toISOString().slice(0, 10);
 }
 
 export function getArtifactSave(player: Player): ArtifactSave {
@@ -70,7 +69,8 @@ export function getArtifactSave(player: Player): ArtifactSave {
     buy_used: 0,
     next_free_time: 0,
     active: 0,
-    day: todayKey(),
+    // Clockless combat read models have no daily actions; real Players always carry World.now.
+    day: todayKey((player.now?.() ?? Math.floor(Date.now() / 1000)) * 1000),
     owned: {},
     total_draws: 0,
   }));

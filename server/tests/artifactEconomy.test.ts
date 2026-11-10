@@ -14,7 +14,7 @@ function fixture() {
   const db = new Db(':memory:'); const repo = new Repo(db);
   const account = repo.findOrCreateAccount({ account: 'artifact-economy', zoneId: 1 });
   const row = repo.createRole({ accountId: account.id, zoneId: 1, name: 'Artifact', career: 0, sex: 1, realm: 0, lev: 160, gold: 0 });
-  const player = new Player(repo, row); const data = new GameData('data/config');
+  const player = new Player(repo, row, () => 1800000000); const data = new GameData('data/config');
   const packets: { cmd: number; data: any }[] = [];
   const world: any = { deps: { ...WORLD_DEPS(data), repo }, now: () => 1800000000, log: { info() {}, warn() {}, error() {} } };
   const session: any = { world, player, send(cmd: number, value: any) { packets.push({ cmd, data: structuredClone(value) }); } };
