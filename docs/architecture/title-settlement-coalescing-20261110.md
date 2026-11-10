@@ -1,6 +1,6 @@
 # 世界与查询称号结算同批复用（2026-11-10）
 
-状态：业务`d85a3fc`，专项、相关和全量回归通过，待原生/容量与集成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
+状态：业务`d85a3fc`，专项、相关、全量及原生通过，待容量与集成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
 
 容量采样`mixed-capacity/run-1794295648782/cpu-login-300.cpuprofile`中，settleRankTitles同时来自称号查询批flush、World失效定时器、World.tick。调用路径分别有33472、31741、3058个包含子调用的采样点，代表采样开销而非调用次数；分析`continuous-20261110-title-login-control-profile.json`，源profile SHA256为`b67eddc1e4fdd2bca3ed8e30de248c5e18afd626d0b93c9292632304c5217652`。仅凭采样不能判断哪些重算必要，故先补真实逻辑证据。
 
@@ -23,3 +23,7 @@
 专项`node --test --test-reporter=tap tests/titleSettlementBatch.test.ts tests/rankQueryBatch.test.ts tests/rankTitle.test.ts`为43/0（3015.3552ms）；相关`node --test --test-reporter=tap tests/title*.test.ts tests/rank*.test.ts tests/heroCapacity*.test.ts tests/fightCapacityProjection.test.ts tests/preview*.test.ts tests/capacity*.test.ts tests/idle*.test.ts`为391/0（6763.6637ms），日志`continuous-20261110-title-coalescing-related.log`。待全量、原生称号及榜单暖/真实冷、相同活跃300负载。
 
 全量`node --test --test-reporter=tap tests/*.test.ts`：13724/0、0跳过（228912.2765ms），日志`continuous-20261110-title-coalescing-full.log`。原生顺序运行既有`node tools/runOptimizationAcceptance.cjs --titles`（29690/29691）和`--rank`（19510/19511），各用新库并真实停服冷恢复；执行期间保持运行时不变，实际报告/截图完成后才记通过。
+
+原生称号`optimization-1794299250827`暖4/真实冷1 passed=true，实际普通塔2关与3关胜利、同层保留旧低rid、超过后唯一称号自动转移、旧佩戴归0/列表移除、新角色实际鼠标佩戴及冷保持、限时到期只续一次及旁观者SQL/好友图不变通过。已查看暖旧列表移除、新角色佩戴和冷新角色截图。暖/冷报告`rank-title-settlement-browser-1794299251929`/`rank-title-settlement-browser-1794299292571`。
+
+原生排行榜`optimization-1794299314917`暖11/真实冷9 passed=true，原战力/头像/真实升级、主线、守卫、炎山、军团与速战实际免费/免费/50元宝及2/1次数均通过；已查看冷排行榜主界面。两套浏览器、协议分发、资源错误均0，日志`continuous-20261110-title-coalescing-native-titles.log`/`continuous-20261110-title-coalescing-native-rank.log`均含NATIVE_OK。下一步同源、同工具、同参数300活跃负载。
