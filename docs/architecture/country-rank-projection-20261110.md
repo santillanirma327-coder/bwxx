@@ -1,6 +1,6 @@
 # 四国排行榜独立进度投影（2026-11-10）
 
-状态：业务`6e3ea199`已通过最终全量13782/0、原生暖13/真实冷11及活跃300容量验收，待主线集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`f5a5112e`，持续目标active。
+状态：已验收并合入主线`82e04b63`，业务`6e3ea199`最终全量13782/0、原生暖13/真实冷11及活跃300容量验收通过，合并后829/0。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`f5a5112e`，持续目标active。
 
 实际S15001 type21..24中，健康查询者各国12层、目标各国30层；目标仅pending英雄损坏时，四榜总数均2→1、本人名次2→1。独立`getDungeonSave(previewPlayer(target)).his`仍可正确读各国30层；修复英雄后四榜恢复，SQL角色/模块/全局始终不变。证据`server/data/runtime-verification/countryRankWorldBaseline20261110.mjs`、`continuous-20261110-country-rank-world-baseline.json`和同名log，版本`f5a5112e67d88d639a1104f6ff4c380ce3e94342`。
 
@@ -25,3 +25,5 @@
 改后原生exit0、NATIVE_OK，暖13/真实停服同库冷11项通过；两报告errors/nativeErrors/resources均0。四国实际面板详情鼠标分别请求21..24/num50，显示榜首30/42/18/55、本人12/15/8/21及各名次2和正确标题，原非膜拜/空desc、离线SQL保持；暖/冷共8张`00-native-country-21-rank.png`至`...24-rank.png`已实际查看，布局完整。目录`server/data/runtime-verification/rank-query/optimization-1794313739984`，暖`rank-query-browser-1794313740892`、冷`rank-query-browser-1794313778793`，日志`continuous-20261110-country-native-after.log`。待相同工具300改后及主线集成复验。
 
 业务`6e3ea199df5f3bceba6d60208a4926f3c19d907d`相同命令完成改后300，12:31:56.284至12:36:10.387 UTC，exit0、passed=true：9953有响应命令、900实际战斗、900定向type21查询，0请求失败/服务端错误/下线提示；SQL完整性ok、角色/主线进度各300、本国完整通关记录JSON300一致，实际停服同库冷登录300及逐角色冷type21榜300通过。其他三国已有实际协议、各自双角色负载及原生暖/冷验证，不将此定向轮称四国同时300负载。显式活动信号另计775/295/656，正式idleTimeoutMs仍300000。首轮登录117273.78ms、混合事件循环p99 554.70ms、已测首启/混合RSS峰值969.38MiB，性能及内存仍待后续，不对失败改前算收益百分比或宣称长期容量达标。目录`server/data/runtime-verification/mixed-capacity/run-1794313916278`、日志`continuous-20261110-country-capacity-after.log`、紧凑复核`continuous-20261110-country-capacity-comparison.json`。985来源全部与实测指纹一致，漂移0，前后仅4个运行时文件变化，工具/配置/协议/夹具相同。
+
+主线合并`82e04b63fa929099d7d94674a5390a450dcc5fa8`，src运行时树`a53628042388aae45273ffa186ff5942ea73898d`与实测分支一致；合并后同扩大相关命令829/0、0跳过（28728.2177ms），日志`continuous-20261110-country-rank-merged.log`。下一步复查当前已通过300负载的CPU profile与内存序列，先定位117.27秒首轮登录及969.38MiB峰值的实际来源，再决定局部改动；不为短时指标放宽来源校验或改变正式堆预算。
