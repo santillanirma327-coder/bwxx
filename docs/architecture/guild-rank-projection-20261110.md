@@ -1,6 +1,6 @@
 # 军团榜复用独立战力范围（2026-11-10）
 
-状态：业务`fbbe07d`，相关、全量及原生验收通过，待容量及集成。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`18868a2`，持续目标active。
+状态：业务`fbbe07d`，相关、全量、原生及300定向容量验收通过，待集成复验。负责人Codex，分支`codex/continuous-capacity-20261110`，起始主线`18868a2`，持续目标active。
 
 已复现健康成员查询type6：两人军团战力始终41044，但仅团长pending副本历史坏时整个军团被隐藏，修复后恢复，SQL不变。独立战力函数在坏历史时仍41044；证据`server/data/runtime-verification/continuous-20261110-guild-rank-leader-baseline.json`。现有军团算术/膜拜回归使用手写战力条目，不能证明真实World投影无关依赖。
 
@@ -25,3 +25,7 @@
 全量`node --test --test-reporter=tap tests/*.test.ts`：13698/0、0跳过（138818.1529ms），日志`continuous-20261110-guild-full.log`。原生使用既有`node tools/runOptimizationAcceptance.cjs --rank`独立19510/19511新库验收。
 
 原生首轮`optimization-1794288014988`因新增脚本将军团ID的BigInt与Number直接比较而失败；统一转为Number后重跑，不修改业务应对工具错误。`optimization-1794288054352`暖10项/真实停服同库冷8项均passed=true，浏览器、协议分发及资源错误全0。已实际查看暖升级和冷军团截图：两人/容量20、团长为榜首角色、本人与军团均名次1，总战力40816→42365，增量1549与实际20004武将40→41级战力增量相同，冷后42365；外区军团不入榜。保留主线30/12、炎山1/6星与0/3星、战力头像和速战实际免费/免费/50元宝、榜首2次/本人1次的原生回归。日志`continuous-20261110-guild-native-v2.log`，暖/冷报告`rank-query-browser-1794288055195`/`rank-query-browser-1794288086289`。
+
+同参数300改后（来源提交`64c44a1`）`run-1794288140264`：05:22:20–05:28:22 UTC，passed=true，9994混合命令、900真实战斗、900军团榜查询，0请求失败、0服务端错误；SQL完整性ok，300份角色/成员职位与区域关系、30个军团、88英雄/6上阵/1000历史及900战报均保持。实际停服同库冷登录300、逐角色type6冷榜300均通过，所有榜内及自身总战力/名次与无写接口SQL oracle精确一致（首团7130241，次团7043990）。同一985项来源清单逐一重算与改后报告相符，漂移0；正式前后仅`src/game/modules/rank.ts`变化，工具/配置/协议/数据未变。日志`continuous-20261110-guild-capacity-after.log`，比较`continuous-20261110-guild-capacity-comparison.json`。
+
+短测观测：混合事件循环p99 407.90ms、RSS峰值874.66MiB，首轮300登录162709.89ms。改前没有有效混合阶段，故不计算延迟/内存收益，也不宣称长期容量达标。登录CPU采样仍显示称号资格投影、SQL读取及复制开销，保留为后续测量对象，不混入本次军团榜修复。
