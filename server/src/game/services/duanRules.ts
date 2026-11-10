@@ -40,15 +40,20 @@ const inherited=[1,1,1,1,1,1,2,3,3,4,5,6,6,7,8,9,9,10,11,12,13,13];
 export function duanInheritance(level:number):number{return inherited[integer(level,1,22)-1];}
 export interface DuanProgress {level:number;exp:number;cache:number;maxLevel:number;point:number;adv:number[]}
 export interface DuanResult {win:boolean;experience:number;points:number;promotionLoss:number}
-/** Outcome and deltas must come from committed server combat; client requests never supply them. */
-export function duanProgress(data:GameData,old:DuanProgress,result:DuanResult):DuanProgress {
-  const {ranks}=duanConfig(data);if(!object(old)||!object(result)||typeof result.win!=='boolean')fail();
+export function assertDuanProgress(data:GameData,old:DuanProgress):void {
+  const {ranks}=duanConfig(data);if(!object(old))fail();
   const level=integer(old.level,1,22),row=ranks[level-1];integer(old.exp,0,Math.min(32767,row.need_exp));integer(old.cache,0,32767);integer(old.maxLevel,level,22);integer(old.point,0,32767);
-  integer(result.experience,-32767,32767);integer(result.points,-32767,32767);integer(result.promotionLoss,1,32767);
-  if(result.win?result.experience<=0||result.points<0:result.experience>=0||result.points>0)fail();
   const length=row.cond===1?1:3;
   if(!Array.isArray(old.adv)||old.adv.length!==0&&old.adv.length!==length||old.adv.some(n=>![0,1,2].includes(n)))fail();
   if(old.adv.length){const empty=old.adv.indexOf(0);if(level===22||old.exp!==row.need_exp||empty<0||old.adv.slice(empty).some(n=>n!==0)||old.adv.filter(n=>n===1).length>=row.cond||old.adv.filter(n=>n===2).length>length-row.cond)fail();}
+  else if(level<22&&old.exp===row.need_exp)fail();
+}
+/** Outcome and deltas must come from committed server combat; client requests never supply them. */
+export function duanProgress(data:GameData,old:DuanProgress,result:DuanResult):DuanProgress {
+  assertDuanProgress(data,old);if(!object(result)||typeof result.win!=='boolean')fail();
+  const {ranks}=duanConfig(data),level=old.level,row=ranks[level-1],length=row.cond===1?1:3;
+  integer(result.experience,-32767,32767);integer(result.points,-32767,32767);integer(result.promotionLoss,1,32767);
+  if(result.win?result.experience<=0||result.points<0:result.experience>=0||result.points>0)fail();
   const next=structuredClone(old);next.point=Math.min(32767,Math.max(0,old.point+result.points));
   if(next.adv.length){
     next.adv[next.adv.indexOf(0)]=result.win?1:2;const won=next.adv.filter(n=>n===1).length,lost=next.adv.filter(n=>n===2).length;

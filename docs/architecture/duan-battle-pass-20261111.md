@@ -41,3 +41,9 @@
 联合`node --test --test-reporter=tap tests/duanRules.test.ts tests/duanState.test.ts`62/0，359.4559ms，`continuous-20261111-duan-foundation-targeted.log`；数据库都是内存隔离。尚未把新状态守卫加到Player构造/登录绑定前，也未接真实队伍归属/匹配nonce/战报引用；这些随下一步真实入口一起完成，不能据此宣称全部后台/登录源保护已完成。现存旧候选kfLol结构不被猜测成新档覆盖。
 
 下一段实施优先14301/14310/14311/14313：按原20/21两队布阵验证归属/位置/跨队重复，3次免费与已购未用分离，成功持久后回包，坏档/部分SQL与冷恢复。再实现14302匹配事务及防重nonce、自动开战/取消、真实双方快照/战报14318，接实际提交的胜负到战令。`pushWorldInfo.kfdan_status`目前仍为0，入口须在完整可玩链路验收后才开放。
+
+14301/14310/14311/14313已新增独立`DuanModule`，仍未全局注册。面板完整投影，主队仅在缺失20队时只读回退；双队支持部分编辑且保留另一队，校验真实归属、20/21类型、1..6位置、跨队重复及链接冲突，匹配中拒绝改队。购买按50/50/50/100/150逐档扣费，已购未用与可购额度分离。购次和布阵均在一个同步事务中落盘后回成功，部分SQL失败回滚缓存/库再原请求重试；镜像和坏模式拒绝，不使用普通权益兜底。
+
+本次还补存档quota必填、配置相关的经验/升段赛形状校验及历史领奖阈值检查；`kfLol`加入Player的来源指纹域，实际SQL中合法新布阵也不能被旧warm覆盖，钱包仍允许自身合法pending收益。专项连同来源/链接146/0（1330.1238ms），证据`continuous-20261111-duan-entry-targeted.log`；新模块入口测试65项，不存在模块的基线为导入失败（并非65项行为差异）。真实内存SQLite测过重新构造Player冷读取，尚未进行原生和真正停服冷验，尚未合入main。后续继续14302实际匹配/自动实战/防重结算及14318，再接王者和赛季账本。
+
+扩大相关`node --test --test-reporter=tap tests/duan*.test.ts tests/player*.test.ts tests/heroLink*.test.ts tests/artifactCultivation*.test.ts`368/0、0跳过（2681.7069ms），`continuous-20261111-duan-entry-related.log`。全量和原生留待同批真实玩法闭环，工作分支暂存进度，不标为已完成。

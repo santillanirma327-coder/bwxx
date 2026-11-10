@@ -1,7 +1,7 @@
 /** Pending ranked-season storage. Real combat/protocol integration follows this source contract. */
 import type {GameContext} from '../types.ts';import type {Repo} from '../../db/repo.ts';
 import {isDeepStrictEqual} from 'node:util';
-import {duanConfig,duanWindow,duanDay,duanQuota,duanInheritance,duanOrderRows,type DuanProgress,type DuanQuota,type DuanOrderRights} from './duanRules.ts';
+import {duanConfig,duanWindow,duanDay,duanQuota,duanInheritance,duanOrderRows,assertDuanProgress,type DuanProgress,type DuanQuota,type DuanOrderRights} from './duanRules.ts';
 type Row=Record<string,any>;
 export interface DuanStats {wins:number;losses:number;kingWins:number;kingLosses:number;streak:number;maxStreak:number;maxDamage:number;maxHero:number;maxPoint:number}
 export interface DuanSnapshot {version:1;season:ReturnType<typeof duanWindow>&{anchor:number};progress:DuanProgress;quota:DuanQuota;order:DuanOrderRights;stats:DuanStats;rewards:number[];records:number[];settledHalf:boolean;settledEnd:boolean;metadata?:unknown}
@@ -15,7 +15,7 @@ function snapshotShape(value:unknown):asserts value is DuanSnapshot {
  if(!object(value)||value.version!==1)fail();const s=value.season,p=value.progress,o=value.order,stats=value.stats;
  if(!object(s)||!object(p)||!object(o)||!object(stats))fail();integer(s.anchor);integer(s.start);const window=duanWindow(s.anchor,s.start);for(const key of ['id','start','half','king','end'] as const)if(s[key]!==window[key])fail();
  integer(p.level,1,22);integer(p.maxLevel,p.level,22);integer(p.exp,0,32767);integer(p.cache,0,32767);integer(p.point,0,32767);
- if(!Array.isArray(p.adv)||p.adv.length>3||p.adv.some((n:unknown)=>![0,1,2].includes(n as number)))fail();duanQuota(value.quota,s.start);
+ if(!Array.isArray(p.adv)||p.adv.length>3||p.adv.some((n:unknown)=>![0,1,2].includes(n as number))||!object(value.quota))fail();duanQuota(value.quota,s.start);
  if(o.term!==Math.min(4,s.id)||typeof o.advanced!=='boolean')fail();integer(o.played,0,65535);integer(o.wins,0,o.played);list(o.normal,0,32767);list(o.premium,0,32767);if(!o.advanced&&o.premium.length)fail();
  for(const key of ['wins','losses','streak','maxStreak'])integer(stats[key],0,65535);for(const key of ['kingWins','kingLosses'])integer(stats[key],0,255);
  integer(stats.maxDamage,0,Number.MAX_SAFE_INTEGER);integer(stats.maxHero);integer(stats.maxPoint,0,32767);
@@ -63,13 +63,19 @@ export function duanState(ctx:GameContext):DuanSave {
  clocks.set(repo,()=>ctx.world.now());installDuanValidator(repo,p.now);
  const durable=repo.loadModule<unknown>(p.rid,'kfLol',undefined);if(durable===undefined&&repo.listModules(p.rid).includes('kfLol'))fail();assertDuanSave(durable,undefined,now);
  const pending=p.read<DuanSave>('kfLol');assertDuanSave(pending,durable,now);let state=structuredClone(pending??fresh(anchor,now));
+ p.assertModuleSource('kfLol');
+ // Validate both real sources before rollover can archive or replace a bad progression.
+ for(const source of [durable,pending])if(source)for(const snapshot of [source,...source.archive])assertDuanProgress(data,snapshot.progress);
  if(state.season.anchor!==anchor||now<state.season.start)fail();const window=duanWindow(anchor,now);
  if(window.id>state.season.id){
   const archived=archiveOf(state),history=[...state.archive,archived];let level=state.progress.level;for(let i=state.season.id;i<window.id&&level>1;i++)level=duanInheritance(level);
   const next=fresh(anchor,now);next.progress.level=level;next.progress.maxLevel=level;next.progress.point=c.basePoint;next.stats.maxPoint=c.basePoint;next.archive=history;next.teams=state.teams;if(state.metadata!==undefined)next.metadata=state.metadata;state=next;
  }
  const quota=duanQuota(state.quota,now,c.free,c.buy);state.quota={day:quota.day,freeUsed:quota.freeUsed,bought:quota.bought,paidUsed:quota.paidUsed};
- const tiers=duanOrderRows(data).filter(r=>r.term_id===state.order.term).map(r=>r.win_num);if([...state.order.normal,...state.order.premium].some(n=>!tiers.includes(n)))fail();
+ const rows=duanOrderRows(data);for(const snapshot of [state,...state.archive]){
+  const tiers=rows.filter(r=>r.term_id===snapshot.order.term),count=tiers[0]?.condi===0?snapshot.order.wins:snapshot.order.played;
+  if([...snapshot.order.normal,...snapshot.order.premium].some(n=>!tiers.some(r=>r.win_num===n)||n>count))fail();
+ }
  assertDuanSave(state,pending,now);return state;
 }
 /** Caller owns the transaction; no success or side effect may precede that commit. */

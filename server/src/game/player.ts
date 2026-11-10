@@ -12,8 +12,8 @@ import {installArtifactSearchValidator} from './services/artifactSearchStateVali
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
-type SourceModule='wallet'|'bag'|'artifact';
-const sourceModules=new Set<string>(['wallet','bag','artifact']);
+type SourceModule='wallet'|'bag'|'artifact'|'kfLol';
+const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol']);
 const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {
@@ -23,7 +23,7 @@ export class Player {
   private dirty = new Set<string>();
   private lastFlush = Date.now();
   private mutationEffects: (() => void)[] | null = null;
-  // Only three compact fingerprints per real player, never a second inventory snapshot.
+  // Compact fingerprints for opt-in source domains, never a second inventory snapshot.
   private moduleSources = new Map<string,string>();
   private guardedSources = new Set<string>();
   private log;
