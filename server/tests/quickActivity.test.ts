@@ -14,6 +14,7 @@ import { RankModule } from '../src/game/modules/rank.ts';
 import { MailModule } from '../src/game/modules/mail.ts';
 import { addByLabel,getByLabel } from '../src/game/services/wallet.ts';
 import { countItem } from '../src/game/services/item.ts';
+import { createHero } from '../src/game/modules/hero.ts';
 import { quickTerm,quickSave,quickSeason,settleQuickActivity } from '../src/game/services/quickActivity.ts';
 import { encode,ByteWriter } from '../src/net/codec.ts';
 const data=new GameData('data/config'),schema=JSON.parse(readFileSync('data/protocol/recv.json','utf8'));
@@ -28,7 +29,9 @@ function fixture(){
  const last=(cmd:number)=>packets.findLast(p=>p.cmd===cmd)?.data;
  const at=(iso:string)=>{now=Date.parse(iso)/1000;};
  const mails=()=>players.flatMap(p=>repo.listMails(p.rid));
- return{db,repo,world,players,session,call,last,at,mails};
+ const state=()=>structuredClone({roles:db.all('SELECT * FROM role ORDER BY rid'),modules:db.all('SELECT * FROM role_module ORDER BY rid,module'),
+  globals:db.all('SELECT * FROM global_kv ORDER BY k'),dirty:players.map(player=>player.dirtyCount)});
+ return{db,repo,world,players,session,call,last,at,mails,state};
 }
 test('quick activity uses immutable local week and actual configured open-day schedule, never sliding on query',()=>{
  const f=fixture();try{
@@ -80,6 +83,36 @@ test('quick real ranking includes offline participants, excludes spectators and 
   f.at('2026-10-23T12:00:00+08:00');f.call(14105);assert.equal(quickSave(f.players[0]).times,1);
  }finally{f.db.close();}
 });
+test('quick rank keeps actual 14105 participation visible when unrelated pending heroes are malformed',()=>{
+ const f=fixture();try{
+  const player=f.players[0];player.set('hero',{heroes:[createHero(105010,10,40,10)],next_id:11,max_num:100,buy_count:0});player.set('formation',{pos:{1:10}});assert.ok(player.flush(true));
+  f.call(14105);assert.equal(f.last(14105).res,1);assert.equal(quickSeason(f.world)!.scores[player.rid],1);
+  player.set('hero',{heroes:'damaged',next_id:11,max_num:100,buy_count:0});const before=f.state();
+  f.call(15001,{type:10});const rank=f.last(15001);assert.equal(rank.total,1);assert.equal(rank.self_rank,1);assert.equal(rank.self_val1,1);
+  assert.equal(rank.list[0].id,player.rid);assert.equal(rank.list[0].val1,1);assert.deepEqual(f.state(),before);assert.equal(player.read<any>('hero').heroes,'damaged');
+ }finally{f.db.close();}
+});
+
+test('quick rank with no participants returns the exact empty packet without role projections or module SQL',()=>{
+ const f=fixture();try{
+  const before=f.state(),entries=f.world.rankEntries.bind(f.world),get=f.db.get.bind(f.db),all=f.db.all.bind(f.db);let projections=0,reads=0;
+  f.world.rankEntries=((...args:unknown[])=>{projections++;return Reflect.apply(entries,f.world,args);}) as World['rankEntries'];
+  f.db.get=((sql:string,...args:unknown[])=>{if(sql.includes('FROM role_module'))reads++;return get(sql,...args);}) as typeof f.db.get;
+  f.db.all=((sql:string,...args:unknown[])=>{if(sql.includes('FROM role_module'))reads++;return all(sql,...args);}) as typeof f.db.all;
+  f.call(15001,{type:10,page:2,num:3});assert.deepEqual(f.last(15001),{type:10,page:2,num:3,total:0,list:[],self_rank:0,self_val1:0,self_val2:0,self_val3:0,self_val4:0,desc:'',is_worship:1});
+  assert.equal(projections,0);assert.equal(reads,0);assert.deepEqual(f.state(),before);
+ }finally{f.db.close();}
+});
+
+test('quick rank after actual participation reads profile only instead of combat or unrelated progress',()=>{
+ const f=fixture();try{
+  f.call(14105);assert.equal(f.last(14105).res,1);const player=f.players[0],read=player.read.bind(player),batch=player.readMany.bind(player);
+  player.read=((key:string)=>{assert.equal(key,'look');return read(key);}) as Player['read'];
+  player.readMany=keys=>{assert.ok(keys.every(key=>key==='look'));return batch(keys);};
+  const before=f.state();f.call(15001,{type:10});assert.equal(f.last(15001).total,1);assert.equal(f.last(15001).list[0].id,player.rid);assert.deepEqual(f.state(),before);
+ }finally{f.db.close();}
+});
+
 test('quick Shanghai weekly end mails exact configured tiers including offline and cannot duplicate after clock rollback',()=>{
  const f=fixture();try{
   f.call(14105);f.call(14105);f.session.player=f.players[1];f.call(14105);f.session.player=f.players[0];

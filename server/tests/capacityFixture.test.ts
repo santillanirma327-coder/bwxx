@@ -62,3 +62,39 @@ test('flame-path capacity fixture verifies exact persisted progress and rejects 
     assert.equal(verifyCultivatedPersistence(db, roles.slice(1), {rankType: 26}).yanshanVerified, 2);
   } finally {db.close();}
 });
+
+test('quick capacity verification requires matching real participation and global scores in the actual zone', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
+  t.after(() => {
+    assert.equal(path.dirname(dir), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^bwxx-fixture-/);
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  const config = {...JSON.parse(fs.readFileSync('config.json', 'utf8')), zoneId: 2};
+  await seedCultivatedFixture(dir, 2, config);
+  const [{Db}, {Repo}, {World}, {Player}, {GameData}, {WORLD_DEPS}, {recordQuickBattle}] = await Promise.all([
+    import('../src/db/db.ts'), import('../src/db/repo.ts'), import('../src/game/world.ts'), import('../src/game/player.ts'),
+    import('../src/data/configLoader.ts'), import('../tools/testEnv.ts'), import('../src/game/services/quickActivity.ts'),
+  ]);
+  const live = new Db(path.join(dir, 'game.db')), repo = new Repo(live), world = new World({...WORLD_DEPS(new GameData('data/config')), repo} as never);
+  world.deps.config.zoneId = 2; world.deps.config.openTime = 0; world.now = () => Date.parse('2026-10-23T12:00:00+08:00') / 1000;
+  try {
+    for (const row of repo.allRoles(2)) {
+      const player = new Player(repo, row, world.now); player.commitMutation(() => recordQuickBattle(world, player));
+    }
+  } finally {world.stop(); live.close();}
+  const db = new DatabaseSync(path.join(dir, 'game.db'));
+  try {
+    const roles = db.prepare('SELECT rid FROM role ORDER BY rid').all();
+    assert.equal(verifyCultivatedPersistence(db, roles, {rankType: 10, zoneId: 2}).quickVerified, 2);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 10}), /season must exist/);
+    const row = db.prepare("SELECT data FROM role_module WHERE rid=? AND module='quickActivity'").get(roles[0].rid);
+    const original = String(row!.data), save = JSON.parse(original); save.times = 2;
+    db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='quickActivity'").run(JSON.stringify(save), roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 10, zoneId: 2}));
+    db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='quickActivity'").run(original, roles[0].rid);
+    const seasonRow = db.prepare('SELECT v FROM global_kv WHERE k=?').get('quickActivity:season:2');
+    const season = JSON.parse(String(seasonRow!.v)); season.scores[String(roles[0].rid)] = 2;
+    db.prepare('UPDATE global_kv SET v=? WHERE k=?').run(JSON.stringify(season), 'quickActivity:season:2');
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 10, zoneId: 2}));
+  } finally {db.close();}
+});
