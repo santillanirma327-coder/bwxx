@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers } from '../tools/capacityFixture.mjs';
+import { seedCultivatedFixture, verifyCultivatedPersistence, assertCultivatedLogin, readCultivatedGuildPowers, cultivatedTrialProgress } from '../tools/capacityFixture.mjs';
 
 test('cultivated fixture refuses occupied directories before touching existing files', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
@@ -13,6 +13,27 @@ test('cultivated fixture refuses occupied directories before touching existing f
   await assert.rejects(seedCultivatedFixture(dir, 1, {}), /empty isolated/);
   assert.equal(fs.readFileSync(existing, 'utf8'), 'do not modify');
   assert.deepEqual(fs.readdirSync(dir), ['game.db']);
+});
+
+test('trial capacity fixture verifies exact independent persisted progress and rejects changed trial fields', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwxx-fixture-'));
+  t.after(() => {
+    assert.equal(path.dirname(dir), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^bwxx-fixture-/);
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  const config = JSON.parse(fs.readFileSync('config.json', 'utf8')), fixture = await seedCultivatedFixture(dir, 12, config, {rankType: 5});
+  assert.deepEqual(fixture.trial, {syntheticProgress: true, minimum: 1, maximum: 12});
+  assert.deepEqual(cultivatedTrialProgress(12), {best: 12, start: 2, next: 2, status: 1, passed: []});
+  assert.throws(() => cultivatedTrialProgress(0)); assert.throws(() => cultivatedTrialProgress(1001));
+  const db = new DatabaseSync(path.join(dir, 'game.db'));
+  try {
+    const roles = db.prepare('SELECT rid FROM role ORDER BY rid').all().map((row, i) => ({rid: row.rid, index: i + 1}));
+    assert.equal(verifyCultivatedPersistence(db, roles, {rankType: 5}).trialVerified, 12);
+    const row = db.prepare("SELECT data FROM role_module WHERE rid=? AND module='dungeon'").get(roles[0].rid), save = JSON.parse(String(row!.data));
+    save.trial.best++; db.prepare("UPDATE role_module SET data=? WHERE rid=? AND module='dungeon'").run(JSON.stringify(save), roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 5}));
+    assert.equal(verifyCultivatedPersistence(db, roles.slice(1), {rankType: 5}).trialVerified, 11);
+  } finally {db.close();}
 });
 
 test('cultivated fixture persists independent real-schema rosters and verifies corruption', async t => {
