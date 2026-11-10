@@ -5,7 +5,7 @@ import {getBag,addItem,countItem,removeItem} from './item.ts';
 import {grantByDesc,parseDescriptors,type Descriptor} from './rewards.ts';
 import {labelToAttr} from './attrs.ts';
 import {assertEconomicState,assertEconomicRewardState} from './welfareValidation.ts';
-import {assertArtifactSearchSave,assertArtifactSearchState} from './artifactSearchStateValidation.ts';
+import {assertArtifactSearchState} from './artifactSearchStateValidation.ts';
 
 const object=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=0x7fffffff;
@@ -19,8 +19,7 @@ export function dismantleArtifacts(ctx:GameContext){
   if(!Array.isArray(list)||!list.length||list.length>8||list.some(item=>!object(item)||!integer(item.id)||item.id===0)||new Set(list.map(item=>item.id)).size!==list.length)
     fail('请选择1至8个不重复的神器');
   // The caller's transaction starts before these reads, so rejected requests do not create defaults.
-  assertArtifactSearchState(player);
-  player.readValidated('artifact',assertArtifactSearchSave);
+  assertArtifactSearchState(player,()=>ctx.world.now());
   assertEconomicState(ctx,['wallet','bag']);
   const save=getArtifactSave(player),warehouse=new Map(artifactWarehouseItems(player).map(item=>[item.id,item]));
   const counts=new Map<number,number>(),primaries=new Set<number>(),rewards:Descriptor[]=[];

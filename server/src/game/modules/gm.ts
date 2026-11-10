@@ -574,7 +574,7 @@ export class GmModule implements GameModule {
         const what = String(args || '').trim();
         const done: string[] = [];
         if (!what || what.includes('神器')) {
-          resetArtifactSearchQuota(player);
+          resetArtifactSearchQuota(player,()=>ctx.world.now());
           done.push('神器搜寻');
         }
         if (!what || what.includes('擂台')) {

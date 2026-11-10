@@ -70,10 +70,10 @@ class ArtifactSearchRefusal extends Error {
 }
 
 /** Original GALtUi hides paid single unless an exhausted free quota has a future refresh timestamp. */
-function nextSearchFreeTime(save:ArtifactSave,freeLeft:number):number {
+function nextSearchFreeTime(save:ArtifactSave,freeLeft:number,now:number):number {
   if(freeLeft>0)return save.next_free_time;
-  const next=new Date();next.setHours(24,0,0,0);
-  return Math.max(save.next_free_time,Math.floor(next.getTime()/1000));
+  const day=save.day>todayKey(now*1000)?save.day:todayKey(now*1000);
+  return Math.max(save.next_free_time,Date.parse(day+'T00:00:00+08:00')/1000+86400);
 }
 
 export class ArtifactModule implements GameModule {
@@ -627,7 +627,7 @@ export class ArtifactModule implements GameModule {
 
   /** 按玩家等级选档（`lev_min`/`lev_max`），并做每日重置 */
   private rowFor(ctx: GameContext, player: Player, save: ArtifactSave): SearchRow | null {
-    const today = todayKey();
+    const today = todayKey(ctx.world.now()*1000);
     save.day ??= today;
     save.free_used ??= 0;save.buy_used ??= 0;save.total_draws ??= 0;
     save.next_free_time ??= 0;save.active ??= 0;save.owned ??= {};
@@ -635,6 +635,7 @@ export class ArtifactModule implements GameModule {
       save.day = today;
       save.free_used = 0;
       save.buy_used = 0;
+      save.next_free_time = 0;
     }
     const lev = Number(player.row.lev) || 1;
     const rows = ctx.world.deps.data.records<Record<string, unknown>>('search_artifact_data', '1');
@@ -659,7 +660,7 @@ export class ArtifactModule implements GameModule {
 
   private pushInfo(ctx: GameContext): void {
     const player=ctx.session.player;if(!player)return;
-    try {assertArtifactSearchState(player);}
+    try {assertArtifactSearchState(player,()=>ctx.world.now());}
     catch(error){ctx.world.log.error(`神器搜寻查询拒绝 rid=${player.rid}: ${String(error)}`);return;}
     const session=Object.create(ctx.session);session.player=previewPlayer(player);
     this.pushSearchInfo({...ctx,session});
@@ -680,7 +681,7 @@ export class ArtifactModule implements GameModule {
     const goldTotal = row?.gold_times ?? 0;
     ctx.session.send(NProto.R31401, {
       left_free_times: Math.max(0, freeTotal - save.free_used),
-      next_free_time: nextSearchFreeTime(save,freeTotal-save.free_used),
+      next_free_time: nextSearchFreeTime(save,freeTotal-save.free_used,ctx.world.now()),
       left_buy_times: Math.max(0, goldTotal - save.buy_used),
       active: hasPrivilege(player, PRIVILEGE.artifact) ? 1 : save.active,
     });
@@ -716,7 +717,7 @@ export class ArtifactModule implements GameModule {
       });
     };
     try {player.commitMutation(()=>{
-      assertArtifactSearchState(player);assertEconomicState(ctx,['wallet','bag']);
+      assertArtifactSearchState(player,()=>ctx.world.now());assertEconomicState(ctx,['wallet','bag']);
       this.draw({...ctx,session});
     });}
     catch(error){
@@ -742,7 +743,7 @@ export class ArtifactModule implements GameModule {
       ctx.session.send(NProto.R31402, {
         module: 0,
         left_free_times: Math.max(0, freeTotal - save.free_used),
-        next_free_time: nextSearchFreeTime(save,freeTotal-save.free_used),
+        next_free_time: nextSearchFreeTime(save,freeTotal-save.free_used,ctx.world.now()),
         left_buy_times: Math.max(0, (row?.gold_times ?? 0) - save.buy_used),
         item_list: [],
         ...payload,
