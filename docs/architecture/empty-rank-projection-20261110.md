@@ -1,6 +1,6 @@
 # 未实现榜单空包只读路径（2026-11-10）
 
-状态：失败基线已复现，实现、相关专项、全量及原生暖冷通过，待300负载。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起始主线`c99562b`，持续目标active。
+状态：失败基线已复现，实现、相关专项、全量、原生暖冷及300负载通过，待主线集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起始主线`c99562b`，持续目标active。
 
 独立SQLite/World/15001测量`server/data/runtime-verification/continuous-20261110-unsupported-rank-baseline.json`：12种未实现类型每次都调用完整榜单投影，单角色夹具每次2次模块SQL读，最终仍空榜；pending膜拜null时type999抛异常且0回包。已有正常空包只读回归不能检出此额外成本与错误依赖。
 
@@ -22,4 +22,14 @@
 
 暖冷均核10种合法未实现枚举和真实坏膜拜SQL的type19空回包、坏字段未重写及finally还原，再复验原主线30/12、战力榜、头像、真实40→41成长和冷持久。已实看最终冷战力榜截图，榜首26121、本人16244、名次2。
 
-全量命令`node --test --test-reporter=tap tests/*.test.ts`实际退出0，13671/0（142272.0614ms），日志`server/data/runtime-verification/continuous-20261110-empty-rank-full.log`。接下来运行300默认战力榜回归，不用该正常负载宣称未实现榜单的延迟收益。
+全量命令`node --test --test-reporter=tap tests/*.test.ts`实际退出0，13671/0（142272.0614ms），日志`server/data/runtime-verification/continuous-20261110-empty-rank-full.log`。
+
+独立计数复测`node data/runtime-verification/unsupportedRankAfter.mjs`，结果`continuous-20261110-unsupported-rank-after.json`：12种未实现类型均零完整投影、零模块SQL读、正常空包，SQL保持；pending膜拜null仍正常回type999。此计数对应直接处理器，未量化网关前置处理或端到端延迟收益。
+
+## 300默认战力榜回归
+
+运行时提交`39a88fb`，`server/src`树`ba815602dedeefc21348af78b5a1af476a0846ad`。命令`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated`，目录`server/data/runtime-verification/mixed-capacity/run-1794275274980`，实际退出0，于`2026-11-10T01:52:53.940Z`完成且passed=true。
+
+300角色、10097条命令、900场战斗（900胜）和900次type2查询；0请求失败/0服务端ERROR、SQL quick_check为ok，核300角色/300关卡/900战斗、300份培养夹具各88武将/6上阵/1000历史，300/300同库真实重启冷恢复。父/首启/冷启进程均默认execArgv空、V8总堆4288MiB。333.82条/秒，事件循环p95/p99/max为156.89/402.92/805.83ms、RSS峰值835.12MiB、CPU23.079秒，仅作正常路径短时回归观测，不宣称空榜性能改善比例或长期容量达标。
+
+报告来源SHA-256为`9f986135661be07bc21edbef2898cada45e1c6a62f82fc16dea4e9ce18ec3a72`，结束后985来源逐一核对无差异。下一步合入主线并复验相关/工具回归。
