@@ -1,6 +1,6 @@
 # 世界与查询称号结算同批复用（2026-11-10）
 
-状态：业务`d85a3fc`，专项、相关、全量及原生通过，待容量与集成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
+状态：业务`d85a3fc`，专项、相关、全量、原生及300活跃容量通过，待集成复验。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`9ff4623`，持续目标active。
 
 容量采样`mixed-capacity/run-1794295648782/cpu-login-300.cpuprofile`中，settleRankTitles同时来自称号查询批flush、World失效定时器、World.tick。调用路径分别有33472、31741、3058个包含子调用的采样点，代表采样开销而非调用次数；分析`continuous-20261110-title-login-control-profile.json`，源profile SHA256为`b67eddc1e4fdd2bca3ed8e30de248c5e18afd626d0b93c9292632304c5217652`。仅凭采样不能判断哪些重算必要，故先补真实逻辑证据。
 
@@ -27,3 +27,15 @@
 原生称号`optimization-1794299250827`暖4/真实冷1 passed=true，实际普通塔2关与3关胜利、同层保留旧低rid、超过后唯一称号自动转移、旧佩戴归0/列表移除、新角色实际鼠标佩戴及冷保持、限时到期只续一次及旁观者SQL/好友图不变通过。已查看暖旧列表移除、新角色佩戴和冷新角色截图。暖/冷报告`rank-title-settlement-browser-1794299251929`/`rank-title-settlement-browser-1794299292571`。
 
 原生排行榜`optimization-1794299314917`暖11/真实冷9 passed=true，原战力/头像/真实升级、主线、守卫、炎山、军团与速战实际免费/免费/50元宝及2/1次数均通过；已查看冷排行榜主界面。两套浏览器、协议分发、资源错误均0，日志`continuous-20261110-title-coalescing-native-titles.log`/`continuous-20261110-title-coalescing-native-rank.log`均含NATIVE_OK。下一步同源、同工具、同参数300活跃负载。
+
+相同命令改后`2ccb466`/`run-1794299809466`于08:36:49–08:40:49 UTC passed=true：10010条有响应混合命令、900真实战斗、900守卫榜查询，0请求失败/服务端错误/下线提示，SQL完整性ok、300份trialJSON精确一致、实际停服冷登录300及逐角色冷榜300通过。活动信号另计登录654/混合288/冷698，正式期限仍300000、间隔30000；985来源逐项核漂移0，前后仅World与rankQueryBatch两文件变化。证据`continuous-20261110-title-coalescing-capacity-comparison.json`及两轮报告。
+
+| 本机单轮观测 | 改前 | 改后 |
+| --- | ---: | ---: |
+| 300角色首轮登录（秒） | 147.25 | 98.74 |
+| 首轮服务端CPU总时间（秒） | 172.13 | 114.67 |
+| 混合服务端CPU时间（秒） | 28.64 | 26.67 |
+| 混合事件循环p99（毫秒） | 634.91 | 441.71 |
+| 混合RSS峰值（MiB） | 936.16 | 945.50 |
+
+固定战斗和守卫查询均900，闭环心跳应答数4116→4310，因此不把总命令数差直接作吞吐收益。首轮CPU及登录耗时下降支持本次去重，内存没有改善，仍不宣称长期容量/延迟达标。精确改前采样中settleRankTitles来自查询flush27440/世界定时器26410/世界tick1890个包含子调用的采样点；改后仅共同flush29770及原tick1498，采样点不是调用次数。完整profile哈希和路径见`continuous-20261110-title-coalescing-login-profiles.json`，必要授予后重算及心跳同步语义保留。
