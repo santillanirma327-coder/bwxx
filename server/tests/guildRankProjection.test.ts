@@ -31,6 +31,7 @@ function fixture(t: TestContext) {
         post: p === chief ? GUILD_POST.leader : GUILD_POST.member, value: 0, dailyValue: 0, enterTime: world.now(), lastLogin: world.now()}])), applies: [], skills: {}, logs: []});
   };
   guild(10, [own, leader], leader); guild(20, [foreign]);
+  for (const player of players) assert.ok(player.flush(true));
   const session: any = {player: own, world, send: (cmd: number, value: any) => packets.push({cmd, data: structuredClone(value)})};
   world.onlineByRid.set(own.rid, session); world.onlineByRid.set(leader.rid, {player: leader} as never);
   new RankModule().register({on: (cmd, handler) => handlers.set(cmd, handler)});
@@ -40,7 +41,8 @@ function fixture(t: TestContext) {
   const power = (members: Player[] = [own, leader]) => members.reduce((n, p) => n + computeFightCapacity(previewPlayer(p), data), 0);
   const state = () => structuredClone({roles: db.all('SELECT * FROM role ORDER BY rid'), modules: db.all('SELECT * FROM role_module ORDER BY rid,module'),
     guilds: db.all('SELECT * FROM guild ORDER BY guild_id'), globals: db.all('SELECT * FROM global_kv ORDER BY k'), dirty: players.map(p => p.dirtyCount)});
-  return {db, repo, world, own, leader, foreign, players, session, packets, guild, call, power, state};
+  const queue = (type: number) => handlers.get(15001)!({cmd: 15001, data: {type, page: 1, num: 20}, session, world, deferReadQueries: true});
+  return {db, repo, world, own, leader, foreign, players, session, packets, guild, call, queue, power, state};
 }
 
 test('healthy guild member sees exact real guild power when the leader has unrelated damaged dungeon history', t => {
@@ -60,4 +62,61 @@ test('guild power packets never read unrelated dungeon campaign arena or flame p
   f.leader.readMany = keys => {assert.ok(!keys.some(key => forbidden.includes(key))); return batch(keys);};
   const before = f.state(), reply = f.call();
   assert.equal(reply.total, 1); assert.equal(reply.list[0].val1, expected); assert.equal(reply.self_val1, expected); assert.deepEqual(f.state(), before);
+});
+
+test('guild membership counts only current same-zone members and keeps own identity outside the requested page', t => {
+  const f = fixture(t);
+  const saved = JSON.parse(f.repo.allGuilds().find(g => g.guild_id === 10)!.members);
+  saved[String(f.foreign.rid)] = {rid: f.foreign.rid}; saved['999999'] = {rid: 999999};
+  f.db.run('UPDATE guild SET members=? WHERE guild_id=10', JSON.stringify(saved));
+  assert.equal(f.call().self_val1, f.power()); assert.equal(f.call().self_val3, 2);
+  const page = f.call(15001, {type: 6, page: 2, num: 1});
+  assert.deepEqual(page.list, []); assert.equal(page.self_rank, 1); assert.equal(page.self_val1, f.power());
+  f.own.updateRole({guild_id: 0});
+  const before = f.state(), reply = f.call();
+  assert.equal(reply.total, 1); assert.equal(reply.list[0].val3, 1); assert.equal(reply.list[0].val1, f.power([f.leader]));
+  assert.equal(reply.self_rank, 0); assert.equal(reply.self_val1, 0); assert.equal(reply.desc, ''); assert.deepEqual(f.state(), before);
+});
+
+test('guild power retains required hero validation and immediately recovers a legitimately repaired leader', t => {
+  const f = fixture(t), hero = structuredClone(f.leader.read('hero'));
+  f.leader.set('hero', {heroes: 'damaged'}); const before = f.state();
+  assert.equal(f.call().total, 0); assert.deepEqual(f.state(), before);
+  f.leader.set('hero', hero); const repaired = f.state(), reply = f.call();
+  assert.equal(reply.total, 1); assert.equal(reply.self_val1, f.power()); assert.deepEqual(f.state(), repaired);
+});
+
+test('guild power follows direct online growth and retained failed saves through successful SQL release', t => {
+  const f = fixture(t), first = f.call().self_val1;
+  f.leader.read<any>('hero').heroes[0].lev = 80;
+  const before = f.state(); assert.equal(f.call().self_val1, f.power()); assert.ok(f.power() > first); assert.deepEqual(f.state(), before);
+  f.leader.markDirty('hero'); f.world.onlineByRid.delete(f.leader.rid); f.world.retainUnsavedPlayer(f.leader);
+  const save = f.repo.saveModule.bind(f.repo); let unavailable = true;
+  f.repo.saveModule = (rid, module, value) => {if (unavailable && rid === f.leader.rid && module === 'hero') throw Error('guild save unavailable'); save(rid, module, value);};
+  (f.world as any).tick(); assert.equal(f.repo.loadModule<any>(f.leader.rid, 'hero', undefined).heroes[0].lev, 50);
+  const pending = f.state(); assert.equal(f.call().self_val1, f.power()); assert.deepEqual(f.state(), pending);
+  unavailable = false; (f.world as any).tick(); const persisted = f.state();
+  assert.equal(f.repo.loadModule<any>(f.leader.rid, 'hero', undefined).heroes[0].lev, 80); assert.equal(f.call().self_val1, f.power()); assert.deepEqual(f.state(), persisted);
+});
+
+test('offline guild power keeps the thirty-second snapshot and refreshes saved SQL on expiry', t => {
+  const f = fixture(t); f.world.onlineByRid.delete(f.leader.rid); t.mock.method(Date, 'now', () => 1800000000000);
+  const first = f.call().self_val1, hero = f.repo.loadModule<any>(f.leader.rid, 'hero', undefined); hero.heroes[0].lev = 80;
+  f.repo.saveModule(f.leader.rid, 'hero', hero); assert.equal(f.call().self_val1, first);
+  t.mock.method(Date, 'now', () => 1800000030000);
+  const current = f.call().self_val1; assert.ok(current > first);
+  assert.equal(current, f.power([f.own]) + computeFightCapacity(previewPlayer(new Player(f.repo, f.repo.getRole(f.leader.rid)!)), data));
+});
+
+test('concurrent FC and guild requests share one projection while later requests observe current unsaved growth', async t => {
+  const f = fixture(t), original = f.world.rankEntries.bind(f.world), scopes: unknown[] = [];
+  f.world.rankEntries = ((...args: unknown[]) => {scopes.push(args[0]); return Reflect.apply(original, f.world, args);}) as World['rankEntries'];
+  const work = [f.queue(2), f.queue(6), f.queue(6)]; assert.equal(f.packets.length, 0);
+  f.leader.read<any>('hero').heroes[0].lev = 80; const before = f.state(); await Promise.all(work);
+  assert.deepEqual(scopes, ['fc']); assert.equal(f.packets.length, 3);
+  assert.equal(f.packets[0].data.list[0].val1, f.power([f.leader]));
+  for (const packet of f.packets.slice(1)) {assert.equal(packet.data.self_val1, f.power()); assert.equal(packet.data.self_rank, 1);}
+  assert.deepEqual(f.state(), before); const first = f.packets[1].data.self_val1;
+  f.leader.read<any>('hero').heroes[0].lev = 100; await f.queue(6);
+  assert.ok(f.packets.at(-1)!.data.self_val1 > first); assert.equal(f.packets.at(-1)!.data.self_val1, f.power()); assert.deepEqual(scopes, ['fc', 'fc']);
 });

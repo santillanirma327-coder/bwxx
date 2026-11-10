@@ -118,7 +118,13 @@ test('guild capacity fixture verifies real membership and computes a SQL-only ex
     db.prepare('UPDATE role SET guild_id=0 WHERE rid=?').run(roles[0].rid);
     assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
     db.prepare('UPDATE role SET guild_id=? WHERE rid=?').run(8000000, roles[0].rid);
+    db.prepare('UPDATE role SET guild_job=10 WHERE rid=?').run(roles[0].rid);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
+    db.prepare('UPDATE role SET guild_job=100 WHERE rid=?').run(roles[0].rid);
     const guild = db.prepare('SELECT members FROM guild WHERE guild_id=?').get(8000000), members = JSON.parse(String(guild!.members));
+    members[String(roles[0].rid)].post = 1; db.prepare('UPDATE guild SET members=? WHERE guild_id=?').run(JSON.stringify(members), 8000000);
+    assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
+    members[String(roles[0].rid)].post = 2;
     delete members[String(roles[1].rid)]; db.prepare('UPDATE guild SET members=? WHERE guild_id=?').run(JSON.stringify(members), 8000000);
     assert.throws(() => verifyCultivatedPersistence(db, roles, {rankType: 6}));
   } finally {db.close();}

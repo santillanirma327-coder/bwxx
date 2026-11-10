@@ -9,6 +9,7 @@ async function main(){
  const {createHero}=await import('../src/game/modules/hero.ts'),{computeFightCapacity}=await import('../src/game/modules/role.ts');
  const {nextYanshanReset}=await import('../src/game/services/yanshanRules.ts');
  const {RES_ATTR}=await import('../src/game/services/attrs.ts');
+ const {GUILD_POST,postToClient}=await import('../src/game/services/guildState.ts');
  const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
  const gameData=new GameData('data/config'),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
  const output=path.join(rt.outputRoot,'rank-query-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
@@ -28,7 +29,15 @@ async function main(){
    p.set('wallet',{res:{[RES_ATTR.coin]:100000000,[RES_ATTR.gold]:10000,[RES_ATTR.hero_exp]:100000000}});
    p.set('look',{cur:{title:0,frame:10000000,head:i?100002:100001,figure:0,bubble:20000001},owned:{title:[],frame:[10000000],head:[100001,100002],figure:[],bubble:[20000001]},expire:{title:{},frame:{},head:{},figure:{},bubble:{}}});p.flush(true);
    return{account,rid:p.rid,name:p.name};
-  });return{owner:roles[0],target:roles[1],foreign:roles[2]};
+  });
+  const guild={id:8100001,name:'验收军团'+String(stamp).slice(-5)};
+  for(const [id,name,members,leader] of [[guild.id,guild.name,roles.slice(0,2),roles[1]],[8100002,'外区军团',roles.slice(2),roles[2]]]){
+   const now=Math.floor(stamp/1000);
+   repo.saveGuild({id,name,lev:1,exp:0,board:'',banner:'',flagId:1,joinType:0,joinLev:18,leaderId:leader.rid,createTime:now,
+    members:Object.fromEntries(members.map(p=>[p.rid,{rid:p.rid,post:p===leader?GUILD_POST.leader:GUILD_POST.member,value:0,dailyValue:0,enterTime:now,lastLogin:now}])),applies:[],skills:{},logs:[]});
+   for(const p of members)repo.updateRoleFields(p.rid,{guild_id:id,guild_name:name,guild_job:postToClient(p===leader?GUILD_POST.leader:GUILD_POST.member)});
+  }
+  return{owner:roles[0],target:roles[1],foreign:roles[2],guild};
  });
  await fs.writeFile(fixtureFile,JSON.stringify(fixture));
  const report={origin:rt.origin,cold,fixture,checks:[],packets:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']}),pages=[];
@@ -55,6 +64,19 @@ async function main(){
   season:JSON.parse(repo.getGlobal('quickActivity:season:1')||'null'),ownerGold:Number(repo.loadModule(fixture.owner.rid,'wallet',{}).res?.[RES_ATTR.gold]??0),targetGold:Number(repo.loadModule(fixture.target.rid,'wallet',{}).res?.[RES_ATTR.gold]??0)}));
  const saved=()=>dbCall((repo,db)=>({modules:db.all('SELECT * FROM role_module WHERE rid IN (?,?) ORDER BY rid,module',fixture.target.rid,fixture.foreign.rid),globals:db.all('SELECT * FROM global_kv ORDER BY k')}));
  const targetFc=()=>dbCall(repo=>computeFightCapacity(previewPlayer(new Player(repo,repo.getRole(fixture.target.rid))),gameData));
+ const guildPower=()=>dbCall(repo=>[fixture.owner.rid,fixture.target.rid].reduce((sum,rid)=>sum+computeFightCapacity(previewPlayer(new Player(repo,repo.getRole(rid))),gameData),0));
+ async function guildView(page,label){
+  const power=guildPower(),before=saved(),packet=await query(page,6);
+  assert.equal(packet.total,1);assert.equal(packet.list[0].id,fixture.guild.id);assert.equal(Number(packet.list[0].role_id),fixture.target.rid);
+  assert.equal(Number(packet.list[0].val1),power);assert.equal(packet.list[0].val3,2);assert.equal(packet.self_rank,1);assert.equal(Number(packet.self_val1),power);assert.equal(packet.desc,fixture.guild.name);
+  await page.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));await open(page);await click(page,'rankUi','rankGroup4');
+  await page.waitForFunction(({rid,power})=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankGuildUi);return v?.visible&&v.first_data?.role_id?.dataNum===rid&&Number(v.myFightLab?.text)===power&&v.fightLab?.text==='总战力：'+power;},{rid:fixture.target.rid,power});
+  const ui=await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankGuildUi);return{guild:v.guildNameLab.text,leader:v.guildLeaderLab.text,level:v.levelLab.text,members:v.personNumLab.text,power:v.fightLab.text,selfGuild:v.myGuildNameLab.text,selfPower:Number(v.myFightLab.text),rank:Number(v.myRankLab.text)};});
+  assert.equal(ui.guild,fixture.guild.name);assert.equal(ui.leader,'团长：'+fixture.target.name);assert.equal(ui.level,'等级：1');assert.equal(ui.members,'成员：2/'+packet.list[0].val4);
+  assert.equal(ui.power,'总战力：'+power);assert.equal(ui.selfGuild,fixture.guild.name);assert.equal(ui.selfPower,power);assert.equal(ui.rank,1);assert.deepEqual(saved(),before);
+  report.guild??={};report.guild[label]={packet,ui};await shot(page,label+'-native-guild-rank');
+  await page.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));return power;
+ }
  try{
   const owner=await login(fixture.owner,'owner'),before=saved(),fc=targetFc();
   let rank=await query(owner);assert.equal(rank.total,2);assert.equal(Number(rank.list[0].id),fixture.target.rid);assert.equal(Number(rank.list[0].val1),fc);assert.equal(rank.list[0].looks.find(l=>l.key===1).val,100002);
@@ -85,6 +107,7 @@ async function main(){
   report.flame=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.faRankUi),first=v.listCol.getItemAt(0);return{self:v.cp3.text,total:v.listCol.length,first:{name:first.name,difficulty:Number(first.val1.dataNum),stars:first.val2}};});
   assert.equal(report.flame.first.name,fixture.target.name);assert.equal(report.flame.first.difficulty,1);assert.equal(report.flame.first.stars,6);await shot(owner,'00-native-flame-rank');assert.deepEqual(saved(),before);
   report.checks.push('Original flame-panel rank mouse button renders same-zone offline leader difficulty1/6stars and owner difficulty0/3stars with exact self rank, including after service restart');
+  const initialGuildPower=await guildView(owner,'00');report.checks.push('Original main-rank guild mouse button renders exact SQL member power sum, leader, two members and own guild while excluding the foreign-zone guild after warm or real cold login');
   await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
   await open(owner);await shot(owner,'01-native-rank-main');report.main=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankUi),m=RankCtrl.gInst().getCurlModel(),r=m.getRankDataByType(2),b=v.rankGroup5.getTransformedBounds(v.stage);return{modelTypes:Object.keys(m.rankDataDic),fc:RankConst.RankType.fc,data:r&&{type:r.type,length:r.list.length,name:r.list[0]?.name,id:r.list[0]?.role_id?.dataNum},label:v.rankGroup5.getChildByName('infoGroup').getChildByName('name').text,bounds:{x:b.x,y:b.y,width:b.width,height:b.height}};});await click(owner,'rankUi','rankGroup5');
   await owner.waitForFunction(rid=>ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.first_data?.role_id?.dataNum===rid,fixture.target.rid,{timeout:10000});await owner.waitForTimeout(700);await shot(owner,'02-native-power-detail');
@@ -99,6 +122,8 @@ async function main(){
    rank=await query(owner);const grown=Number(rank.list.find(r=>Number(r.id)===fixture.target.rid).val1);assert.ok(grown>fc);assert.equal(grown,targetFc());fixture.grownFc=grown;await fs.writeFile(fixtureFile,JSON.stringify(fixture));
    await owner.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});RankCtrl.gInst().showRankView(RankConst.RankType.fc);});await owner.waitForFunction(value=>Number(ViewMgr.gInst().getViewByName(ViewConst.rankFcUi)?.powerLabel?.text)===value,grown);await shot(owner,'04-live-grown-power');
    report.checks.push('Second original client real20004 upgrade charges and saves level41; immediate query inside30seconds refreshes online FC and visible rank without waiting for old cache');
+   const grownGuildPower=await guildView(owner,'04');assert.ok(grownGuildPower>initialGuildPower);assert.equal(grownGuildPower-initialGuildPower,grown-fc);
+   report.checks.push('Actual leader20004 growth immediately updates original guild rank by the exact same power delta without changing offline ranking SQL');
   }else{assert.ok(fixture.grownFc);assert.equal(fc,fixture.grownFc);report.checks.push('Actual service restart and cold original login retain level41 saved power, same-zone order and exact native profile');}
   const quickBefore=quickState();assert.equal(quickBefore.owner.times,1);assert.equal(quickBefore.target.times,2);assert.equal(quickBefore.season.scores[fixture.owner.rid],1);assert.equal(quickBefore.season.scores[fixture.target.rid],2);
   const quickRank=await query(owner,10);assert.equal(quickRank.total,2);assert.equal(Number(quickRank.list[0].id),fixture.target.rid);assert.equal(Number(quickRank.list[0].val1),2);assert.equal(quickRank.self_rank,2);assert.equal(Number(quickRank.self_val1),1);
