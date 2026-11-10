@@ -1,3 +1,5 @@
+2026-11-10 炎山进度/领奖记录来源保护已合入main：拒绝暖缓存遮蔽SQL已领证据或坏JSON再发500，后台保存及登录前校验覆盖fresh Repo，合法周重置/推进保持。专项105/0、相关770/0、全量13837/0，原生炎山及共享排行暖/同库停服冷复验通过。见[炎山来源保护](docs/architecture/yanshan-state-authority-20261110.md)。继续修复已复现的炎山经济来源与奖励数量边界，持续目标active。
+
 2026-11-06 商城自身 `shop` 存档增加真实SQL/pending来源与单调回退守卫：坏SQL不再被暖缓存遮蔽，stale pending、非法计数/周键/货架、版本回退拒绝；合法集市刷新和货源池版本迁移可替换货架并保持原语义。商城专项46/0，见[商城存档来源与回退守卫验收](docs/architecture/shop-state-authority-20261106.md)。持续目标active。
 
 2026-11-06 旧登录充值迁移来源继续加固：`Player` 构造即注册活动总存档校验，未访问活动时的flush/saveAll、登出和顶号不能用暖缓存覆盖SQL旧`login.his`；首次合法迁移和后续周期隔离保持。专项167/0。见[旧登录充值迁移来源守卫](docs/architecture/legacy-login-charge-source-20261106.md)。持续目标active。
@@ -441,5 +443,3 @@ git push -u origin HEAD
 武将转化已接入40条原配方，精确材料和培养返还、同ID神兵转换、锦囊/战马退回及冷登录均已验收，见[武将转化记录](docs/reverse/hero-conversion-settlement.md)。
 
 首次自动布阵已修正即时保存及武将上阵标记、队伍战力同步，原生保护提示与冷登录已验收，见[初始布阵同步记录](docs/reverse/initial-formation-sync.md)。
-2026-11-10 炎山进度/领奖记录来源保护已合入main：拒绝暖缓存遮蔽SQL已领证据或坏JSON再发500，后台保存及登录前校验覆盖fresh Repo，合法周重置/推进保持。专项105/0、相关770/0、全量13837/0，原生炎山及共享排行暖/同库停服冷复验通过。见[炎山来源保护](docs/architecture/yanshan-state-authority-20261110.md)。继续修复已复现的炎山经济来源与奖励数量边界，持续目标active。
-
