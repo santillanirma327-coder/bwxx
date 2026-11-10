@@ -20,7 +20,7 @@ function cloneRow(row: Player['row']): Player['row'] {
   return result as unknown as Player['row'];
 }
 
-export function previewPlayer(player: Player, overrides?: Record<string, unknown>, batchModules?: readonly string[]): Player {
+export function previewPlayer(player: Player, overrides?: Record<string, unknown>, batchModules?: readonly string[], batchTrigger?: string): Player {
   const values = new Map<string, unknown>(overrides === undefined ? [] : Object.entries(structuredClone(overrides)));
   let batch: Map<string, unknown> | undefined;
   const view = Object.create(player);
@@ -28,7 +28,12 @@ export function previewPlayer(player: Player, overrides?: Record<string, unknown
     if (!values.has(key)) {
       // Only explicitly selected synchronous projections batch reads. The batch
       // dies with this view; next request queries missing modules again.
-      if (!batch && batchModules?.includes(key)) batch = player.readMany(batchModules.filter(name => !values.has(name)));
+      if (!batch && batchModules && (batchModules.includes(key) || key === batchTrigger)) {
+        // Include a dependency only when it is actually requested. A different
+        // first batch reader must not pull an unused dependency into the view.
+        const modules = key === batchTrigger && !batchModules.includes(key) ? [key, ...batchModules] : batchModules;
+        batch = player.readMany(modules.filter(name => !values.has(name)));
+      }
       const value = batch?.has(key) ? batch.get(key) : player.read(key);
       // Missing modules have no mutable data to clone. Cache absence only in this
       // detached view; a new request must observe modules created since this read.
