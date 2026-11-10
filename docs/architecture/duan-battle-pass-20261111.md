@@ -47,3 +47,24 @@
 本次还补存档quota必填、配置相关的经验/升段赛形状校验及历史领奖阈值检查；`kfLol`加入Player的来源指纹域，实际SQL中合法新布阵也不能被旧warm覆盖，钱包仍允许自身合法pending收益。专项连同来源/链接146/0（1330.1238ms），证据`continuous-20261111-duan-entry-targeted.log`；新模块入口测试65项，不存在模块的基线为导入失败（并非65项行为差异）。真实内存SQLite测过重新构造Player冷读取，尚未进行原生和真正停服冷验，尚未合入main。后续继续14302实际匹配/自动实战/防重结算及14318，再接王者和赛季账本。
 
 扩大相关`node --test --test-reporter=tap tests/duan*.test.ts tests/player*.test.ts tests/heroLink*.test.ts tests/artifactCultivation*.test.ts`368/0、0跳过（2681.7069ms），`continuous-20261111-duan-entry-related.log`。全量和原生留待同批真实玩法闭环，工作分支暂存进度，不标为已完成。
+
+## 实战与匹配进行中
+
+工作分支`de3bfd25`已保存上一段65项接口实现。随后新增实际`makeBattleRecord(type18,pvp:true,newbieProtection:false)`模拟，真人阵容由同服真实角色/存档读取，异常对手排除；无可战真人时明确显示“演武陪练”，使用自己的detached实际阵容与属性实战，不编造真人战力。匹配页武将/等级/位置与战报一致。王者两队按真实胜负补队，胜方HP继承，每场生成独立战报，一次完整车轮比赛只累加1次挑战/胜场。
+
+14302已保存不可重用nonce、配对后消耗的机会、双方显示及实际战报快照；14303查询、14304跳过、14319取消、自动倒计时和重连接续已接入独立模块。原KfMatUi把准备页`field_end_time`当S14302.type传入（未匹配时0），故类型仅按int8提示处理，真正普通/王者资格由服务端时钟和max_level判断。每次配对只消耗1机会，取消已经配到的对手不退款，也不伪造战令场次。结算将战报、升降段、统计、战令真实胜场/场次及回放投递账本同事务保存，部分写入失败保留待结算，可原nonce重试。
+
+快照保存摘要及形状守卫保护后台保存；已结算战报有原记录摘要、nonce/赛季/玩法与实际SQL角色归属校验，14318只播放、确认投递，不再结算。14318仍由DragonArena唯一注册，按实际type18转入段位引用校验，原type23龙战分支保留；未把两种玩法结果混用。Player构造安装保存守卫；10006/10007在绑定/踢旧会话前校验真实SQL/pending和来源指纹。跨季时若尚有旧赛季待结算，先保留并结算原赛季，再继承/归档，不丢掉已配对实战。
+
+现阶段本地重建政策（不能写成原服已核公式）：
+
+- 匹配为本地同服防守快照异步挑战，仅挑战者结算进度，按段位接近排序；不冒充已实现跨机器匹配调度。倒计时固定3秒。
+- 胜利经验为20加段位差正向加成（每档2、最多20）及战力比正向加成（floor(10×log2比值)、最多20）；失败经验-3，积分胜+12/负-8，升段失败扣本档所需经验的10%向上取整。基础数值不是将未证常量8/9宣称为原服强弱公式。
+- 车轮战按原帮助补队并继承胜方HP；每个小场重新初始化其他战斗状态。战力与伤害分别取实际属性/真实hero_stat，伤害不使用fc代替。
+- 单场物品奖励的原配置尚未找到，R14306.award当前空，仍是明确待补项；不拿首达/半季奖励或神器预览常量15冒充单场奖励。真实榜单、首达奖励、上半/赛末发奖/称号、战令领取及1302、镜像排期/实战、原生闭环继续待完成，入口仍关闭。
+
+匹配/实战与原龙战联合专项182/0（2361.1971ms，`continuous-20261111-duan-matches-targeted.log`；后续协议专项单独15/0、1467.0805ms，`continuous-20261111-duan-protocol-targeted.log`）。`node tools/duanMatchRecoveryProbe.ts`以6个独立Node进程打开同一独立SQLite：配对→部分写失败→真正冷结算→冷重连→回放确认→冷拒重，全部通过；同一原战报摘要贯穿，最终1次扣次/1场挑战/1份战报/实际9155最高伤害，未再结算，证据`continuous-20261111-duan-process-recovery.log`及`duan-match-recovery-VkmC2e/report.json`。此项是实际跨进程SQLite验证，不等同原生浏览器或WebSocket服务停启验收。
+
+最终补强待结算比赛不能丢弃真实prepared战报、后台保存拒绝损坏摘要，扩大相关`node --test --test-reporter=tap tests/duan*.test.ts tests/player*.test.ts tests/heroLink*.test.ts tests/artifactCultivation*.test.ts tests/dragonArena.test.ts`435/0、0跳过（4443.9684ms），证据`continuous-20261111-duan-matches-related.log`。6进程恢复复跑通过，`continuous-20261111-duan-process-recovery-final.log`、`duan-match-recovery-fIz7dz/report.json`。
+
+全仓`node --test --test-reporter=tap tests/*.test.ts`首轮14409/0（134056.7784ms）；最终形态补强后复跑14410/0、0跳过（137570.2688ms），证据`continuous-20261111-duan-matches-full-final.log`。全部使用内存或runtime-verification独立库，无正式端口/库/时钟修改。仍按WIP提交工作分支，未合main；下一段优先19158/19160真实累计对应领奖与1302权益，再补首达/榜单/赛季奖励和原生实际入口验收。单场奖励原依据继续取证，不以空award宣称完整恢复。

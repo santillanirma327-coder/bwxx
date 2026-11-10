@@ -1,4 +1,5 @@
 import {heroLinkConflict} from '../services/heroLinkState.ts';
+import {sendDuanReplay} from '../services/duanMatches.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import { Player } from '../player.ts';
@@ -165,6 +166,7 @@ export class DragonArenaModule implements GameModule {
   c.session.send(NProto.R31810,{his_list:this.allowed(c)&&log?log.result.combat_list.map((battle:any)=>({loop:battle.index,record_id:battle.record_id,time:log.time,role_list:battle.fighter_list.map((r:any)=>({result:r.group_1===1?battle.result:battle.result===1?2:1,role_id:r.role_id_1,zone_id:r.zone_id_1,name:r.name_1,lev:r.lev_1,fc:r.fc_1,index:battle.index,hero_list:r.hero_list_1,pos_list:r.hero_list_1.map((h:any)=>({pos:h.pos,id:h.id})),looks:r.group_1===1?log.result.s_looks:log.result.t_looks}))})):[]});
  }
  private replay(c:GameContext):void {
+  const rankedPlayer=c.session.player;if(rankedPlayer){try{const record=rankedPlayer.repo.getBattleRecord(rankedPlayer.row.zone_id,Number(c.data.record_id));if(record?.type===18){sendDuanReplay(c);return;}}catch(error){c.world.log.error('读取共享战报失败: '+String(error));c.session.send(NProto.R14318,{res:0,msg:'战报读取失败，请重试',record_id:0});return;}}
   const p=c.session.player;if(!p)return;const id=Number(c.data.record_id),s=settleDragonSeason(c.world),allowed=this.allowed(c)&&s?.logs.some(l=>(l.attacker===p.rid||l.target===p.rid)&&l.result.combat_list.some((b:any)=>b.record_id===id));
   const record=allowed?c.world.deps.repo.getBattleRecord(p.row.zone_id,id):undefined;
   if(!record||Number(record.type)!==23){c.session.send(NProto.R14318,{res:0,msg:'战报不存在或无权查看',record_id:id});return;}

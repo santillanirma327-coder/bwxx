@@ -9,6 +9,7 @@ import { createLogger } from '../core/log.ts';
 import { assertActivitySourceSave } from './services/activityChargeStateValidation.ts';
 import {installYanshanValidator} from './services/yanshanStateValidation.ts';
 import {installArtifactSearchValidator} from './services/artifactSearchStateValidation.ts';
+import {installDuanValidator} from './services/duanState.ts';
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
@@ -42,6 +43,7 @@ export class Player {
     this.repo.setModuleValidator('activity', assertActivitySourceSave);
     installYanshanValidator(this.repo,this.now);
     installArtifactSearchValidator(this.repo,this.now);
+    installDuanValidator(this.repo,this.now);
   }
 
   get rid(): number {

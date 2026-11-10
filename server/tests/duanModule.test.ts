@@ -44,7 +44,7 @@ test('partial first-team edit preserves existing second team and checks duplicat
  const f=fixture(t);assert.equal(f.call(14311,{list}).res,1);assert.equal(f.call(14311,{list:[{type:20,pos_list:[{pos:2,id:2}]}]}).res,0);assert.equal(f.call(14311,{list:[{type:20,pos_list:[{pos:2,id:3}]}]}).res,1);assert.deepEqual(f.call(14310,{}).list,[{type:20,pos_list:[{pos:2,id:3}]},list[1]]);
 });
 test('saved roster ownership is checked instead of silently dropping missing heroes',t=>{const f=fixture(t),s=f.seed();s.teams={20:{1:999}};f.p.set('kfLol',s);const before=f.sql();assert.equal(f.call(14310,{}),undefined);assert.equal(f.call(14311,{list}).res,0);assert.deepEqual(f.sql(),before);});
-test('matching freezes formation edits',t=>{const f=fixture(t),s=f.seed();s.match={nonce:1,kind:1,opponentId:0,expires:anchor+10*86400,skip:0};f.p.set('kfLol',s);assert.ok(f.p.flush(true));const before=f.sql();assert.equal(f.call(14311,{list}).res,0);assert.deepEqual(f.sql(),before);});
+test('matching freezes formation edits',t=>{const f=fixture(t);assert.equal(f.call(14302,{type:0,is_skip:0,sys_type:1}).res,1);const before=f.sql();assert.equal(f.call(14311,{list}).res,0);assert.deepEqual(f.sql(),before);});
 test('linked avatar and donor cannot occupy different ranked teams',t=>{
  const f=fixture(t),avatar=createHero(506010,1,1,5),donor=createHero(105010,2,100,10);avatar.link_id=2;donor.link_id=1;donor.stage=5;donor.wake_lev=1;
  f.p.set('hero',{heroes:[avatar,donor],next_id:3,max_num:100,buy_count:0});f.p.set('formation',{pos:{1:1}});assert.ok(f.p.flush(true));const before=f.sql();assert.equal(f.call(14311,{list}).res,0);assert.deepEqual(f.sql(),before);

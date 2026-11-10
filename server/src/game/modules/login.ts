@@ -33,6 +33,7 @@ import {assertMingzhaoScoreState} from '../services/mingzhaoScoreStateValidation
 import {assertHardTowerQuotaState,hardTowerQuotaLimits} from '../services/hardTowerQuotaStateValidation.ts';
 import {assertYanshanState} from '../services/yanshanStateValidation.ts';
 import {assertArtifactSearchState} from '../services/artifactSearchStateValidation.ts';
+import {assertDuanSource} from '../services/duanState.ts';
 import {mingzhaoQuotaLimits} from '../services/mingzhaoQuotaStateValidation.ts';
 import { assertJadeDrawState, assertPointDrawState, assertConsumeState, assertUpLevelState, assertChargeState, assertWeekendState } from '../services/activityDrawStateValidation.ts';
 import { assertArtifactPavilionState } from '../services/artifactPavilionStateValidation.ts';
@@ -281,6 +282,12 @@ export class LoginModule implements GameModule {
     // 顶号: 同一角色已有在线会话则踢掉旧的
     const prev = world.getOnline(rid);
     const candidate = session.player?.rid === rid ? session.player : prev?.player ?? world.createPlayer(row);
+    try { assertDuanSource(candidate,()=>world.now()); }
+    catch (error) {
+      world.log.error(`登录段位赛存档异常，保留原档: ${String(error)}`);
+      reply(rcmd, {code:0,msg:'段位赛存档异常，请联系管理员修复',timestamp:nowSec(),world_lev:cfg.worldLevel});
+      return;
+    }
     try { assertHeroProgressState(candidate); }
     catch (error) {
       world.log.error(`登录武将存档异常，保留原档: ${String(error)}`);
