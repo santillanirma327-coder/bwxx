@@ -25,7 +25,9 @@ async function main(){
    const hero=createHero(105010,10,[10,40,80][i],10);hero.stage=[0,2,4][i];
    p.set('hero',{heroes:[hero],next_id:11,max_num:100,buy_count:0});p.set('formation',{pos:{1:10}});
    const stage=[12,30,50][i];p.set('hangup',{cur_id:stage,passCount:stage-1,last_time:Math.floor(stamp/1000),reward_ids:[],free_used:0,buy_used:0});
-   getDungeonSave(p).trial.best=stage;p.markDirty('dungeon');
+   const dungeon=getDungeonSave(p);dungeon.trial.best=stage;
+   for(const [j,type] of [21,22,23,24].entries()){const best=[[12,15,8,21],[30,42,18,55],[80,90,100,110]][i][j],id=(type+87)*10000+best;dungeon.his[id]={dungeon_id:id,count:1,first_time:1,is_pass_award:1};}
+   p.markDirty('dungeon');
    getRgmanSave(p,Math.floor(stamp/1000)).hard_pass=stage;p.markDirty('rgman');
    const round={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};
    for(let b=1;b<=10;b++){round.stars[b]=b<=i+1?3:0;if(b<=i+1){round.cond[b]=[1,1,1];round.passed[b]=1;round.firstGot[b]=1;}}
@@ -123,6 +125,21 @@ async function main(){
   await shot(owner,'00-native-hard-tower-rank');assert.deepEqual(saved(),before);
   report.checks.push('Original hard-tower panel details mouse link requests type25 and renders preseeded same-zone leader30 and owner12/rank2 with non-worship and empty desc preserved after warm and actual cold restart');
   await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
+  report.countries=[];
+  for(const [i,type] of [21,22,23,24].entries()){
+   const own=[12,15,8,21][i],best=[30,42,18,55][i],title=['大魏之路排行榜','蜀汉之路排行榜','东吴之路排行榜','群雄之路排行榜'][i];
+   const country=await query(owner,type);assert.equal(country.total,2);assert.equal(Number(country.list[0].role_id),fixture.target.rid);assert.equal(Number(country.list[0].val1),best);
+   assert.equal(country.self_rank,2);assert.equal(Number(country.self_val1),own);assert.equal(country.desc,'');assert.equal(country.is_worship,1);
+   await owner.evaluate(rm=>DailyDungeonCtrl.gInst().openRunManUi(rm,true,0),i+1);
+   await owner.waitForFunction(rm=>{const v=ViewMgr.gInst().getViewByName(ViewConst.runningManUi);return v?.visible&&DailyDungeonCtrl.gInst().RmType===rm&&DailyDungeonCtrl.gInst().s11004Data?.type===rm+7&&v.lookLab?.visible;},i+1);
+   const countryStart=report.packets.length;await click(owner,'runningManUi','lookLab');await wait(countryStart,15001,'owner',data=>data.type===type&&data.num===50);
+   await owner.waitForFunction(({rid,own,title})=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankRunningManUi);return v?.visible&&v.first_data?.role_id?.dataNum===rid&&v.cp4?.text===own+'层'&&v.cp11?.text===title&&v.listCol?.length===1;},{rid:fixture.target.rid,own,title});
+   const rendered=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankRunningManUi);return{name:v.cp2.text,progress:v.cp3.text,self:v.cp4.text,rank:Number(v.cp5.text),title:v.cp11.text,total:v.listCol.length+1};});
+   assert.equal(rendered.name,fixture.target.name);assert.equal(rendered.progress,'已通关:'+best);assert.equal(rendered.rank,2);assert.equal(rendered.title,title);report.countries.push({type,...rendered});
+   await shot(owner,'00-native-country-'+type+'-rank');assert.deepEqual(saved(),before);
+   await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
+  }
+  report.checks.push('Four actual country-panel details mouse links request their own type21..24 and render distinct preseeded leaders30/42/18/55 and own12/15/8/21 with exact rank2, titles, non-worship and unchanged offline SQL after warm and actual cold restart');
   const flame=await query(owner,26);assert.equal(flame.total,2);assert.equal(Number(flame.list[0].id),fixture.target.rid);assert.equal(Number(flame.list[0].val1),1);assert.equal(flame.list[0].val2,6);assert.equal(flame.self_rank,2);assert.equal(Number(flame.self_val1),0);assert.equal(flame.self_val2,3);
   await owner.evaluate(()=>YsyjCtrl.gInst().opMain());
   await owner.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.ysyjui)?.cp14?.visible&&ViewMgr.gInst().getViewByName(ViewConst.ysyjui)?.visible);

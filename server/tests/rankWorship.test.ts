@@ -4,17 +4,19 @@ import { Db } from '../src/db/db.ts';
 import { Repo } from '../src/db/repo.ts';
 import { Player } from '../src/game/player.ts';
 import { GameData } from '../src/data/configLoader.ts';
+import { World } from '../src/game/world.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
 import { RankModule, getWorshipSave } from '../src/game/modules/rank.ts';
 import { getByLabel } from '../src/game/services/wallet.ts';
 import { getDungeonSave } from '../src/game/services/dungeonState.ts';
 
 const data=new GameData('data/config');
-function fixture(){
+function fixture(real=false){
  const db=new Db(':memory:'),repo=new Repo(db),players:Player[]=[],packets:{cmd:number;data:any}[]=[],handlers=new Map<number,any>();
  for(let i=0;i<4;i++){const zone=i===3?2:1,a=repo.findOrCreateAccount({account:'rank-'+i,zoneId:zone});players.push(new Player(repo,repo.createRole({accountId:a.id,zoneId:zone,name:'Rank'+i,career:0,sex:1,realm:0,lev:100,gold:1000})));}
  const entries=players.map((player,i)=>({player,fc:[100,200,50,9999][i],stage:i+1,arenaPoint:100,runningMan:1,ggzj:1}));
- const world:any={deps:{...WORLD_DEPS(data),repo},rankEntries:()=>entries,now:()=>Date.parse('2026-10-22T15:59:59Z')/1000,log:{info(){},error(){}},invalidateRank(){}};
+ const world:any=real?new World({...WORLD_DEPS(data),repo} as never):{deps:{...WORLD_DEPS(data),repo},rankEntries:()=>entries,log:{info(){},error(){}},invalidateRank(){}};
+ world.now=()=>Date.parse('2026-10-22T15:59:59Z')/1000;
  const session:any={player:players[0],send(cmd:number,value:any){packets.push({cmd,data:structuredClone(value)});}};
  new RankModule().register({on:(cmd,h)=>handlers.set(cmd,h)});
  const call=(cmd:number,args={})=>{packets.length=0;handlers.get(cmd)({cmd,data:args,session,world});};const last=(cmd:number)=>packets.findLast(p=>p.cmd===cmd)?.data;
@@ -50,7 +52,7 @@ test('rank worship is independent per board, resets at Shanghai midnight, and ca
 });
 
 test('four country rankings read their own persistent clears, include offline roles and exclude zero/other-zone histories',()=>{
- const f=fixture();try{
+ const f=fixture(true);try{
   const cleared=(index:number,id:number,count=1)=>{const p=f.players[index];getDungeonSave(p).his[id]={dungeon_id:id,count,first_time:1,is_pass_award:1};p.markDirty('dungeon');p.flush(true);};
   cleared(0,1080001,5);cleared(0,1090003);cleared(1,1080005);cleared(1,1100002);cleared(2,1011000);cleared(3,1080600);
   for(const e of f.entries)e.player=new Player(f.repo,f.repo.getRole(e.player.rid)!);
@@ -59,7 +61,7 @@ test('four country rankings read their own persistent clears, include offline ro
   f.call(15001,{type:23});rank=f.last(15001);assert.equal(rank.total,1);assert.equal(rank.list[0].val1,2);assert.equal(rank.self_rank,0);
   f.call(15001,{type:24});assert.equal(f.last(15001).total,0);
   f.call(15006,{type:21});assert.equal(f.last(15006).res,0);
- }finally{f.db.close();}
+ }finally{f.world.stop();f.db.close();}
 });
 
 test('first worship write-after failure restores absent marker and pending state before a successful retry',()=>{

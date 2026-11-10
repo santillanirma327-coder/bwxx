@@ -84,6 +84,12 @@ test('country rank preserves legacy sparse history and old daily period in a det
   assert.equal(f.target.peek<any>('dungeon').trial, undefined); assert.equal(f.target.peek<any>('dungeon').day, '2000-1-2');
 });
 
+test('fractional country-like enum values retain the original empty board without source projections', t => {
+  const f = fixture(t), before = f.state();
+  f.world.rankEntries = (() => {assert.fail('unsupported enum must not project any source');}) as World['rankEntries'];
+  const reply = f.call(21.5); assert.equal(reply.total, 0); assert.deepEqual(reply.list, []); assert.equal(reply.self_rank, 0); assert.deepEqual(f.state(), before);
+});
+
 test('country rank rejects malformed offline SQL history without rewriting it and recovers after repair', t => {
   const f = fixture(t); f.world.onlineByRid.delete(f.target.rid); const original = f.repo.loadModule<any>(f.target.rid, 'dungeon', undefined);
   f.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='dungeon'", JSON.stringify({...original, his: {1080030: {count: -1}}}), f.target.rid);
@@ -109,6 +115,16 @@ test('offline country rank retains its thirty-second cache then refreshes change
   assert.equal(f.call().list[0].val1, 30); const save = f.repo.loadModule<any>(f.target.rid, 'dungeon', undefined); save.his[1080040] = history(1080040);
   f.repo.saveModule(f.target.rid, 'dungeon', save); assert.equal(f.call().list[0].val1, 30);
   t.mock.method(Date, 'now', () => 1800000030000); assert.equal(f.call().list[0].val1, 40);
+});
+
+test('returned offline country scores and preview history cannot mutate the next cached snapshot', t => {
+  const f = fixture(t); f.world.onlineByRid.delete(f.target.rid); const before = f.state();
+  const view = f.world.rankEntries('country').find(e => e.player.rid === f.target.rid)!;
+  view.countryClears[0] = 599; view.countryClears.pop(); view.player.row.name = '外部修改';
+  getDungeonSave(view.player).his[1080030].count = 0;
+  const next = f.world.rankEntries('country').find(e => e.player.rid === f.target.rid)!;
+  assert.deepEqual(next.countryClears, targetScores); assert.equal(next.player.name, f.target.name);
+  assert.equal(f.call(21).list[0].val1, 30); assert.equal(f.call(24).list[0].val1, 55); assert.deepEqual(f.state(), before);
 });
 
 test('one queued batch shares all four country projections while later batches see unmarked growth', async t => {

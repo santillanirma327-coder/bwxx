@@ -125,7 +125,7 @@ test('campaign self description follows online pending progress immediately and 
 });
 
 test('missing own campaign score stays empty and other ordinary board descriptions keep their established contract',t=>{
- const f=fixture(t),rank=f.world.rankEntries.bind(f.world);f.world.rankEntries=()=>rank().filter(e=>e.player.rid!==f.own.rid);
+ const f=fixture(t),rank=f.world.rankEntries.bind(f.world);f.world.rankEntries=((...args: unknown[])=>Reflect.apply(rank,f.world,args).filter((e:{player:Player})=>e.player.rid!==f.own.rid)) as World['rankEntries'];
  const r=f.call(3);assert.equal(r.self_rank,0);assert.equal(r.self_val1,0);assert.equal(r.desc,'');assert.ok(r.list.length>0);
  for(const type of [2,4,5,7,21,22,23,24,25,999])assert.equal(f.call(type).desc,'');
 });

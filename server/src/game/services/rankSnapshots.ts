@@ -22,12 +22,13 @@ export type ProfileRankEntry = Pick<RankEntry, 'player'>;
 export type CampaignRankEntry = Pick<RankEntry, 'player' | 'stage'>;
 export type TrialRankEntry = Pick<RankEntry, 'player'> & { trialBest: number };
 export type HardTowerRankEntry = Pick<RankEntry, 'player' | 'ggzj'>;
+export type CountryRankEntry = Pick<RankEntry, 'player'> & {countryClears: [number, number, number, number]};
 export type FightRankEntry = Pick<RankEntry, 'player' | 'fc'>;
 export type TowerRankEntry = Pick<RankEntry, 'player' | 'runningMan'>;
 export type TitleRankEntry = Pick<RankEntry, 'player' | 'fc' | 'arenaPoint' | 'runningMan'>;
 export type YanshanRankEntry = Pick<RankEntry, 'player'> & { difficulty: number | undefined; stars: number };
-export type ProjectedRankEntry = RankEntry | ProfileRankEntry | ArenaRankEntry | CampaignRankEntry | TrialRankEntry | HardTowerRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
-export type RankScope = 'full' | 'profile' | 'arena' | 'campaign' | 'trial' | 'hardTower' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
+export type ProjectedRankEntry = RankEntry | ProfileRankEntry | ArenaRankEntry | CampaignRankEntry | TrialRankEntry | HardTowerRankEntry | CountryRankEntry | FightRankEntry | TowerRankEntry | TitleRankEntry | YanshanRankEntry;
+export type RankScope = 'full' | 'profile' | 'arena' | 'campaign' | 'trial' | 'hardTower' | 'country' | 'fc' | 'runningMan' | 'titles' | 'yanshan';
 
 interface CachedRankEntry { row: RoleRow; entry?: ProjectedRankEntry }
 
@@ -66,7 +67,10 @@ export class RankSnapshots {
       const current = rebuilt ? undefined : this.live(row);
       try {
         if (current) return [this.project(current, scope)];
-        return entry ? [{...entry, player: previewPlayer(entry.player)}] : [];
+        if (!entry) return [];
+        const copy = {...entry, player: previewPlayer(entry.player)};
+        if ('countryClears' in copy) copy.countryClears = [...copy.countryClears];
+        return [copy];
       }
       catch { return []; }
     });
@@ -90,6 +94,15 @@ export class RankSnapshots {
     if (scope === 'hardTower') {
       const player = previewPlayer(source);
       return {player, ggzj: Number(getRgmanSave(player).hard_pass ?? 0)};
+    }
+    if (scope === 'country') {
+      const player = previewPlayer(source), countryClears: CountryRankEntry['countryClears'] = [0, 0, 0, 0];
+      for (const [key, history] of Object.entries(getDungeonSave(player).his)) {
+        const id = Number(key), country = Math.floor(id / 10000) - 108, layer = id % 10000;
+        if (history.count > 0 && country >= 0 && country < 4 && layer > 0 && layer <= 600)
+          countryClears[country] = Math.max(countryClears[country], layer);
+      }
+      return {player, countryClears};
     }
     if (scope === 'arena') {
       const player = previewPlayer(source);

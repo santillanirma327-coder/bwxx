@@ -23,7 +23,6 @@ import { computeFightCapacity } from './role.ts';
 import { RES_ATTR } from '../services/attrs.ts';
 import { addRes, getWallet } from '../services/wallet.ts';
 import { pushGainPopup } from '../services/rewards.ts';
-import { getDungeonSave } from '../services/dungeonState.ts';
 import { artifactCollectionScore, heroCollectionScore, compareCollection, crossRankUnlocked } from '../services/crossRank.ts';
 import type { CollectionScore, RankExtra } from '../services/crossRank.ts';
 import { rankDetailsHidden } from '../services/systemSettings.ts';
@@ -50,7 +49,7 @@ const PAGE_SIZE = 20;
 /** 每次膜拜给的声望 */
 const WORSHIP_PRESTIGE = 50;
 const WORSHIP_TYPES = new Set<number>([2,3,4,5,6,18,20]);
-const FULL_SCORE_TYPES = new Set<number>([21,22,23,24]);
+const COUNTRY_SCORE_TYPES = new Set<number>([21,22,23,24]);
 
 /** 膜拜记录（每榜每天一次） */
 export interface WorshipSave {
@@ -114,7 +113,7 @@ export class RankModule implements GameModule {
   readonly name = 'rank';
 
   register(reg: ModuleRegistrar): void {
-    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 5, 6, 7, 10, 25, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
+    reg.on(NProto.S15001, (ctx) => ctx.deferReadQueries && [2, 3, 4, 5, 6, 7, 10, 21, 22, 23, 24, 25, 26].includes(Number(ctx.data.type) || RANK_TYPE.fc)
       ? enqueueRankQuery(ctx, context => this.onQuery(context)) : this.onQuery(ctx));
     reg.on(NProto.S15006, (ctx) => this.onWorship(ctx));
   }
@@ -171,47 +170,7 @@ export class RankModule implements GameModule {
     ctx.world.invalidateRank();
   }
 
-  /** 取某个榜的排序值；返回 null 表示该榜未实现 */
-  private valueOf(type: number, e: RankEntry): { val1: number; desc: string } | null {
-    if (type >= 21 && type <= 24) {
-      const first = (type + 87) * 10000;
-      let pass = 0;
-      for (const [key, history] of Object.entries(getDungeonSave(previewPlayer(e.player)).his)) {
-        const layer = Number(key) - first;
-        if (history.count > 0 && layer > 0 && layer <= 600) pass = Math.max(pass, layer);
-      }
-      return {val1:pass,desc:`${pass}层`};
-    }
-    switch (type) {
-      case RANK_TYPE.fc:
-        return { val1: e.fc, desc: '' };
-      case RANK_TYPE.campaign:
-        return { val1: e.stage, desc: `${e.stage}关` };
-      /**
-       * ★★ 过关斩将（普通）= `dungeon_data` type 1 的已通关层数。
-       *
-       * 过关斩将面板左侧「排行前三」发的就是 `S15001 {type: 4, page: 1, num: 3}`
-       * （`RankCtrl.send15001(RankConst.RankType.runningMan, 1, 3, true)`），
-       * 客户端 `updateRank` 读 `list[i].name` + `list[i].val1.dataNum`，自己拼「[0]层」
-       * —— 所以 **`val1` 必须是层数**，原来这里没有 case（返回 null）→ 榜空 → 永远"暂无"。
-       *
-       * `endlessTrial`(5) 是独立守卫荆州，必须读取trialBest。
-       */
-      case RANK_TYPE.runningMan:
-        return { val1: e.runningMan, desc: `${e.runningMan}层` };
-      case RANK_TYPE.endlessTrial:
-        return { val1: e.trialBest ?? 0, desc: `${e.trialBest ?? 0}关` };
-      /** 困难模式（`hard_tower_data` 的 1~1200 层） */
-      case RANK_TYPE.ggzj:
-        return { val1: e.ggzj, desc: `${e.ggzj}层` };
-      case RANK_TYPE.arena:
-        return { val1: e.arenaPoint, desc: `${e.arenaPoint}分` };
-      default:
-        return null;
-    }
-  }
-
-  /** Only compute the score consumed by these boards; other boards retain the full contract. */
+  /** Project only the fields consumed by each supported board. */
   private scoredEntries(ctx: GameContext, type: number): ScoredRankEntry[] {
     if (type === RANK_TYPE.campaign) return ctx.world.rankEntries('campaign').map(e => ({e, val1: e.stage, desc: `${e.stage}关`}));
     if (type === RANK_TYPE.endlessTrial) return ctx.world.rankEntries('trial').map(e => ({e, val1: e.trialBest, desc: `${e.trialBest}关`}));
@@ -219,11 +178,10 @@ export class RankModule implements GameModule {
     if (type === RANK_TYPE.fc) return ctx.world.rankEntries('fc').map(e => ({e, val1: e.fc, desc: ''}));
     if (type === RANK_TYPE.arena) return ctx.world.rankEntries('arena').map(e => ({e, val1: e.arenaPoint, desc: `${e.arenaPoint}分`}));
     if (type === RANK_TYPE.runningMan) return ctx.world.rankEntries('runningMan').map(e => ({e, val1: e.runningMan, desc: `${e.runningMan}层`}));
-    if (!FULL_SCORE_TYPES.has(type)) return [];
-    return ctx.world.rankEntries().flatMap(e => {
-      const value = this.valueOf(type, e);
-      return value ? [{e, ...value}] : [];
+    if (COUNTRY_SCORE_TYPES.has(type)) return ctx.world.rankEntries('country').map(e => {
+      const val1 = e.countryClears[type - 21]; return {e, val1, desc: `${val1}层`};
     });
+    return [];
   }
 
   private onQuery(ctx: GameContext): void {
