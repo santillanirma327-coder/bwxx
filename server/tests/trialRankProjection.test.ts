@@ -10,6 +10,7 @@ import {createHero} from '../src/game/modules/hero.ts';
 import {getDungeonSave} from '../src/game/services/dungeonState.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
+import {RES_ATTR} from '../src/game/services/attrs.ts';
 
 const data = new GameData('data/config');
 function fixture(t: TestContext) {
@@ -28,9 +29,10 @@ function fixture(t: TestContext) {
   new RankModule().register({on: (cmd, handler) => handlers.set(cmd, handler)});
   const call = (page = 1, num = 20) => {packets.length = 0; handlers.get(15001)!({cmd: 15001, data: {type: 5, page, num}, session, world}); return packets.at(-1)!.data;};
   const queue = () => handlers.get(15001)!({cmd: 15001, data: {type: 5, page: 1, num: 20}, session, world, deferReadQueries: true});
+  const worship = () => {packets.length = 0; handlers.get(15006)!({cmd: 15006, data: {type: 5}, session, world}); return packets.find(p => p.cmd === 15006)!.data;};
   const state = () => structuredClone({roles: db.all('SELECT * FROM role ORDER BY rid'), modules: db.all('SELECT * FROM role_module ORDER BY rid,module'),
     globals: db.all('SELECT * FROM global_kv ORDER BY k'), players: players.map(p => ({dirty: p.dirtyCount, dungeon: p.peek('dungeon')}))});
-  return {db, repo, world, players, own, target, zero, foreign, call, queue, session, packets, state};
+  return {db, repo, world, players, own, target, zero, foreign, call, queue, worship, session, packets, state};
 }
 
 test('healthy trial requester keeps the legitimate thirty-wave leader when unrelated pending heroes are damaged', t => {
@@ -92,6 +94,18 @@ test('offline trial progress keeps the thirty-second snapshot and refreshes SQL 
   assert.equal(f.call().list[0].val1, 30); const save = f.repo.loadModule<any>(f.target.rid, 'dungeon', undefined); save.trial.best = 40;
   f.repo.saveModule(f.target.rid, 'dungeon', save); assert.equal(f.call().list[0].val1, 30);
   t.mock.method(Date, 'now', () => 1800000030000); assert.equal(f.call().list[0].val1, 40);
+});
+
+test('legitimate trial worship ignores unrelated leader heroes and preserves atomic rollback exact reward and duplicate rejection', t => {
+  const f = fixture(t); f.own.read<any>('dungeon').trial.best = 0; f.own.markDirty('dungeon'); assert.ok(f.own.flush(true));
+  f.target.set('hero', {heroes: 'damaged'}); f.own.set('pending-trial-proof', {n: 7});
+  const save = f.repo.saveModule.bind(f.repo), before = f.state();
+  f.repo.saveModule = (...args) => {save(...args); if (args[1] === 'wallet') throw Error('trial worship write-after failure');};
+  assert.equal(f.worship().res, 0); assert.deepEqual(f.state(), before); assert.equal(f.own.peek('rankWorship'), undefined);
+  f.repo.saveModule = save; assert.equal(f.worship().res, 1); assert.equal(f.call().is_worship, 1);
+  assert.equal(f.repo.loadModule<any>(f.own.rid, 'wallet', undefined).res[RES_ATTR.prestige], 50);
+  assert.deepEqual(f.repo.loadModule<any>(f.own.rid, 'rankWorship', undefined).types, [5]);
+  const awarded = f.state(); assert.equal(f.worship().res, 0); assert.deepEqual(f.state(), awarded);
 });
 
 test('concurrent trial readers share one progress projection and later batches observe unsaved progress', async t => {

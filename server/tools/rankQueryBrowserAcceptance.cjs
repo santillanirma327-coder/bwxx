@@ -10,6 +10,7 @@ async function main(){
  const {nextYanshanReset}=await import('../src/game/services/yanshanRules.ts');
  const {RES_ATTR}=await import('../src/game/services/attrs.ts');
  const {GUILD_POST,postToClient}=await import('../src/game/services/guildState.ts');
+ const {getDungeonSave}=await import('../src/game/services/dungeonState.ts');
  const {previewPlayer}=await import('../src/game/services/previewPlayer.ts'),{GameData}=await import('../src/data/configLoader.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
  const gameData=new GameData('data/config'),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
  const output=path.join(rt.outputRoot,'rank-query-browser-'+stamp),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
@@ -23,6 +24,7 @@ async function main(){
    const hero=createHero(105010,10,[10,40,80][i],10);hero.stage=[0,2,4][i];
    p.set('hero',{heroes:[hero],next_id:11,max_num:100,buy_count:0});p.set('formation',{pos:{1:10}});
    const stage=[12,30,50][i];p.set('hangup',{cur_id:stage,passCount:stage-1,last_time:Math.floor(stamp/1000),reward_ids:[],free_used:0,buy_used:0});
+   getDungeonSave(p).trial.best=stage;p.markDirty('dungeon');
    const round={cond:{},stars:{},passed:{},firstGot:{},starClaimed:[],passClaimed:0};
    for(let b=1;b<=10;b++){round.stars[b]=b<=i+1?3:0;if(b<=i+1){round.cond[b]=[1,1,1];round.passed[b]=1;round.firstGot[b]=1;}}
    p.set('yanshan',{difficulty:i,rounds:{[i]:round},teams:[],perfect:0,notice:0,needReset:0,opened:1,nextReset:nextYanshanReset(Math.floor(stamp/1000))});
@@ -98,6 +100,15 @@ async function main(){
   report.campaign=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankCampaginUi);return{name:v.nameLab.text,progress:v.progressLab.text,self:v.myProgressLab.text};});
   assert.equal(report.campaign.name,fixture.target.name);assert.equal(report.campaign.progress,'30关');assert.equal(report.campaign.self,'征战进度：12关');await shot(owner,'00-native-campaign-detail');assert.deepEqual(saved(),before);
   report.checks.push('Original campaign-rank mouse entry shows the same-zone leader at stage30 and the owner at stage12, including after a real service restart');
+  await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
+  const trial=await query(owner,5);assert.equal(trial.total,2);assert.equal(Number(trial.list[0].role_id),fixture.target.rid);assert.equal(Number(trial.list[0].val1),30);
+  assert.equal(trial.self_rank,2);assert.equal(Number(trial.self_val1),12);assert.equal(trial.desc,'');
+  await open(owner);await click(owner,'rankUi','rankGroup3');
+  await owner.waitForFunction(rid=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankEndlessTrailUi);return v?.visible&&v.first_data?.role_id?.dataNum===rid&&v.myProgressLab?.text==='12层'&&v.listCollection?.length===1;},fixture.target.rid);
+  report.trial=await owner.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.rankEndlessTrailUi);return{name:v.nameLab.text,progress:v.progressLab.text,self:v.myProgressLab.text,rank:Number(v.myRankLab.text),total:v.listCollection.length+1};});
+  assert.equal(report.trial.name,fixture.target.name);assert.equal(report.trial.progress,'已通关:30');assert.equal(report.trial.self,'12层');assert.equal(report.trial.rank,2);
+  await shot(owner,'00-native-trial-detail');assert.deepEqual(saved(),before);
+  report.checks.push('Original trial-rank mouse button renders independently preseeded same-zone leader30 and owner12 with exact own rank2, while preserving offline SQL and original empty desc after warm and actual cold restart');
   await owner.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));
   const flame=await query(owner,26);assert.equal(flame.total,2);assert.equal(Number(flame.list[0].id),fixture.target.rid);assert.equal(Number(flame.list[0].val1),1);assert.equal(flame.list[0].val2,6);assert.equal(flame.self_rank,2);assert.equal(Number(flame.self_val1),0);assert.equal(flame.self_val2,3);
   await owner.evaluate(()=>YsyjCtrl.gInst().opMain());
