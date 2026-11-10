@@ -1,6 +1,6 @@
 # 守卫荆州榜独立进度投影（2026-11-10）
 
-状态：独立进度投影已实现，专项与相关通过，待全量/原生/容量及集成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`a09e2ae`，持续目标active。
+状态：业务`e3d0ba8`，专项、相关、全量及原生通过，待容量及集成。负责人Codex，工作分支`codex/continuous-capacity-20261110`，起点主线`a09e2ae`，持续目标active。
 
 健康查询者12关、实际榜首30关：仅榜首pending英雄结构坏时type5由两人榜变成一人，查询者自身名次2→1；修复英雄立即恢复。独立`getDungeonSave(previewPlayer(target)).trial.best`在坏英雄时仍30，真实SQL始终不变。证据为本机忽略目录`server/data/runtime-verification/trialRankWorldBaseline20261110.mjs`及`continuous-20261110-trial-rank-world-baseline.json`，实际版本`a09e2ae61d69cd88e40afce7b78fee0d4406160a`。
 
@@ -19,3 +19,7 @@
 正式改前来源`1c8647f`：`node tools/mixedCapacityBench.mjs --levels 300 --seconds 30 --profile --fixture cultivated --rank-type 5`，`run-1794288939403`于05:35:39–05:40:31 UTC终止，304失败（HTTP整体期限与R15001超时）、0服务端错误，无有效阶段/落盘/冷恢复；不据此计算性能收益。执行期间负载来源与运行时保持不变，新增测试/原生工具不在来源清单中。
 
 运行时增加仅`trialBest`的`trial`范围，沿用`getDungeonSave(previewPlayer(source))`以保留副本校验、旧迁移及无显式时钟不推进日界；type5评分及膜拜均复用它，网络同批共用一次投影。完整快照和其他榜单契约保留。改后专项10/0（517.9218ms）；相关`node --test --test-reporter=tap tests/trial*.test.ts tests/rank*.test.ts tests/guildRankProjection.test.ts tests/yanshanRanking.test.ts tests/quickActivity*.test.ts tests/previewPlayer.test.ts tests/fightCapacityProjection.test.ts tests/capacity*.test.ts tests/dungeon*.test.ts tests/achieveDungeonState.test.ts`为521/0（21759.0442ms）。日志`continuous-20261110-trial-rank-after.log`/`continuous-20261110-trial-related.log`。
+
+全量`node --test --test-reporter=tap tests/*.test.ts`：13709/0、0跳过（201262.3072ms），日志`continuous-20261110-trial-full.log`。原生继续既有`node tools/runOptimizationAcceptance.cjs --rank`的19510/19511新库暖/实际停服同库冷流程，新增原始rankGroup3鼠标入口检查预置守卫进度30/12、本人与榜首身份、名次2及原空desc；不声称预置关数为本次实战获得。
+
+原生`optimization-1794289584377`暖11项/实际停服同库冷9项均passed=true，浏览器、协议分发、资源错误均0；两份守卫截图均已实际查看：榜首名称/头像和已通关30、本人12层/名次2、总数2。暖/冷报告`rank-query-browser-1794289585211`/`rank-query-browser-1794289618255`，日志`continuous-20261110-trial-native.log`含最终NATIVE_OK。原战力/主线/炎山/军团/真实升级及速战免费/免费/50元宝与2/1次数验收保留。下一步在来源稳定状态运行相同参数300改后负载。
