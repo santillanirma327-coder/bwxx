@@ -22,7 +22,7 @@ async function main(){
   });
   const raw=()=>dbCall(repo=>repo.db.get("SELECT data FROM role_module WHERE rid=? AND module='yanshan'",fixture.rid).data);
   const write=value=>dbCall(repo=>repo.db.run("UPDATE role_module SET data=? WHERE rid=? AND module='yanshan'",value,fixture.rid));
-  const state=()=>dbCall(repo=>({modules:repo.db.all("SELECT module,data FROM role_module WHERE rid=? AND module IN ('yanshan','bag','wallet') ORDER BY module",fixture.rid),gold:repo.getRole(fixture.rid).gold}));
+  const state=()=>dbCall(repo=>({modules:repo.db.all("SELECT module,data FROM role_module WHERE rid=? AND module IN ('yanshan','bag','wallet') ORDER BY module",fixture.rid).map(row=>({...row})),gold:repo.getRole(fixture.rid).gold}));
   const scraps=()=>dbCall(repo=>(repo.loadModule(fixture.rid,'bag',{items:[]}).items.filter(item=>item.base_id===1000140).reduce((sum,item)=>sum+item.num,0)));
   const recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json')));
   const report={passed:false,cold,checks:[],packets:[],errors:[],nativeErrors:[],failedRequests:[]};
@@ -37,7 +37,8 @@ async function main(){
   const clickBox=async()=>{
     await page.waitForTimeout(350);
     const point=await page.evaluate(()=>{
-      const button=ViewMgr.gInst().getViewByName(ViewConst.ysyjui).group.getChildByName('awardBox0');
+      // The original UI hides awardBox0 and displays its animated boxGroup0 when claimable.
+      const button=ViewMgr.gInst().getViewByName(ViewConst.ysyjui).group.getChildByName('boxGroup0');
       if(!button?.stage||!button.visible)throw Error('Native ten-star box unavailable');
       const stage=button.stage,b=button.getTransformedBounds(stage),c=document.querySelector('canvas').getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
       let hit=stage.$hitTest(x,y);while(hit&&hit!==button)hit=hit.parent;if(hit!==button)throw Error('Native box obscured');
