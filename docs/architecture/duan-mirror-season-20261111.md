@@ -31,4 +31,4 @@
 - 追加事件归属后的最终全量14655通过/0失败/0跳过，186945.9248ms，`continuous-20261111-mirror-season-full-final.log`；先前14654/0、161638.4809ms对应`continuous-20261111-mirror-season-full.log`追加前版本。
 - 最终原生`continuous-20261111-mirror-season-native-event-final.log`、`duan-mirror-native/optimization-1794385069564`三进程完整通过：暖`mirror-browser-1794385073558`5组、到期冷`mirror-browser-1794385158286`1组、已领冷`mirror-browser-1794385173760`1组，脚本异常/原客户端异常/资源失败/媒体取消均0，隔离server.log没有ERROR或结算待重试。已实际查看最后版本完整奖励图标/数量/名称和第三进程的240/12已领页面。
 
-下一批：核全局截止水位与回拨下未参赛角色的排期、真实本地排名及公开历史契约，补单场奖励的明确本地政策，再据完整原生闭环决定是否注册入口。保持持续目标active和整体WIP。
+全局截止水位与回拨下未参赛角色的排期已由[镜像全局截止](duan-mirror-clock-20261111.md)接续实现并验收。下一批：真实本地排名及公开历史契约，补单场奖励的明确本地政策，再据完整原生闭环决定是否注册入口。保持持续目标active和整体WIP。

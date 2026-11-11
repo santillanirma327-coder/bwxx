@@ -38,7 +38,7 @@ function run(file, args = []) {
 }
 
 let server;
-async function start(cold = false) {
+async function start(cold = false, serverEnv) {
   for (const port of ports) {
     await new Promise((resolve, reject) => {
       const probe = net.createServer();
@@ -50,7 +50,7 @@ async function start(cold = false) {
   // Windows does not deliver POSIX SIGTERM. IPC invokes the same graceful shutdown handler.
   server = spawn(process.execPath, ['--input-type=module', '-e',
     "process.on('message', () => process.emit('SIGTERM')); await import(process.argv[1]);", './' + suite.serverTool], {
-    cwd: serverRoot, env: cold ? {...env,...suite.coldServerEnv} : env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
+    cwd: serverRoot, env: {...env,...(serverEnv ?? (cold ? suite.coldServerEnv : {}))}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
   });
   let spawnError;
   server.once('error', error => { spawnError = error; log.end(); });
@@ -101,7 +101,7 @@ async function main() {
     await start(true);
     await run(browserTool, [suite.coldArg]);
     await stop();
-    if(suite.finalArg){await start(true);await run(browserTool,[suite.finalArg]);await stop();}
+    if(suite.finalArg){await start(true,suite.finalServerEnv);await run(browserTool,[suite.finalArg]);await stop();}
     console.log(`NATIVE_OK ${base}`);
   } finally {
     await stop();

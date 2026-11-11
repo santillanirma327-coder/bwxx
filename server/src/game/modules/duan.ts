@@ -19,6 +19,7 @@ import {MirrorMatchController} from '../services/duanMirrorMatches.ts';
 import {routeMirrorHistory} from '../services/duanMirrorHistory.ts';
 import {routeMirrorRewards} from '../services/duanMirrorRewards.ts';
 import {settleMirrorPersonalEvents} from '../services/duanMirrorSeason.ts';
+import {observeMirrorCutoff} from '../services/duanMirrorClock.ts';import {mirrorOccurrence} from '../services/duanMirrorState.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -31,7 +32,7 @@ export class DuanModule implements GameModule {
  constructor(scheduler:DuanScheduler=schedule){this.schedule=scheduler;this.mirror=new MirrorMatchController(scheduler);}
  register(target:ModuleRegistrar):void {
   const reg:ModuleRegistrar={on:(cmd,handler)=>target.on(cmd,ctx=>{
-   if(ctx.session.player&&ctx.data.sys_type===2&&[14301,14302,14303,14304,14312,14313,14319].includes(cmd))try{settleMirrorPersonalEvents(ctx);}catch(e){
+   if(ctx.session.player&&ctx.data.sys_type===2&&[14301,14302,14303,14304,14312,14313,14319].includes(cmd))try{observeMirrorCutoff(ctx.world,mirrorOccurrence(ctx));settleMirrorPersonalEvents(ctx);}catch(e){
     if([14301,14303].includes(cmd))ctx.world.log.error('镜像历史结算拒绝: '+String(e));
     else this.reject(ctx,e,{sys_type:2,...(cmd===14302?{type:0,is_skip:ctx.data.is_skip===1?1:0}:cmd===14304?{is_skip:ctx.data.is_skip===1?1:0}:{})});return;
    }

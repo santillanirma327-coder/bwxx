@@ -6,6 +6,7 @@ import {duanQuota,duanDay,type DuanQuota,type DuanProgress} from './duanRules.ts
 import {assertMirrorCombatEnvelope,type MirrorPrepared} from './duanMirrorEvidence.ts';
 import type {DuanBattle} from './duanState.ts';
 import {createHash} from 'node:crypto';
+import {assertMirrorSchedule,mirrorCutoffClosed} from './duanMirrorClock.ts';
 export interface MirrorOccurrence {id:string;start:number;end:number}
 export interface MirrorCompetition {
  quota:DuanQuota;progress:DuanProgress;rewards:number[];nonce?:number;skip?:number;
@@ -26,7 +27,7 @@ function occurrence(v:unknown):asserts v is MirrorOccurrence {
  if(!object(v)||typeof v.id!=='string'||!/^[-a-zA-Z0-9_]{1,80}$/.test(v.id)||!Number.isSafeInteger(v.start)||!Number.isSafeInteger(v.end)||v.start<0||v.end<=v.start||v.end>0x7fffffff)fail();
 }
 /** Explicit server-side scheduling, used only by an owning activity or isolated acceptance boot. */
-export function configureMirrorOccurrence(world:GameContext['world'],value:MirrorOccurrence):void {occurrence(value);occurrences.set(world,structuredClone(value));}
+export function configureMirrorOccurrence(world:GameContext['world'],value:MirrorOccurrence):void {occurrence(value);assertMirrorSchedule(world,value);occurrences.set(world,structuredClone(value));}
 export function mirrorOccurrence(ctx:GameContext):MirrorOccurrence {return {...(contexts.get(ctx)??occurrences.get(ctx.world)??historical)};}
 /** An owning historical operation scopes its event without mutating the world's current schedule. */
 export function mirrorEventContext(ctx:GameContext,event:MirrorOccurrence):GameContext {occurrence(event);const scoped={...ctx};contexts.set(scoped,{...event});return scoped;}
@@ -102,6 +103,7 @@ export function mirrorSource(ctx:GameContext):MirrorSave|undefined {
 export function mirrorGate(ctx:GameContext,allowExpired=false):MirrorOccurrence {
  const event=mirrorOccurrence(ctx),now=ctx.world.now();
  if(now<event.start||!allowExpired&&now>=event.end)throw Error('镜像段位赛活动尚未开放或已结束');
+ if(!allowExpired&&mirrorCutoffClosed(ctx.world,event))throw Error('镜像段位赛活动已全局关闭');
  if(!Number.isSafeInteger(ctx.session.player!.lev)||ctx.session.player!.lev<100||!Number.isSafeInteger(ctx.world.deps.config.worldLevel)||ctx.world.deps.config.worldLevel<100)throw Error('角色和世界等级达到100级开放镜像段位赛');
  return event;
 }

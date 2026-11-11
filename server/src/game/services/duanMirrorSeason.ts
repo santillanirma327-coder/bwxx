@@ -1,7 +1,8 @@
 /** One activity-end mail, with independent role/global receipts and actual battle evidence. */
 import {createHash} from 'node:crypto';
 import type {GameContext} from '../types.ts';import type {World} from '../world.ts';
-import {mirrorSource,mirrorEventContext,saveMirrorActivity,type MirrorTeam} from './duanMirrorState.ts';
+import {mirrorSource,mirrorOccurrence,mirrorEventContext,saveMirrorActivity,type MirrorTeam} from './duanMirrorState.ts';
+import {observeMirrorCutoff} from './duanMirrorClock.ts';
 import {settleMirrorMatch} from './duanMirrorMatches.ts';import {mirrorJournal} from './duanMirrorHistory.ts';
 import {duanGains} from './duanRules.ts';import {labelToAttr,resourceLabelOfItem} from './attrs.ts';
 import {prepareMailItem} from './mailItems.ts';import {pushMailList} from '../modules/mail.ts';
@@ -30,9 +31,11 @@ function attachment(ctx:GameContext,level:number):string {
 /** Closing a real reserved fight is independent of its mail. A failed mail never erases the earned result. */
 export function settleMirrorPersonalEvents(ctx:GameContext):number[] {
  const p=ctx.session.player;if(!p)return[];const source=mirrorSource(ctx);if(!source)return[];const now=ctx.world.now(),ids:number[]=[];
+ observeMirrorCutoff(ctx.world,mirrorOccurrence(ctx));
  const events=Object.entries(source.events).sort((a,b)=>a[1].end-b[1].end||a[0].localeCompare(b[0]));
  for(const [id,original]of events){
-  receipt(ctx,id,original);if(now<original.end||original.competition?.settlement)continue;
+  receipt(ctx,id,original);if(original.competition?.settlement){observeMirrorCutoff(ctx.world,{id,start:original.start,end:original.end},true);continue;}if(now<original.end)continue;
+  observeMirrorCutoff(ctx.world,{id,start:original.start,end:original.end});
   const own=mirrorEventContext(ctx,{id,start:original.start,end:original.end});
   if(original.competition?.match){if(now<original.competition.match.expires)continue;settleMirrorMatch(own);}
   const before=mirrorSource(own)!.events[id];if(!before.competition?.battles?.length)continue;
@@ -48,6 +51,7 @@ export function settleMirrorPersonalEvents(ctx:GameContext):number[] {
 }
 /** Sweep existing saves only; one malformed role never prevents another role's valid event closure. */
 export function settleMirrorWorld(world:World):boolean {
+ observeMirrorCutoff(world,mirrorOccurrence({world} as GameContext));
  const {repo,config}=world.deps,rows=repo.db.all<{rid:number}>("SELECT m.rid FROM role_module m JOIN role r ON r.rid=m.rid WHERE m.module='kfLolMirror' AND r.zone_id=? ORDER BY m.rid",config.zoneId);let failed=false;
  for(const {rid}of rows)try{const row=repo.getRole(rid);if(!row)continue;const online=world.getOnline(rid),live=online?.player&&!online.isClosed?online:undefined,player=live?.player??world.createPlayer(row);
   settleMirrorPersonalEvents({world,session:live??{world,player},cmd:14301,data:{sys_type:2},reply(){}} as GameContext);

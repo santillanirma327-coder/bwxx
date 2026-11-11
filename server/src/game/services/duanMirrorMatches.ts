@@ -6,6 +6,8 @@ import {saveMirrorActivity,mirrorSource,mirrorOccurrence,mirrorEventContext,asse
 import {prepareMirrorCombat,assertMirrorCombat,mirrorMatchingPacket} from './duanMirrorCombat.ts';
 import {mirrorProgress} from './duanMirrorRules.ts';
 import {duanResultPacket,duanRecordHash,DUAN_LOCAL_MATCH_SECONDS} from './duanMatches.ts';
+import {mirrorCutoffClosed} from './duanMirrorClock.ts';
+function panelOpen(ctx:GameContext):boolean {const event=mirrorOccurrence(ctx),now=ctx.world.now();return now>=event.start&&now<event.end&&!mirrorCutoffClosed(ctx.world,event);}
 export function startMirrorMatch(ctx:GameContext){
  return ctx.session.player!.commitMutation(()=>{
   const {save,team,competition:s,quota:q,config:c}=mirrorCompetition(ctx),now=ctx.world.now();
@@ -29,7 +31,7 @@ export function skipMirrorMatch(ctx:GameContext):void {
  ctx.session.player!.commitMutation(()=>{const {save,team,competition:s}=mirrorCompetition(ctx);s.skip=ctx.data.is_skip as number;if(s.match){assertMirrorCombat(ctx,s.match.prepared);s.match.skip=s.skip;}saveMirrorActivity(ctx,save,team);});
 }
 export function settleMirrorMatch(ctx:GameContext,nonce?:number):DuanBattle|undefined {
- const before=mirrorCompetition(ctx,true).competition,m=before.match;if(!m||nonce!==undefined&&nonce!==m.nonce||ctx.world.now()<m.expires)return;
+ const m=mirrorSource(ctx)?.events[mirrorOccurrence(ctx).id]?.competition?.match;if(!m||nonce!==undefined&&nonce!==m.nonce||ctx.world.now()<m.expires)return;
  return ctx.session.player!.commitMutation(()=>{
   const p=ctx.session.player!,{save,team,competition:s}=mirrorCompetition(ctx,true),m=s.match!;assertMirrorCombat(ctx,m.prepared);const prepared=m.prepared,old=structuredClone(s.progress),next=mirrorProgress(ctx.world.deps.data,old,prepared.result);
   const record=prepared.records[0],id=p.repo.insertBattleRecord(p.row.zone_id,p.rid,record as unknown as Record<string,unknown>);
@@ -69,8 +71,8 @@ export class MirrorMatchController {
   if(ctx.data.sys_type!==2||![14301,14302,14303,14304,14319].includes(ctx.cmd))return false;if(!ctx.session.player)return true;
   const notify=(action:()=>void)=>this.notify(ctx,action);
   if([14301,14303].includes(ctx.cmd)){
-   try{const event=mirrorOccurrence(ctx),available=ctx.world.now()>=event.start&&(ctx.world.now()<event.end||!!mirrorSource(ctx)?.events[event.id]?.competition?.match),completed=available?this.sync(ctx):false;
-    if(ctx.cmd===14301){if(available)notify(()=>ctx.reply(14301,mirrorPanel(ctx)));if(!completed){const packet=mirrorPendingResult(ctx);if(packet)notify(()=>ctx.reply(14306,packet));}}else if(available)notify(()=>ctx.reply(14303,mirrorMatchingPacket(ctx)));
+   try{const open=panelOpen(ctx),available=open||!!mirrorSource(ctx)?.events[mirrorOccurrence(ctx).id]?.competition?.match,completed=available?this.sync(ctx):false;
+    if(ctx.cmd===14301){if(open)notify(()=>ctx.reply(14301,mirrorPanel(ctx)));if(!completed){const packet=mirrorPendingResult(ctx);if(packet)notify(()=>ctx.reply(14306,packet));}}else if(open)notify(()=>ctx.reply(14303,mirrorMatchingPacket(ctx)));
    }catch(e){ctx.world.log.error('镜像查询拒绝: '+String(e));this.pending(ctx);}return true;
   }
   try{
@@ -80,19 +82,19 @@ export class MirrorMatchController {
   notify(()=>ctx.reply(14301,mirrorPanel(ctx)));notify(()=>this.arm(ctx));return true;
  }
  onEnter(ctx:GameContext):void {
-  const event=mirrorOccurrence(ctx),now=ctx.world.now(),own={...ctx,data:{sys_type:2}};
-  try{const available=now>=event.start&&(now<event.end||!!mirrorSource(own)?.events[event.id]?.competition?.match);
-   const completed=available?this.sync(own):false;if(now>=event.start&&now<event.end)this.notify(own,()=>own.reply(14301,mirrorPanel(own)));if(!completed)this.pending(own);
+  const event=mirrorOccurrence(ctx),own={...ctx,data:{sys_type:2}};
+  try{const open=panelOpen(own),available=open||!!mirrorSource(own)?.events[event.id]?.competition?.match;
+   const completed=available?this.sync(own):false;if(open)this.notify(own,()=>own.reply(14301,mirrorPanel(own)));if(!completed)this.pending(own);
   }catch(e){ctx.world.log.error('镜像登录恢复失败: '+String(e));this.pending(own);}
  }
  private sync(ctx:GameContext,nonce?:number):boolean {
   const battle=settleMirrorMatch(ctx,nonce);if(battle){const event=mirrorOccurrence(ctx),current=mirrorOccurrence({...ctx});
-   if(event.id===current.id){if(ctx.world.now()<event.end)this.notify(ctx,()=>ctx.reply(14301,mirrorPanel(ctx)));this.notify(ctx,()=>ctx.reply(14309,{match_status:0,sys_type:2}));}this.pending(ctx);
+   if(event.id===current.id){if(panelOpen(ctx))this.notify(ctx,()=>ctx.reply(14301,mirrorPanel(ctx)));this.notify(ctx,()=>ctx.reply(14309,{match_status:0,sys_type:2}));}this.pending(ctx);
   }this.arm(ctx);return!!battle;
  }
  private arm(ctx:GameContext):void {
   const world=ctx.world,rid=ctx.session.player!.rid,event=mirrorOccurrence(ctx),key=rid+':'+event.id;let timers=this.timers.get(world);if(!timers){timers=new Map();this.timers.set(world,timers);}timers.get(key)?.();timers.delete(key);
-  const m=mirrorCompetition(ctx,true).competition.match;if(!m)return;const nonce=m.nonce;
+  const m=mirrorSource(ctx)?.events[event.id]?.competition?.match;if(!m)return;const nonce=m.nonce;
   timers.set(key,this.schedule(()=>{timers!.delete(key);const session=world.getOnline?.(rid);if(!session?.player)return;const next=mirrorEventContext({world,session,cmd:14301,data:{sys_type:2},reply:(id,data)=>session.send(id,data)},event);
    try{this.sync(next,nonce);}catch(e){world.log.error('镜像自动结算失败，保留快照: '+String(e));this.notify(next,()=>this.arm(next));}
   },Math.max(1000,Math.min(60000,(m.expires-world.now())*1000))));
