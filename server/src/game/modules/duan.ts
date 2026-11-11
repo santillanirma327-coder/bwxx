@@ -14,6 +14,7 @@ import {claimDuanRankReward,duanRankRewardLevels} from '../services/duanRankRewa
 import {pushGainPopup} from '../services/rewards.ts';
 import {duanHistoryList,duanHistoryDetail,duanHistoryStats} from '../services/duanHistory.ts';
 import {duanPanelRank,duanLegendQuery} from '../services/duanRanking.ts';
+import {routeMirrorCompetition} from '../services/duanMirrorCompetition.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -23,7 +24,8 @@ export class DuanModule implements GameModule {
  private timers=new WeakMap<GameContext['world'],Map<number,()=>void>>();
  private schedule:DuanScheduler;
  constructor(scheduler:DuanScheduler=schedule){this.schedule=scheduler;}
- register(reg:ModuleRegistrar):void {
+ register(target:ModuleRegistrar):void {
+  const reg:ModuleRegistrar={on:(cmd,handler)=>target.on(cmd,ctx=>{if(!routeMirrorCompetition(ctx))return handler(ctx);})};
   reg.on(NProto.S14301,ctx=>this.query(ctx,()=>{this.gate(ctx);this.sync(ctx);this.panel(ctx);}));
   reg.on(NProto.S14303,ctx=>this.query(ctx,()=>{this.gate(ctx);this.sync(ctx);ctx.reply(NProto.R14303,duanMatchingPacket(ctx,duanState(ctx)));}));
   reg.on(NProto.S14302,ctx=>this.match(ctx));

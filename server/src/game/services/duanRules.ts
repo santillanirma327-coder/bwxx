@@ -43,17 +43,23 @@ export interface DuanProgress {level:number;exp:number;cache:number;maxLevel:num
 export function duanAdvList(adv:readonly number[]){if(adv.some(n=>![0,1,2].includes(n)))fail();return adv.map(n=>({res:n===0?2:n===1?1:0}));}
 export interface DuanResult {win:boolean;experience:number;points:number;promotionLoss:number}
 export function assertDuanProgress(data:GameData,old:DuanProgress):void {
-  const {ranks}=duanConfig(data);if(!object(old))fail();
-  const level=integer(old.level,1,22),row=ranks[level-1];integer(old.exp,0,Math.min(32767,row.need_exp));integer(old.cache,0,32767);integer(old.maxLevel,level,22);integer(old.point,0,32767);
+  assertRankProgress(duanConfig(data).ranks,old);
+}
+export function assertRankProgress(ranks:readonly {need_exp:number;cond:number}[],old:DuanProgress):void {
+  if(!object(old))fail();
+  const level=integer(old.level,1,ranks.length),row=ranks[level-1];integer(old.exp,0,Math.min(32767,row.need_exp));integer(old.cache,0,32767);integer(old.maxLevel,level,ranks.length);integer(old.point,0,32767);
   const length=row.cond===1?1:3;
   if(!Array.isArray(old.adv)||old.adv.length!==0&&old.adv.length!==length||old.adv.some(n=>![0,1,2].includes(n)))fail();
-  if(old.adv.length){const empty=old.adv.indexOf(0);if(level===22||old.exp!==row.need_exp||empty<0||old.adv.slice(empty).some(n=>n!==0)||old.adv.filter(n=>n===1).length>=row.cond||old.adv.filter(n=>n===2).length>length-row.cond)fail();}
-  else if(level<22&&old.exp===row.need_exp)fail();
+  if(old.adv.length){const empty=old.adv.indexOf(0);if(level===ranks.length||old.exp!==row.need_exp||empty<0||old.adv.slice(empty).some(n=>n!==0)||old.adv.filter(n=>n===1).length>=row.cond||old.adv.filter(n=>n===2).length>length-row.cond)fail();}
+  else if(level<ranks.length&&old.exp===row.need_exp)fail();
 }
 /** Outcome and deltas must come from committed server combat; client requests never supply them. */
 export function duanProgress(data:GameData,old:DuanProgress,result:DuanResult):DuanProgress {
-  assertDuanProgress(data,old);if(!object(result)||typeof result.win!=='boolean')fail();
-  const {ranks}=duanConfig(data),level=old.level,row=ranks[level-1],length=row.cond===1?1:3;
+  return advanceRankProgress(duanConfig(data).ranks,old,result);
+}
+export function advanceRankProgress(ranks:readonly {need_exp:number;cond:number}[],old:DuanProgress,result:DuanResult):DuanProgress {
+  assertRankProgress(ranks,old);if(!object(result)||typeof result.win!=='boolean')fail();
+  const level=old.level,row=ranks[level-1],length=row.cond===1?1:3;
   integer(result.experience,-32767,32767);integer(result.points,-32767,32767);integer(result.promotionLoss,1,32767);
   if(result.win?result.experience<=0||result.points<0:result.experience>=0||result.points>0)fail();
   const next=structuredClone(old);next.point=Math.min(32767,Math.max(0,old.point+result.points));
@@ -64,7 +70,7 @@ export function duanProgress(data:GameData,old:DuanProgress,result:DuanResult):D
     return next;
   }
   if(result.win){
-    if(level===22)return next;
+    if(level===ranks.length)return next;
     const total=next.exp+result.experience;
     if(total>=row.need_exp){next.exp=row.need_exp;next.cache=integer(next.cache+total-row.need_exp,0,32767);next.adv=Array(length).fill(0);}
     else next.exp=total;
