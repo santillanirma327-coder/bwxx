@@ -18,7 +18,7 @@ export class DuanMirrorModule implements GameModule {
   ctx.reply(ctx.cmd,{res:1,msg:'',...extra});
   // Original rv14329 only removes an alias whose cached slot.pos is zero. A cold-restored
   // on-field slot keeps its old position, so always project the newly committed editor state.
-  if(ctx.cmd===14328||ctx.cmd===14329){
+  if([14328,14329,14331].includes(ctx.cmd)){
    const query={...ctx,data:{type:39,sign:0}};
    try{ctx.reply(14012,mirrorFormationPacket(query));ctx.reply(14327,mirrorSlots(query));}
    catch(e){ctx.world.log.error('镜像已保存，刷新编辑器失败: '+String(e));}

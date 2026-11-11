@@ -52,13 +52,15 @@ export function saveMirrorTeam(ctx:GameContext):void {
 export function mirrorSlots(ctx:GameContext){if(ctx.data.type!==39)fail();const {team}=mirrorTeam(ctx);return{list:[{id:MIRROR_SLOT,hero_id:team.source,pos:Number(Object.keys(team.positions!).find(pos=>team.positions![pos]===MIRROR_SLOT)??0)}]};}
 export function mirrorFormationPacket(ctx:GameContext){
  const {team,view}=mirrorTeam(ctx),roster=getHeroes(view).heroes;
- const pos_list=Object.entries(team.positions!).filter(([,id])=>id!==MIRROR_SLOT).map(([pos,id])=>({pos:Number(pos),id}));
- const mirrorPos=Object.entries(team.positions!).find(([,id])=>id===MIRROR_SLOT)?.[0];
- const source=roster.find(h=>h.id===team.source);
- const mirror=source&&mirrorPos?mirrorUnits(ctx).find(u=>u.pos===Number(mirrorPos)):undefined;
- const fc=mirror?fightCapacity(Object.fromEntries(mirror.combatAttrs??[])):0;
- const assist_list=source&&mirrorPos?[{...projectHero(source,ctx.world.deps.data,view),fc,role_id:view.rid,role_name:view.name,id:source.id,pos:Number(mirrorPos),card_id:MIRROR_SLOT,return_end_time:0}]:[];
- return{type:39,sign:Number(ctx.data.sign)||0,pos_list,assist_list,hp_list:[]};
+ // pos_list resolves cached main-team hero.fc in the original controller. Project every
+ // event member through its existing assist path instead, without replacing global hero rows.
+ const assist_list=buildUnits(ctx,team,view).map(unit=>{
+  const id=team.positions![String(unit.pos)],source=roster.find(h=>h.id===(id===MIRROR_SLOT?team.source:id))!;
+  const fc=fightCapacity(Object.fromEntries(unit.combatAttrs??[]));
+  if(!Number.isSafeInteger(fc)||fc<0||fc>0xffffffff)throw Error('镜像队伍战力超出协议范围');
+  return{...projectHero(source,ctx.world.deps.data,view),fc,role_id:view.rid,role_name:view.name,id:source.id,pos:unit.pos,card_id:id===MIRROR_SLOT?MIRROR_SLOT:0,return_end_time:0};
+ });
+ return{type:39,sign:Number(ctx.data.sign)||0,pos_list:[],assist_list,hp_list:[]};
 }
 /** Login cleanup only touches an already saved active event, never creates defaults. */
 export function pruneMirrorTeam(ctx:GameContext):void {
@@ -67,7 +69,10 @@ export function pruneMirrorTeam(ctx:GameContext):void {
 }
 /** Every build executes the full source pipeline twice; mutable combat state is never shared. */
 export function mirrorUnits(ctx:GameContext){
- const {team,view}=mirrorTeam(ctx);let combatId=0x7fffffff;const roster=getHeroes(view).heroes;
+ const {team,view}=mirrorTeam(ctx);return buildUnits(ctx,team,view);
+}
+function buildUnits(ctx:GameContext,team:MirrorTeam,view:ReturnType<typeof reader>){
+ let combatId=0x7fffffff;const roster=getHeroes(view).heroes;
  while(roster.some(h=>h.id===combatId))combatId--;
  return ourUnits(ctx,view,undefined,1,team.positions,[],team.source?{[MIRROR_SLOT]:{sourceId:team.source,combatId}}:{});
 }
