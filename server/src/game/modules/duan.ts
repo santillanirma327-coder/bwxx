@@ -15,6 +15,8 @@ import {pushGainPopup} from '../services/rewards.ts';
 import {duanHistoryList,duanHistoryDetail,duanHistoryStats} from '../services/duanHistory.ts';
 import {duanPanelRank,duanLegendQuery} from '../services/duanRanking.ts';
 import {routeMirrorCompetition} from '../services/duanMirrorCompetition.ts';
+import {MirrorMatchController} from '../services/duanMirrorMatches.ts';
+import {routeMirrorHistory} from '../services/duanMirrorHistory.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -23,9 +25,10 @@ export class DuanModule implements GameModule {
  readonly name='kfLol';
  private timers=new WeakMap<GameContext['world'],Map<number,()=>void>>();
  private schedule:DuanScheduler;
- constructor(scheduler:DuanScheduler=schedule){this.schedule=scheduler;}
+ private mirror:MirrorMatchController;
+ constructor(scheduler:DuanScheduler=schedule){this.schedule=scheduler;this.mirror=new MirrorMatchController(scheduler);}
  register(target:ModuleRegistrar):void {
-  const reg:ModuleRegistrar={on:(cmd,handler)=>target.on(cmd,ctx=>{if(!routeMirrorCompetition(ctx))return handler(ctx);})};
+  const reg:ModuleRegistrar={on:(cmd,handler)=>target.on(cmd,ctx=>{if(!this.mirror.route(ctx)&&!routeMirrorCompetition(ctx)&&!routeMirrorHistory(ctx))return handler(ctx);})};
   reg.on(NProto.S14301,ctx=>this.query(ctx,()=>{this.gate(ctx);this.sync(ctx);this.panel(ctx);}));
   reg.on(NProto.S14303,ctx=>this.query(ctx,()=>{this.gate(ctx);this.sync(ctx);ctx.reply(NProto.R14303,duanMatchingPacket(ctx,duanState(ctx)));}));
   reg.on(NProto.S14302,ctx=>this.match(ctx));
@@ -51,6 +54,7 @@ export class DuanModule implements GameModule {
  onEnter(ctx:GameContext):void {
   const own={...ctx,data:{sys_type:1}};
   this.query(own,()=>{this.gate(own);const completed=this.sync(own);this.panel(own);if(!completed){const packet=duanPendingResult(own);if(packet)own.reply(NProto.R14306,packet);}});
+  this.mirror.onEnter(ctx);
  }
  private match(ctx:GameContext):void {
   if(!ctx.session.player)return;let s:ReturnType<typeof startDuanMatch>;

@@ -5,6 +5,7 @@ import {assertHeroProgressState} from './heroProgressValidation.ts';
 import {assertFormationProgressState} from './formationProgressValidation.ts';
 import {previewPlayer} from './previewPlayer.ts';
 import {getHeroes} from './heroState.ts';
+import {currentHalo} from './heroState.ts';
 import {heroLinkConflict} from './heroLinkState.ts';
 import {projectHero} from './heroProjection.ts';
 import {ourUnits} from './battleUnits.ts';
@@ -70,6 +71,11 @@ export function pruneMirrorTeam(ctx:GameContext):void {
 /** Every build executes the full source pipeline twice; mutable combat state is never shared. */
 export function mirrorUnits(ctx:GameContext){
  const {team,view}=mirrorTeam(ctx);return buildUnits(ctx,team,view);
+}
+export function mirrorCombatTeam(ctx:GameContext){
+ const {team,view}=mirrorTeam(ctx),units=buildUnits(ctx,team,view);
+ const positions=Object.fromEntries(Object.entries(team.positions!).map(([pos,id])=>[pos,id===MIRROR_SLOT?team.source:id]));
+ return{team,view,units,positions,halo:currentHalo(view,ctx.world.deps.data,positions)?.id??0};
 }
 function buildUnits(ctx:GameContext,team:MirrorTeam,view:ReturnType<typeof reader>){
  let combatId=0x7fffffff;const roster=getHeroes(view).heroes;

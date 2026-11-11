@@ -6,8 +6,8 @@ import {duanQuota,duanAdvList} from './duanRules.ts';
 import {assertEconomicState} from './welfareValidation.ts';
 import {costRes} from './wallet.ts';
 import {RES_ATTR} from './attrs.ts';
-export function mirrorCompetition(ctx:GameContext){
- const activity=mirrorActivity(ctx),c=mirrorConfig(ctx.world.deps.data),now=ctx.world.now();
+export function mirrorCompetition(ctx:GameContext,allowExpired=false){
+ const activity=mirrorActivity(ctx,allowExpired),c=mirrorConfig(ctx.world.deps.data),now=Math.min(ctx.world.now(),activity.event.end-1);
  if(ctx.session.player!.lev<c.roleLevel||ctx.world.deps.config.worldLevel<c.worldLevel)throw Error('角色和世界等级不足');
  activity.team.competition??={quota:{day:duanQuota(undefined,now,c.free,c.buy).day,freeUsed:0,bought:0,paidUsed:0},progress:{level:1,maxLevel:1,exp:0,cache:0,point:c.basePoint,adv:[]},rewards:[]};
  const competition=activity.team.competition,q=duanQuota(competition.quota,now,c.free,c.buy);
@@ -18,7 +18,7 @@ export function mirrorCompetition(ctx:GameContext){
 export function mirrorPanel(ctx:GameContext){
  const {event,competition:s,config:c,quota:q}=mirrorCompetition(ctx),p=s.progress;
  // One explicit event has one native season; no synthetic 21-day rollover or king stage.
- return{season_id:1,season_start_time:event.start,season_end_time:event.end,area_id:1,level:p.level,max_level:p.maxLevel,level_exp:p.exp,cache_exp:p.cache,point:p.point,adv_res_list:duanAdvList(p.adv),level_rewards:s.rewards.map(level=>({level})),rank:0,left_count:q.left,left_buy_count:q.leftBuy,match_status:0,is_skip:0,free_count:c.free-q.freeUsed,today_buy_count:q.bought,sys_type:2,is_new:1};
+ return{season_id:1,season_start_time:event.start,season_end_time:event.end,area_id:1,level:p.level,max_level:p.maxLevel,level_exp:p.exp,cache_exp:p.cache,point:p.point,adv_res_list:duanAdvList(p.adv),level_rewards:s.rewards.map(level=>({level})),rank:0,left_count:q.left,left_buy_count:q.leftBuy,match_status:s.match?1:0,is_skip:s.match?.skip??s.skip??0,free_count:c.free-q.freeUsed,today_buy_count:q.bought,sys_type:2,is_new:1};
 }
 export function buyMirrorChance(ctx:GameContext):void {
  const p=ctx.session.player!;p.commitMutation(()=>{
