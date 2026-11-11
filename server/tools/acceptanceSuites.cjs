@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--duan-mirror-end': { ports: [21400,21401], directory: 'duan-mirror-native', tool: 'duanMirrorBrowserAcceptance.cjs', serverTool: 'tools/duanMirrorAcceptanceBoot.ts', coldServerEnv:{DUAN_MIRROR_AFTER_END:'1'}, finalArg:'--settled', env: stamp => ({ OPEN_TIME: String(Math.floor(stamp/1000)-60), WORLD_LEVEL: '160', DUAN_MIRROR_ACCEPTANCE: '1', DUAN_MIRROR_FIRST:'1', DUAN_MIRROR_END:'1' }) },
   '--duan-mirror-first': { ports: [21400,21401], directory: 'duan-mirror-native', tool: 'duanMirrorBrowserAcceptance.cjs', serverTool: 'tools/duanMirrorAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor(stamp/1000)-60), WORLD_LEVEL: '160', DUAN_MIRROR_ACCEPTANCE: '1', DUAN_MIRROR_FIRST:'1' }) },
   '--duan-mirror-native': { ports: [21400,21401], directory: 'duan-mirror-native', tool: 'duanMirrorBrowserAcceptance.cjs', serverTool: 'tools/duanMirrorAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor(stamp/1000)-60), WORLD_LEVEL: '160', DUAN_MIRROR_ACCEPTANCE: '1' }) },
   '--duan-native-season': { ports: [21390,21391], directory: 'duan-native-season', tool: 'duanBrowserAcceptance.cjs', serverTool: 'tools/duanAcceptanceBoot.ts', coldServerEnv:{DUAN_NATIVE_SEASON_END:'1'}, env: stamp => ({ OPEN_TIME: String(Math.floor((stamp/1000+28800)/86400)*86400-28800-9*86400), WORLD_LEVEL: '160', DUAN_NATIVE_ACCEPTANCE: '1', DUAN_NATIVE_FIRST: '1', DUAN_NATIVE_SEASON:'1' }) },
@@ -182,6 +183,7 @@ function chooseAcceptanceSuite(args, stamp) {
   return { ports: [...suite.ports], browserTool: 'tools/' + suite.tool, directory: suite.directory,
     serverTool: suite.serverTool ?? 'src/start.mjs',
     coldServerEnv: suite.coldServerEnv ?? {},
+    finalArg: suite.finalArg,
     coldArg: suite.coldArg ?? '--cold', env: suite.env?.(stamp) ?? {},
     ...(suite.normalStopExitCode === undefined ? {} : {normalStopExitCode: suite.normalStopExitCode, normalStopLog: suite.normalStopLog}) };
 }

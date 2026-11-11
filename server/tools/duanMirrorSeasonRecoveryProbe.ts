@@ -1,0 +1,37 @@
+/** Twelve independent processes: activity closure, partial mail writes, new event, claim and deletion. */
+import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
+import {Db} from '../src/db/db.ts';import {Repo} from '../src/db/repo.ts';import {Player} from '../src/game/player.ts';import {GameData} from '../src/data/configLoader.ts';import {WORLD_DEPS} from './testEnv.ts';
+import {createHero} from '../src/game/services/heroState.ts';import {configureMirrorOccurrence,mirrorSource,mirrorEventContext} from '../src/game/services/duanMirrorState.ts';import {buyMirrorChance} from '../src/game/services/duanMirrorCompetition.ts';
+import {startMirrorMatch,replayMirrorRecord,mirrorPendingResult} from '../src/game/services/duanMirrorMatches.ts';import {duanRecordHash} from '../src/game/services/duanMatches.ts';import {settleMirrorPersonalEvents} from '../src/game/services/duanMirrorSeason.ts';import {mirrorHistoryList} from '../src/game/services/duanMirrorHistory.ts';import {MailModule} from '../src/game/modules/mail.ts';
+const root=fileURLToPath(new URL('../',import.meta.url)),start=Date.parse('2026-11-11T00:00:00+08:00')/1000,end=start+86400,event='recovery-old',phase=process.argv[2];
+if(!phase){
+ const output=fs.mkdtempSync(path.join(root,'data/runtime-verification/mirror-season-recovery-')),database=path.join(output,'recovery.sqlite'),results:any[]=[];
+ for(const step of ['prepare','source-gone','mail-fail','close','new-event','history','live','claim-fail','claim','verify','delete','final']){
+  const out=execFileSync(process.execPath,[fileURLToPath(import.meta.url),step,database],{cwd:root,encoding:'utf8',windowsHide:true}),row=JSON.parse(out.trim().split(/\r?\n/).at(-1)!);assert.equal(row.phase,step);results.push(row);
+ }
+ for(const [i,r]of results.entries()){assert.equal(r.gold,i<4?5950:5900);assert.equal(r.oldFreeUsed,1);assert.equal(r.ordinary,null);assert.equal(r.recordHash,results[0].recordHash);if(i>=2){assert.equal(r.played,1);assert.equal(r.records,1);}if(i>=4)assert.equal(r.newBought,1);}
+ assert.equal(results[2].mails,0);assert.equal(results[3].mails,1);assert.equal(results[5].pending,true);assert.equal(results[6].pending,false);assert.equal(results[7].tokens,0);assert.equal(results[8].tokens,200);assert.equal(results.at(-1).tokens,200);assert.equal(results.at(-1).orders,10);assert.equal(results.at(-1).mails,0);assert.equal(results.at(-1).receipt,true);
+ const report={passed:true,processes:results.length,output,results};fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');process.stdout.write(JSON.stringify({passed:true,processes:results.length,output,final:results.at(-1)})+'\n');
+}else{
+ const database=process.argv[3];assert.ok(database&&path.resolve(database).startsWith(path.resolve(root,'data/runtime-verification')+path.sep));
+ const db=new Db(database),repo=new Repo(db),data=new GameData(path.join(root,'data/config')),now=phase==='prepare'?start+3600:end+3600;
+ let row=repo.allRoles(1)[0];if(phase==='prepare'){assert.equal(row,undefined);const a=repo.findOrCreateAccount({account:'mirror-season-recovery',zoneId:1});row=repo.createRole({accountId:a.id,zoneId:1,name:'镜像到期恢复验收',lev:160,career:0,sex:1,realm:0,gold:0});}assert.ok(row);
+ const p=new Player(repo,row,()=>now),world:any={deps:{...WORLD_DEPS(data),repo,config:{...WORLD_DEPS(data).config,worldLevel:160,openTime:start}},now:()=>now,getOnline(){},log:{error(){}}},packets:any[]=[],ctx:any={world,session:{world,player:p,send:(cmd,data)=>packets.push({cmd,data})},cmd:14302,data:{sys_type:2,type:0,is_skip:0},reply:(cmd,data)=>packets.push({cmd,data})};
+ configureMirrorOccurrence(world,phase==='prepare'?{id:event,start,end}:{id:'recovery-new',start:end,end:end+86400});
+ if(phase==='prepare'){p.set('hero',{heroes:[createHero(105010,1,100,6),createHero(105020,2,100,6)],next_id:3,max_num:100,buy_count:0});p.set('formation',{pos:{1:1}});p.set('wallet',{res:{'-3':6000}});p.set('bag',{items:[],next_id:1000});p.set('kfLolMirror',{version:1,events:{[event]:{start,end,observedAt:now,source:1,positions:{1:1,2:-1,3:2}}}});assert.ok(p.flush(true));buyMirrorChance(ctx);startMirrorMatch(ctx);}
+ const state=()=>mirrorSource(ctx)!.events[event].competition!,sql=()=>({modules:db.all('SELECT * FROM role_module ORDER BY module'),records:db.all('SELECT * FROM battle_record ORDER BY id'),mails:db.all('SELECT * FROM mail ORDER BY id'),globals:db.all('SELECT * FROM global_kv ORDER BY k')});
+ if(phase==='source-gone'){const hero=structuredClone(p.read<any>('hero'));hero.heroes=[];p.commitMutation(()=>p.set('hero',hero));}
+ if(phase==='mail-fail'){const add=repo.addMail.bind(repo);repo.addMail=(...args)=>{add(...args);throw Error('partial-mail');};assert.throws(()=>settleMirrorPersonalEvents(ctx));assert.equal(state().battles!.length,1);assert.equal(state().settlement,undefined);assert.equal(repo.listMails(p.rid).length,0);}
+ if(phase==='close')assert.equal(settleMirrorPersonalEvents(ctx).length,1);
+ if(phase==='new-event')buyMirrorChance(ctx);
+ const recordId=state().battles?.[0]?.recordIds[0];
+ if(phase==='history'){const before=sql(),old=mirrorEventContext({...ctx,data:{sys_type:2,type:1}},{id:event,start,end});assert.equal(replayMirrorRecord(ctx,recordId!,true).type,105);assert.equal(mirrorHistoryList(old).list.length,1);assert.deepEqual(sql(),before);}
+ if(phase==='live')assert.equal(replayMirrorRecord(ctx,recordId!).type,18);
+ const handlers=new Map<number,any>();new MailModule().register({on:(id,h)=>handlers.set(id,h)});const mail=(cmd=16004)=>{ctx.cmd=cmd;ctx.data=cmd===16001?{ids:[{id:state().settlement!.mailId}]}:{id:state().settlement!.mailId};packets.length=0;handlers.get(cmd)(ctx);return packets.findLast(p=>p.cmd===cmd)?.data;};
+ if(phase==='claim-fail'){const before=sql(),save=repo.saveModule.bind(repo);repo.saveModule=(...args)=>{save(...args);if(args[1]==='bag')throw Error('partial-mail-claim');};assert.equal(mail().code,0);assert.deepEqual(sql(),before);}
+ if(phase==='claim')assert.equal(mail().code,1);
+ if(phase==='verify'){const before=sql();assert.deepEqual(settleMirrorPersonalEvents(ctx),[]);assert.deepEqual(sql(),before);mail();assert.deepEqual(sql(),before);ctx.cmd=14302;ctx.data={sys_type:2,type:0,is_skip:0};assert.throws(()=>startMirrorMatch(ctx),/队伍/);assert.deepEqual(sql(),before);}
+ if(phase==='delete')assert.equal(mail(16001).code,1);
+ if(phase==='final'){const before=sql();assert.deepEqual(settleMirrorPersonalEvents(ctx),[]);assert.deepEqual(sql(),before);assert.equal(repo.getMail(state().settlement!.mailId,p.rid),undefined);}
+ const s=state(),report={phase,played:s.battles?.length??0,records:db.get<{n:number}>('SELECT count(*) n FROM battle_record')!.n,recordHash:s.battles?.[0]?.recordHashes[0]??duanRecordHash(s.match!.prepared.records[0]),oldFreeUsed:s.quota.freeUsed,newBought:mirrorSource(ctx)!.events['recovery-new']?.competition?.quota.bought,gold:p.read<any>('wallet').res['-3'],tokens:p.read<any>('bag').items.find(i=>i.base_id===8001001)?.num??0,orders:p.read<any>('bag').items.find(i=>i.base_id===8001002)?.num??0,ordinary:p.read('kfLol')??null,pending:!!mirrorPendingResult(ctx),mails:repo.listMails(p.rid).length,receipt:!!s.settlement};assert.equal(db.get<any>('PRAGMA integrity_check').integrity_check,'ok');db.close();process.stdout.write(JSON.stringify(report)+'\n');
+}

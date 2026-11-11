@@ -1,6 +1,6 @@
 /** Type39 has six positions including one virtual source alias, never an inventory hero. */
 import type {GameContext} from '../types.ts';
-import {mirrorGate,mirrorSource,MIRROR_SLOT,type MirrorSave,type MirrorTeam,assertMirrorSave} from './duanMirrorState.ts';
+import {mirrorGate,mirrorSource,mirrorActivity,saveMirrorActivity,MIRROR_SLOT,type MirrorSave,type MirrorTeam} from './duanMirrorState.ts';
 import {assertHeroProgressState} from './heroProgressValidation.ts';
 import {assertFormationProgressState} from './formationProgressValidation.ts';
 import {previewPlayer} from './previewPlayer.ts';
@@ -14,11 +14,7 @@ import {isDeepStrictEqual} from 'node:util';
 const fail=():never=>{throw Error('镜像布阵或武将归属异常');};
 function reader(ctx:GameContext){const p=ctx.session.player!;assertHeroProgressState(p);assertFormationProgressState(p);return previewPlayer(p);}
 export function mirrorTeam(ctx:GameContext):{save:MirrorSave;team:MirrorTeam;view:ReturnType<typeof reader>} {
- const event=mirrorGate(ctx),saved=mirrorSource(ctx),view=reader(ctx),roster=getHeroes(view).heroes;
- const save=structuredClone(saved??{version:1,events:{}}) as MirrorSave;
- let team=save.events[event.id];
- if(team&&(team.start!==event.start||team.end!==event.end||ctx.world.now()<team.observedAt))fail();
- team??={start:event.start,end:event.end,observedAt:ctx.world.now(),source:0};save.events[event.id]=team;
+ const {save,team}=mirrorActivity(ctx),view=reader(ctx),roster=getHeroes(view).heroes;
  if(team.source&&!roster.some(h=>h.id===team.source)){team.source=0;if(team.positions)for(const pos of Object.keys(team.positions))if(team.positions[pos]===MIRROR_SLOT)delete team.positions[pos];}
  const positions=team.positions??structuredClone(view.read<any>('formation')?.pos??{});
  // Ordinary removed heroes are also projected off the event team. Do not silently replace an empty saved team.
@@ -36,7 +32,7 @@ function check(ctx:GameContext,team:MirrorTeam,view:ReturnType<typeof reader>):v
  if(heroLinkConflict(ctx.world.deps.data,view,realIds))throw Error('链接武将不能同时上阵');
 }
 function persist(ctx:GameContext,save:MirrorSave,team:MirrorTeam):void {
- team.observedAt=ctx.world.now();assertMirrorSave(save,mirrorSource(ctx));ctx.session.player!.set('kfLolMirror',save);
+ saveMirrorActivity(ctx,save,team);
 }
 export function editMirrorSource(ctx:GameContext,cancel=false):void {
  if(ctx.data.id!==MIRROR_SLOT)fail();const {save,team,view}=mirrorTeam(ctx);

@@ -45,7 +45,7 @@ export class Player {
     installYanshanValidator(this.repo,this.now);
     installArtifactSearchValidator(this.repo,this.now);
     installDuanValidator(this.repo,this.now);
-    installMirrorValidator(this.repo);
+    installMirrorValidator(this.repo,this.now);
   }
 
   get rid(): number {

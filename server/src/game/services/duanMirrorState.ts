@@ -5,11 +5,13 @@ import {isDeepStrictEqual} from 'node:util';
 import {duanQuota,duanDay,type DuanQuota,type DuanProgress} from './duanRules.ts';
 import {assertMirrorCombatEnvelope,type MirrorPrepared} from './duanMirrorEvidence.ts';
 import type {DuanBattle} from './duanState.ts';
+import {createHash} from 'node:crypto';
 export interface MirrorOccurrence {id:string;start:number;end:number}
 export interface MirrorCompetition {
  quota:DuanQuota;progress:DuanProgress;rewards:number[];nonce?:number;skip?:number;
  match?:{nonce:number;expires:number;skip:number;prepared:MirrorPrepared};
  battles?:DuanBattle[];playback?:{nonce:number;seen:number[]};
+ settlement?:{cutoff:number;level:number;mailId:number;attachmentHash:string};
 }
 export interface MirrorTeam {start:number;end:number;source:number;positions?:Record<string,number>;observedAt:number;competition?:MirrorCompetition}
 export interface MirrorSave {version:1;events:Record<string,MirrorTeam>}
@@ -17,6 +19,7 @@ export const MIRROR_SLOT=-1; // Local reserved wire identity; original allocatio
 // Start-of-day is only a closed historical marker: the maintenance completion instant is unproven.
 const historical:MirrorOccurrence={id:'original-20200813',start:1597248000,end:1598889600};
 const occurrences=new WeakMap<GameContext['world'],MirrorOccurrence>();
+const contexts=new WeakMap<GameContext,MirrorOccurrence>(),clocks=new WeakMap<Repo,()=>number>();
 const object=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const fail=():never=>{throw Error('镜像段位赛存档来源异常');};
 function occurrence(v:unknown):asserts v is MirrorOccurrence {
@@ -24,8 +27,22 @@ function occurrence(v:unknown):asserts v is MirrorOccurrence {
 }
 /** Explicit server-side scheduling, used only by an owning activity or isolated acceptance boot. */
 export function configureMirrorOccurrence(world:GameContext['world'],value:MirrorOccurrence):void {occurrence(value);occurrences.set(world,structuredClone(value));}
-export function mirrorOccurrence(ctx:GameContext):MirrorOccurrence {return {...(occurrences.get(ctx.world)??historical)};}
-export function assertMirrorSave(value:unknown,previous?:unknown):asserts value is MirrorSave|undefined {
+export function mirrorOccurrence(ctx:GameContext):MirrorOccurrence {return {...(contexts.get(ctx)??occurrences.get(ctx.world)??historical)};}
+/** An owning historical operation scopes its event without mutating the world's current schedule. */
+export function mirrorEventContext(ctx:GameContext,event:MirrorOccurrence):GameContext {occurrence(event);const scoped={...ctx};contexts.set(scoped,{...event});return scoped;}
+function retainClosedEvent(before:MirrorTeam,after:MirrorTeam):void {
+ const {observedAt:_at,competition:old,...base}=before,{observedAt:_nextAt,competition:next,...nextBase}=after;
+ if(!isDeepStrictEqual(base,nextBase))fail();if(!old){if(next)fail();return;}if(!next)fail();
+ const expected=structuredClone(old);
+ if(old.match&&!next.match){
+  const prior=old.battles??[],added=next.battles?.at(-1),prepared=old.match.prepared;
+  if(!added||next.battles!.length!==prior.length+1||!isDeepStrictEqual(next.battles!.slice(0,-1),prior)||added.nonce!==old.match.nonce||added.opponentId!==prepared.opponentId||added.time!==prepared.records[0].start_time||added.win!==prepared.result.win||!isDeepStrictEqual(added.old,old.progress)||!isDeepStrictEqual(added.next,next.progress)||added.recordHashes[0]!==createHash('sha256').update(JSON.stringify(prepared.records[0])).digest('hex')||next.playback?.nonce!==added.nonce)fail();
+  expected.progress=next.progress;expected.battles=next.battles;delete expected.match;
+ }
+ const stable=(c:MirrorCompetition)=>{const {playback,settlement,...rest}=c;return rest;};
+ if(!isDeepStrictEqual(stable(expected),stable(next)))fail();
+}
+export function assertMirrorSave(value:unknown,previous?:unknown,now?:number):asserts value is MirrorSave|undefined {
  if(value!==undefined){
   if(!object(value)||value.version!==1||!object(value.events))fail();
   for(const [id,e]of Object.entries(value.events)){
@@ -52,6 +69,7 @@ export function assertMirrorSave(value:unknown,previous?:unknown):asserts value 
      if(m.nonce!==c.nonce||m.nonce!==m.prepared.nonce||m.prepared.event!==id||m.prepared.start!==e.start||m.prepared.end!==e.end||!isDeepStrictEqual(m.prepared.old,p)||c.battles?.some(b=>b.nonce===m.nonce))fail();
     }
     if(c.playback!==undefined){const delivery=c.playback,b=c.battles?.find(b=>b.nonce===delivery?.nonce);if(!object(delivery)||!b||!Array.isArray(delivery.seen)||new Set(delivery.seen).size!==delivery.seen.length||delivery.seen.some(id=>!b.recordIds.includes(id)))fail();}
+    if(c.settlement!==undefined){const r=c.settlement;if(!object(r)||r.cutoff!==e.end||!Number.isSafeInteger(r.level)||r.level!==p.level||r.level<1||r.level>15||!Number.isSafeInteger(r.mailId)||r.mailId<1||typeof r.attachmentHash!=='string'||!/^[a-f0-9]{64}$/.test(r.attachmentHash)||c.match||!c.battles?.length)fail();if(!previous?.events?.[id]?.competition?.settlement&&now!==undefined&&now<e.end)fail();}
    }
   }
  }
@@ -67,14 +85,18 @@ export function assertMirrorSave(value:unknown,previous?:unknown):asserts value 
    for(const b of old.battles??[])if(!isDeepStrictEqual(b,n.battles?.find(row=>row.nonce===b.nonce)))fail();
    if(old.playback?.nonce===n.playback?.nonce&&old.playback&&old.playback.seen.some(id=>!n.playback!.seen.includes(id)))fail();
    if(old.playback&&old.battles?.find(b=>b.nonce===old.playback!.nonce)?.recordIds.some(id=>!old.playback!.seen.includes(id))&&n.playback?.nonce!==old.playback.nonce)fail();
+   if(old.settlement&&!isDeepStrictEqual(old.settlement,n.settlement)||!old.settlement&&n.settlement&&now!==undefined&&now<e.end)fail();
   }
-  // Expired activity snapshots cannot be rewritten while a later activity is being played.
-  if(Object.values(value.events).some(other=>other.start>=e.end)&&!isDeepStrictEqual(e,next))fail();
+  // Later events freeze old teams/rights; only a proven owed battle, receipt or playback ack may close.
+  if(Object.values(value.events).some(other=>other.start>=e.end)&&!isDeepStrictEqual(e,next))retainClosedEvent(e,next);
  }}
 }
-export function installMirrorValidator(repo:Repo):void {repo.setModuleValidator('kfLolMirror',assertMirrorSave);}
+export function installMirrorValidator(repo:Repo,clock?:()=>number):void {if(clock&&!clocks.has(repo))clocks.set(repo,clock);repo.setModuleValidator('kfLolMirror',(value,previous)=>assertMirrorSave(value,previous,clocks.get(repo)?.()));}
 export function mirrorSource(ctx:GameContext):MirrorSave|undefined {
- const p=ctx.session.player!;installMirrorValidator(p.repo);const pending=p.readValidated<MirrorSave>('kfLolMirror',assertMirrorSave);
+ const p=ctx.session.player!;installMirrorValidator(p.repo,()=>ctx.world.now());
+ // Keep the owning save validator's clock; readValidated would replace it with its read callback.
+ const durable=p.repo.loadModule<unknown>(p.rid,'kfLolMirror',undefined);if(durable===undefined&&p.repo.listModules(p.rid).includes('kfLolMirror'))fail();assertMirrorSave(durable);
+ const pending=p.read<MirrorSave>('kfLolMirror');assertMirrorSave(pending,durable,ctx.world.now());
  p.assertModuleSource('kfLolMirror');for(const e of Object.values(pending?.events??{}))if(e.competition?.match?.prepared.owner!==undefined&&e.competition.match.prepared.owner!==p.rid)fail();return pending;
 }
 export function mirrorGate(ctx:GameContext,allowExpired=false):MirrorOccurrence {
@@ -88,9 +110,14 @@ export function mirrorActivity(ctx:GameContext,allowExpired=false):{save:MirrorS
  const event=mirrorGate(ctx,allowExpired),save=structuredClone(mirrorSource(ctx)??{version:1,events:{}}) as MirrorSave;
  const team=save.events[event.id]??{start:event.start,end:event.end,source:0,observedAt:ctx.world.now()};
  if(team.start!==event.start||team.end!==event.end||ctx.world.now()<team.observedAt)fail();
+ if(!save.events[event.id])for(const [id,other]of Object.entries(save.events)){
+  if(id!==event.id&&other.start<event.end&&event.start<other.end)throw Error('镜像活动排期重叠');
+  if(other.end<=event.start&&!other.competition?.settlement&&(other.competition?.match||other.competition?.battles?.length))throw Error('历史镜像活动尚未结算，请稍后重试');
+ }
+ if(!allowExpired&&team.competition?.settlement)throw Error('镜像段位赛活动已结算');
  save.events[event.id]=team;return{save,team,event};
 }
 /** Owning mutation supplies an active occurrence and commits the whole activity atomically. */
 export function saveMirrorActivity(ctx:GameContext,save:MirrorSave,team:MirrorTeam):void {
- team.observedAt=Math.min(ctx.world.now(),team.end-1);assertMirrorSave(save,mirrorSource(ctx));ctx.session.player!.set('kfLolMirror',save);
+ team.observedAt=Math.min(ctx.world.now(),team.end-1);assertMirrorSave(save,mirrorSource(ctx),ctx.world.now());ctx.session.player!.set('kfLolMirror',save);
 }

@@ -7,7 +7,7 @@ import {assertEconomicState} from './welfareValidation.ts';
 import {costRes} from './wallet.ts';
 import {RES_ATTR} from './attrs.ts';
 export function mirrorCompetition(ctx:GameContext,allowExpired=false){
- const activity=mirrorActivity(ctx,allowExpired),c=mirrorConfig(ctx.world.deps.data),now=Math.min(ctx.world.now(),activity.event.end-1);
+ const activity=mirrorActivity(ctx,allowExpired),c=mirrorConfig(ctx.world.deps.data),now=ctx.world.now()>=activity.event.end?activity.team.observedAt:ctx.world.now();
  if(ctx.session.player!.lev<c.roleLevel||ctx.world.deps.config.worldLevel<c.worldLevel)throw Error('角色和世界等级不足');
  activity.team.competition??={quota:{day:duanQuota(undefined,now,c.free,c.buy).day,freeUsed:0,bought:0,paidUsed:0},progress:{level:1,maxLevel:1,exp:0,cache:0,point:c.basePoint,adv:[]},rewards:[]};
  const competition=activity.team.competition,q=duanQuota(competition.quota,now,c.free,c.buy);

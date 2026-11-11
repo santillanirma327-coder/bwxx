@@ -101,6 +101,7 @@ async function main() {
     await start(true);
     await run(browserTool, [suite.coldArg]);
     await stop();
+    if(suite.finalArg){await start(true);await run(browserTool,[suite.finalArg]);await stop();}
     console.log(`NATIVE_OK ${base}`);
   } finally {
     await stop();

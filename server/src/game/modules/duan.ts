@@ -18,6 +18,7 @@ import {routeMirrorCompetition} from '../services/duanMirrorCompetition.ts';
 import {MirrorMatchController} from '../services/duanMirrorMatches.ts';
 import {routeMirrorHistory} from '../services/duanMirrorHistory.ts';
 import {routeMirrorRewards} from '../services/duanMirrorRewards.ts';
+import {settleMirrorPersonalEvents} from '../services/duanMirrorSeason.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -29,7 +30,13 @@ export class DuanModule implements GameModule {
  private mirror:MirrorMatchController;
  constructor(scheduler:DuanScheduler=schedule){this.schedule=scheduler;this.mirror=new MirrorMatchController(scheduler);}
  register(target:ModuleRegistrar):void {
-  const reg:ModuleRegistrar={on:(cmd,handler)=>target.on(cmd,ctx=>{if(!this.mirror.route(ctx)&&!routeMirrorCompetition(ctx)&&!routeMirrorHistory(ctx)&&!routeMirrorRewards(ctx))return handler(ctx);})};
+  const reg:ModuleRegistrar={on:(cmd,handler)=>target.on(cmd,ctx=>{
+   if(ctx.session.player&&ctx.data.sys_type===2&&[14301,14302,14303,14304,14312,14313,14319].includes(cmd))try{settleMirrorPersonalEvents(ctx);}catch(e){
+    if([14301,14303].includes(cmd))ctx.world.log.error('镜像历史结算拒绝: '+String(e));
+    else this.reject(ctx,e,{sys_type:2,...(cmd===14302?{type:0,is_skip:ctx.data.is_skip===1?1:0}:cmd===14304?{is_skip:ctx.data.is_skip===1?1:0}:{})});return;
+   }
+   if(!this.mirror.route(ctx)&&!routeMirrorCompetition(ctx)&&!routeMirrorHistory(ctx)&&!routeMirrorRewards(ctx))return handler(ctx);
+  })};
   reg.on(NProto.S14301,ctx=>this.query(ctx,()=>{this.gate(ctx);this.sync(ctx);this.panel(ctx);}));
   reg.on(NProto.S14303,ctx=>this.query(ctx,()=>{this.gate(ctx);this.sync(ctx);ctx.reply(NProto.R14303,duanMatchingPacket(ctx,duanState(ctx)));}));
   reg.on(NProto.S14302,ctx=>this.match(ctx));
@@ -55,7 +62,7 @@ export class DuanModule implements GameModule {
  onEnter(ctx:GameContext):void {
   const own={...ctx,data:{sys_type:1}};
   this.query(own,()=>{this.gate(own);const completed=this.sync(own);this.panel(own);if(!completed){const packet=duanPendingResult(own);if(packet)own.reply(NProto.R14306,packet);}});
-  this.mirror.onEnter(ctx);
+  try{settleMirrorPersonalEvents(ctx);}catch(e){ctx.world.log.error('镜像登录结算待重试: '+String(e));}this.mirror.onEnter(ctx);
  }
  private match(ctx:GameContext):void {
   if(!ctx.session.player)return;let s:ReturnType<typeof startDuanMatch>;

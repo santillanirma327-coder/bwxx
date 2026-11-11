@@ -16,6 +16,7 @@ import { settleSwordSeason } from './services/swordState.ts';
 import { settleDragonSeason } from './services/dragonArenaState.ts';
 import { settleArenaSeason } from './services/arenaSeason.ts';
 import { settleDuanWorld } from './services/duanSeason.ts';
+import { settleMirrorWorld } from './services/duanMirrorSeason.ts';
 import { settleQuickActivity } from './services/quickActivity.ts';
 import type { GameData } from '../data/configLoader.ts';
 import type { Session } from './session.ts';
@@ -56,12 +57,14 @@ export class World {
   private duanSweepAt?: number;
 
   private sweepDuan(): void {
-    if (!this.modules.some(m => m.name === 'kfLol')) return;
+    if (!this.modules.some(m => m.name === 'kfLol'||m.name==='kfLolMirror')) return;
     const now = this.now();
     if (this.duanSweepAt !== undefined && now >= this.duanSweepAt && now - this.duanSweepAt < 60) return;
     this.duanSweepAt = now;
-    try { settleDuanWorld(this); }
+    try { if(this.modules.some(m=>m.name==='kfLol'))settleDuanWorld(this); }
     catch (error) { this.log.error(`段位赛后台结算失败，将重试: ${String(error)}`); }
+    try { if(this.modules.some(m=>m.name==='kfLolMirror'))settleMirrorWorld(this); }
+    catch (error) { this.log.error(`镜像段位赛后台结算失败，将重试: ${String(error)}`); }
   }
 
   /** 服务器当前时间（秒，含 GM 偏移） */

@@ -88,3 +88,8 @@ test('retained pending combat cannot change even with a recomputed envelope hash
 for(const cmd of [14009,14013,14318])test('changed type23 record retaining mirror provenance cannot bypass ownership through generic or dragon replay '+cmd,t=>{
  const f=fixture(t);f.start();f.advance();const id=f.settle()!.recordIds[0],record=f.repo.getBattleRecord(1,id)!;record.type=23;f.db.run('UPDATE battle_record SET data=? WHERE id=?',JSON.stringify(record),id);const before=f.sql();assert.equal(f.call(cmd,{record_id:id}).res,0);assert.equal(f.packets.some(p=>p.cmd===14002),false);assert.deepEqual(f.sql(),before);
 });
+test('switching an explicit event recovers its old reserved battle and stale same-nonce timer cannot settle the new event',t=>{
+ const f=fixture(t);assert.equal(f.call().res,1);const oldJob=f.jobs.findLast(j=>!j.canceled)!;f.clock(end+3600);configureMirrorOccurrence(f.ctx.world,{id:'next-event',start:end,end:end+3*86400});
+ assert.equal(f.call().res,0,'The old actual fight must be presented before another event can pair');const old=mirrorSource(f.ctx)!.events['isolated-match'].competition!;assert.equal(old.battles!.length,1);assert.equal(old.match,undefined);assert.ok(old.settlement);assert.equal(f.call(14318,{record_id:old.battles![0].recordIds[0]}).res,1);
+ assert.equal(f.call().res,1);assert.equal(f.state().match!.nonce,1);f.advance();oldJob.action();assert.equal(f.state().battles?.length??0,0);assert.ok(f.state().match);f.fire();assert.equal(f.state().battles!.length,1);assert.equal(mirrorSource(f.ctx)!.events['isolated-match'].competition!.battles!.length,1);
+});
