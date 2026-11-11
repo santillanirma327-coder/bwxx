@@ -57,14 +57,20 @@ function entries(sources:Source[],season:number):DuanRankEntry[] {
 /** Qualification requires an actual committed challenge. Ties use last result time, then rid (local policy). */
 export function duanStandings(world:World):DuanRankEntry[] {const season=duanWindow(world.deps.config.openTime,world.now()).id;return entries(sources(world),season);}
 export function duanPanelRank(world:World,rid:number):number {try{const rank=duanStandings(world).find(e=>e.rid===rid)?.rank??0;return rank<=255?rank:0;}catch(error){world.log.error(`段位名次暂不可用，保留实战与其他面板通知: ${String(error)}`);return 0;}}
-/** Local public highlight policy: the current real top6, their latest3 committed matches, newest20 globally. */
+/** 2019-12-12 announcement: same-region top200. The latest3 per participant is a bounded local display policy. */
 export function duanMasterMatches(world:World):{id:number;owner:number;battle:DuanBattle;records:Record<string,any>[];ranks:Map<number,number>}[]{
  const all=sources(world),season=duanWindow(world.deps.config.openTime,world.now()).id,ranked=entries(all,season),ranks=new Map(ranked.map(e=>[e.rid,e.rank]));
- return ranked.slice(0,6).flatMap(e=>{const source=all.find(s=>s.player.rid===e.rid)!,period=[source.state,...source.state.archive].find(s=>s.season.id===season)!;const {battles,all:records}=duanJournal(source.ctx,period);return battles.slice(-3).map(battle=>({id:battle.recordIds[0],owner:e.rid,battle,records:records.get(battle.nonce)!,ranks}));}).sort((a,b)=>b.battle.time-a.battle.time||b.id-a.id).slice(0,20);
+ return ranked.slice(0,200).flatMap(e=>{const source=all.find(s=>s.player.rid===e.rid)!,period=[source.state,...source.state.archive].find(s=>s.season.id===season)!;const {battles,all:records}=duanJournal(source.ctx,period);return battles.slice(-3).map(battle=>({id:battle.recordIds[0],owner:e.rid,battle,records:records.get(battle.nonce)!,ranks}));}).sort((a,b)=>b.battle.time-a.battle.time||b.id-a.id);
 }
-/** Access is granted only to currently selected public matches; arbitrary foreign ranked IDs remain private. */
+/** An already displayed older link remains valid while its owner is within the same-season top200. */
+export function duanPublicMatch(world:World,id:number,encounter=false){
+ const all=sources(world),season=duanWindow(world.deps.config.openTime,world.now()).id,qualified=new Set(entries(all,season).slice(0,200).map(e=>e.rid));
+ for(const source of all){if(!qualified.has(source.player.rid))continue;const period=[source.state,...source.state.archive].find(s=>s.season.id===season);if(!period)continue;const battle=period.battles?.find(b=>encounter?b.recordIds.includes(id):b.recordIds[0]===id);if(!battle)continue;const {all:records}=duanJournal(source.ctx,period);return{battle,records:records.get(battle.nonce)!,owner:source.player.rid};}
+ throw Error('大师录像不存在或当前未公开');
+}
+/** Published top200 references remain hash-checked and read-only; arbitrary foreign ranked IDs remain private. */
 export function duanMasterRecord(ctx:GameContext,id:number):Record<string,unknown> {
- const match=duanMasterMatches(ctx.world).find(m=>m.battle.recordIds.includes(id));if(!match)throw Error('大师录像不存在或当前未公开');
+ const match=duanPublicMatch(ctx.world,id,true);
  const record=match.records[match.battle.recordIds.indexOf(id)];return{...record,type:101,record_type:0,is_skip:0};
 }
 export function readDuanLegend(world:World,season:number):DuanLegend|undefined {return readAll(world).boards.find(b=>b.season===season);}

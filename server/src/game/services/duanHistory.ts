@@ -3,7 +3,7 @@ import {isDeepStrictEqual} from 'node:util';
 import type {GameContext} from '../types.ts';
 import {duanState,type DuanSnapshot,type DuanBattle} from './duanState.ts';
 import {duanRecordHash} from './duanMatches.ts';
-import {duanMasterMatches,duanStandings} from './duanRanking.ts';
+import {duanMasterMatches,duanStandings,duanPublicMatch} from './duanRanking.ts';
 type Row=Record<string,any>;
 const fail=():never=>{throw Error('段位赛历史战报来源异常');};
 function kind(ctx:GameContext):number {if(![1,2].includes(ctx.data.type as number))fail();return ctx.data.type as number;}
@@ -51,7 +51,7 @@ export function duanHistoryList(ctx:GameContext){
 }
 export function duanHistoryDetail(ctx:GameContext){
  const type=kind(ctx),raw=ctx.data.id,id=typeof raw==='bigint'?Number(raw):raw;if(typeof id!=='number'||!Number.isSafeInteger(id)||id<1)fail();
- if(type===2){const match=duanMasterMatches(ctx.world).find(m=>m.id===id);if(!match)fail();return detailPacket(match.battle,match.records);}
+ if(type===2){const match=duanPublicMatch(ctx.world,id);return detailPacket(match.battle,match.records);}
  const s=duanState(ctx),snapshot=[s,...s.archive].find(s=>s.battles?.some(b=>b.nonce===id));if(!snapshot)fail();
  const {battles,all}=duanJournal(ctx,snapshot),b=battles.find(b=>b.nonce===id)!;
  return detailPacket(b,all.get(b.nonce)!);

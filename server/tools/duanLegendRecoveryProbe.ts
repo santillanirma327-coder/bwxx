@@ -5,7 +5,7 @@ const root=fileURLToPath(new URL('../',import.meta.url)),anchor=Date.parse('2026
 if(!phase){
  const output=fs.mkdtempSync(path.join(root,'data/runtime-verification/duan-legend-recovery-')),database=path.join(output,'recovery.sqlite'),results:any[]=[];
  for(const step of ['prepare','fail','settle','verify','rename','expired']){const stdout=execFileSync(process.execPath,[fileURLToPath(import.meta.url),step,database],{cwd:root,encoding:'utf8',windowsHide:true}),row=JSON.parse(stdout.trim().split(/\r?\n/).at(-1)!);assert.equal(row.phase,step);results.push(row);}
- assert.equal(results[0].records,7);assert.equal(results[0].publicMasters,6);assert.equal(results[1].frozen,0);assert.equal(results[1].titles,0);assert.equal(results[2].frozen,1);assert.equal(results[2].titles,6);assert.equal(new Set(results.slice(2).map(r=>r.hash)).size,1);assert.equal(results[5].activeTitles,0);
+ assert.equal(results[0].records,7);assert.equal(results[0].publicMasters,7);assert.equal(results[1].frozen,0);assert.equal(results[1].titles,0);assert.equal(results[2].frozen,1);assert.equal(results[2].titles,6);assert.equal(new Set(results.slice(2).map(r=>r.hash)).size,1);assert.equal(results[5].activeTitles,0);
  const report={passed:true,processes:results.length,output,results};fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');process.stdout.write(JSON.stringify(report)+'\n');
 }else{
  const database=process.argv[3];assert.ok(database&&path.resolve(database).startsWith(path.resolve(root,'data/runtime-verification')+path.sep));const db=new Db(database),repo=new Repo(db),data=new GameData(path.join(root,'data/config'));let now=phase==='prepare'?anchor+9*86400:phase==='expired'?anchor+42*86400+10:anchor+21*86400+10;
