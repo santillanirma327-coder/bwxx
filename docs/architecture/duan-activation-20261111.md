@@ -19,3 +19,11 @@
 当前运行时代码全量通过14766项/0失败/0跳过，931562.2646ms，`node --test --test-reporter=tap tests/*.test.ts`，日志 `codex-plan-20261111-activation-full.log`。该轮与串行原生流程共享两逻辑核心预算，耗时仅作本轮记录。
 
 王者暖6组通过，`duan-native-king/optimization-1794410031911/duan-browser-1794410034573`；冷 `duan-browser-1794410247937` 已验证存档/已领奖保持，但再次切大师页签时无14307请求，未计整体通过。实际查看failure.png仍选中“我的录像”，原生代码显示弹窗500ms缩放，而工具仅等300ms就取点击坐标。工具改等原`m_isShowTweenning`结束及容器最终scale/alpha后取真实鼠标点击位置，不改业务或直接调用页签控制器；原库冷复验待续。失败日志 `codex-plan-20261111-activation-native-king.log` 保留。
+
+后续原库实际重启后的冷复验已通过3组，`duan-browser-1794411199514`、`codex-plan-20261111-activation-native-king-cold-retry.log`；复用原独立SQLite/端口/环境，执行忽略目录的 `node data/runtime-verification/duan-activation-resume.cjs data/runtime-verification/duan-native-king/optimization-1794410031911 --duan-native-king`。真实鼠标切页签、榜单第7名和外部录像完整结束均通过，脚本/客户端/实际资源错误0；另有一条同源音频取消，已重取HTTP200/511403字节核验。上一段失败历史保留，不替换日志。
+
+镜像默认注册链 `--duan-mirror-ranking` 暖6/真正停服同库冷6通过，`duan-mirror-native/optimization-1794410524689`：暖 `mirror-browser-1794410526628`、冷 `mirror-browser-1794410756352`。真实三胜升白银、三人阵容及国家加成、首达与6/6/10单场、冷第4场128牌、真实排名/外部105只读均保持，普通存档仍未创建。脚本/客户端/实际资源错误各0，暖另有1条已重取核验的媒体取消、冷0。实际查看暖真实第1名及外部两位30级/8232战力阵容图。
+
+赛季默认链 `--duan-native-season` 暖6/真正停服同库冷3通过，`duan-native-season/optimization-1794410938081`：暖 `duan-browser-1794410940238`、冷 `duan-browser-1794411128423`。离线跨季两封原生邮件准确1600荣誉/300元宝，前六真实传奇、天下无双原生佩戴和固定失效时刻、历史战绩均通过；脚本/客户端/实际资源错误各0，暖另有1条已核验媒体取消、冷0。实际查看冷邮件已领取800/150及6250元宝图。
+
+默认注册业务已提交/推送 `6d758896`；本批已完成原生接线验收，继续[显式镜像排期](duan-mirror-config-20261111.md)后再整理段位整体主线发布，不将本批等同最终相近可玩性目标达成。

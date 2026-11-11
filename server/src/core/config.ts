@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LogLevelName } from './log.ts';
+import {configuredDuanMirrorEvent, type DuanMirrorEvent} from './duanMirrorConfig.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** server/ 根目录 */
@@ -91,6 +92,8 @@ export interface ServerConfig {
   openTime: number;
   /** 世界等级（10006 回包 world_lev） */
   worldLevel: number;
+  /** 可选的一次性镜像段位赛排期；未配置时不复刻历史活动。 */
+  duanMirrorEvent?: DuanMirrorEvent;
   protocolDir: string;
   configDir: string;
   dbFile: string;
@@ -190,6 +193,7 @@ export function loadConfig(): ServerConfig {
     allowClientVers: file.allowClientVers ?? [],
     openTime: envInt('OPEN_TIME', file.openTime ?? Math.floor(Date.now() / 1000)),
     worldLevel: envInt('WORLD_LEVEL', file.worldLevel ?? 1),
+    duanMirrorEvent: configuredDuanMirrorEvent(file.duanMirrorEvent, process.env.DUAN_MIRROR_EVENT),
     protocolDir: path.resolve(SERVER_ROOT, file.protocolDir ?? 'data/protocol'),
     configDir: path.resolve(SERVER_ROOT, file.configDir ?? 'data/config'),
     dbFile: path.resolve(SERVER_ROOT, env('DB_FILE', file.dbFile ?? 'data/save/game.db')),

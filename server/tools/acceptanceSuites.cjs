@@ -182,12 +182,17 @@ function chooseAcceptanceSuite(args, stamp) {
   const selected = [...new Set(args)];
   assert.ok(selected.length <= 1, 'Choose one acceptance suite');
   const suite = suites[selected[0] ?? ''];
+  const suiteEnv = suite.env?.(stamp) ?? {};
+  if (selected[0]?.startsWith('--duan-mirror-')) {
+    const start = Number(suiteEnv.OPEN_TIME);
+    suiteEnv.DUAN_MIRROR_EVENT = JSON.stringify({id:'isolated-editor',start,end:start+86400});
+  } else if (selected[0]?.startsWith('--duan-native')) suiteEnv.DUAN_MIRROR_EVENT = 'null';
   return { ports: [...suite.ports], browserTool: 'tools/' + suite.tool, directory: suite.directory,
     serverTool: suite.serverTool ?? 'src/start.mjs',
     coldServerEnv: suite.coldServerEnv ?? {},
     finalServerEnv: suite.finalServerEnv,
     finalArg: suite.finalArg,
-    coldArg: suite.coldArg ?? '--cold', env: suite.env?.(stamp) ?? {},
+    coldArg: suite.coldArg ?? '--cold', env: suiteEnv,
     ...(suite.normalStopExitCode === undefined ? {} : {normalStopExitCode: suite.normalStopExitCode, normalStopLog: suite.normalStopLog}) };
 }
 
