@@ -2,17 +2,17 @@
 import {isDeepStrictEqual} from 'node:util';
 import type {GameContext} from '../types.ts';
 import {mirrorCompetition} from './duanMirrorCompetition.ts';
-import {replayMirrorRecord} from './duanMirrorMatches.ts';
+import {mirrorOwnedRecord} from './duanMirrorMatches.ts';
 import {mirrorLocalResult} from './duanMirrorCombat.ts';
 import {mirrorProgress,mirrorConfig} from './duanMirrorRules.ts';
 import {duanProfiles} from './duanHistory.ts';
 import {mirrorStandings,mirrorMasterMatches,mirrorPublicMatch} from './duanMirrorRanking.ts';
 const fail=():never=>{throw Error('镜像历史战报来源异常');};
 export function mirrorJournal(ctx:GameContext){
- const {event,competition:s}=mirrorCompetition(ctx,true),battles=[...(s.battles??[])].sort((a,b)=>a.nonce-b.nonce),records=new Map<number,Record<string,any>>();
+ const {event,team,competition:s}=mirrorCompetition(ctx,true),battles=[...(s.battles??[])].sort((a,b)=>a.nonce-b.nonce),records=new Map<number,Record<string,any>>();
  let progress={level:1,maxLevel:1,exp:0,cache:0,point:mirrorConfig(ctx.world.deps.data).basePoint,adv:[] as number[]},lastTime=0;
  for(const b of battles){
-  const r=replayMirrorRecord(ctx,b.recordIds[0],true),profiles=duanProfiles(r,b),win=r.result===1;
+  const r=mirrorOwnedRecord(ctx,b.recordIds[0],event.id,team,b),profiles=duanProfiles(r,b),win=r.result===1;
   if(!isDeepStrictEqual(r.mirror,{event:event.id,start:event.start,end:event.end})||b.time<lastTime||!isDeepStrictEqual(b.old,progress)||profiles[0].level!==b.old.level||r.start_time!==b.time||win!==b.win||!isDeepStrictEqual(b.next,mirrorProgress(ctx.world.deps.data,b.old,mirrorLocalResult(ctx,b.old,win,profiles[1].level,profiles[0].fc,profiles[1].fc))))fail();
   records.set(b.nonce,r);progress=b.next;lastTime=b.time;
  }

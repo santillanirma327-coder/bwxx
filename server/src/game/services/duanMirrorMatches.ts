@@ -2,11 +2,12 @@
 import type {GameContext} from '../types.ts';
 import type {DuanBattle} from './duanState.ts';
 import {mirrorCompetition,mirrorPanel} from './duanMirrorCompetition.ts';
-import {saveMirrorActivity,mirrorSource,mirrorOccurrence,mirrorEventContext,assertMirrorSave} from './duanMirrorState.ts';
+import {saveMirrorActivity,mirrorSource,mirrorOccurrence,mirrorEventContext,assertMirrorSave,type MirrorTeam} from './duanMirrorState.ts';
 import {prepareMirrorCombat,assertMirrorCombat,mirrorMatchingPacket} from './duanMirrorCombat.ts';
 import {mirrorProgress} from './duanMirrorRules.ts';
 import {duanResultPacket,duanRecordHash,DUAN_LOCAL_MATCH_SECONDS} from './duanMatches.ts';
 import {mirrorCutoffClosed} from './duanMirrorClock.ts';
+import {grantMirrorSingleReward,saveMirrorSingleReceipt,saveMirrorSingleReservation} from './duanMirrorSingleRewards.ts';import {mirrorSingleAward} from './duanMirrorSingleRewardEvidence.ts';
 function panelOpen(ctx:GameContext):boolean {const event=mirrorOccurrence(ctx),now=ctx.world.now();return now>=event.start&&now<event.end&&!mirrorCutoffClosed(ctx.world,event);}
 export function startMirrorMatch(ctx:GameContext){
  return ctx.session.player!.commitMutation(()=>{
@@ -17,7 +18,7 @@ export function startMirrorMatch(ctx:GameContext){
   if((s.battles?.length??0)>=65535||(s.nonce??0)>=Number.MAX_SAFE_INTEGER)throw Error('镜像战绩已达存储上限');
   const nonce=(s.nonce??0)+1,prepared=prepareMirrorCombat(ctx,nonce);assertMirrorCombat(ctx,prepared);
   if(q.freeUsed<c.free)s.quota.freeUsed++;else s.quota.paidUsed++;
-  s.nonce=nonce;s.skip=ctx.data.is_skip as number;s.match={nonce,expires:now+DUAN_LOCAL_MATCH_SECONDS,skip:s.skip,prepared};saveMirrorActivity(ctx,save,team);return s;
+  s.nonce=nonce;s.skip=ctx.data.is_skip as number;s.match={nonce,expires:now+DUAN_LOCAL_MATCH_SECONDS,skip:s.skip,prepared};saveMirrorActivity(ctx,save,team);saveMirrorSingleReservation(ctx.session.player!.repo,prepared.mirrorReward);return s;
  });
 }
 export function cancelMirrorMatch(ctx:GameContext):void {
@@ -34,12 +35,14 @@ export function settleMirrorMatch(ctx:GameContext,nonce?:number):DuanBattle|unde
  const m=mirrorSource(ctx)?.events[mirrorOccurrence(ctx).id]?.competition?.match;if(!m||nonce!==undefined&&nonce!==m.nonce||ctx.world.now()<m.expires)return;
  return ctx.session.player!.commitMutation(()=>{
   const p=ctx.session.player!,{save,team,competition:s}=mirrorCompetition(ctx,true),m=s.match!;assertMirrorCombat(ctx,m.prepared);const prepared=m.prepared,old=structuredClone(s.progress),next=mirrorProgress(ctx.world.deps.data,old,prepared.result);
+  grantMirrorSingleReward(ctx,prepared.mirrorReward);
   const record=prepared.records[0],id=p.repo.insertBattleRecord(p.row.zone_id,p.rid,record as unknown as Record<string,unknown>);
   const battle:DuanBattle={nonce:m.nonce,kind:1,opponentId:prepared.opponentId,time:record.start_time,recordIds:[id],recordHashes:[duanRecordHash(record)],old,next:structuredClone(next),win:prepared.result.win};
-  s.progress=next;s.battles??=[];s.battles.push(battle);s.playback={nonce:m.nonce,seen:[]};delete s.match;saveMirrorActivity(ctx,save,team);return battle;
+  if(prepared.mirrorReward)battle.mirrorReward=structuredClone(prepared.mirrorReward);
+  s.progress=next;s.battles??=[];s.battles.push(battle);s.playback={nonce:m.nonce,seen:[]};delete s.match;saveMirrorActivity(ctx,save,team);saveMirrorSingleReceipt(p.repo,{id:prepared.event,start:prepared.start,end:prepared.end},battle);return battle;
  });
 }
-export const mirrorResultPacket=(b:DuanBattle,ids=b.recordIds)=>({...duanResultPacket(b,ids),sys_type:2});
+export const mirrorResultPacket=(b:DuanBattle,ids=b.recordIds)=>({...duanResultPacket(b,ids),award:mirrorSingleAward(b.mirrorReward),sys_type:2});
 export function mirrorPendingResult(ctx:GameContext){
  const saved=mirrorSource(ctx),events=Object.entries(saved?.events??{}).sort((a,b)=>a[1].end-b[1].end||a[0].localeCompare(b[0]));
  for(const [,event]of events){const s=event.competition,d=s?.playback;if(!d)continue;
@@ -47,12 +50,16 @@ export function mirrorPendingResult(ctx:GameContext){
  }
 }
 /** History is read-only and remains owned after event expiry. Live delivery commits acknowledgment first. */
+export function mirrorOwnedRecord(ctx:GameContext,id:number,eventId:string,team:MirrorTeam,b:DuanBattle):Record<string,any> {
+ const p=ctx.session.player!,owner=p.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',p.row.zone_id,id),record=p.repo.getBattleRecord(p.row.zone_id,id) as Record<string,any>|undefined;
+ if(owner?.rid!==p.rid||!b.recordIds.includes(id)||!record||record.type!==18||record.duan?.owner!==p.rid||record.duan?.nonce!==b.nonce||record.mirror?.event!==eventId||record.mirror?.start!==team.start||record.mirror?.end!==team.end||duanRecordHash(record)!==b.recordHashes[b.recordIds.indexOf(id)])throw Error('镜像战报来源异常');
+ return record;
+}
 export function replayMirrorRecord(ctx:GameContext,id:number,history=false):Record<string,unknown> {
  if(!Number.isSafeInteger(id)||id<1)throw Error('镜像战报编号异常');const p=ctx.session.player!,saved=mirrorSource(ctx);
  const entry=Object.entries(saved?.events??{}).find(([,e])=>e.competition?.battles?.some(b=>b.recordIds.includes(id))),eventId=entry?.[0],team=entry?.[1],s=team?.competition,b=s?.battles?.find(b=>b.recordIds.includes(id));
  if(!eventId||!team||!s||!b)throw Error('战报不存在或无权查看');
- const owner=p.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',p.row.zone_id,id),record=p.repo.getBattleRecord(p.row.zone_id,id) as Record<string,any>|undefined;
- if(owner?.rid!==p.rid||!record||record.type!==18||record.duan?.owner!==p.rid||record.duan?.nonce!==b.nonce||record.mirror?.event!==eventId||record.mirror?.start!==team.start||record.mirror?.end!==team.end||duanRecordHash(record)!==b.recordHashes[0])throw Error('镜像战报来源异常');
+ const record=mirrorOwnedRecord(ctx,id,eventId,team,b);
  const delivery=!history&&s.playback?.nonce===b.nonce&&!s.playback.seen.includes(id);
  if(delivery)p.commitMutation(()=>{const next=structuredClone(mirrorSource(ctx)!),c=next.events[eventId].competition!;if(c.playback?.nonce!==b.nonce)throw Error('镜像实战投递已变化');c.playback.seen.push(id);assertMirrorSave(next,mirrorSource(ctx));p.set('kfLolMirror',next);});
  return{...record,type:delivery?18:105,record_type:0,is_skip:delivery?(s.skip??0):0};

@@ -6,7 +6,7 @@ import {duanConfig,duanWindow,duanDay,duanQuota,duanInheritance,duanOrderRows,as
 import {assertDuanCombatEnvelope,type DuanPrepared} from './duanCombatEvidence.ts';
 type Row=Record<string,any>;
 export interface DuanStats {wins:number;losses:number;kingWins:number;kingLosses:number;streak:number;maxStreak:number;maxDamage:number;maxHero:number;maxPoint:number}
-export interface DuanBattle {nonce:number;kind:1|2;opponentId:number;time:number;recordIds:number[];recordHashes:string[];old:DuanProgress;next:DuanProgress;win:boolean}
+export interface DuanBattle {nonce:number;kind:1|2;opponentId:number;time:number;recordIds:number[];recordHashes:string[];old:DuanProgress;next:DuanProgress;win:boolean;mirrorReward?:import('./duanMirrorSingleRewardEvidence.ts').MirrorSingleReward}
 export interface DuanSettlement {cutoff:number;level:number;mailId:number;attachmentHash:string}
 export interface DuanSnapshot {version:1;season:ReturnType<typeof duanWindow>&{anchor:number};progress:DuanProgress;quota:DuanQuota;order:DuanOrderRights;stats:DuanStats;rewards:number[];records:number[];settledHalf:boolean;settledEnd:boolean;metadata?:unknown;battles?:DuanBattle[];initialLevel?:number;observedAt?:number;settlements?:{half?:DuanSettlement;end?:DuanSettlement}}
 export interface DuanSave extends DuanSnapshot {teams:Record<string,Record<string,number>>;archive:DuanSnapshot[];lastNonce?:number;skip?:number;playback?:{nonce:number;seen:number[]};match?:{nonce:number;kind:number;opponentId:number;expires:number;skip:number;prepared:DuanPrepared}}

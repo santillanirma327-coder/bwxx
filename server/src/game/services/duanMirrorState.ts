@@ -7,6 +7,7 @@ import {assertMirrorCombatEnvelope,type MirrorPrepared} from './duanMirrorEviden
 import type {DuanBattle} from './duanState.ts';
 import {createHash} from 'node:crypto';
 import {assertMirrorSchedule,mirrorCutoffClosed} from './duanMirrorClock.ts';
+import {assertMirrorSingleReceipts} from './duanMirrorSingleRewards.ts';import {assertMirrorRewardBinding,mirrorRewardIndex} from './duanMirrorSingleRewardEvidence.ts';
 export interface MirrorOccurrence {id:string;start:number;end:number}
 export interface MirrorCompetition {
  quota:DuanQuota;progress:DuanProgress;rewards:number[];nonce?:number;skip?:number;
@@ -63,6 +64,7 @@ export function assertMirrorSave(value:unknown,previous?:unknown,now?:number):as
      for(const b of c.battles){
       if(!object(b)||b.kind!==1||!Number.isSafeInteger(b.nonce)||b.nonce<1||b.nonce>(c.nonce??0)||nonces.has(b.nonce)||!Number.isSafeInteger(b.time)||b.time<e.start||b.time>=e.end||typeof b.win!=='boolean'||!Number.isSafeInteger(b.opponentId)||b.opponentId<0||!object(b.old)||!object(b.next)||!Array.isArray(b.recordIds)||b.recordIds.length!==1||!Number.isSafeInteger(b.recordIds[0])||b.recordIds[0]<1||ids.has(b.recordIds[0])||!Array.isArray(b.recordHashes)||b.recordHashes.length!==1||!/^[a-f0-9]{64}$/.test(b.recordHashes[0]))fail();
       nonces.add(b.nonce);ids.add(b.recordIds[0]);
+      if(b.mirrorReward!==undefined){assertMirrorRewardBinding(b.mirrorReward,b.mirrorReward.owner,b.nonce,{id,start:e.start,end:e.end});if(b.mirrorReward.index!==mirrorRewardIndex(b.win,b.old.level,b.next.level))fail();}
      }
     }
     if(c.match!==undefined){
@@ -92,12 +94,15 @@ export function assertMirrorSave(value:unknown,previous?:unknown,now?:number):as
   if(Object.values(value.events).some(other=>other.start>=e.end)&&!isDeepStrictEqual(e,next))retainClosedEvent(e,next);
  }}
 }
-export function installMirrorValidator(repo:Repo,clock?:()=>number):void {if(clock&&!clocks.has(repo))clocks.set(repo,clock);repo.setModuleValidator('kfLolMirror',(value,previous)=>assertMirrorSave(value,previous,clocks.get(repo)?.()));}
+export function installMirrorValidator(repo:Repo,clock?:()=>number):void {if(clock&&!clocks.has(repo))clocks.set(repo,clock);repo.setModuleValidator('kfLolMirror',(value,previous)=>{assertMirrorSave(value,previous,clocks.get(repo)?.());assertMirrorSingleReceipts(repo,value,undefined,undefined,previous!==undefined);});}
 export function mirrorSource(ctx:GameContext):MirrorSave|undefined {
  const p=ctx.session.player!;installMirrorValidator(p.repo,()=>ctx.world.now());
  // Keep the owning save validator's clock; readValidated would replace it with its read callback.
  const durable=p.repo.loadModule<unknown>(p.rid,'kfLolMirror',undefined);if(durable===undefined&&p.repo.listModules(p.rid).includes('kfLolMirror'))fail();assertMirrorSave(durable);
  const pending=p.read<MirrorSave>('kfLolMirror');assertMirrorSave(pending,durable,ctx.world.now());
+ // Retained-battle checks above make the validated pending source include every durable receipt.
+ // Audit that union once, then check the real source fingerprint below before returning it.
+ assertMirrorSingleReceipts(p.repo,pending,p.rid,p.row.zone_id);
  p.assertModuleSource('kfLolMirror');for(const e of Object.values(pending?.events??{}))if(e.competition?.match?.prepared.owner!==undefined&&e.competition.match.prepared.owner!==p.rid)fail();return pending;
 }
 export function mirrorGate(ctx:GameContext,allowExpired=false):MirrorOccurrence {

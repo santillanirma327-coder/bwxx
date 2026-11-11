@@ -8,6 +8,7 @@ import {mirrorConfig,mirrorProgress} from './duanMirrorRules.ts';
 import type {DuanProgress,DuanResult} from './duanRules.ts';
 import {duanCombatDigest} from './duanCombatEvidence.ts';
 import {assertMirrorCombatEnvelope,type MirrorPrepared} from './duanMirrorEvidence.ts';
+import {prepareMirrorSingleReward} from './duanMirrorSingleRewards.ts';import {mirrorRewardIndex} from './duanMirrorSingleRewardEvidence.ts';
 import {equippedArtifactsOf} from './artifactState.ts';import {buildLooks} from '../modules/role.ts';
 import {fightCapacity} from './fighting.ts';import {makeBattleRecord} from './battle.ts';
 import {previewPlayer} from './previewPlayer.ts';
@@ -54,13 +55,14 @@ export function prepareMirrorCombat(ctx:GameContext,nonce:number):MirrorPrepared
  record.start_time=ctx.world.now();record.role_list[0].name=own.name;record.role_list[1].id=foe.roleId;record.role_list[1].name=foe.name;record.role_list[1].type=foe.roleId?0:1;record.role_list[1].halo_id=foe.halo;
  const r=record as any;r.duan={owner:own.roleId,nonce,season:1,kind:1,index:1,ourTeam:1,foeTeam:1};r.mirror={event:event.id,start:event.start,end:event.end};
  r.duanProfiles=[own.brief,foe.brief].map(role=>{const {embattle_list,ga_list,...brief}=role;return{...brief,...embattle_list[0],teamFcs:[embattle_list[0].fc],index:1};});
- const payload:Omit<MirrorPrepared,'digest'>={policy:1,owner:own.roleId,nonce,season:1,kind:1,event:event.id,start:event.start,end:event.end,opponentId:foe.roleId,opponentLevel:foe.brief.level,ownFc:own.brief.fc,foeFc:foe.brief.fc,roles:json([own.brief,foe.brief]),records:[json(record)],old:structuredClone(s.progress),result:mirrorLocalResult(ctx,s.progress,record.result===1,foe.brief.level,own.brief.fc,foe.brief.fc)};
+ const result=mirrorLocalResult(ctx,s.progress,record.result===1,foe.brief.level,own.brief.fc,foe.brief.fc);r.mirrorReward=prepareMirrorSingleReward(ctx,event,nonce,result.win,s.progress.level,mirrorProgress(ctx.world.deps.data,s.progress,result).level);
+ const payload:Omit<MirrorPrepared,'digest'>={policy:1,owner:own.roleId,nonce,season:1,kind:1,event:event.id,start:event.start,end:event.end,opponentId:foe.roleId,opponentLevel:foe.brief.level,ownFc:own.brief.fc,foeFc:foe.brief.fc,roles:json([own.brief,foe.brief]),records:[json(record)],old:structuredClone(s.progress),result,mirrorReward:json(r.mirrorReward)};
  return{...payload,digest:duanCombatDigest(payload)};
 }
 export function assertMirrorCombat(ctx:GameContext,p:MirrorPrepared):void {
  assertMirrorCombatEnvelope(p);const {event,competition:s}=mirrorCompetition(ctx,true);
  if(p.owner!==ctx.session.player!.rid||p.event!==event.id||p.start!==event.start||p.end!==event.end||!isDeepStrictEqual(p.old,s.progress)||!isDeepStrictEqual(p.result,mirrorLocalResult(ctx,p.old,p.result.win,p.opponentLevel,p.ownFc,p.foeFc)))throw Error('镜像待结算战报来源异常');
- mirrorProgress(ctx.world.deps.data,s.progress,p.result);
+ const next=mirrorProgress(ctx.world.deps.data,s.progress,p.result);if(p.mirrorReward&&p.mirrorReward.index!==mirrorRewardIndex(p.result.win,p.old.level,next.level))throw Error('镜像单场奖励档位异常');
 }
 export function mirrorMatchingPacket(ctx:GameContext){
  const {competition:s}=mirrorCompetition(ctx);if(s.match){assertMirrorCombat(ctx,s.match.prepared);return{type:1,is_skip:s.match.skip,field_end_time:s.match.expires,role_list:s.match.prepared.roles,sys_type:2};}
