@@ -18,6 +18,7 @@ export function assertDuanCombatEnvelope(p:unknown):asserts p is DuanPrepared {
  let a=1,b=1;for(const [i,r]of p.records.entries()){
   if(!object(r)||r.type!==18||![0,1].includes(r.result)||!Array.isArray(r.round_list)||!r.round_list.length||!Array.isArray(r.hero_stat)||!r.hero_stat.some((h:any)=>h.group===1&&positive(h.id))||!Array.isArray(r.role_list)||r.role_list.length!==2||
    !isDeepStrictEqual(r.duan,{owner:p.owner,nonce:p.nonce,season:p.season,kind:p.kind,index:i+1,ourTeam:a,foeTeam:b})||Number(r.role_list[0]?.id)!==p.owner||Number(r.role_list[1]?.id)!==p.opponentId)fail();
+  if(r.duanProfiles!==undefined){const expected=p.roles.map((role:Record<string,any>,side:number)=>{const team=(side===0?a:b)-1,{embattle_list,ga_list,...brief}=role;return{...brief,...embattle_list[team],teamFcs:embattle_list.map((t:any)=>t.fc),index:team+1};});if(!isDeepStrictEqual(r.duanProfiles,expected))fail();}
   for(const h of r.hero_stat)if(!object(h)||!Number.isSafeInteger(h.total_dmg)||h.total_dmg<0)fail();if(r.result===1)b++;else a++;
  }
  if(a<=p.kind&&b<=p.kind||p.result.win!==(b>p.kind))fail();

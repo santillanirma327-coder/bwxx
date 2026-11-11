@@ -12,6 +12,7 @@ import {startDuanMatch,cancelDuanMatch,skipDuanMatch,settleDuanMatch,duanPending
 import {duanOrderNotice} from '../services/duanOrder.ts';
 import {claimDuanRankReward,duanRankRewardLevels} from '../services/duanRankRewards.ts';
 import {pushGainPopup} from '../services/rewards.ts';
+import {duanHistoryList,duanHistoryDetail,duanHistoryStats} from '../services/duanHistory.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -27,6 +28,10 @@ export class DuanModule implements GameModule {
   reg.on(NProto.S14302,ctx=>this.match(ctx));
   reg.on(NProto.S14304,ctx=>this.matchChange(ctx,false));
   reg.on(NProto.S14319,ctx=>this.matchChange(ctx,true));
+  reg.on(NProto.S14307,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14307,duanHistoryList(ctx));}));
+  reg.on(NProto.S14308,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14308,duanHistoryDetail(ctx));}));
+  reg.on(NProto.S14314,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14314,duanHistoryStats(ctx));}));
+  reg.on(NProto.S14315,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14315,duanHistoryStats(ctx,ctx.data.season_id));}));
   reg.on(NProto.S14310,ctx=>this.query(ctx,()=>{this.gate(ctx,false);ctx.reply(NProto.R14310,{list:duanTeamList(duanTeams(ctx,duanState(ctx)))});}));
   reg.on(NProto.S14311,ctx=>this.mutate(ctx,()=>{this.gate(ctx,false);const s=duanState(ctx);s.teams=duanTeamEdit(ctx,s,ctx.data.list);duanSave(ctx,s);}));
   reg.on(NProto.S14312,ctx=>this.mutate(ctx,()=>{this.gate(ctx);const got=claimDuanRankReward(ctx);ctx.session.player!.afterCommit(()=>pushGainPopup(ctx.session,got));}));

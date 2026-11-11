@@ -55,14 +55,15 @@ export function duanPendingResult(ctx:GameContext):ReturnType<typeof duanResultP
  const ids=b.recordIds.filter(id=>!delivery.seen.includes(id));return ids.length?duanResultPacket(b,ids):undefined;
 }
 /** Ranked14318 owns its references, database owner, type and exact recorded content. Never settles a battle. */
-export function replayDuanRecord(ctx:GameContext,id:number):Record<string,unknown> {
+export function replayDuanRecord(ctx:GameContext,id:number,history=false):Record<string,unknown> {
  if(!Number.isSafeInteger(id)||id<1)throw Error('战报编号异常');const p=ctx.session.player!,s=duanState(ctx),snapshots=[s,...s.archive];
  const snapshot=snapshots.find(a=>a.battles?.some(b=>b.recordIds.includes(id))),battle=snapshot?.battles?.find(b=>b.recordIds.includes(id));
  if(!snapshot||!battle)throw Error('战报不存在或无权查看');
  const owner=p.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',p.row.zone_id,id),record=p.repo.getBattleRecord(p.row.zone_id,id) as Record<string,any>|undefined,index=battle.recordIds.indexOf(id);
  if(owner?.rid!==p.rid||!record||record.type!==18||record.duan?.owner!==p.rid||record.duan?.nonce!==battle.nonce||record.duan?.season!==snapshot.season.id||duanRecordHash(record)!==battle.recordHashes[index])throw Error('段位赛战报来源异常');
- if(s.playback?.nonce===battle.nonce&&!s.playback.seen.includes(id))p.commitMutation(()=>{const next=duanState(ctx);if(!next.playback||next.playback.nonce!==battle.nonce)throw Error('段位赛回放状态已变化');next.playback.seen.push(id);duanSave(ctx,next);});
- return{...record,type:s.playback?.nonce===battle.nonce?18:101,record_type:0,is_skip:s.playback?.nonce===battle.nonce?(s.skip??0):0};
+ const delivery=!history&&s.playback?.nonce===battle.nonce&&!s.playback.seen.includes(id);
+ if(delivery)p.commitMutation(()=>{const next=duanState(ctx);if(!next.playback||next.playback.nonce!==battle.nonce)throw Error('段位赛回放状态已变化');next.playback.seen.push(id);duanSave(ctx,next);});
+ return{...record,type:delivery?18:101,record_type:0,is_skip:delivery?(s.skip??0):0};
 }
 /** Shared14318 route. DragonArena keeps the sole protocol registration for both actual battle types. */
 export function sendDuanReplay(ctx:GameContext):void {

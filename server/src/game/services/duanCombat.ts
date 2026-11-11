@@ -78,6 +78,8 @@ export function prepareDuanCombat(ctx:GameContext,s:DuanSave,nonce:number):DuanP
    ourHaloId:currentHalo(own.view,ctx.world.deps.data,own.teams[a===0?20:21])?.id??0,foeUnits:enemies,foePlayer:foeView,foeName:foe.name});
   record.start_time=ctx.world.now();record.role_list[0].name=own.name;record.role_list[1].id=foe.roleId;record.role_list[1].name=foe.name;record.role_list[1].type=foe.roleId?0:1;
   (record as any).duan={owner:own.roleId,nonce,season:s.season.id,kind,index:records.length+1,ourTeam:a+1,foeTeam:b+1};records.push(json(record));
+  // Bind the actual per-encounter display to the immutable record hash, before either team changes.
+  (records.at(-1) as any).duanProfiles=[own.brief,foe.brief].map((role,index)=>{const team=index===0?a:b;const {embattle_list,ga_list,...brief}=role;return{...brief,...embattle_list[team],teamFcs:embattle_list.map((t:any)=>t.fc),index:team+1};});
   if(record.result===1){b++;ownHp=record.our_hp_left;foeHp=undefined;}else{a++;foeHp=record.foe_hp_left;ownHp=undefined;}
  }
  const win=b===foe.units.length,payload:Omit<DuanPrepared,'digest'>={policy:1,owner:own.roleId,nonce,season:s.season.id,kind,opponentId:foe.roleId,opponentLevel:foe.level,ownFc:own.brief.fc,foeFc:foe.brief.fc,
