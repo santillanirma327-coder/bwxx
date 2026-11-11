@@ -13,6 +13,7 @@ import {duanOrderNotice} from '../services/duanOrder.ts';
 import {claimDuanRankReward,duanRankRewardLevels} from '../services/duanRankRewards.ts';
 import {pushGainPopup} from '../services/rewards.ts';
 import {duanHistoryList,duanHistoryDetail,duanHistoryStats} from '../services/duanHistory.ts';
+import {duanPanelRank,duanLegendQuery} from '../services/duanRanking.ts';
 
 export type DuanScheduler=(action:()=>void,delay:number)=>(()=>void);
 const schedule:DuanScheduler=(action,delay)=>{const handle=setTimeout(action,delay);handle.unref();return()=>clearTimeout(handle);};
@@ -32,6 +33,8 @@ export class DuanModule implements GameModule {
   reg.on(NProto.S14308,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14308,duanHistoryDetail(ctx));}));
   reg.on(NProto.S14314,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14314,duanHistoryStats(ctx));}));
   reg.on(NProto.S14315,ctx=>this.query(ctx,()=>{this.gate(ctx);ctx.reply(NProto.R14315,duanHistoryStats(ctx,ctx.data.season_id));}));
+  reg.on(NProto.S14316,ctx=>this.query(ctx,()=>{this.gate(ctx,false);ctx.reply(NProto.R14316,duanLegendQuery(ctx,false));}));
+  reg.on(NProto.S14317,ctx=>this.query(ctx,()=>{this.gate(ctx,false);ctx.reply(NProto.R14317,duanLegendQuery(ctx,true));}));
   reg.on(NProto.S14310,ctx=>this.query(ctx,()=>{this.gate(ctx,false);ctx.reply(NProto.R14310,{list:duanTeamList(duanTeams(ctx,duanState(ctx)))});}));
   reg.on(NProto.S14311,ctx=>this.mutate(ctx,()=>{this.gate(ctx,false);const s=duanState(ctx);s.teams=duanTeamEdit(ctx,s,ctx.data.list);duanSave(ctx,s);}));
   reg.on(NProto.S14312,ctx=>this.mutate(ctx,()=>{this.gate(ctx);const got=claimDuanRankReward(ctx);ctx.session.player!.afterCommit(()=>pushGainPopup(ctx.session,got));}));
@@ -83,7 +86,7 @@ export class DuanModule implements GameModule {
  }
  private panel(ctx:GameContext):void {
   this.gate(ctx);const s=duanState(ctx),p=s.progress,c=duanConfig(ctx.world.deps.data),q=duanQuota(s.quota,ctx.world.now(),c.free,c.buy);
-  ctx.reply(NProto.R14301,{season_id:s.season.id,season_start_time:s.season.start,season_end_time:s.season.end,area_id:1,level:p.level,max_level:p.maxLevel,level_exp:p.exp,cache_exp:p.cache,point:p.point,adv_res_list:duanAdvList(p.adv),level_rewards:duanRankRewardLevels(s).map(level=>({level})),rank:0,left_count:q.left,left_buy_count:q.leftBuy,match_status:s.match?1:0,is_skip:s.match?.skip??s.skip??0,free_count:c.free-q.freeUsed,today_buy_count:q.bought,sys_type:1,is_new:1});
+  ctx.reply(NProto.R14301,{season_id:s.season.id,season_start_time:s.season.start,season_end_time:s.season.end,area_id:1,level:p.level,max_level:p.maxLevel,level_exp:p.exp,cache_exp:p.cache,point:p.point,adv_res_list:duanAdvList(p.adv),level_rewards:duanRankRewardLevels(s).map(level=>({level})),rank:duanPanelRank(ctx.world,ctx.session.player!.rid),left_count:q.left,left_buy_count:q.leftBuy,match_status:s.match?1:0,is_skip:s.match?.skip??s.skip??0,free_count:c.free-q.freeUsed,today_buy_count:q.bought,sys_type:1,is_new:1});
  }
  private query(ctx:GameContext,action:()=>void):void {
   if(!ctx.session.player)return;

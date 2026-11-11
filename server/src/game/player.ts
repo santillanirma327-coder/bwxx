@@ -13,8 +13,8 @@ import {installDuanValidator} from './services/duanState.ts';
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
-type SourceModule='wallet'|'bag'|'artifact'|'kfLol';
-const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol']);
+type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'title';
+const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','title']);
 const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {
@@ -167,8 +167,9 @@ export class Player {
   }
 
   /** Atomic ownership transfers across real players; install caches only after every SQL write commits. */
-  static commitModuleBatch(repo: Repo, changes: readonly {player: Player; modules: Record<string, unknown>; includePending?: boolean}[]): void {
-    if (!changes.length) return;
+  static commitModuleBatch(repo: Repo, changes: readonly {player: Player; modules: Record<string, unknown>; includePending?: boolean}[], durable?: () => unknown): void {
+    if (!changes.length && !durable) return;
+    if (durable?.constructor.name === 'AsyncFunction') throw Error('批量存档附加写入必须同步执行');
     const seen = new Set<number>();
     const plans = changes.map(({player, modules, includePending}) => {
       if (!(player instanceof Player) || !Object.hasOwn(player, 'cache') || player.repo !== repo || player.mutationEffects || seen.has(player.rid))
@@ -182,6 +183,8 @@ export class Player {
     repo.transaction(() => {
       for(const {player,values} of plans)player.assertGuardedSources(values.keys());
       for (const {player, values} of plans) for (const [key, value] of values) repo.saveModule(player.rid, key, value);
+      const result=durable?.();
+      if(result&&typeof (result as {then?:unknown}).then==='function')throw Error('批量存档附加写入不能返回Promise');
     });
     for (const {player, values} of plans) for (const [key, value] of values) {
       player.cache.set(key, value);

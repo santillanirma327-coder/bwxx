@@ -3,6 +3,7 @@ import {isDeepStrictEqual} from 'node:util';
 import type {GameContext} from '../types.ts';
 import {duanState,type DuanSnapshot,type DuanBattle} from './duanState.ts';
 import {duanRecordHash} from './duanMatches.ts';
+import {duanMasterMatches,duanStandings} from './duanRanking.ts';
 type Row=Record<string,any>;
 const fail=():never=>{throw Error('段位赛历史战报来源异常');};
 function kind(ctx:GameContext):number {if(![1,2].includes(ctx.data.type as number))fail();return ctx.data.type as number;}
@@ -17,7 +18,7 @@ export function duanBattleRecords(ctx:GameContext,s:DuanSnapshot,b:DuanBattle):R
  if(ourTeam<=b.kind&&foeTeam<=b.kind||b.win!==(foeTeam>b.kind))fail();return records;
 }
 /** Validate the complete results chain and its derived statistics before exposing any counter. */
-function journal(ctx:GameContext,s:DuanSnapshot){
+export function duanJournal(ctx:GameContext,s:DuanSnapshot){
  const battles=[...(s.battles??[])].sort((a,b)=>a.nonce-b.nonce),all=new Map<number,Row[]>();
  if(battles.length!==s.order.played)fail();let progress=battles[0]?.old??s.progress,lastTime=s.season.start;
  const stats={wins:0,losses:0,kingWins:0,kingLosses:0,streak:0,maxStreak:0,maxDamage:0,maxHero:0,maxPoint:progress.point};
@@ -34,7 +35,7 @@ function journal(ctx:GameContext,s:DuanSnapshot){
  if(!isDeepStrictEqual(progress,s.progress)||!isDeepStrictEqual(stats,s.stats))fail();return{battles,all};
 }
 /** Older WIP records have no role-level/looks/power evidence. Keep unknowns empty; never read today's roster. */
-function profiles(r:Row,b:DuanBattle):Row[]{
+export function duanProfiles(r:Row,b:DuanBattle):Row[]{
  return r.role_list.map((role:Row,index:number)=>{
   const snapshot=r.duanProfiles?.[index];
   if(snapshot)return structuredClone(snapshot);
@@ -42,25 +43,26 @@ function profiles(r:Row,b:DuanBattle):Row[]{
  });
 }
 export function duanHistoryList(ctx:GameContext){
- const type=kind(ctx),s=duanState(ctx),{battles,all}=journal(ctx,s);
- // Native tabs:1=我的录像 (both regular and king),2=大师风范 (public ranked highlights).
- // Public highlights depend on the separately pending authoritative standings; never relabel own king matches as that feed.
- const list=(type===1?battles:[]).slice(-20).reverse().map(b=>({id:b.nonce,match_type:b.kind,time:b.time,role_list:profiles(all.get(b.nonce)![0],b).map((r,index)=>({result:(index===0?b.win:!b.win)?1:2,zone_id:r.zone_id,role_id:r.role_id,name:r.name,lev:r.lev,level:r.level,rank:0,looks:r.looks}))}));
+ const type=kind(ctx),s=duanState(ctx),{battles,all}=duanJournal(ctx,s);
+ const masters=type===2?duanMasterMatches(ctx.world):[],ranks=masters[0]?.ranks??new Map(duanStandings(ctx.world).map(e=>[e.rid,e.rank]));
+ const selected=type===1?battles.slice(-20).reverse().map(b=>({id:b.nonce,b,records:all.get(b.nonce)!})):masters.map(m=>({id:m.id,b:m.battle,records:m.records}));
+ const list=selected.map(({id,b,records})=>({id,match_type:b.kind,time:b.time,role_list:duanProfiles(records[0],b).map((r,index)=>({result:(index===0?b.win:!b.win)?1:2,zone_id:r.zone_id,role_id:r.role_id,name:r.name,lev:r.lev,level:r.level,rank:(ranks.get(r.role_id)??0)<=32767?(ranks.get(r.role_id)??0):0,looks:r.looks}))}));
  return{type,list,sys_type:1};
 }
 export function duanHistoryDetail(ctx:GameContext){
  const type=kind(ctx),raw=ctx.data.id,id=typeof raw==='bigint'?Number(raw):raw;if(typeof id!=='number'||!Number.isSafeInteger(id)||id<1)fail();
- if(type!==1)throw Error('大师录像尚未开放');
+ if(type===2){const match=duanMasterMatches(ctx.world).find(m=>m.id===id);if(!match)fail();return detailPacket(match.battle,match.records);}
  const s=duanState(ctx),snapshot=[s,...s.archive].find(s=>s.battles?.some(b=>b.nonce===id));if(!snapshot)fail();
- const {battles,all}=journal(ctx,snapshot),b=battles.find(b=>b.nonce===id)!;
- return{his_list:all.get(b.nonce)!.map((r,index)=>({loop:index+1,role_list:profiles(r,b).map((p,side)=>({result:(side===0?r.result===1:r.result!==1)?1:2,zone_id:p.zone_id,role_id:p.role_id,name:p.name,lev:p.lev,fc:p.fc,hero_list:p.hero_list,looks:p.looks,pos_list:p.pos_list,index:p.index})),record_id:b.recordIds[index],time:r.start_time})),sys_type:1};
+ const {battles,all}=duanJournal(ctx,snapshot),b=battles.find(b=>b.nonce===id)!;
+ return detailPacket(b,all.get(b.nonce)!);
 }
+function detailPacket(b:DuanBattle,records:Row[]){return{his_list:records.map((r,index)=>({loop:index+1,role_list:duanProfiles(r,b).map((p,side)=>({result:(side===0?r.result===1:r.result!==1)?1:2,zone_id:p.zone_id,role_id:p.role_id,name:p.name,lev:p.lev,fc:p.fc,hero_list:p.hero_list,looks:p.looks,pos_list:p.pos_list,index:p.index})),record_id:b.recordIds[index],time:r.start_time})),sys_type:1};}
 export function duanHistoryStats(ctx:GameContext,season?:unknown){
  const s=duanState(ctx),isSeason=ctx.cmd===14315;
  if(isSeason&&(typeof season!=='number'||!Number.isSafeInteger(season)||season<1||season>s.season.id||season>65535))fail();
  const periods=isSeason?[s,...s.archive].filter(p=>p.season.id===season):[...s.archive,s];
  let wins=0,losses=0,kingWins=0,kingLosses=0,maxDamage=0,maxHero=0,maxPoint=0,maxLevel=0,maxStreak=0;let latest:Row|undefined;
- for(const period of periods){const {battles,all}=journal(ctx,period),stats=period.stats;wins+=stats.wins;losses+=stats.losses;kingWins+=stats.kingWins;kingLosses+=stats.kingLosses;maxPoint=Math.max(maxPoint,stats.maxPoint);maxLevel=Math.max(maxLevel,period.progress.maxLevel);maxStreak=Math.max(maxStreak,stats.maxStreak);if(stats.maxDamage>maxDamage){maxDamage=stats.maxDamage;maxHero=stats.maxHero;}const b=battles.at(-1);if(b)latest=profiles(all.get(b.nonce)!.at(-1)!,b)[0];}
+ for(const period of periods){const {battles,all}=duanJournal(ctx,period),stats=period.stats;wins+=stats.wins;losses+=stats.losses;kingWins+=stats.kingWins;kingLosses+=stats.kingLosses;maxPoint=Math.max(maxPoint,stats.maxPoint);maxLevel=Math.max(maxLevel,period.progress.maxLevel);maxStreak=Math.max(maxStreak,stats.maxStreak);if(stats.maxDamage>maxDamage){maxDamage=stats.maxDamage;maxHero=stats.maxHero;}const b=battles.at(-1);if(b)latest=duanProfiles(all.get(b.nonce)!.at(-1)!,b)[0];}
  if(wins>65535||losses>65535||kingWins>255||kingLosses>255)throw Error('累计战绩超出原协议范围');
  const current=isSeason?periods[0]:s,p=ctx.session.player!;
  // The last immutable match captured both original teams and their power, including an unused second team.

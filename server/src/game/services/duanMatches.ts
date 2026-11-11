@@ -4,6 +4,7 @@ import type {GameContext} from '../types.ts';
 import {duanState,duanSave,type DuanBattle,type DuanSave} from './duanState.ts';
 import {duanConfig,duanQuota,duanProgress,duanAdvList} from './duanRules.ts';
 import {prepareDuanCombat,assertDuanCombat} from './duanCombat.ts';
+import {duanMasterRecord} from './duanRanking.ts';
 
 export const DUAN_LOCAL_MATCH_SECONDS=3;
 export const duanRecordHash=(record:unknown)=>createHash('sha256').update(JSON.stringify(record,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
@@ -58,7 +59,7 @@ export function duanPendingResult(ctx:GameContext):ReturnType<typeof duanResultP
 export function replayDuanRecord(ctx:GameContext,id:number,history=false):Record<string,unknown> {
  if(!Number.isSafeInteger(id)||id<1)throw Error('战报编号异常');const p=ctx.session.player!,s=duanState(ctx),snapshots=[s,...s.archive];
  const snapshot=snapshots.find(a=>a.battles?.some(b=>b.recordIds.includes(id))),battle=snapshot?.battles?.find(b=>b.recordIds.includes(id));
- if(!snapshot||!battle)throw Error('战报不存在或无权查看');
+ if(!snapshot||!battle){if(history)return duanMasterRecord(ctx,id);throw Error('战报不存在或无权查看');}
  const owner=p.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',p.row.zone_id,id),record=p.repo.getBattleRecord(p.row.zone_id,id) as Record<string,any>|undefined,index=battle.recordIds.indexOf(id);
  if(owner?.rid!==p.rid||!record||record.type!==18||record.duan?.owner!==p.rid||record.duan?.nonce!==battle.nonce||record.duan?.season!==snapshot.season.id||duanRecordHash(record)!==battle.recordHashes[index])throw Error('段位赛战报来源异常');
  const delivery=!history&&s.playback?.nonce===battle.nonce&&!s.playback.seen.includes(id);

@@ -8,6 +8,7 @@ import {duanRecordHash,settleDuanMatch} from './duanMatches.ts';
 import {labelToAttr,resourceLabelOfItem} from './attrs.ts';
 import {pushMailList} from '../modules/mail.ts';
 import type {World} from '../world.ts';
+import {settleDuanLegends} from './duanRanking.ts';
 const fail=():never=>{throw Error('段位赛赛季结算来源异常，请保留原档修复');};
 const hash=(raw:string)=>createHash('sha256').update(raw).digest('hex');
 const receiptKey=(rid:number,season:number,key:'half'|'end')=>`duan:settlement:${rid}:${season}:${key}`;
@@ -80,5 +81,6 @@ export function settleDuanWorld(world:World):boolean {
   if(!live)settleDuanMatch(ctx);
   settleDuanPersonalSeason(ctx);
  }catch(error){failed=true;world.log.error(`段位赛结算待重试 rid=${rid}：${String(error)}`);}
+ if(!failed)try{settleDuanLegends(world);}catch(error){failed=true;world.log.error(`段位赛前六与称号结算待重试：${String(error)}`);}
  return !failed;
 }
