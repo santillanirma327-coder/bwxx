@@ -19,6 +19,7 @@ import { mazeEmbattle } from './activity/secret.ts';
 import { getDungeonSave } from '../services/dungeonState.ts';
 import {heroLinkConflict} from '../services/heroLinkState.ts';
 import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
+import {mirrorFormationPacket} from '../services/duanMirrorTeams.ts';
 
 export interface FormationSave {
   /** 上阵位置 -> 武将实例 id（**主阵容**，`sign = hangup(1)`） */
@@ -134,6 +135,7 @@ export class FormationModule implements GameModule {
   private onSave(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    if(ctx.data.type===39){ctx.session.send(NProto.R14010,{res:0,msg:'镜像布阵请使用专属保存协议',sign:Number(ctx.data.sign)||0});return;}
     /**
      * ★★ **`sign` 原样回显**（不要把 0 改成 1）：客户端 `udModelIt` / `executeSaveAction` /
      *   `sd14010Hdr` 全按它决定「保存」还是「开始挑战」、要不要直接打主线、要不要弹「保存成功」——
@@ -249,6 +251,11 @@ export class FormationModule implements GameModule {
   private onQuery(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    if(ctx.data.type===39){
+      try{ctx.session.send(NProto.R14012,mirrorFormationPacket(ctx));}
+      catch(error){ctx.world.log.error(String(error));ctx.session.send(NProto.R14012,{type:39,sign:Number(ctx.data.sign)||0,pos_list:[],assist_list:[],hp_list:[]});}
+      return;
+    }
     try { assertFormationProgressState(player); }
     catch {
       const byte = (value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 255 ? Number(value) : 0;

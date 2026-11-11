@@ -10,11 +10,12 @@ import { assertActivitySourceSave } from './services/activityChargeStateValidati
 import {installYanshanValidator} from './services/yanshanStateValidation.ts';
 import {installArtifactSearchValidator} from './services/artifactSearchStateValidation.ts';
 import {installDuanValidator} from './services/duanState.ts';
+import {installMirrorValidator} from './services/duanMirrorState.ts';
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
-type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'title';
-const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','title']);
+type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title';
+const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title']);
 const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {
@@ -44,6 +45,7 @@ export class Player {
     installYanshanValidator(this.repo,this.now);
     installArtifactSearchValidator(this.repo,this.now);
     installDuanValidator(this.repo,this.now);
+    installMirrorValidator(this.repo);
   }
 
   get rid(): number {
