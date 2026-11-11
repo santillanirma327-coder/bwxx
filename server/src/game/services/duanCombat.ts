@@ -12,6 +12,7 @@ import {currentHalo} from './heroState.ts';
 import {buildLooks} from '../modules/role.ts';
 import {fightCapacity} from './fighting.ts';
 import {duanCombatDigest,assertDuanCombatEnvelope,type DuanPrepared} from './duanCombatEvidence.ts';
+import {prepareDuanSingleReward} from './duanSingleRewards.ts';import {assertDuanSingleBinding} from './duanSingleRewardEvidence.ts';
 export type {DuanPrepared} from './duanCombatEvidence.ts';
 interface Side {view:Player;teams:DuanSave['teams'];level:number;roleId:number;name:string;units:BattleUnit[][];brief:Record<string,any>}
 const json=<T>(v:T):T=>JSON.parse(JSON.stringify(v,(_key,value)=>typeof value==='bigint'?value.toString():value));
@@ -66,7 +67,7 @@ export function duanLocalResult(data:GameContext['world']['deps']['data'],old:Du
  return{win,experience:win?20+bonus:-3,points:win?12:-8,promotionLoss:Math.max(1,Math.ceil(duanConfig(data).ranks[old.level-1].need_exp/10))};
 }
 export function prepareDuanCombat(ctx:GameContext,s:DuanSave,nonce:number):DuanPrepared {
- if(!Number.isSafeInteger(nonce)||nonce<1)fail();const kind=duanKind(ctx,s),own=side(ctx,ctx.session.player!,s,kind),foe=opponent(ctx,s,kind),records:BattleRecord[]=[];
+ if(!Number.isSafeInteger(nonce)||nonce<1)fail();const kind=duanKind(ctx,s),singleReward=prepareDuanSingleReward(ctx,s,nonce,kind),own=side(ctx,ctx.session.player!,s,kind),foe=opponent(ctx,s,kind),records:BattleRecord[]=[];
  for(const team of foe.brief.embattle_list){const mapping=new Map<number,number>();for(const [i,h]of team.hero_list.entries()){mapping.set(h.id,900001+i);h.id=900001+i;}for(const entry of team.pos_list)entry.id=mapping.get(entry.id);}
  let a=0,b=0,ownHp:Record<string,number>|undefined,foeHp:Record<string,number>|undefined;
  while(a<own.units.length&&b<foe.units.length){
@@ -82,13 +83,14 @@ export function prepareDuanCombat(ctx:GameContext,s:DuanSave,nonce:number):DuanP
   (records.at(-1) as any).duanProfiles=[own.brief,foe.brief].map((role,index)=>{const team=index===0?a:b;const {embattle_list,ga_list,...brief}=role;return{...brief,...embattle_list[team],teamFcs:embattle_list.map((t:any)=>t.fc),index:team+1};});
   if(record.result===1){b++;ownHp=record.our_hp_left;foeHp=undefined;}else{a++;foeHp=record.foe_hp_left;ownHp=undefined;}
  }
+ for(const record of records)(record as any).singleReward=json(singleReward);
  const win=b===foe.units.length,payload:Omit<DuanPrepared,'digest'>={policy:1,owner:own.roleId,nonce,season:s.season.id,kind,opponentId:foe.roleId,opponentLevel:foe.level,ownFc:own.brief.fc,foeFc:foe.brief.fc,
-  roles:json([own.brief,foe.brief]),records,old:structuredClone(s.progress),result:duanLocalResult(ctx.world.deps.data,s.progress,win,foe.level,own.brief.fc,foe.brief.fc)};
+  roles:json([own.brief,foe.brief]),records,singleReward:json(singleReward),old:structuredClone(s.progress),result:duanLocalResult(ctx.world.deps.data,s.progress,win,foe.level,own.brief.fc,foe.brief.fc)};
  return{...payload,digest:duanCombatDigest(payload)};
 }
 /** A cold match must retain the exact prepared battle, statistics and policy inputs. */
 export function assertDuanCombat(prepared:DuanPrepared,ctx:GameContext,s:DuanSave):void {
- assertDuanCombatEnvelope(prepared);
+ assertDuanCombatEnvelope(prepared);if(prepared.singleReward)assertDuanSingleBinding(prepared.singleReward,ctx.session.player!.rid,prepared.nonce,prepared.kind,s.season);
  if(prepared.owner!==ctx.session.player!.rid||prepared.season!==s.season.id||!isDeepStrictEqual(prepared.old,s.progress)||!isDeepStrictEqual(prepared.result,duanLocalResult(ctx.world.deps.data,prepared.old,prepared.result.win,prepared.opponentLevel,prepared.ownFc,prepared.foeFc)))fail();
  duanProgress(ctx.world.deps.data,s.progress,prepared.result);
 }

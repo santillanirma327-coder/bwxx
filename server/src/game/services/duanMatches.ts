@@ -5,6 +5,7 @@ import {duanState,duanSave,type DuanBattle,type DuanSave} from './duanState.ts';
 import {duanConfig,duanQuota,duanProgress,duanAdvList} from './duanRules.ts';
 import {prepareDuanCombat,assertDuanCombat} from './duanCombat.ts';
 import {duanMasterRecord} from './duanRanking.ts';
+import {saveDuanSingleReservation,grantDuanSingleReward,saveDuanSingleReceipt} from './duanSingleRewards.ts';import {duanSingleAward} from './duanSingleRewardEvidence.ts';
 
 export const DUAN_LOCAL_MATCH_SECONDS=3;
 export const duanRecordHash=(record:unknown)=>createHash('sha256').update(JSON.stringify(record,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
@@ -26,7 +27,7 @@ export function startDuanMatch(ctx:GameContext):DuanSave {
   if(s.stats[counter]>=(prepared.kind===2?255:65535))throw Error('本赛季战绩已达存储上限');
   if(q.freeUsed<c.free)s.quota.freeUsed++;else s.quota.paidUsed++;
   s.lastNonce=nonce;s.skip=ctx.data.is_skip as number;s.match={nonce,kind:prepared.kind,opponentId:prepared.opponentId,expires:now+DUAN_LOCAL_MATCH_SECONDS,skip:s.skip,prepared};
-  duanSave(ctx,s);return s;
+  duanSave(ctx,s);saveDuanSingleReservation(p.repo,prepared.singleReward);return s;
  });
 }
 /** An opponent has already been paired, so cancellation does not refund that match opportunity. */
@@ -40,17 +41,19 @@ export function settleDuanMatch(ctx:GameContext,nonce?:number):DuanBattle|undefi
  const p=ctx.session.player!,projected=duanState(ctx);if(!projected.match||nonce!==undefined&&projected.match.nonce!==nonce||ctx.world.now()<projected.match.expires)return;
  return p.commitMutation(()=>{
   const s=duanState(ctx);checkMatch(ctx,s);const match=s.match!,prepared=match.prepared!,old=structuredClone(s.progress),next=duanProgress(ctx.world.deps.data,old,prepared.result);
+  grantDuanSingleReward(ctx,prepared.singleReward);
   const recordIds=prepared.records.map(record=>p.repo.insertBattleRecord(p.row.zone_id,p.rid,record as unknown as Record<string,unknown>));
   const battle:DuanBattle={nonce:match.nonce,kind:prepared.kind,opponentId:prepared.opponentId,time:prepared.records[0].start_time,recordIds,recordHashes:prepared.records.map(duanRecordHash),old,next:structuredClone(next),win:prepared.result.win};
+  if(prepared.singleReward)battle.singleReward=structuredClone(prepared.singleReward);
   s.progress=next;s.order.played++;if(battle.win)s.order.wins++;
   const key=battle.kind===2?battle.win?'kingWins':'kingLosses':battle.win?'wins':'losses';s.stats[key]++;
   s.stats.streak=battle.win?s.stats.streak+1:0;s.stats.maxStreak=Math.max(s.stats.maxStreak,s.stats.streak);s.stats.maxPoint=Math.max(s.stats.maxPoint,next.point);
   const damage=new Map<number,{base:number;damage:number}>();for(const r of prepared.records)for(const h of r.hero_stat??[])if(h.group===1&&Number(h.id)>0){const n=damage.get(Number(h.id))??{base:Number(h.base_id),damage:0};n.damage+=Number(h.total_dmg);damage.set(Number(h.id),n);}
   for(const {base,damage:total}of damage.values())if(total>s.stats.maxDamage){s.stats.maxDamage=total;s.stats.maxHero=base;}
-  s.records.push(...recordIds);s.battles??=[];s.battles.push(battle);s.playback={nonce:match.nonce,seen:[]};delete s.match;duanSave(ctx,s);return battle;
+  s.records.push(...recordIds);s.battles??=[];s.battles.push(battle);s.playback={nonce:match.nonce,seen:[]};delete s.match;duanSave(ctx,s);saveDuanSingleReceipt(p.repo,s,battle);return battle;
  });
 }
-export function duanResultPacket(b:DuanBattle,ids=b.recordIds){return{result:b.win?1:2,record_ids:ids.map(id=>({id})),old_level:b.old.level,new_level:b.next.level,old_exp:b.old.exp,new_exp:b.next.exp,old_point:b.old.point,new_point:b.next.point,old_cache_exp:b.old.cache,new_cache_exp:b.next.cache,adv_res_list:duanAdvList(b.next.adv),award:[],match_type:b.kind,sys_type:1};}
+export function duanResultPacket(b:DuanBattle,ids=b.recordIds){return{result:b.win?1:2,record_ids:ids.map(id=>({id})),old_level:b.old.level,new_level:b.next.level,old_exp:b.old.exp,new_exp:b.next.exp,old_point:b.old.point,new_point:b.next.point,old_cache_exp:b.old.cache,new_cache_exp:b.next.cache,adv_res_list:duanAdvList(b.next.adv),award:duanSingleAward(b.singleReward),match_type:b.kind,sys_type:1};}
 export function duanPendingResult(ctx:GameContext):ReturnType<typeof duanResultPacket>|undefined {
  const s=duanState(ctx),delivery=s.playback;if(!delivery)return;const b=[...(s.battles??[]),...s.archive.flatMap(a=>a.battles??[])].find(b=>b.nonce===delivery.nonce);if(!b)return;
  const ids=b.recordIds.filter(id=>!delivery.seen.includes(id));return ids.length?duanResultPacket(b,ids):undefined;
