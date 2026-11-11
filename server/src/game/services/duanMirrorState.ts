@@ -111,7 +111,7 @@ export function mirrorGate(ctx:GameContext,allowExpired=false):MirrorOccurrence 
 export function mirrorActivity(ctx:GameContext,allowExpired=false):{save:MirrorSave;team:MirrorTeam;event:MirrorOccurrence} {
  const event=mirrorGate(ctx,allowExpired),save=structuredClone(mirrorSource(ctx)??{version:1,events:{}}) as MirrorSave;
  const team=save.events[event.id]??{start:event.start,end:event.end,source:0,observedAt:ctx.world.now()};
- if(team.start!==event.start||team.end!==event.end||ctx.world.now()<team.observedAt)fail();
+ if(team.start!==event.start||team.end!==event.end||!allowExpired&&ctx.world.now()<team.observedAt)fail();
  if(!save.events[event.id])for(const [id,other]of Object.entries(save.events)){
   if(id!==event.id&&other.start<event.end&&event.start<other.end)throw Error('镜像活动排期重叠');
   if(other.end<=event.start&&!other.competition?.settlement&&(other.competition?.match||other.competition?.battles?.length))throw Error('历史镜像活动尚未结算，请稍后重试');

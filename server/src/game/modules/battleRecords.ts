@@ -2,6 +2,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
 import {replayDuanRecord} from '../services/duanMatches.ts';
 import {replayMirrorRecord} from '../services/duanMirrorMatches.ts';
+import {mirrorMasterRecord} from '../services/duanMirrorRanking.ts';
 
 export class BattleRecordsModule implements GameModule {
   readonly name = 'battleRecords';
@@ -25,7 +26,7 @@ export class BattleRecordsModule implements GameModule {
       if(record&&(record.mirror||record.duan||[18,101,105].includes(Number(record.type)))){
         const mirror=!!record.mirror;
         if(expectedType!==undefined&&expectedType!==(mirror?105:101))throw Error('段位赛回放类型异常');
-        record=mirror?replayMirrorRecord(ctx,id,true):replayDuanRecord(ctx,id,true);
+        if(mirror){const owner=player.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',player.row.zone_id,id);record=owner?.rid===player.rid?replayMirrorRecord(ctx,id,true):mirrorMasterRecord(ctx,id);}else record=replayDuanRecord(ctx,id,true);
       }
     } catch (error) {
       ctx.world.log.error(`读取战报失败: ${String(error)}`);

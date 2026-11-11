@@ -6,6 +6,7 @@ import {replayMirrorRecord} from './duanMirrorMatches.ts';
 import {mirrorLocalResult} from './duanMirrorCombat.ts';
 import {mirrorProgress,mirrorConfig} from './duanMirrorRules.ts';
 import {duanProfiles} from './duanHistory.ts';
+import {mirrorStandings,mirrorMasterMatches,mirrorPublicMatch} from './duanMirrorRanking.ts';
 const fail=():never=>{throw Error('镜像历史战报来源异常');};
 export function mirrorJournal(ctx:GameContext){
  const {event,competition:s}=mirrorCompetition(ctx,true),battles=[...(s.battles??[])].sort((a,b)=>a.nonce-b.nonce),records=new Map<number,Record<string,any>>();
@@ -18,12 +19,13 @@ export function mirrorJournal(ctx:GameContext){
  if(!isDeepStrictEqual(progress,s.progress))fail();return{s,battles,records};
 }
 export function mirrorHistoryList(ctx:GameContext){
- if(![1,2].includes(ctx.data.type as number))fail();const type=ctx.data.type,{battles,records}=mirrorJournal(ctx);
- // No original mirror master-selection rule has been evidenced. Only owned logs are published.
- return{type,sys_type:2,list:type===2?[]:battles.slice(-20).reverse().map(b=>({id:b.nonce,match_type:1,time:b.time,role_list:duanProfiles(records.get(b.nonce)!,b).map((r,i)=>({result:(i===0?b.win:!b.win)?1:2,zone_id:r.zone_id,role_id:r.role_id,name:r.name,lev:r.lev,level:r.level,rank:0,looks:r.looks}))}))};
+ if(![1,2].includes(ctx.data.type as number))fail();const type=ctx.data.type;let selected:{id:number;battle:import('./duanState.ts').DuanBattle;record:Record<string,any>}[],ranks:Map<number,number>;
+ if(type===2){const masters=mirrorMasterMatches(ctx);selected=masters.matches;ranks=masters.ranks;}else{const {battles,records}=mirrorJournal(ctx);selected=battles.slice(-20).reverse().map(b=>({id:b.nonce,battle:b,record:records.get(b.nonce)!}));try{ranks=new Map(mirrorStandings(ctx).map(e=>[e.rid,e.rank]));}catch(e){ctx.world.log.error('镜像历史名次暂不可用: '+String(e));ranks=new Map();}}
+ return{type,sys_type:2,list:selected.map(({id,battle:b,record:r})=>({id,match_type:1,time:b.time,role_list:duanProfiles(r,b).map((r,i)=>({result:(i===0?b.win:!b.win)?1:2,zone_id:r.zone_id,role_id:r.role_id,name:r.name,lev:r.lev,level:r.level,rank:(ranks.get(r.role_id)??0)<=32767?(ranks.get(r.role_id)??0):0,looks:r.looks}))}))};
 }
 export function mirrorHistoryDetail(ctx:GameContext){
- if(ctx.data.type!==1)fail();const id=typeof ctx.data.id==='bigint'?Number(ctx.data.id):ctx.data.id;if(!Number.isSafeInteger(id)||Number(id)<1)fail();const {battles,records}=mirrorJournal(ctx),b=battles.find(b=>b.nonce===id);if(!b)fail();const r=records.get(b.nonce)!;
+ if(![1,2].includes(ctx.data.type as number))fail();const id=typeof ctx.data.id==='bigint'?Number(ctx.data.id):ctx.data.id;if(!Number.isSafeInteger(id)||Number(id)<1)fail();let b:import('./duanState.ts').DuanBattle,r:Record<string,any>;
+ if(ctx.data.type===2){const match=mirrorPublicMatch(ctx,Number(id));b=match.battle;r=match.record;}else{const {battles,records}=mirrorJournal(ctx),own=battles.find(b=>b.nonce===id);if(!own)fail();b=own;r=records.get(b.nonce)!;}
  return{sys_type:2,his_list:[{loop:1,role_list:duanProfiles(r,b).map((p,i)=>({result:(i===0?b.win:!b.win)?1:2,zone_id:p.zone_id,role_id:p.role_id,name:p.name,lev:p.lev,fc:p.fc,hero_list:p.hero_list,looks:p.looks,pos_list:p.pos_list,index:1})),record_id:b.recordIds[0],time:b.time}]};
 }
 export function mirrorHistoryStats(ctx:GameContext){

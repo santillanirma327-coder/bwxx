@@ -33,4 +33,4 @@
 - 登录补修后十二独立进程再通过，`continuous-20261111-mirror-clock-recovery-final.log`、`mirror-season-recovery-AoPzql/report.json`，上述实际次数/经济/录像/删除收据结果一致。
 - 含两项登录补修的最终全量14676通过/0失败/0跳过，193291.9045ms，`continuous-20261111-mirror-clock-full-final.log`。本批合计新增21项测试。
 
-接续真实本地排名与公开历史、单场奖励明确政策。下一批实际基线`continuous-20261111-mirror-rank-baseline.log`：唯一角色真实完成一场镜像比赛，实际战报归属自身，结果失败/积分992，但面板仍固定rank0；应按实际参赛资格显示本地名次1。该轮只建立缺口证据，尚未实现排名。整体持续目标active。
+真实本地排名与公开历史现由[镜像排名](duan-mirror-ranking-20261111.md)接续实现并验收，后续仍需单场奖励明确政策。本批建立的实际基线`continuous-20261111-mirror-rank-baseline.log`：唯一角色真实完成一场镜像比赛，实际战报归属自身，结果失败/积分992，但面板仍固定rank0；应按实际参赛资格显示本地名次1。该基线保留改前证据。整体持续目标active。
