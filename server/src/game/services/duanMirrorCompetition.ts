@@ -18,7 +18,7 @@ export function mirrorCompetition(ctx:GameContext,allowExpired=false){
 export function mirrorPanel(ctx:GameContext){
  const {event,competition:s,config:c,quota:q}=mirrorCompetition(ctx),p=s.progress;
  // One explicit event has one native season; no synthetic 21-day rollover or king stage.
- return{season_id:1,season_start_time:event.start,season_end_time:event.end,area_id:1,level:p.level,max_level:p.maxLevel,level_exp:p.exp,cache_exp:p.cache,point:p.point,adv_res_list:duanAdvList(p.adv),level_rewards:s.rewards.map(level=>({level})),rank:0,left_count:q.left,left_buy_count:q.leftBuy,match_status:s.match?1:0,is_skip:s.match?.skip??s.skip??0,free_count:c.free-q.freeUsed,today_buy_count:q.bought,sys_type:2,is_new:1};
+ return{season_id:1,season_start_time:event.start,season_end_time:event.end,area_id:1,level:p.level,max_level:p.maxLevel,level_exp:p.exp,cache_exp:p.cache,point:p.point,adv_res_list:duanAdvList(p.adv),level_rewards:s.rewards.map(level=>({level})),rank:0,left_count:q.left,left_buy_count:q.leftBuy,match_status:s.match?1:0,is_skip:s.match?.skip??s.skip??0,free_count:c.free-q.freeUsed,today_buy_count:q.bought,sys_type:2,is_new:0};
 }
 export function buyMirrorChance(ctx:GameContext):void {
  const p=ctx.session.player!;p.commitMutation(()=>{
