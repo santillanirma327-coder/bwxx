@@ -27,7 +27,7 @@ export function claimDuanOrder(ctx:GameContext){
   return{got,row:{win_num:ctx.data.win_num,is_reward:s.order.normal.includes(ctx.data.win_num as number)?1:0,is_adv_reward:s.order.premium.includes(ctx.data.win_num as number)?1:0}};
  });
 }
-/** Exact1302 only. Default main stays closed until both real ranked modules are activated together. */
+/** Exact1302 only; both real ranked modules must be installed together. */
 export function validateDuanOrderPurchase(ctx:GameContext,productId:number,quantity=1):void {
  const modules=ctx.world.modules??[];
  if(!modules.some(m=>m.name==='kfLol')||!modules.some(m=>m.name==='duanOrder'))fail('段位赛战令商品尚未开放');

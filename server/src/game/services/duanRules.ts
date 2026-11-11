@@ -22,6 +22,11 @@ export function duanConfig(data:GameData){
 }
 
 export function duanDay(now:number):string {integer(now);return new Date((now+28800)*1000).toISOString().slice(0,10);}
+/** World visibility uses the same original threshold as ranked operations. */
+export function duanWorldUnlocked(world:{deps:{data:GameData;config:{worldLevel:number}}}):boolean {
+  try {return Number.isSafeInteger(world.deps.config.worldLevel)&&world.deps.config.worldLevel>=duanConfig(world.deps.data).worldLevel;}
+  catch {return false;}
+}
 /** The caller supplies the documented local server anchor; this is not evidence of the original absolute epoch. */
 export function duanWindow(anchor:number,now:number){
   integer(anchor);integer(now);const origin=Math.floor((anchor+28800)/86400)*86400-28800;

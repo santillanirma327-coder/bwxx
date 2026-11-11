@@ -1,4 +1,4 @@
-/** Pending ranked implementation. Do not register globally until actual combat is accepted. */
+/** Ranked matches, earned progression and shared ordinary/mirror protocol routing. */
 import type {GameContext,GameModule,ModuleRegistrar} from '../types.ts';
 import {NProto} from '../../protocol/consts.ts';
 import {duanConfig,duanQuota,duanAdvList} from '../services/duanRules.ts';

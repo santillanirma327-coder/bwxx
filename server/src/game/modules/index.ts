@@ -145,6 +145,9 @@ import { HalfGiftModule } from './halfGift.ts';
 import { StopgapModule } from './stopgap.ts';
 import { ShuoyueModule } from './shuoyue.ts';
 import { DsoSkinModule } from './activity/dsoSkin.ts';
+import { DuanModule } from './duan.ts';
+import { DuanOrderModule } from './duanOrder.ts';
+import { DuanMirrorModule } from './duanMirror.ts';
 
 /**
  * 模块注册顺序 = 进场时 onEnter 的下发顺序，请保持登录/角色在前的顺序。
@@ -204,6 +207,9 @@ export function createModules(): GameModule[] {
     new ArenaModule(),
     new SwordModule(),
     new DragonArenaModule(),
+    new DuanModule(),
+    new DuanOrderModule(),
+    new DuanMirrorModule(),
     new DailyTaskModule(),
     new LookModule(),
     new TitleModule(),

@@ -29,7 +29,10 @@ async function main(){
  const shot=async name=>{await page.waitForTimeout(500);await page.screenshot({path:path.join(output,name+'.png')});};
  const dismissGain=async()=>{for(let i=0;i<3;i++){await page.waitForTimeout(200);await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi);if(v?.visible)v.closeGetAwardUi();});}};
  const close=async()=>{for(let i=0;i<3;i++){await page.waitForTimeout(100);await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.backpackGetAwardTipsUi);if(v?.visible)v.closeGetAwardUi();});}await page.evaluate(()=>ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true}));};
- const click=async target=>{await page.waitForTimeout(300);const point=await page.evaluate(target=>{
+ const click=async target=>{await page.waitForTimeout(300);
+  // This popup scales for500ms. Visible/received14307 can precede its final hit area.
+  if(target==='masterLogs')await page.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.kfCombatLogUi);return v?.visible&&v.tabList?.length===2&&!v.m_isShowTweenning&&v.tween_object?.scaleX===1&&v.tween_object?.scaleY===1&&v.tween_object?.alpha===1;});
+  const point=await page.evaluate(target=>{
   const views=ViewMgr.gInst(),rank=views.getViewByName(ViewConst.kfLolUi),order=views.getViewByName(ViewConst.gzlUi);
   const editor=views.getViewByName(ViewConst.comEmbattleUi),button=target==='match'?rank.cp41:target==='start'?views.getViewByName(ViewConst.kfMatchingUi).cp3:target==='chance'?rank.cp46:target==='order'?rank.cp51:target==='claim'?order.cp4.getElementAt(0).cp4:target==='activate'?order.cp2:target==='pay'?views.getViewByName(ViewConst.gzlActUi).cp8:target==='confirm'?views.m_upViewCacheGroup[ViewConst.heroBuyGirdUi].okBtn:target==='payConfirm'?views.getViewByName(ViewConst.aletNormalUi).okBtn:target==='formation'?rank.btnList[0]:target==='secondTeam'?editor.teamLs[1].m_itemView:target==='saveTeams'?editor.cp10:target==='closeTeams'?editor.cp22:target==='rankReward'?rank.cp39:null;
   const email=views.getViewByName(ViewConst.emailUi),mailRows=email?.cp9,mailRow=target.startsWith('mail:')&&mailRows?Array.from({length:mailRows.numChildren},(_,i)=>mailRows.getChildAt(i)).find(row=>row.data?.sub===target.slice(5)):undefined;

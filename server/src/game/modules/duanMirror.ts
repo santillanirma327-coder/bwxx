@@ -1,4 +1,4 @@
-/** WIP mirror editor; not registered by the default server until the complete activity is accepted. */
+/** Mirror editor and explicit activity status. Historical occurrences never repeat automatically. */
 import type {GameModule,ModuleRegistrar,GameContext} from '../types.ts';
 import {mirrorOccurrence} from '../services/duanMirrorState.ts';
 import {mirrorSlots,editMirrorSource,saveMirrorTeam,pruneMirrorTeam,mirrorFormationPacket} from '../services/duanMirrorTeams.ts';

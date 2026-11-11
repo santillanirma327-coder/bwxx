@@ -1,4 +1,4 @@
-/** Pending real ranked-order endpoints; global activation follows the full ranked acceptance. */
+/** Ranked-order endpoints backed by committed ordinary/king matches. */
 import type {GameContext,GameModule,ModuleRegistrar} from '../types.ts';
 import {NProto} from '../../protocol/consts.ts';
 import {duanOrderPacket,claimDuanOrder} from '../services/duanOrder.ts';
