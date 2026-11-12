@@ -17,6 +17,7 @@ import { Session } from './game/session.ts';
 import { refreshDungeonDayIfNeeded } from './game/services/dungeonState.ts';
 import { HttpApi } from './http/httpServer.ts';
 import { createModules } from './game/modules/index.ts';
+import {configureMirrorOccurrence} from './game/services/duanMirrorState.ts';
 /** ★ 2026-10-29 武将上限（按 VIP）需要 `GameData` —— 见下面 `initHeroCap(data)` 的注释 */
 import { initHeroCap } from './game/modules/hero.ts';
 /** ★ 系统状态自动同步（改了数据自动推给客户端，避免"要刷新才看得见"） */
@@ -42,6 +43,7 @@ initHeroCap(data);
 const protocol = loadProtocol(cfg);
 
 const world = new World({ config: cfg, protocol, repo, data });
+if (cfg.duanMirrorEvent) configureMirrorOccurrence(world, cfg.duanMirrorEvent);
 const modules = createModules();
 world.modules = modules;
 

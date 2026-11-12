@@ -38,7 +38,7 @@ function run(file, args = []) {
 }
 
 let server;
-async function start() {
+async function start(cold = false, serverEnv) {
   for (const port of ports) {
     await new Promise((resolve, reject) => {
       const probe = net.createServer();
@@ -49,8 +49,8 @@ async function start() {
   const log = fs.createWriteStream(path.join(base, 'server.log'), { flags: 'a' });
   // Windows does not deliver POSIX SIGTERM. IPC invokes the same graceful shutdown handler.
   server = spawn(process.execPath, ['--input-type=module', '-e',
-    "process.on('message', () => process.emit('SIGTERM')); await import('./src/start.mjs');"], {
-    cwd: serverRoot, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
+    "process.on('message', () => process.emit('SIGTERM')); await import(process.argv[1]);", './' + suite.serverTool], {
+    cwd: serverRoot, env: {...env,...(serverEnv ?? (cold ? suite.coldServerEnv : {}))}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true,
   });
   let spawnError;
   server.once('error', error => { spawnError = error; log.end(); });
@@ -98,9 +98,10 @@ async function main() {
     await run(browserTool);
     await stop(suite.normalStopExitCode ?? 0);
     if (suite.normalStopLog) assert.ok(fs.readFileSync(path.join(base, 'server.log'), 'utf8').includes(suite.normalStopLog), 'Expected shutdown preservation evidence');
-    await start();
+    await start(true);
     await run(browserTool, [suite.coldArg]);
     await stop();
+    if(suite.finalArg){await start(true,suite.finalServerEnv);await run(browserTool,[suite.finalArg]);await stop();}
     console.log(`NATIVE_OK ${base}`);
   } finally {
     await stop();

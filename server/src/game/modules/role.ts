@@ -36,6 +36,7 @@ import type { Session } from '../session.ts';
 import { swordUnlocked } from '../services/swordState.ts';
 import { dragonUnlocked } from '../services/dragonArenaState.ts';
 import { crossRankUnlocked } from '../services/crossRank.ts';
+import { duanWorldUnlocked } from '../services/duanRules.ts';
 import type { GameData } from '../../data/configLoader.ts';
 import { RES_ATTR, ROLE_CONST, parseAttrObject } from '../services/attrs.ts';
 import { fightCapacity, heroFightCapacity, teamTalentAuraOf, runeHandbookOf } from '../services/fighting.ts';
@@ -327,7 +328,7 @@ export function pushWorldInfo(session: Session): void {  session.send(NProto.R12
     world_lv: session.world.deps.config.worldLevel,
     kfwarlords_status: 0,
     kfrank_status: crossRankUnlocked(session.world) ? 1 : 0,
-    kfdan_status: 0,
+    kfdan_status: duanWorldUnlocked(session.world) ? 1 : 0,
     kfarena_status: swordUnlocked(session.world) ? 1 : 0,
     kf_multiarena_status: dragonUnlocked(session.world) ? 1 : 0,
     kf_siege_status: 1,

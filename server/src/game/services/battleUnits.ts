@@ -72,7 +72,8 @@ export function ourUnits(
   assist?: { heroId?: number; pos?: number },
   formationSign = 1,
   positions?: Record<string, number>,
-  extraHeroes: HeroEntity[] = []
+  extraHeroes: HeroEntity[] = [],
+  aliases: Readonly<Record<number,{sourceId:number;combatId:number}>> = {}
 ): BattleUnit[] {
   const data = ctx.world.deps.data;
   const ownHeroes = getHeroes(player).heroes;
@@ -80,10 +81,12 @@ export function ourUnits(
   // Reuse only this synchronous build's validated roster and dragon view.
   const dragon = createDgnProjection(data, player);
   const pos = positions ?? getFormationFor(player, formationSign);
-  const onField = new Set(Object.values(pos).map(Number));
+  const onField = new Set(Object.values(pos).map(id=>aliases[id]?.sourceId??Number(id)));
   // Legacy or bypassed teams cannot fight a reciprocal pair together, including local assists.
   if(heroLinkConflict(data,player,[...onField,...(assist?.heroId?[assist.heroId]:[])]))return [];
-  const teamAura = teamTalentAuraOf(data, roster.filter(h => onField.has(h.id)).map(h => dragon.effective(h)));
+  // Each mirror occupies a real team slot for aura counts, while retaining its source's cultivation identity.
+  const selected=Object.keys(aliases).length?Object.values(pos).map(id=>roster.find(h=>h.id===(aliases[id]?.sourceId??Number(id)))).filter((h):h is HeroEntity=>!!h):roster.filter(h=>onField.has(h.id));
+  const teamAura = teamTalentAuraOf(data, selected.map(h => dragon.effective(h)));
   const out: BattleUnit[] = [];
   /**
    * ★★★ 国家队加成（halo = 阵法）—— **全体上阵武将吃同一条**。
@@ -95,7 +98,8 @@ export function ourUnits(
    * 保证「武将面板 / 战力 / 战斗」三处一致。
    */
   // Halo historically gives explicit foreign rows priority over local collisions.
-  const formationHalo = currentHalo(player, data, pos, [...extraHeroes, ...ownHeroes]);
+  const haloAliases=Object.entries(aliases).flatMap(([id,a])=>{const source=ownHeroes.find(h=>h.id===a.sourceId);return source?[{...source,id:Number(id)}]:[];});
+  const formationHalo = currentHalo(player, data, pos, [...haloAliases,...extraHeroes, ...ownHeroes]);
   const guildPer = guildSkillPer(player, data);
   const halo = {
     hpPer: (formationHalo?.hpPer ?? 0) + guildPer.hpPer,
@@ -220,7 +224,8 @@ export function ourUnits(
   };
 
   for (const [posStr, heroId] of Object.entries(pos)) {
-    const hero = roster.find(h => h.id === toNum(heroId));
+    const alias=aliases[heroId];
+    const hero = roster.find(h => h.id === (alias?.sourceId??toNum(heroId)));
     if (!hero) continue;
     /** 规整站位：优先用存档里的（1..6），被占了就找下一个空位 */
     let slot = toNum(posStr);
@@ -230,7 +235,9 @@ export function ourUnits(
       if (slot > 6) continue; // 6 个位置都满了，忽略多出来的
     }
     usedSlots.add(slot);
-    out.push(buildUnit(hero, slot));
+    const unit=buildUnit(hero, slot);
+    if(alias)unit.id=alias.combatId;
+    out.push(unit);
   }
   /**
    * ★★ **助战武将追加进我方队伍**（2026-10-05）——

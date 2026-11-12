@@ -15,6 +15,8 @@ import { settleMingzhaoRanking } from './services/mingzhaoRanking.ts';
 import { settleSwordSeason } from './services/swordState.ts';
 import { settleDragonSeason } from './services/dragonArenaState.ts';
 import { settleArenaSeason } from './services/arenaSeason.ts';
+import { settleDuanWorld } from './services/duanSeason.ts';
+import { settleMirrorWorld } from './services/duanMirrorSeason.ts';
 import { settleQuickActivity } from './services/quickActivity.ts';
 import type { GameData } from '../data/configLoader.ts';
 import type { Session } from './session.ts';
@@ -52,6 +54,18 @@ export class World {
   /** 服务器时间偏移（秒），GM 的「设服务器时间」指令会改它 */
   timeOffset = 0;
   private timer: NodeJS.Timeout | null = null;
+  private duanSweepAt?: number;
+
+  private sweepDuan(): void {
+    if (!this.modules.some(m => m.name === 'kfLol'||m.name==='kfLolMirror')) return;
+    const now = this.now();
+    if (this.duanSweepAt !== undefined && now >= this.duanSweepAt && now - this.duanSweepAt < 60) return;
+    this.duanSweepAt = now;
+    try { if(this.modules.some(m=>m.name==='kfLol'))settleDuanWorld(this); }
+    catch (error) { this.log.error(`段位赛后台结算失败，将重试: ${String(error)}`); }
+    try { if(this.modules.some(m=>m.name==='kfLolMirror'))settleMirrorWorld(this); }
+    catch (error) { this.log.error(`镜像段位赛后台结算失败，将重试: ${String(error)}`); }
+  }
 
   /** 服务器当前时间（秒，含 GM 偏移） */
   now(): number {
@@ -208,6 +222,8 @@ export class World {
       try { settleArenaSeason(this); }
       catch (error) { this.log.error(`擂台赛季启动结算失败，将重试: ${String(error)}`); }
     }
+    this.duanSweepAt = undefined;
+    this.sweepDuan();
     this.timer = setInterval(() => this.tick(), 10_000);
     this.log.info('世界心跳启动');
   }
@@ -228,6 +244,7 @@ export class World {
   }
 
   private tick(): void {
+    this.sweepDuan();
     if (this.modules.some(m => m.name === 'arena')) {
       try { settleArenaSeason(this); }
       catch (error) { this.log.error(`擂台赛季结算失败，将重试: ${String(error)}`); }

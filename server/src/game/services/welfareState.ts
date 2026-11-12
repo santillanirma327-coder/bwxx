@@ -1,4 +1,5 @@
 import {validateMazeOrderPurchase, purchaseMazeOrder} from './mazeOrder.ts';
+import {validateDuanOrderPurchase,purchaseDuanOrder} from './duanOrder.ts';
 /** welfareState: extracted domain helpers; protocol registration stays in modules/welfare.ts. */
 import { deliverSkinShopCharge, validateSkinShopCharge } from '../modules/activity/dsoSkin.ts';
 import type { GameContext } from '../types.ts';
@@ -302,6 +303,8 @@ export function rollGiftPeriods(ctx: GameContext, player: Player, save: WelfareS
 
 /** Resolve the exact displayed SKU before any cash, VIP or reward mutation. */
 export function validateChargeGiftPurchase(ctx: GameContext, player: Player, chargeType: number, productId: number, price: number, quantity = 1): Row[] {
+  // The exact SKU remains ranked even if a damaged type would otherwise enter ordinary topups.
+  if(productId===1302){validateDuanOrderPurchase(ctx,productId,quantity);if(chargeType!==17)throw new WelfarePurchaseError('段位战令商品类型异常');assertWelfareState(ctx,['wallet','bag','recharge']);return [];}
   const giftType = GIFT_TYPE_OF_CHARGE[chargeType];
   // Exact independent pass/gift SKUs do not authorize other products in the same type.
   const independent = chargeType === 20 && productId === 1303 || chargeType === 40 && productId === 1306 || chargeType === 38 && productId === 3804;
@@ -592,6 +595,7 @@ export function deliverChargeProduct(
   productId: number,
   price: number
 ): { items: { base_id: number; num: number }[]; assets: { label: string; num: number }[] } {
+  if (productId === 1302) return purchaseDuanOrder(ctx);
   if (chargeType === 38 && productId === 3804) return deliverShuTreasureGift(ctx,productId);
   if (chargeType === 22) return purchaseMazeOrder(ctx);
   if (chargeType === 34) return deliverSkinShopCharge(ctx, player, productId);

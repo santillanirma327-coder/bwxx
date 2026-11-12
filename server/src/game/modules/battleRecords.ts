@@ -1,5 +1,8 @@
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { NProto } from '../../protocol/consts.ts';
+import {replayDuanRecord} from '../services/duanMatches.ts';
+import {replayMirrorRecord} from '../services/duanMirrorMatches.ts';
+import {mirrorMasterRecord} from '../services/duanMirrorRanking.ts';
 
 export class BattleRecordsModule implements GameModule {
   readonly name = 'battleRecords';
@@ -18,6 +21,13 @@ export class BattleRecordsModule implements GameModule {
     let record: Record<string, unknown> | undefined;
     try {
       record = ctx.world.deps.repo.getBattleRecord(player.row.zone_id, id);
+      // Native ranked history sends14047/type101; the stored actual combat remains type18.
+      // This path also guards14009/14013, without acknowledging a pending live result.
+      if(record&&(record.mirror||record.duan||[18,101,105].includes(Number(record.type)))){
+        const mirror=!!record.mirror;
+        if(expectedType!==undefined&&expectedType!==(mirror?105:101))throw Error('段位赛回放类型异常');
+        if(mirror){const owner=player.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',player.row.zone_id,id);record=owner?.rid===player.rid?replayMirrorRecord(ctx,id,true):mirrorMasterRecord(ctx,id);}else record=replayDuanRecord(ctx,id,true);
+      }
     } catch (error) {
       ctx.world.log.error(`读取战报失败: ${String(error)}`);
       ctx.session.send(cmd, { res: 0, msg: '战报读取失败，请稍后重试' });
@@ -30,6 +40,7 @@ export class BattleRecordsModule implements GameModule {
     ctx.session.send(cmd, { res: 1, msg: '' });
     if (!stats) {
       const type = Number(record.type);
+      if(type===101||type===105){ctx.session.send(NProto.R14002,record);return;}
       ctx.session.send(NProto.R14002, { ...record, record_type: type === 7 ? 5 : type === 32 ? 16 : 4, is_skip: 1 });
       return;
     }
