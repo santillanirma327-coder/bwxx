@@ -33,7 +33,9 @@ export class VideoGalleryModule implements GameModule {
       const ids=filter.kind===8?[...actor.stored].reverse():videoCandidates(ctx,filter.kind),rows=[];
       for(const id of ids){
         let source;try{source=videoRecord(ctx,id);}catch(error){if(error instanceof VideoLegacyProjectionMissing)continue;throw error;}
-        const {publication:pub,record}=source;if(!videoVisible(ctx,pub)||!videoMatchesFilter(ctx,filter,pub,actor.stored))continue;
+        const {publication:pub,record}=source;
+        // A former public collection keeps its already-known metadata so the original cancel button remains usable.
+        if((!videoVisible(ctx,pub)&&!(filter.kind===8&&actor.stored.includes(id)))||!videoMatchesFilter(ctx,filter,pub,actor.stored))continue;
         const {play_num,share_num,like_num,had_liked,had_stored}=videoCounters(ctx,id,actor);
         rows.push({type:pub.kind,record_id:id,time:pub.at,play_num,share_num,like_num,had_liked,had_stored,round_now:record.round,max_round:record.max_round,result:record.result===1?1:2,combat_type:pub.combatType??0,fighter_list:pub.fighters});
       }
@@ -45,7 +47,8 @@ export class VideoGalleryModule implements GameModule {
     try{
       this.open(ctx);id=videoRecordId(ctx.data.record_id);
       const {publication,record}=videoRecord(ctx,id),actor=videoActor(ctx);
-      if(!videoVisible(ctx,publication))throw new VideoGalleryError('录像当前未公开或无权查看');
+      const removeStored=cmd===14042&&ctx.data.type===2&&actor.stored.includes(id);
+      if(!videoVisible(ctx,publication)&&!removeStored)throw new VideoGalleryError('录像当前未公开或无权查看');
       if(cmd!==14045){
         const filter=videoFilter(videoGalleryCatalog(ctx.world.deps.data),ctx.data.id);filterId=filter.id;
         if(!videoMatchesFilter(ctx,filter,publication,actor.stored))throw new VideoGalleryError('录像不属于当前分类');

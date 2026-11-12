@@ -3,14 +3,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium,settings}=require('./browserRuntime.cjs');
 async function main(){
- const rt=settings(),cold=process.argv.includes('--cold');assert.equal(rt.origin,'http://127.0.0.1:21420');assert.equal(process.env.WS_PORT,'21421');assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/video-gallery-native/'));
+ const rt=settings(),cold=process.argv.includes('--cold'),expired=process.argv.includes('--expired');assert.equal(rt.origin,'http://127.0.0.1:21420');assert.equal(process.env.WS_PORT,'21421');assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/video-gallery-native/'));
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts'),{GameData}=await import('../src/data/configLoader.ts');
  const {createHero}=await import('../src/game/services/heroState.ts'),{decode,ByteReader}=await import('../src/net/codec.ts'),{WORLD_DEPS}=await import('./testEnv.ts');
  const {startDuanMatch,settleDuanMatch}=await import('../src/game/services/duanMatches.ts');
  const recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json'))),send=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/send.json'))),data=new GameData(path.join(__dirname,'../data/config'));
  const output=path.join(rt.outputRoot,'video-gallery-browser-'+Date.now()),fixtureFile=path.join(rt.outputRoot,'fixture.json');await fs.mkdir(output,{recursive:true});
  const dbCall=fn=>{const db=new Db(rt.dbFile);try{return fn(new Repo(db));}finally{db.close();}};
- const fixture=cold?JSON.parse(await fs.readFile(fixtureFile,'utf8')):dbCall(repo=>{
+ const fixture=cold||expired?JSON.parse(await fs.readFile(fixtureFile,'utf8')):dbCall(repo=>{
   assert.equal(repo.allRoles(1).length,0);const roles=['录像真实主攻','录像真实防守','录像真实观众','录像段位参赛'].map((name,i)=>{
    const account='video_native_'+i+'_'+Date.now(),a=repo.findOrCreateAccount({account,zoneId:1}),p=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name,lev:200,career:0,sex:1,realm:1,gold:0}));
    p.set('hero',{heroes:[createHero(105010,1,[80,1,40,120][i],6)],next_id:2,max_num:100,buy_count:0});p.set('formation',{pos:{1:1}});p.set('wallet',{res:{'-3':10000}});p.set('bag',{next_id:1000,items:[]});
@@ -19,7 +19,7 @@ async function main(){
   let now=Math.floor(Date.now()/1000)-4;const p=new Player(repo,repo.getRole(roles[3].rid),()=>now),world={deps:{...WORLD_DEPS(data),repo,config:{zoneId:1,openTime:Number(process.env.OPEN_TIME),worldLevel:200}},now:()=>now,getOnline(){},log:{error(){}}},ctx={world,session:{player:p},cmd:14302,data:{type:0,is_skip:0,sys_type:1},reply(){}};
   startDuanMatch(ctx);now+=3;const battle=settleDuanMatch(ctx);assert.ok(battle);return{roles,rankedId:battle.recordIds[0],rankedSource:repo.getBattleRecord(1,battle.recordIds[0]),rankedState:repo.loadModule(p.rid,'kfLol',null)};
  });
- const report={passed:false,cold,checks:[],packets:[],requests:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});let page,key;
+ const report={passed:false,cold,expired,checks:[],packets:[],requests:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});let page,key;
  const save=()=>fs.writeFile(fixtureFile,JSON.stringify(fixture,(_k,v)=>typeof v==='bigint'?String(v):v));
  const wait=async(start,cmd)=>{for(let n=0;n<600;n++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key);if(p)return p.data;await page.waitForTimeout(50);}throw Error('Missing packet '+cmd+' for '+key);};
  const ask=async(cmd,args={})=>{const start=report.packets.length;await page.evaluate(({cmd,args})=>NetMgr.gInst().sendMsg(cmd,args),{cmd,args});return wait(start,cmd);};
@@ -48,7 +48,7 @@ async function main(){
   const stage=control.stage,b=control.getTransformedBounds(stage),x=b.x+b.width/2,y=b.y+b.height/2,canvas=document.querySelector('canvas').getBoundingClientRect();let hit=stage.$hitTest(x,y);while(hit&&hit!==control)hit=hit.parent;if(hit!==control)throw Error('Obscured native control '+JSON.stringify(target));
   return{x:canvas.left+x*canvas.width/stage.stageWidth,y:canvas.top+y*canvas.height/stage.stageHeight};
  },target);assert.ok(pt.x>=0&&pt.x<=900&&pt.y>=0&&pt.y<=1100);await page.mouse.click(pt.x,pt.y);}
- async function gallery(){await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});MainCtrl.gInst().selectMainFunc(MainConst.funcGroup.city);});await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.cityMainUi)?.visible);const start=report.packets.length;await mouse({kind:'entry'});await wait(start,14040);await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.vdoMainUi)?.visible&&ViewMgr.gInst().getViewByName(ViewConst.vdoMainUi).m_pageGroup[0]?.matchCltn?.source?.some(r=>r));}
+ async function gallery(){await page.evaluate(()=>{ViewMgr.gInst().closeExceptPointView({[ViewConst.mainUpUi]:true});MainCtrl.gInst().selectMainFunc(MainConst.funcGroup.city);});await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.cityMainUi)?.visible);const start=report.packets.length;await mouse({kind:'entry'});await wait(start,14040);await page.waitForFunction(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.vdoMainUi),rows=v?.m_pageGroup[0]?.matchCltn?.source;return v?.visible&&Array.isArray(rows)&&rows.every(r=>r);});}
  async function tab(index,id){await page.evaluate(index=>{const v=ViewMgr.gInst().getViewByName(ViewConst.vdoMainUi),vp=v.tabScroll.viewport;vp.scrollH=index>2?Math.max(0,vp.contentWidth-vp.width):0;},index);const start=report.packets.length;await mouse({kind:'tab',index});const panel=await wait(start,14040);assert.equal(panel.id,id);await page.waitForTimeout(500);return panel;}
  async function finishVideo(name){await page.waitForFunction(()=>ViewMgr.gInst().viewIsVisible(ViewConst.vdoRslt),null,{timeout:120000});await page.waitForFunction(()=>!EntityMgr.gInst().getIsFighting());assert.deepEqual(await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.vdoRslt);return[v.cp30.text,v.cp31.text];}),name);await shot('native-video-result-'+name[0]);}
  async function chatLink(){
@@ -58,21 +58,29 @@ async function main(){
   const start=report.packets.length;await page.mouse.click(point.x,point.y);assert.equal((await wait(start,14002)).type,99);assert.ok(report.requests.slice().some(p=>p.cmd===14045));
  }
  try{
-  if(!cold){
+  if(!cold&&!expired){
    await login(0);await page.evaluate(rid=>RoleCtrl.gInst().Send12064(new int64(Math.floor(rid/4294967296),rid%4294967296),1),fixture.roles[1].rid);await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.roleInfoUi)?.visible);
    let start=report.packets.length;await mouse({kind:'view',view:'roleInfoUi',cp:'cp15'});const result=await wait(start,14030);assert.equal(result.res,1);fixture.recordId=String(result.record_id);const record=await wait(start,14002);assert.equal(record.type,2);assert.equal(record.result,1);fixture.rounds=record.round_list;await save();
    await page.waitForFunction(()=>ViewMgr.gInst().viewIsVisible(ViewConst.exchangSuccessUi),null,{timeout:120000});await shot('01-native-real-duel-victory');report.checks.push('Original player profile mouse cp15 creates a real durable duel; natural live combat reaches victory before gallery inspection');
   }
-  await login(2);await gallery();assert.equal((await ask(14046)).like_num,cold?2:3);await shot(cold?'01-cold-original-city-gallery':'02-original-city-gallery');
+  await login(2);await gallery();assert.equal((await ask(14046)).like_num,cold?2:3);await shot(expired?'01-expired-gallery':cold?'01-cold-original-city-gallery':'02-original-city-gallery');
+  if(expired){
+   const baseline=dbCall(repo=>({record:repo.getBattleRecord(1,fixture.rankedId),owner:repo.loadModule(fixture.roles[3].rid,'kfLol',null)}));
+   let start=report.packets.length;await mouse({kind:'bottom',cp:'cp1'});const collection=await wait(start,14040);assert.equal(collection.id,22);assert.equal(collection.record_list.length,2);assert.ok(collection.record_list.some(r=>Number(r.record_id)===fixture.rankedId));await shot('02-expired-ranked-collection-remains-removable');
+   assert.equal((await ask(14044,{id:22,record_id:fixture.rankedId})).res,0);assert.equal((await ask(14043,{id:22,record_id:fixture.rankedId})).res,0);
+   start=report.packets.length;await mouse({kind:'row',collection:true,id:fixture.rankedId,cp:'cp3'});assert.equal((await wait(start,14042)).res,1);await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.vdoClctUi)?.matchCltn?.source?.length===1);await shot('03-expired-ranked-slot-released');
+   assert.deepEqual((await ask(14040,{id:20})).record_list,[]);assert.deepEqual(dbCall(repo=>({record:repo.getBattleRecord(1,fixture.rankedId),owner:repo.loadModule(fixture.roles[3].rid,'kfLol',null)})),baseline);
+   report.checks.push('Actual season-end default-main cold boot retains previously collected frozen metadata; replay/share stay denied, original cancel mouse button releases the slot without changing owner records');
+  }else{
   if(!cold){
    let start=report.packets.length;await mouse({kind:'row',id:Number(fixture.recordId),cp:'cp4'});assert.equal((await wait(start,14041)).new_like_num,1);await page.waitForFunction(()=>VdoCtrl.gInst()._likeNums===2);
    start=report.packets.length;await mouse({kind:'row',id:Number(fixture.recordId),cp:'cp2'});assert.equal((await wait(start,14042)).res,1);
    start=report.packets.length;await mouse({kind:'row',id:Number(fixture.recordId),cp:'cp1'});await page.waitForFunction(()=>ViewMgr.gInst().viewIsVisible(ViewConst.vdoChat));await mouse({kind:'view',view:'vdoChat',cp:'cp0'});const share=await wait(start,10400);assert.ok(share.msg.startsWith('{video,本周热门,'+fixture.recordId+','));fixture.share=share.msg;assert.equal((await wait(start,14043)).share_num,1);await save();await shot('03-native-like-collect-share');
    report.checks.push('Original row mouse buttons consume one of three likes, collect a real battle, and world-share its frozen names through actual10400 then14043');
   }
-  let start=report.packets.length;await mouse({kind:'bottom',cp:'cp1'});const collected=await wait(start,14040);assert.equal(collected.id,22);assert.equal(collected.record_list.length,1);assert.equal(collected.record_list[0].had_liked,1);assert.equal(collected.record_list[0].had_stored,1);await shot(cold?'02-cold-restored-collection':'04-native-collection');await mouse({kind:'view',view:'vdoClctUi',cp:'cp1'});
+  let start=report.packets.length;await mouse({kind:'bottom',cp:'cp1'});const collected=await wait(start,14040);assert.equal(collected.id,22);assert.equal(collected.record_list.length,cold?2:1);const storedDuel=collected.record_list.find(r=>Number(r.record_id)===Number(fixture.recordId));assert.equal(storedDuel.had_liked,1);assert.equal(storedDuel.had_stored,1);await shot(cold?'02-cold-restored-collection':'04-native-collection');await mouse({kind:'view',view:'vdoClctUi',cp:'cp1'});
   const ranked=await tab(5,20);assert.ok(ranked.record_list.some(r=>Number(r.record_id)===fixture.rankedId));await shot(cold?'03-cold-ranked-gallery':'05-native-ranked-gallery');
-  if(!cold){await tab(0,1);start=report.packets.length;await mouse({kind:'row',id:Number(fixture.recordId),cp:'cp9'});assert.equal((await wait(start,14044)).share_num,1);assert.equal((await wait(start,14002)).type,99);await finishVideo([fixture.roles[0].name,fixture.roles[1].name]);
+  if(!cold){start=report.packets.length;await mouse({kind:'row',id:fixture.rankedId,cp:'cp2'});assert.equal((await wait(start,14042)).res,1);await tab(0,1);start=report.packets.length;await mouse({kind:'row',id:Number(fixture.recordId),cp:'cp9'});assert.equal((await wait(start,14044)).share_num,1);assert.equal((await wait(start,14002)).type,99);await finishVideo([fixture.roles[0].name,fixture.roles[1].name]);
    await mouse({kind:'view',view:'vdoRslt',cp:'cp2'});await page.waitForFunction(()=>ViewMgr.gInst().viewIsVisible(ViewConst.fightCountUi));await shot('06-native-video-statistics');report.checks.push('Original play button14044 shows exact type99 combat, natural VdoRslt and actual damage statistics through its mouse button');
   }else{
    await chatLink();await finishVideo([fixture.roles[0].name,fixture.roles[1].name]);report.checks.push('After actual server stop/cold login, original10413 restores the video link and a real text-link mouse click sends14045 and plays identical type99 battle');
@@ -80,6 +88,7 @@ async function main(){
   }
   const durable=dbCall(repo=>({record:repo.getBattleRecord(1,Number(fixture.recordId)),ranked:repo.getBattleRecord(1,fixture.rankedId),rankedState:repo.loadModule(fixture.roles[3].rid,'kfLol',null)}));assert.deepEqual(durable.ranked,fixture.rankedSource);assert.deepEqual(durable.rankedState,fixture.rankedState);
   if(!cold){fixture.source=durable.record;await save();}else assert.deepEqual(durable.record,fixture.source);
+  }
   report.nativeErrors.push(...await page.evaluate(()=>globalThis.__videoErrors??[]));report.canceledAudio=[];
   for(const resource of [...report.resources])if(resource.error==='net::ERR_ABORTED'&&new URL(resource.url).pathname.endsWith('.m4a')){
    const response=await page.request.get(resource.url);assert.equal(response.status(),200);const bytes=await response.body();assert.ok(bytes.length>0);

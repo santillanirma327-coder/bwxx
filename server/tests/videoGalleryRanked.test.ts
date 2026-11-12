@@ -50,7 +50,7 @@ test('king wheel exposes each actual encounter as kind6/type2 with its own teams
 test('foreign ranked likes/collections/share links obey current-season publication, while historical quota and owner records remain readable',t=>{
   const f=fixture(t),b=f.battle(),id=b.recordIds[0];assert.equal(f.call(14041,{id:20,record_id:id}).res,1);assert.equal(f.call(14042,{id:20,record_id:id,type:1}).res,1);
   const msg=`{video,跨服段位,${id},段位录像发起者,段位真实防守}`;f.call(10400,{channel:1,msg});assert.ok(f.packets.some(p=>p.cmd===10400));assert.equal(f.call(14043,{id:20,record_id:id}).share_num,1);
-  f.clock(anchor+21*86400+1);const before=f.sql();assert.equal(f.call(14046).like_num,3);assert.deepEqual(f.call(14040,{id:20}).record_list,[]);assert.deepEqual(f.call(14040,{id:22}).record_list,[]);
+  f.clock(anchor+21*86400+1);const before=f.sql();assert.equal(f.call(14046).like_num,3);assert.deepEqual(f.call(14040,{id:20}).record_list,[]);assert.equal(f.call(14040,{id:22}).record_list[0].record_id,id);
   f.call(14045,{record_id:id});assert.ok(!f.packets.some(p=>p.cmd===14002));assert.deepEqual(f.call(10413).arr1,[]);assert.equal(f.call(14040,{id:21},0).record_list[0].record_id,id);assert.deepEqual(f.sql(),before);
 });
 
@@ -60,4 +60,14 @@ for(const edit of ['record','journal','warm'])test(`ranked${edit} corruption ref
   if(edit==='journal')f.db.run("UPDATE role_module SET data='null' WHERE rid=? AND module='kfLol'",f.players[0].rid);
   if(edit==='warm'){f.players[0].read('kfLol');f.db.run("UPDATE role_module SET data='{}' WHERE rid=? AND module='kfLol'",f.players[0].rid);}
   const before=f.sql();f.call(14040,{id:20});assert.ok(!f.packets.some(p=>p.cmd===14040));f.call(14045,{record_id:id});assert.ok(!f.packets.some(p=>p.cmd===14002));assert.equal(f.call(14041,{id:20,record_id:id}).res,0);assert.deepEqual(f.sql(),before);
+});
+
+test('a collected ranked battle that loses public qualification retains frozen collection metadata and can release its slot without replay access',t=>{
+  const f=fixture(t),b=f.battle(),id=b.recordIds[0];assert.equal(f.call(14042,{id:20,record_id:id,type:1}).res,1);
+  f.clock(anchor+21*86400+1);const before=f.sql(),row=f.call(14040,{id:22}).record_list.find((r:any)=>r.record_id===id);
+  assert.ok(row,'A no-longer-public collection must remain removable through the original collection row');assert.equal(row.had_stored,1);assert.equal(row.fighter_list[0].name_1,'段位录像发起者');assert.deepEqual(f.sql(),before);
+  for(const cmd of [14041,14043,14044])assert.equal(f.call(cmd,{id:22,record_id:id}).res,0);
+  f.call(14045,{record_id:id});assert.ok(!f.packets.some(p=>p.cmd===14002));assert.deepEqual(f.sql(),before);
+  assert.equal(f.call(14042,{id:22,record_id:id,type:2}).res,1);assert.deepEqual(f.call(14040,{id:22}).record_list,[]);
+  assert.deepEqual(f.sql().records,before.records);assert.deepEqual(f.sql().modules,before.modules);assert.equal(f.call(14042,{id:20,record_id:id,type:1}).res,0);
 });
