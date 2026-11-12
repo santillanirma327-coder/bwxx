@@ -71,3 +71,7 @@ e7e414c4三进程原生首轮 `seven-goal-native/optimization-1794450339613` 暖
 冻结 `e6286472`（src `e52b4bae3420311ea3e1c37718fb74851fdc515b`）独立十进程重跑 `seven-goal-recovery-m4co2g/report.json` 通过，最终经济与前轮一致。三进程原生 `seven-goal-native/optimization-1794450639333` 暖3/到期冷1/回拨1通过，三个报告各类错误及媒体取消均0；原关闭截图只保留主UI叠层、未显主城背景，因此补验收脚本显式打开原主城后再次整套复验，运行源码保持。
 
 主城图最终轮 `seven-goal-native/optimization-1794450888354` 暖3/到期冷1/回拨1通过，暖 `seven-goal-browser-1794450891365`、到期 `1794451006773`、回拨 `1794451026782`，`seven-goal-20261112-native-clock-city.log`；每份脚本/原客户端/实际资源错误及媒体取消均0。实看回拨后的正常主城、两个角色原七日目标入口移除、原10100/10250元宝和历史118万铜钱保持，原“七天登录”独立入口仍在，未混淆两个活动。新号/历史角色都收到明确end_time0，未买的原礼包被拒，数据库与实得奖励一致。最终全量当前 `seven-goal-20261112-final-full-v2.log`，runtime/test源均冻结，待实际结束补完整数字。
+
+最终人工复核补“第8日补领后回拨第7日漏登”边界：原onEnter将实际自然日与已封顶的window.day=7比较，错误补记漏登7。基线1项0/1，694.6039ms（`seven-goal-20261112-login-day-eight-baseline.log`）；改比未封顶的observed自然日，原七日122/0、再补第2至9日对所有更早日期的冷回拨/正常向前登录矩阵后130/0，12921.859ms（`seven-goal-20261112-calendar-final.log`）。原全量v2在执行期间补了这一改动，结束14922/0/0跳过、888957.5913ms，记录为过程全量，下一轮按最终冻结源码完整执行。
+
+恢复工具增加漏登角色与“第8日真实onEnter→下一独立进程回拨第7日→登录/领奖拒绝”两阶段，最终12个独立进程通过，`seven-goal-recovery-3lKLjX/report.json`、`seven-goal-20261112-calendar-process-final.log`。原20任务/首箱/两礼包经济10350元宝/1140000铜钱保持，漏登角色logins始终空且observed固定在第8日；没有用另一角色的拒绝回包代替该角色验证。

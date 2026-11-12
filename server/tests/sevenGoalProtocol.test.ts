@@ -114,6 +114,15 @@ test('day eight is claim-only; expiry observed on query is read-only and cannot 
 test('closed login persists its observation across real Player reload and rollback without renewing gifts or missed logins',t=>{
   const f=fixture(t);f.enter();f.day(9);f.enter();const before=f.sql();f.day(2);f.cold();assert.equal(f.call(30906,{gift_id:4}).res,0);assert.equal(f.call().end_time,0);assert.deepEqual(f.sql(),before);assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);
 });
+test('claim-only day eight followed by a cold rollback cannot invent the missed seventh login',t=>{
+  const f=fixture(t);f.enter();f.day(8);f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);
+  f.day(7);f.cold();f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);assert.equal(f.call().day_list[6].task_list[0].status,0);assert.equal(f.call(30904,{task_id:85}).res,0);
+});
+for(const observed of [2,3,4,5,6,7,8,9])test('all earlier calendar-day rollbacks preserve only actually observed logins after day '+observed,t=>{
+  const f=fixture(t);f.enter();f.day(observed);f.enter();const expected=observed<=7?[1,observed]:[1];assert.deepEqual(f.p.read<any>('sevenGoal').logins,expected);
+  for(let day=1;day<observed;day++){f.day(day);f.cold();f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,expected,'rolled day '+day);}
+  if(observed<7){f.day(observed+1);f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,[...expected,observed+1]);}
+});
 for(const key of ['wallet','bag','recharge','hero','dungeon','hangup','treasure','travel','sevenGoal']) {
   test('bad actual SQL is not masked by a healthy warm pending source: '+key,t=>{
     const f=fixture(t),sources:any={hero:{heroes:[],next_id:1,max_num:100,buy_count:0},dungeon:{his:{}},hangup:{passCount:0},treasure:{boards:{},accDraw:0},travel:{events:[],seq:1,finished:[],freeUsed:0,lastRefresh:0},recharge:{total_yuan:0,vip_cum:{}}};

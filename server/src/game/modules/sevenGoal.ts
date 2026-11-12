@@ -45,9 +45,10 @@ export class SevenGoalModule implements GameModule {
     try {
       bindSevenGoal(ctx);
       const catalog=sevenGoalCatalog(ctx.world.deps.data),save=sevenGoalState(ctx,catalog),before=structuredClone(save);
-      const window=sevenGoalWindow(save.created,save.observed),actualDay=Math.floor((ctx.world.now()-save.start)/86400)+1;
+      const window=sevenGoalWindow(save.created,save.observed),actualDay=Math.floor((ctx.world.now()-save.start)/86400)+1,
+        observedDay=Math.floor((save.observed-save.start)/86400)+1;
       // A replayed earlier day cannot create a missed login; day eight has no new login task.
-      if(window.active&&actualDay===window.day&&actualDay<=7&&!save.logins.includes(actualDay))save.logins.push(actualDay);
+      if(window.active&&actualDay===observedDay&&actualDay<=7&&!save.logins.includes(actualDay))save.logins.push(actualDay);
       save.logins.sort((a,b)=>a-b);captureGoalProgress(save,sevenGoalProgress(ctx,save,catalog));
       const previous=p.read<SevenGoalSave>('sevenGoal');
       if(!isDeepStrictEqual(before,save)||!previous||previous.observed!==save.observed||previous.version!==1)p.commitMutation(()=>saveSevenGoal(ctx,save,catalog));
