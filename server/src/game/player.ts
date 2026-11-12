@@ -15,8 +15,8 @@ import {installSevenGoalValidator} from './services/sevenGoalState.ts';
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
-type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title'|'sevenGoal';
-const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title','sevenGoal']);
+type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title'|'sevenGoal'|'hero'|'dungeon'|'hangup'|'treasure'|'travel'|'recharge';
+const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title','sevenGoal','hero','dungeon','hangup','treasure','travel','recharge']);
 const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {

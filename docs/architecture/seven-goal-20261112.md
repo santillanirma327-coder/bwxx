@@ -1,6 +1,6 @@
 # 七日目标重建（2026-11-12，WIP）
 
-负责人Codex；分支 `codex/seven-goal-20261112`，起点为已发布主线 `9d63f988`。沿用持续目标，补齐8827已有内容并逐步达到相近可玩性；本批尚未注册默认309xx。
+负责人Codex；分支 `codex/seven-goal-20261112`，起点为已发布主线 `9d63f988`。沿用持续目标，补齐8827已有内容并逐步达到相近可玩性。当前工作分支已接默认309xx，正在全量及原生验收；主线尚未发布七日目标。下文保留各批原始状态。
 
 最新协作者 `b8e4b1da` 在当前依赖下的复核仍为14份独立SQLite、11项问题/2项正确行为/3项规则配置观察，`seven-goal-candidate-audit/audit-1794411718385/report.json`，日志 `codex-plan-20261111-next-seven-goal-audit.log`。重点是查询/拒绝建档、坏SQL覆盖、三类奖励先成功后保存、冷读取丢进度及普通塔误满足荆州任务。
 
@@ -39,3 +39,15 @@ Player增加紧凑来源指纹及构造时validator，后台/全新Repo保存同
 首轮进度11项10通过/1失败是测试误用item表不存在的base_id字段，改读真实表key后11/0，380.6484ms（`seven-goal-20261112-progress-first.log`、`seven-goal-20261112-progress-second.log`）。真实处理器+部分SQL失败钩子相关171/0，17335.154ms，`seven-goal-20261112-hooks-first.log`。协议首轮100项98/2，两项是故障注入测试先经正常Repo写非法hero/dungeon空对象被已有validator提前拒绝，已改为合法源热加载后直接破坏SQL。最终本批相关192通过/0失败/0跳过，17894.1013ms，`seven-goal-20261112-protocol-second.log`；命令为 `node --test --test-reporter=tap tests/sevenGoal*.test.ts tests/recruitEconomy.test.ts tests/heroEconomy.test.ts tests/guildFeteAtomic.test.ts tests/help.test.ts tests/travelEconomy.test.ts tests/maze.test.ts`。
 
 以上仍不是完整发布验收：尚需覆盖更多有效/损坏来源与经济边界、持久独立进程恢复及原生界面真实鼠标和停服冷验，随后完整回归、默认装配、主线发布。当前不据此宣称七日目标已默认可用。
+
+## 来源、实时界面、恢复及默认链第三批
+
+Player紧凑指纹扩展到hero/dungeon/hangup/treasure/travel/recharge，仅消费者显式启用守卫；真实SQL即使是合法新内容也不能被旧热缓存当作当前依据。查询/领奖同时检查SQL与合法pending；hero完整语义及游历事件唯一/互斥历史保留到后续写入validator，不捕获会话。武将获得/训练和材料消耗/重生、神兵真实背包强化/分解前保留已观察峰值。招募/擂台/军团副本/寻宝/充值/征战/普通塔/荆州的成功结算同步目标真实值，提交后合并推原面板。到期后的真实成功行为只保存关闭观察，不增加活动次数。
+
+再次追原SeTgtUi发现30901只替换控制器模型，不重绘当前任务列表，因此在完整30901后补安全30903：仅当前已开放、前置已领且自身未领的正进度任务。已领、未来、链锁任务都不推30903，避免原端直接按progress把它们重置成可领。连续领奖无需切走页签才能更新下一个按钮；原生验收将专门检查这一点。
+
+本批新增合法较新SQL拒绝、资源/堆叠/实例上限与精确临界、旧候选已领/礼包/宝箱实际处理器迁移、真实武将升级/重生与神兵强化部分SQL回滚等。相关326通过/0失败/0跳过，45854.0071ms，`seven-goal-20261112-live-boundaries-first.log`；全部沿用affinity3/Idle。
+
+`node tools/sevenGoalRecoveryProbe.ts` 实际十个独立Node进程顺序打开同一隔离SQLite，`seven-goal-recovery-UE9Kqx/report.json`、`seven-goal-20261112-recovery-first.log`，通过。明确预置的是原角色等级/征战70/普通塔50历史，未预置目标已领；20任务领取、首宝箱、免费/150元宝礼包均实际处理器完成，分别在receipt写后注入失败、独立重试、冷读拒重、到期和再进程回拨验证。独立按原描述符汇总最终10350元宝/1140000铜钱及六类道具一致，登录只保留1/7，不冒称十进程期间真实在线七天或完成历史70关。
+
+默认链三项基线0通过/3失败，869.2319ms（`seven-goal-20261112-activation-baseline.log`）；接入createModules后，默认唯一处理器、新号免费礼包、真实十连战将→第2日task23→冷拒重3项和旧段位默认链5项共8通过/0失败，1929.4266ms（`seven-goal-20261112-activation-first.log`）。当前全量运行 `seven-goal-20261112-default-full-first.log`；默认主入口原生启动器只断言模块/协议和隔离环境，不临时注入玩法。暖/实际停服冷验及到期回拨验收继续，尚不合main。

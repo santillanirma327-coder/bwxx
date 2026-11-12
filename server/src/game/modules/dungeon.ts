@@ -42,6 +42,7 @@ export {
  *   costConfig  购买次数花费 {type, min_count, max_count, gold}
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
+import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Session } from '../session.ts';
 import type { Player } from '../player.ts';
@@ -736,6 +737,7 @@ export class DungeonModule implements GameModule {
           h.count += 1;
           if (firstTime) h.first_time = ctx.world.now();
           save.his[String(dungeonId)] = h;
+          observeSevenGoal(ctx);
           if (type === 1) observeLuoyangGiftProgress(ctx);
           player.afterCommit(() => markSystemDirty(player, 'achieve'));
         }
@@ -1416,6 +1418,7 @@ export class DungeonModule implements GameModule {
     }
     save.trial.next = order + clearedStages;
     if (wonOrders.length > 0) {
+      observeSevenGoal(ctx);
       player.afterCommit(() => markSystemDirty(player, 'achieve'));
       recordTrialRanking(ctx.world, player);
       /** ★ 通关记录改了必须落盘（漏了这行 = 进度全丢，见 `getSave` 的长注释） */

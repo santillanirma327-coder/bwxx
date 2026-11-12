@@ -1,4 +1,5 @@
 import {MazeOrderError} from '../services/mazeOrder.ts';
+import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
 // Domain helpers live in rechargeState; these re-exports preserve existing callers.
 import {
   getRechargeSave,
@@ -495,6 +496,7 @@ export class RechargeModule implements GameModule {
       noteChargeDay(player, ctx.world.now());
       recordActivityCharge(ctx, price * quantity);
       observeLuoyangGiftProgress(ctx);
+      observeSevenGoal(ctx);
     }
 
     /** VIP 等级可能提升 -> 推送角色数据（客户端读 `vip_lev`） */

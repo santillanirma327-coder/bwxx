@@ -19,6 +19,7 @@
  *   共 601 关 / 60 章。pm_* 就是「每分钟」的挂机收益。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
+import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
@@ -370,6 +371,7 @@ export class HangupModule implements GameModule {
           ];
           save.cur_id += 1;
           save.passCount += 1;
+          observeSevenGoal(ctx);
         }
         save.last_record_id = ctx.world.deps.repo.insertBattleRecord(player.row.zone_id, player.rid,
           record as unknown as Record<string, unknown>);

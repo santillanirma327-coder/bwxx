@@ -123,7 +123,7 @@ import { getFormationFor } from './formation.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 /** ★ VIP 任务累计计数（`vip_data#3` 的 trigger_type=116「军团副本挑战次数」） */
 import { bumpVipTask } from './recharge.ts';
-import {recordSevenGoal} from '../services/sevenGoalProgress.ts';
+import {recordSevenGoal,observeSevenGoal} from '../services/sevenGoalProgress.ts';
 import { recordGameplayAchievement } from '../services/achievementProgress.ts';
 import { pushRoleData, computeFightCapacity, buildLooks } from './role.ts';
 /**
@@ -1988,6 +1988,7 @@ export class GuildModule implements GameModule {
           addActive(txCtx, g, 3, 1);
           dailyTaskProgress(player, DAILY_TASK.guildDungeon, 1);
           bumpVipTask(player, 'guildDungeon');
+          observeSevenGoal(ctx);
         }
         ctx.world.deps.repo.saveGuild(g);
         return hurt;

@@ -68,5 +68,5 @@ test('success counters are disabled with the module, stop at expiry and roll bac
   f.world.modules=[{name:'sevenGoal'}];const original=f.repo.saveModule.bind(f.repo),before=f.sql();f.repo.saveModule=(...a)=>{original(...a);throw Error('partial SQL');};
   assert.throws(()=>f.p.commitMutation(()=>recordSevenGoal(f.ctx,'warRecruit',10)));assert.deepEqual(f.sql(),before);assert.equal(f.p.read('sevenGoal'),undefined);
   f.repo.saveModule=original;f.p.commitMutation(()=>recordSevenGoal(f.ctx,'warRecruit',10));f.cold();assert.equal(f.state().counters.warRecruit,10);
-  f.world.now=()=>now+9*86400;const prior=f.sql();f.p.commitMutation(()=>recordSevenGoal(f.ctx,'warRecruit',10));assert.deepEqual(f.sql(),prior);assert.equal(f.state().counters.warRecruit,10);
+  f.world.now=()=>now+9*86400;f.p.commitMutation(()=>recordSevenGoal(f.ctx,'warRecruit',10));assert.equal(f.state().counters.warRecruit,10);f.world.now=()=>now;f.cold();assert.ok(f.state().observed>=now+9*86400);assert.equal(f.state().counters.warRecruit,10);
 });

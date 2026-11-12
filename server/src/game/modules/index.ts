@@ -148,6 +148,7 @@ import { DsoSkinModule } from './activity/dsoSkin.ts';
 import { DuanModule } from './duan.ts';
 import { DuanOrderModule } from './duanOrder.ts';
 import { DuanMirrorModule } from './duanMirror.ts';
+import { SevenGoalModule } from './sevenGoal.ts';
 
 /**
  * 模块注册顺序 = 进场时 onEnter 的下发顺序，请保持登录/角色在前的顺序。
@@ -247,6 +248,7 @@ export function createModules(): GameModule[] {
   new DgnModule(),
   new GuildWarModule(),
   new SevenLoginModule(),
+  new SevenGoalModule(),
   new CraftingModule(),
   new GiftSelectionModule(),
   new BagSellingModule(),

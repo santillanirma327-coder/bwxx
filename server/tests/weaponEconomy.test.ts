@@ -30,8 +30,18 @@ function fixture() {
     getHeroes(player).heroes[0].weapon_list = [{ id: item.id, base_id: BASE, pos: 1, lev }];
     player.markDirty('hero'); return item.id;
   };
-  return { db, repo, player, call, reload, snapshot, worn, packets };
+  return { db, repo, player, world, call, reload, snapshot, worn, packets };
 }
+
+test('seven-day weapon progress observes authoritative inventory upgrades and rolls back with their SQL',()=>{
+  const f=fixture();try {
+    f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>f.player.row.created_at+1;
+    const id=f.worn(10);addItem(f.player,BASE,3);addByLabel(f.player,'coin',100000);f.player.flush(true);
+    const original=f.repo.saveModule.bind(f.repo),before=f.snapshot();f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal weapon partial SQL');};
+    assert.equal(f.call(20022,{hero_id:1,pos:1}).res,0);assert.deepEqual(f.snapshot(),before);assert.equal(f.reload().read('sevenGoal'),undefined);
+    f.repo.saveModule=original;assert.equal(f.call(20022,{hero_id:1,pos:1}).res,1);assert.equal(findItemById(f.reload(),id)?.lev,11);assert.equal(f.reload().read<any>('sevenGoal').tasks[63].progress,11);
+  }finally{f.db.close();}
+});
 
 test('weapon wear splits one stacked instance, preserves its ID and prevents duplicate ownership', () => {
   const f = fixture(); try {

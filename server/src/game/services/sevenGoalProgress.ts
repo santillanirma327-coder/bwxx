@@ -8,6 +8,7 @@ import {endlessFloorsFromSave} from './progress.ts';
 import {sevenGoalCatalog, sevenGoalWindow, type GoalCatalog, type GoalTask} from './sevenGoalRules.ts';
 import {sevenGoalState, saveSevenGoal, goalCounterNames, type SevenGoalSave} from './sevenGoalState.ts';
 import type {Player} from '../player.ts';
+import {markSystemDirty} from './systemSync.ts';
 
 type Row = Record<string, any>;
 const object = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -25,10 +26,11 @@ function scalarSource(raw: unknown, fields: string[]): void {
 /** No get/defaults or peek-only shortcuts: cold SQL and legitimate pending both participate. */
 export function sevenGoalProgress(ctx: GameContext, save: SevenGoalSave, catalog = sevenGoalCatalog(ctx.world.deps.data)): Map<number, number> {
   const p=ctx.session.player!, data=ctx.world.deps.data;
-  assertEconomicState(ctx,['recharge','bag']); p.assertModuleSource('bag');
+  assertEconomicState(ctx,['recharge','bag']); p.assertModuleSource('bag');p.assertModuleSource('recharge');
   const heroes=heroSource(ctx);assertDungeonProgressState(p);p.readValidated('travel',assertTravelProgressSave);
   const hangup=p.readValidated<Row>('hangup', raw=>scalarSource(raw,['passCount']));
   const treasure=p.readValidated<Row>('treasure',raw=>scalarSource(raw,['accDraw']));
+  for(const key of ['hero','dungeon','travel','hangup','treasure'] as const)p.assertModuleSource(key);
   const dungeon=p.read<Row>('dungeon'), travel=p.read<Row>('travel'), recharge=p.read<Row>('recharge');
   let weapon=0;
   for(const item of p.read<Row>('bag')?.items??[]) if(data.record<Row>('item_data','get_data',item.base_id)?.group===11) {
@@ -68,14 +70,14 @@ export function sevenGoalProgress(ctx: GameContext, save: SevenGoalSave, catalog
 
 function heroSource(ctx:GameContext):Row[] {
   const data=ctx.world.deps.data;
-  return ctx.session.player!.readValidated<Row>('hero',(raw,previous?:unknown)=>{
+  const player=ctx.session.player!,value=player.readValidated<Row>('hero',(raw,previous?:unknown)=>{
     assertHeroProgressSave(raw,previous);if(raw===undefined)return;
     const ids=new Set<number>();
     for(const h of (raw as Row).heroes) {
       const base=data.record<Row>('hero_data','heroBase',h.base_id);
       if(!int(h.id,1)||ids.has(h.id)||!base||!int(h.lev,1)||!int(h.star,1)||h.star>base.max_star)fail();ids.add(h.id);
     }
-  })?.heroes??[];
+  });player.assertModuleSource('hero');return value?.heroes??[];
 }
 /** Capture actual owned-roster maxima before consumption/reset and after successful training/acquisition. */
 export function rememberSevenGoalHeroes(player:Player):void {
@@ -87,7 +89,15 @@ export function rememberSevenGoalHeroes(player:Player):void {
     const n=Math.min(task.value,heroes.filter(h=>(task.type===5?h.lev:h.star)>=task.target!).length),old=save.tasks[task.id];
     if(n>(old?.progress??0)){save.tasks[task.id]={progress:n,claimed:old?.claimed??false};changed=true;}
   }
-  if(changed)saveSevenGoal(ctx,save,catalog);
+  if(changed){saveSevenGoal(ctx,save,catalog);player.afterCommit(()=>markSystemDirty(player,'sevenGoal'));}
+}
+
+/** Existing cumulative providers own these changes; capture their real values and refresh the original panel after commit. */
+export function observeSevenGoal(ctx:GameContext):void {
+  const p=ctx.session.player;if(!p||!ctx.world.modules?.some(m=>m.name==='sevenGoal'))return;
+  const catalog=sevenGoalCatalog(ctx.world.deps.data),save=sevenGoalState(ctx,catalog);
+  if(sevenGoalWindow(save.created,save.observed).active)captureGoalProgress(save,sevenGoalProgress(ctx,save,catalog));
+  saveSevenGoal(ctx,save,catalog);p.afterCommit(()=>markSystemDirty(p,'sevenGoal'));
 }
 
 /** Detached evaluation preserves earned progress and never marks future pages claimable. */
@@ -106,7 +116,8 @@ export function recordSevenGoal(ctx: GameContext, key: typeof goalCounterNames[n
   if(!ctx.session.player||!ctx.world.modules?.some(m=>m.name==='sevenGoal'))return;
   if(!goalCounterNames.includes(key)||!int(amount,1))fail();
   const catalog=sevenGoalCatalog(ctx.world.deps.data), save=sevenGoalState(ctx,catalog);
-  if(!sevenGoalWindow(save.created,save.observed).active)return;
+  if(!sevenGoalWindow(save.created,save.observed).active){saveSevenGoal(ctx,save,catalog);return;}
   const n=(save.counters[key]??0)+amount;if(!int(n))fail();save.counters[key]=n;
   saveSevenGoal(ctx,save,catalog);
+  ctx.session.player.afterCommit(()=>markSystemDirty(ctx.session.player!,'sevenGoal'));
 }

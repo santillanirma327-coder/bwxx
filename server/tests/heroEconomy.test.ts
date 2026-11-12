@@ -10,6 +10,7 @@ import { getWallet, addRes, getRes } from '../src/game/services/wallet.ts';
 import { RES_ATTR } from '../src/game/services/attrs.ts';
 import { WORLD_DEPS } from '../tools/testEnv.ts';
 import { getDungeonSave } from '../src/game/services/dungeonState.ts';
+import {bindSevenGoal} from '../src/game/services/sevenGoalProgress.ts';
 
 function fixture() {
   const db = new Db(':memory:'); const repo = new Repo(db);
@@ -31,12 +32,13 @@ function fixture() {
   const reload = () => save(new Player(repo, repo.getRole(player.rid)!));
   const group = (...ids: number[]) => ({ ids: ids.map(id => ({ id })), item_ids: [] });
   const add = (id: number, base: number, star = 5) => { getHeroes(player).heroes.push(createHero(base, id, 1, star)); player.markDirty('hero'); };
-  return { db, repo, player, world, packets, call, save, reload, group, add };
+  return { db, repo, player, world, session, packets, call, save, reload, group, add };
 }
 
 test('seven-day copper-terrace fusion counts the real target tier with exact sacrifices and atomic retry',()=>{
   const f=fixture();try {
     f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>f.player.row.created_at+1;
+    bindSevenGoal({world:f.world,session:f.session} as any);
     const data=f.world.deps.data,base=data.record<any>('hero_data','heroBase',105010);
     for(const [id,bid] of [[2,105010],[3,Number(base.point_hero)],[4,105020],[5,105030],[6,105040]])f.add(id,bid);
     f.save();f.player.flush(true);const original=f.repo.saveModule.bind(f.repo),before=f.save();
@@ -44,8 +46,16 @@ test('seven-day copper-terrace fusion counts the real target tier with exact sac
     f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal fusion partial SQL');};
     assert.equal(f.call(20006,{loss_list}).res,0);assert.deepEqual(f.save(),before);assert.equal(f.player.read('sevenGoal'),undefined);
     f.repo.saveModule=original;assert.equal(f.call(20006,{loss_list}).res,1);
-    const saved=new Player(f.repo,f.repo.getRole(f.player.rid)!).read<any>('sevenGoal');assert.equal(saved.counters.heroFuse6,1);assert.equal(saved.counters.heroFuse5,undefined);
+    const saved=new Player(f.repo,f.repo.getRole(f.player.rid)!).read<any>('sevenGoal');assert.equal(saved.counters.heroFuse6,1);assert.equal(saved.counters.heroFuse5,undefined);assert.equal(saved.tasks[96].progress,5);assert.equal(saved.tasks[97].progress,1);
     assert.equal(f.call(20006,{loss_list}).res,0);assert.equal(f.player.read<any>('sevenGoal').counters.heroFuse6,1);
+  }finally{f.db.close();}
+});
+test('seven-day real level upgrade and rebirth preserve the attained roster threshold across reload',()=>{
+  const f=fixture();try {
+    f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>f.player.row.created_at+1;bindSevenGoal({world:f.world,session:f.session} as any);
+    findHero(f.player,1)!.lev=29;f.player.markDirty('hero');f.player.flush(true);
+    assert.equal(f.call(20004).res,1);assert.equal(f.player.read<any>('sevenGoal').tasks[93].progress,1);
+    assert.equal(f.call(20016).res,1);assert.equal(findHero(f.player,1)!.lev,1);assert.equal(new Player(f.repo,f.repo.getRole(f.player.rid)!).read<any>('sevenGoal').tasks[93].progress,1);
   }finally{f.db.close();}
 });
 

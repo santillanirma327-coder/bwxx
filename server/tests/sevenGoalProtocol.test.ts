@@ -41,13 +41,14 @@ test('only four original receives are registered and repeated query is strict-wi
 test('real enter records only the actual day, task receipt precedes success and claimed task never receives a resetting 30903',t=>{
   const f=fixture(t);f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);assert.equal(f.last(30901).day_list[0].task_list[0].status,1);
   const send=f.ctx.session.send;f.ctx.session.send=(cmd:number,value:any)=>{if(cmd===30904&&value.res===1)assert.equal(new Player(f.repo,f.repo.getRole(f.p.rid)!).read<any>('sevenGoal').tasks[1].claimed,true);send(cmd,value);};
-  assert.equal(f.call(30904,{task_id:1}).res,1);assert.equal(f.last(30902).finish_num,1);assert.equal(f.last(30901).day_list[0].task_list[0].status,2);assert.ok(f.last(17021));assert.equal(f.last(30903),undefined);
+  assert.equal(f.call(30904,{task_id:1}).res,1);assert.equal(f.last(30902).finish_num,1);assert.equal(f.last(30901).day_list[0].task_list[0].status,2);assert.ok(f.last(17021));assert.equal(f.packets.some(p=>p.cmd===30903&&p.data.task_id===1),false);
   f.cold();const before=f.sql();assert.equal(f.call(30904,{task_id:1}).res,0);assert.deepEqual(f.sql(),before);
   f.day(4);f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1,4]);assert.equal(f.last(30901).day_list[1].task_list[0].status,0);assert.equal(f.last(30901).day_list[3].task_list[0].status,1);
 });
 test('level task chains enforce previous claims while finish_num counts only actual receipts',t=>{
   const f=fixture(t);f.enter();const before=f.sql();assert.equal(f.call(30904,{task_id:10}).res,0);assert.deepEqual(f.sql(),before);
-  for(const id of [9,10,11,12,13,14]){assert.equal(f.call(30904,{task_id:id}).res,1);assert.equal(f.last(30902).finish_num,id-8);}
+  for(const id of [9,10,11,12,13,14]){assert.equal(f.call(30904,{task_id:id}).res,1);assert.equal(f.last(30902).finish_num,id-8);
+    const updates=f.packets.filter(p=>p.cmd===30903).map(p=>p.data.task_id);assert.equal(updates.includes(id),false);if(id<14)assert.ok(updates.includes(id+1));for(const locked of [15,16,17,85])assert.equal(updates.includes(locked),false);}
   assert.equal(f.call().finish_num,6);assert.equal(f.call(30904,{task_id:14}).res,0);
   f.cold();assert.equal(f.call().finish_num,6);assert.equal(f.last(30901).day_list[0].task_list.at(-1).status,2);
 });
@@ -64,6 +65,33 @@ test('free and priced original gifts persist exact items/150 gold and quota acro
 test('insufficient money and changed wallet SQL refuse paid gift with no quota spent and no success effects',t=>{
   const f=fixture(t);f.p.set('wallet',{res:{'-3':149}});f.p.flush(true);const before=f.sql();assert.equal(f.call(30906,{gift_id:2}).res,0);assert.deepEqual(f.sql(),before);assert.equal(f.last(17021),undefined);
   f.p.read('wallet');f.repo.saveModule(f.p.rid,'wallet',{res:{'-3':1000},external:7});const changed=f.sql();assert.equal(f.call(30906,{gift_id:2}).res,0);assert.deepEqual(f.sql(),changed);
+});
+for(const key of ['hero','dungeon','hangup','treasure','travel','recharge']) {
+  test('valid newer SQL evidence also refuses stale pending reward evaluation: '+key,t=>{
+    const f=fixture(t),sources:any={hero:{heroes:[],next_id:1,max_num:100,buy_count:0},dungeon:{his:{}},hangup:{passCount:0},treasure:{boards:{},accDraw:0},travel:{events:[],seq:1,finished:[],freeUsed:0,lastRefresh:0},recharge:{total_yuan:0,vip_cum:{}}};
+    f.p.set(key,sources[key]);assert.ok(f.p.flush(true));f.call();
+    f.repo.saveModule(f.p.rid,key,{...sources[key],newEvidence:{keep:7}});const before=f.sql();
+    assert.equal(f.call(30906,{gift_id:2}).res,0);assert.deepEqual(f.sql(),before);assert.equal(f.last(17021),undefined);
+  });
+}
+for(const boundary of ['wallet','stack','instance']) {
+  test('economic native limit refuses the complete goal settlement without consuming eligibility: '+boundary,t=>{
+    const f=fixture(t);let cmd=30906,args:any={gift_id:1};
+    if(boundary==='wallet'){f.p.set('wallet',{res:{'-3':10000,'-2':0xffffffff-19999}});cmd=30904;args={task_id:9};}
+    if(boundary==='stack')f.p.set('bag',{next_id:2,items:[{id:1,base_id:1000050,num:0x7fffffff-19,bind:1}]});
+    if(boundary==='instance')f.p.set('bag',{next_id:0x80000000,items:[]});
+    assert.ok(f.p.flush(true));const before=f.sql();assert.equal(f.call(cmd,args).res,0);assert.deepEqual(f.sql(),before);assert.equal(f.last(17021),undefined);assert.equal(f.last(12011),undefined);assert.equal(f.p.read('sevenGoal'),undefined);
+  });
+}
+test('exact native resource and stack limits remain claimable and survive cold reload',t=>{
+  const f=fixture(t);f.p.set('wallet',{res:{'-3':10000,'-2':0xffffffff-20000}});f.p.set('bag',{next_id:2,items:[{id:1,base_id:1000050,num:0x7fffffff-20,bind:1}]});f.p.flush(true);
+  assert.equal(f.call(30904,{task_id:9}).res,1);assert.equal(f.p.read<any>('wallet').res['-2'],0xffffffff);assert.equal(f.call(30906,{gift_id:1}).res,1);f.cold();assert.equal(countItem(f.p,1000050),0x7fffffff);
+});
+test('candidate legacy receipts are retained while old unclaimed trial progress is ignored through the real handlers',t=>{
+  const f=fixture(t);f.day(7);f.p.set('sevenGoal',{tasks:{1:{progress:1,status:2},73:{progress:999,status:1}},gifts:{1:1},treasure:[1]});assert.ok(f.p.flush(true));f.cold();const before=f.sql(),panel=f.call();
+  assert.equal(panel.finish_num,1);assert.equal(panel.day_list[5].task_list.find((t:any)=>t.task_id===73).progress,0);assert.equal(panel.day_list[0].gift_list[0].remain_num,0);
+  for(const [cmd,args] of [[30904,{task_id:1}],[30904,{task_id:73}],[30905,{treasure_id:1}],[30906,{gift_id:1}]])assert.equal(f.call(cmd as number,args as any).res,0);assert.deepEqual(f.sql(),before);
+  assert.equal(f.call(30906,{gift_id:2}).res,1);f.cold();const save=f.p.read<any>('sevenGoal');assert.equal(save.tasks[1].claimed,true);assert.deepEqual(save.chests,[1]);assert.equal(save.gifts[1],1);assert.equal(save.gifts[2],1);assert.equal(save.legacy.tasks[73].progress,999);
 });
 test('chest receipts follow the original prefix and count claimed tasks, preserving unreachable original threshold100',t=>{
   const f=fixture(t);f.day(7);f.seedClaims(19);const before=f.sql();assert.equal(f.call(30905,{treasure_id:1}).res,0);assert.deepEqual(f.sql(),before);

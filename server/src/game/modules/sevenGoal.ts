@@ -9,6 +9,7 @@ import {pushRoleData} from './role.ts';
 import {BagModule,StorageType} from './bag.ts';
 import {isDeepStrictEqual} from 'node:util';
 import {sendBadParam} from './error.ts';
+import {registerSystemPush,qctx} from '../services/systemSync.ts';
 
 const validId=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0&&v<=0x7fffffff;
 const finished=(s:SevenGoalSave)=>Object.values(s.tasks).filter(t=>t.claimed).length;
@@ -21,9 +22,21 @@ function payload(ctx:GameContext,catalog:GoalCatalog,save:SevenGoalSave) {
       task_list:day.tasks.map(id=>goalTaskView(catalog.tasks.find(t=>t.id===id)!,save,progress)),
       gift_list:day.gifts.map(id=>({gift_id:id,remain_num:Math.max(0,catalog.gifts.find(g=>g.id===id)!.limit-(save.gifts[id]??0))}))})),deprecate_task_list:[]};
 }
+function sendPanel(ctx:GameContext,catalog:GoalCatalog,save:SevenGoalSave,panel:ReturnType<typeof payload>):void {
+  ctx.session.send(30901,panel);
+  if(!sevenGoalWindow(save.created,save.observed).active)return;
+  // 30901 replaces the controller model but does not repaint its current task renderers.
+  // 30903 blindly resets status from progress: never send claimed, future or chain-locked tasks.
+  for(const day of panel.day_list)if(day.day<=panel.day)for(const view of day.task_list) {
+    const task=catalog.tasks.find(t=>t.id===view.task_id)!;
+    if(view.status!==2&&view.progress>0&&(task.previous===undefined||save.tasks[task.previous]?.claimed))
+      ctx.session.send(30903,{task_id:view.task_id,progress:view.progress});
+  }
+}
 export class SevenGoalModule implements GameModule {
   readonly name='sevenGoal';
   register(reg:ModuleRegistrar):void {
+    registerSystemPush('sevenGoal',session=>this.query(qctx(session)));
     reg.on(30901,ctx=>this.query(ctx));
     for(const cmd of [30904,30905,30906])reg.on(cmd,ctx=>this.claim(ctx));
   }
@@ -38,12 +51,12 @@ export class SevenGoalModule implements GameModule {
       save.logins.sort((a,b)=>a-b);captureGoalProgress(save,sevenGoalProgress(ctx,save,catalog));
       const previous=p.read<SevenGoalSave>('sevenGoal');
       if(!isDeepStrictEqual(before,save)||!previous||previous.observed!==save.observed||previous.version!==1)p.commitMutation(()=>saveSevenGoal(ctx,save,catalog));
-      ctx.session.send(30901,payload(ctx,catalog,save));
+      sendPanel(ctx,catalog,save,payload(ctx,catalog,save));
     }catch(error){ctx.world.log.error('七日目标登录校验失败 rid='+p.rid+': '+String(error));}
   }
   private query(ctx:GameContext):void {
     if(!ctx.session.player)return;
-    try{const catalog=sevenGoalCatalog(ctx.world.deps.data);ctx.session.send(30901,payload(ctx,catalog,sevenGoalState(ctx,catalog)));}
+    try{const catalog=sevenGoalCatalog(ctx.world.deps.data),save=sevenGoalState(ctx,catalog);sendPanel(ctx,catalog,save,payload(ctx,catalog,save));}
     catch(error){ctx.world.log.error('七日目标查询拒绝 rid='+ctx.session.player.rid+': '+String(error));sendBadParam(ctx);}
   }
   private claim(ctx:GameContext):void {
@@ -80,7 +93,7 @@ export class SevenGoalModule implements GameModule {
           for(const packet of outbox)ctx.session.send(packet.cmd,packet.data);ctx.session.send(17000,bag);
           ctx.session.send(ctx.cmd,{res:1,msg:'',[key]:id,...(ctx.cmd===30906?{remain_num:remaining}:{})});
           if(ctx.cmd===30904)ctx.session.send(30902,{finish_num:finished(save)});
-          pushGainPopup(ctx.session,got);ctx.session.send(30901,panel);
+          pushGainPopup(ctx.session,got);sendPanel(ctx,catalog,save,panel);
         });
       });
     }catch(error){ctx.world.log.warn('七日目标结算拒绝 rid='+p.rid+': '+String(error));

@@ -25,6 +25,7 @@ import { pushRoleData, buildLooks, computeFightCapacity } from './role.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 /** ★ VIP 任务累计计数（`vip_data#3` 的 trigger_type=50「擂台挑战次数」） */
 import { bumpVipTask } from './recharge.ts';
+import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { makeBattleRecord, ourUnits } from '../services/battle.ts';
 import { fightCapacity } from '../services/fighting.ts';
@@ -457,6 +458,7 @@ export class ArenaModule implements GameModule {
           ...(nextFoe && foe.player ? [{ rid: foe.player.rid, save: nextFoe, challenged: false }] : [])], now);
         dailyTaskProgress(player, DAILY_TASK.arena, 1);
         bumpVipTask(player, 'arenaFight');
+        observeSevenGoal(ctx);
       });
     } catch (error) {
       ctx.world.log.error(`保存擂台战报失败: ${String(error)}`);

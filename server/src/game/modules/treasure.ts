@@ -3,6 +3,7 @@ import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
 import { canAfford, costByDesc, grantByDesc, parseDescriptors, pushGainPopup } from '../services/rewards.ts';
 import { labelToAttr } from '../services/attrs.ts';
 import { TREASURE_LOCAL, treasureDay, treasureStat, type TreasureSave, type TreasureBoard } from '../services/treasureState.ts';
+import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
 type Row = Record<string, any>;
 const RECORD_MAX = 20;
 function positive(n: unknown): number { const value=Number(n); if(!Number.isSafeInteger(value)||value<=0)throw Error('寻宝配置数值无效');return value; }
@@ -71,6 +72,7 @@ export class TreasureModule implements GameModule {
   }
   const max=Math.max(...milestones(ctx).filter(r=>r.type===type).map(r=>positive(r.luck_value)));if(!Number.isSafeInteger(max))throw Error('寻宝幸运值档位缺失');
   b.luck=Math.min(max,b.luck+TREASURE_LOCAL.luckPerDraw*times);b.records.push(...records);b.records=b.records.slice(-RECORD_MAX);s.accDraw!+=times;s.dailyUsed!+=times;
+  observeSevenGoal(ctx);
   const items=new Map<number,number>(),assets=new Map<string,number>();
   for(const item of got.items)items.set(item.base_id,(items.get(item.base_id)??0)+item.num);
   for(const item of got.assets)assets.set(item.label,(assets.get(item.label)??0)+item.num);
