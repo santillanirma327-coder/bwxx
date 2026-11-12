@@ -29,6 +29,7 @@ import { rankDetailsHidden } from '../services/systemSettings.ts';
 import { quickRanked, quickTerm } from '../services/quickActivity.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import {enqueueRankQuery} from '../services/rankQueryBatch.ts';
+import {warlordsQualifierRank} from '../services/warlordsProtocol.ts';
 
 /** 客户端 `RankConst.RankType` */
 export const RANK_TYPE = {
@@ -190,6 +191,12 @@ export class RankModule implements GameModule {
     const num = Math.max(1, Math.min(50, Math.floor(Number(ctx.data.num) || PAGE_SIZE)));
     const player = ctx.session.player;
     if(type===RANK_TYPE.guild){this.onGuildQuery(ctx,page,num);return;}
+    if(type===9){
+      if(!player||player.row.zone_id!==ctx.world.deps.config.zoneId)return;
+      try {ctx.session.send(NProto.R15001,warlordsQualifierRank(ctx.world,player.rid,page,num));}
+      catch(error){ctx.world.log.error(`逐鹿选拔排行来源异常，保留原档: ${String(error)}`);}
+      return;
+    }
     if(type===10){this.onQuickQuery(ctx,page,num);return;}
     if(type===26){this.onYanshanQuery(ctx,page,num);return;}
     if([18,20].includes(type)){this.onCrossQuery(ctx,type,page,num);return;}

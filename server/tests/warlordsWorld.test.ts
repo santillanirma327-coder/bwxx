@@ -11,7 +11,7 @@ function fixture(t:TestContext,count=2){
   p.set('hero',{heroes:[createHero(105010,1,40,6)],next_id:2,max_num:100,buy_count:0});p.set('formation',{pos:{1:1}});p.set('arena',{point:1500-i});p.set('wallet',{res:{}});p.set('bag',{items:[],next_id:1});assert.ok(p.flush(true));return p;
  });
  function boot(){world=new World({...WORLD_DEPS(data),repo,config} as any);world.now=()=>now;world.modules=createModules();world.log.error=(s:string)=>errors.push(s);world.log.info=()=>{};
-  for(const p of players)world.onlineByRid.set(p.rid,{world,player:p,send(cmd:number,value:any){if(cmd>=14240&&cmd<=14254&&schemas[cmd])encodeFrame(cmd,schemas[cmd],value,{fillDefaults:false});packets.push({owner:p.rid,cmd,data:structuredClone(value)});}} as any);
+  for(const p of players)world.onlineByRid.set(p.rid,{world,player:p,send(cmd:number,value:any){if((cmd>=14240&&cmd<=14254||cmd===15001)&&schemas[cmd])encodeFrame(cmd,schemas[cmd],value,{fillDefaults:false});packets.push({owner:p.rid,cmd,data:structuredClone(value)});}} as any);
  }
  boot();t.after(()=>{world.stop();db.close();});
  const handlers=new Map<number,any>();for(const m of world.modules)m.register({on:(cmd,h)=>handlers.set(cmd,h)});
@@ -57,4 +57,10 @@ test('truthful insufficient roster stays closed, notice is bounded and all-bye s
  const f=fixture(t);f.clock(start-1800);assert.equal(warlordsStatus(f.world).status,3);f.clock(start-1801);assert.equal(warlordsStatus(f.world).status,2);f.clock(start);f.sweep();
  while(f.read()!.phase!.stage===1){const p=f.read()!.phase!;f.clock(p.published?warlordsPhaseEnd(p):warlordsBattleAt(p));f.sweep();}
  const panel=warlordsStatus(f.world);assert.equal(panel.stage,2);assert.equal(panel.battle_loop,0);assert.equal(f.call(14243).list.length,0);assert.equal(f.call(14245,{id:BigInt(f.players[0].rid),num:1}).res,0);
+});
+test('original15001/type9 shows actual qualifying points and frozen power, preserves source and paginates offline entrants',t=>{
+ const f=fixture(t);const blank=f.sql();assert.equal(f.call(15001,{type:9,page:1,num:20}).total,0);assert.deepEqual(f.sql(),blank);f.sweep();const phase=f.read()!.phase!;f.clock(warlordsPhaseEnd(phase));f.sweep();
+ const oldName=f.players[0].name;f.repo.updateRoleFields(f.players[0].rid,{name:'赛后另名'});f.world.onlineByRid.delete(f.players[1].rid);f.players[0].set('unrelated',{pending:9});const before=f.sql();
+ const rank=f.call(15001,{type:9,page:1,num:20});assert.equal(rank.total,2);assert.deepEqual(rank.list.map((r:any)=>r.val1),[1,0]);assert.ok(rank.list.every((r:any)=>r.val2>0));assert.equal(rank.list.find((r:any)=>r.id===f.players[0].rid).name,oldName);assert.equal(rank.is_worship,1);
+ const second=f.call(15001,{type:9,page:2,num:1});assert.equal(second.list.length,1);assert.equal(second.list[0].rank,2);assert.equal(second.self_val1,rank.self_val1);assert.deepEqual(f.sql(),before);assert.equal(f.players[0].dirtyCount,1);
 });

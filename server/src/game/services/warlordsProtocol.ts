@@ -16,3 +16,11 @@ export function warlordsStatus(world:World){
 export function warlordsEndPacket(world:World){
  const j=warlordsLatestBoard(world);return{top_list:j?.view.standings!.slice(0,3).map(rank=>{const e=j.roster.entrants.find(e=>e.row.rid===rank.id)!;return{pos:rank.rank,role_id:rank.id,name:e.row.name,lev:e.row.lev,fc:e.profile.fc,looks:structuredClone(e.profile.looks)};})??[]};
 }
+/** Native type9 labels are qualifying points and fighting power, not final placement or arena score. */
+export function warlordsQualifierRank(world:World,owner:number,page:number,num:number){
+ const j=warlordsLatestEvent(world),rows=j?.view.qualifiers.map(score=>{
+  const e=j.roster.entrants.find(e=>e.row.rid===score.id)!;
+  return{rank:score.place,id:score.id,role_id:score.id,name:e.row.name,zone_id:j.roster.zone,platform:'',lev:e.row.lev,career:e.row.career,sex:e.row.sex,image:0,looks:structuredClone(e.profile.looks),val1:score.points,val2:e.profile.fc,val3:0,val4:0,desc:'',extra:[]};
+ })??[],own=rows.find(row=>row.id===owner);
+ return{type:9,page,num,total:rows.length,list:rows.slice((page-1)*num,page*num),self_rank:own?.rank??0,self_val1:own?.val1??0,self_val2:own?.val2??0,self_val3:0,self_val4:0,desc:'',is_worship:1};
+}
