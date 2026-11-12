@@ -1,0 +1,14 @@
+/** Read-only original config/protocol audit. No service, user account, default success or invented reward. */
+import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
+import {createModules} from '../src/game/modules/index.ts';
+const root=fileURLToPath(new URL('../',import.meta.url)),repo=path.resolve(root,'..'),source=name=>path.join(root,'data/config/config',name+'.json');
+const read=name=>JSON.parse(fs.readFileSync(source(name),'utf8')),send=JSON.parse(fs.readFileSync(path.join(root,'data/protocol/send.json'))),recv=JSON.parse(fs.readFileSync(path.join(root,'data/protocol/recv.json')));
+const registered=new Map();for(const mod of createModules())mod.register({on(cmd){if(registered.has(cmd))throw Error('Duplicate '+cmd);registered.set(cmd,mod.name);}});
+const items=read('item_data').get_data,packets=Object.entries(items).filter(([,row])=>row.group===27).map(([id,row])=>{const date=row.desc?.match(/有效期至：(\d{4}年\d{1,2}月\d{1,2}日\d{2}:\d{2}:\d{2})/)?.[1];return{id:Number(id),name:row.name,type:row.type,level:row.lev,statedDeadline:date??null,effect:row.effect};});
+const newbie=read('new_data'),tasks=Object.values(newbie['2']);
+const report={revision:execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim(),date:'2026-11-13',method:'Original local config and enabled default registry; no runtime gameplay or original-server verification',
+ fingerprints:Object.fromEntries(['hongbao_data','item_data','new_data'].map(name=>[name,createHash('sha256').update(fs.readFileSync(source(name))).digest('hex')])),
+ redPackets:{constants:read('hongbao_data'),items:packets,protocols:[31700,31701,31702,31703,31704,31705].map(cmd=>({cmd,registered:registered.has(cmd),request:send[cmd],response:recv[cmd]})),conclusion:'Three original global red-packet supplies explicitly expire in2020/2021; no split totals/pool is configured here. Keep expired content closed.'},
+ newbie:{configuration:newbie['1']['1'],tasks,protocols:[31101,31104,31105].map(cmd=>({cmd,registered:registered.has(cmd),request:send[cmd],response:recv[cmd]})),pushOnly:[31102,31103].map(cmd=>({cmd,registered:registered.has(cmd),response:recv[cmd]})),conclusion:'Permanent per-role3-day introductory task set with original city entry; all three receive handlers currently absent. Rebuild actual stage/login/month-card proofs and atomic claims before activation.'}};
+const output=fs.mkdtempSync(path.join(root,'data/runtime-verification/startup-candidate-audit-'));fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
+console.log(JSON.stringify({output,revision:report.revision,redPacketSupplies:packets,newbieTasks:tasks.map(t=>({id:t.id,type:t.type,value:t.value,target:t.target})),unregistered:report.newbie.protocols.filter(p=>!p.registered).map(p=>p.cmd)}));
