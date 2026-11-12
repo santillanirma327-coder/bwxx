@@ -15,6 +15,12 @@ import {pushRoleData} from '../src/game/modules/role.ts';
 import {previewPlayer} from '../src/game/services/previewPlayer.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
 const data = new GameData('data/config');
+test('evidence SQL failure rolls back the hero publication and allows an exact timestamp retry',t=>{
+ const f=fixture(t),r=f.share(),run=f.db.run.bind(f.db);
+ f.db.run=((sql:string,...args:any[])=>{const out=run(sql,...args);if(sql.startsWith('INSERT INTO chat_report_history'))throw Error('after evidence');return out;})as any;
+ f.call(10400,{channel:1,msg:f.token(r.id)});assert.ok(!f.packets.some(p=>p.cmd===10400));assert.equal(f.db.get<any>('SELECT published_at FROM hero_share WHERE id=?',r.id).published_at,null);assert.equal(f.db.all('SELECT * FROM chat_report_history').length,0);
+ f.db.run=run;f.call(10400,{channel:1,msg:f.token(r.id)});assert.ok(f.packets.some(p=>p.cmd===10400));assert.equal(f.db.all('SELECT * FROM chat_report_history').length,1);
+});
 function fixture(t:TestContext, file=':memory:') {
  const db=new Db(file),repo=new Repo(db);t.after(()=>db.close());let now=1793110000;
  const create=(name:string,zone=1,guild=0)=>{const a=repo.findOrCreateAccount({account:name,zoneId:zone}),p=new Player(repo,repo.createRole({accountId:a.id,zoneId:zone,name,lev:200,career:1,sex:1,realm:1,gold:0}),()=>now);if(guild)p.updateRole({guild_id:guild});p.set('hero',{heroes:[createHero(105010,40,40,6)],next_id:41,max_num:100,buy_count:0});p.read<any>('hero').heroes[0].jinnang_list=[{id:900,base_id:9030010,pos:1,bind:0,exattr:[]}];p.flush(true);return p;};

@@ -13,6 +13,12 @@ import {ChatModule} from '../src/game/modules/chat.ts';
 import {HeroShareModule} from '../src/game/modules/heroShare.ts';
 import {WORLD_DEPS} from '../tools/testEnv.ts';
 const data=new GameData('data/config');
+test('evidence SQL failure rolls back the equipment publication and permits an exact timestamp retry',t=>{
+ const f=fixture(t),r=f.create(),run=f.db.run.bind(f.db);
+ f.db.run=((sql:string,...args:any[])=>{const out=run(sql,...args);if(sql.startsWith('INSERT INTO chat_report_history'))throw Error('after evidence');return out;})as any;
+ f.call(10400,{channel:1,msg:f.token(r.cache_id)});assert.ok(!f.packets.some(p=>p.cmd===10400));assert.equal(f.db.get<any>('SELECT published_at FROM equipment_share WHERE id=?',r.cache_id).published_at,null);assert.equal(f.db.all('SELECT * FROM chat_report_history').length,0);
+ f.db.run=run;f.call(10400,{channel:1,msg:f.token(r.cache_id)});assert.ok(f.packets.some(p=>p.cmd===10400));assert.equal(f.db.all('SELECT * FROM chat_report_history').length,1);
+});
 const specs=[[3,'eqm_list',5001010,'equip_show'],[5,'jinnang_list',9070010,'spSilk_show'],[11,'weapon_list',11105010,'magical_show'],[22,'seal_list',6001010,'seal_show'],[25,'jade_list',4000201,'jade_show']] as const;
 function fixture(t:TestContext,file=':memory:'){
  const db=new Db(file);t.after(()=>db.close());const repo=new Repo(db);let now=1793110000;

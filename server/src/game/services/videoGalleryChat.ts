@@ -26,7 +26,7 @@ function decode(ctx:GameContext,raw:string):Publication {
   if(ctx.world.deps.repo.getGlobal(sealKey(key(value.zone,value.rid,value.at)))!==videoHash(raw))fail();
   return value;
 }
-export function publishVideoChat(ctx:GameContext,message:Record<string,any>):void {
+export function publishVideoChat(ctx:GameContext,message:Record<string,any>,beforeCommit?:()=>void):void {
   const p=ctx.session.player!,token=message.msg.match(pattern),id=Number(token?.[2]);
   if(p.lev<VIDEO_RULES.openLevel||!token||!Number.isSafeInteger(id)||id<1||![1,4,8].includes(message.channel)||
     typeof ctx.world.deps.config.platform!=='string'||!ctx.world.deps.config.platform||message.platform!==ctx.world.deps.config.platform||
@@ -44,6 +44,7 @@ export function publishVideoChat(ctx:GameContext,message:Record<string,any>):voi
     actor.lastShare=now;stats.shares++;saveVideoState(ctx,actor,stats);
     const entry:Publication={version:1,zone:actor.zone,rid:actor.rid,id,at:now,until:now+VIDEO_CHAT_SECONDS,confirmed:false,message:structuredClone(message)};
     write(ctx,publicationKey,entry);decode(ctx,JSON.stringify(entry));
+    beforeCommit?.();
   });
 }
 export function confirmVideoChat(ctx:GameContext,id:number):number {

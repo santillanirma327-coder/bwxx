@@ -7,14 +7,14 @@ const tokenPattern=/^\{qiecuo_share,([1-9]\d*),([^,{}]+),([^,{}]+)\}$/;
 export const hasDuelShareToken=(msg:string)=>msg.includes('{qiecuo_share');
 
 /** Only the original live-duel initiator may publish a token built from that record's names. */
-export function publishDuelChat(ctx:GameContext,entry:Record<string,any>):void {
+export function publishDuelChat(ctx:GameContext,entry:Record<string,any>,beforeCommit?:()=>void):void {
  const p=ctx.session.player!,token=entry.msg.match(tokenPattern),recordId=Number(token?.[1]);
  if(!token||!Number.isSafeInteger(recordId)||recordId<=0||![1,4,8].includes(entry.channel)||
     (entry.channel===4&&!p.row.guild_id))throw Error('Invalid duel share token');
  ctx.world.deps.repo.publishDuelShare({zoneId:p.row.zone_id,platform:ctx.world.deps.config.platform,
   rid:p.rid,recordId,sourceName:token[2],targetName:token[3],channel:entry.channel,
   guildId:entry.channel===4?p.row.guild_id:0,message:entry,now:ctx.world.now(),
-  keepSeconds:policy.keepSeconds,cooldownSeconds:policy.cooldownSeconds});
+  keepSeconds:policy.keepSeconds,cooldownSeconds:policy.cooldownSeconds},beforeCommit);
 }
 
 /** Filters expired in-memory copies too; history reads never delete publications or battle records. */
