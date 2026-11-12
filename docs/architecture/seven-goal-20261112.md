@@ -67,3 +67,7 @@ Player紧凑指纹扩展到hero/dungeon/hangup/treasure/travel/recharge，仅消
 过程全量最终14916/0/0跳过，854456.7279ms，`seven-goal-20261112-default-full-first.log`；源码冻结e7e414c4后的全量 `seven-goal-20261112-final-full.log` 在5547项处主动终止以修正原生新发现，不计完整通过。
 
 e7e414c4三进程原生首轮 `seven-goal-native/optimization-1794450339613` 暖3及到期冷1通过，回拨第三进程未通过（`seven-goal-browser-1794450446829`、`seven-goal-20261112-native-clock-final.log`）。SQL已保存关闭观察且新礼包会拒绝，但原回包以 `min(end,world.now())` 表达已关，客户端校时可能仍落后一秒，短暂视为活动未结束。已改成明确 `end_time=0`，直接匹配原端入口删除分支；不是重新计算期限或清权益。协议两项精确0基线0/2（600.0629ms，`seven-goal-20261112-closed-wire-baseline.log`）→修正后的七日目标全121/0（12152.7263ms，`seven-goal-20261112-closed-wire-fixed.log`）。重新冻结后完整回归和三进程原生继续待最终完成，所有失败/中止日志保留。
+
+冻结 `e6286472`（src `e52b4bae3420311ea3e1c37718fb74851fdc515b`）独立十进程重跑 `seven-goal-recovery-m4co2g/report.json` 通过，最终经济与前轮一致。三进程原生 `seven-goal-native/optimization-1794450639333` 暖3/到期冷1/回拨1通过，三个报告各类错误及媒体取消均0；原关闭截图只保留主UI叠层、未显主城背景，因此补验收脚本显式打开原主城后再次整套复验，运行源码保持。
+
+主城图最终轮 `seven-goal-native/optimization-1794450888354` 暖3/到期冷1/回拨1通过，暖 `seven-goal-browser-1794450891365`、到期 `1794451006773`、回拨 `1794451026782`，`seven-goal-20261112-native-clock-city.log`；每份脚本/原客户端/实际资源错误及媒体取消均0。实看回拨后的正常主城、两个角色原七日目标入口移除、原10100/10250元宝和历史118万铜钱保持，原“七天登录”独立入口仍在，未混淆两个活动。新号/历史角色都收到明确end_time0，未买的原礼包被拒，数据库与实得奖励一致。最终全量当前 `seven-goal-20261112-final-full-v2.log`，runtime/test源均冻结，待实际结束补完整数字。
