@@ -24,20 +24,21 @@ export function warlordsGuessPanel(world:World,owner:number){
  const j=warlordsLatestEvent(world),m=j?.event.phase?.matches.find(m=>m.left&&m.right),purse=j?warlordsPurseView(world,j.event.start,owner):undefined;
  return{list:j&&m?warlordsProfiles(j,m):[],guess_coin:purse?.available??0,guess_tar_id:purse?.bet?.target??0,guess_tar_coin:purse?.bet?.stake??0,record_id:m?.games.at(-1)?.recordId??0};
 }
-function published(world:World,j:WarlordsJournal,id:number):Row {
+/** A synchronous read projection may reuse its freshly verified journal; every selected record still reads fresh SQL/hash/owner. */
+export function warlordsPublishedFromJournal(world:World,j:WarlordsJournal,id:number):Row {
  const matches=[...j.event.history.flatMap(r=>r.matches),...(j.event.phase?.matches??[])],match=matches.find(m=>m.games.some(g=>g.recordId===id)),game=match?.games.find(g=>g.recordId===id);if(!match||!game)fail();
  const row=world.deps.repo.db.get<{rid:number;data:string}>('SELECT rid,data FROM battle_record WHERE zone_id=? AND id=?',j.event.zone,id);if(!row)fail();let record:Row;try{record=JSON.parse(row.data);}catch{fail();}
  if(warlordsCombatHash(record)!==(game as Row).hash||row.rid!==record.warlords?.spec?.left)fail();assertWarlordsRecord(j.roster,record.warlords.spec,record,game.winner,j.event.rosterHash);return record;
 }
 /** Every real same-zone tournament encounter is public; legacy/orphan type11 records are never promoted by their type alone. */
 export function warlordsPublishedRecord(world:World,id:number):{record:Row;journal:WarlordsJournal} {
- if(!integer(id,1,Number.MAX_SAFE_INTEGER))fail();const row=world.deps.repo.getBattleRecord(world.deps.config.zoneId,id) as Row|undefined,start=row?.warlords?.spec?.start;if(!integer(start))fail();const j=warlordsJournal(world,start);if(!j)fail();return{record:published(world,j,id),journal:j};
+ if(!integer(id,1,Number.MAX_SAFE_INTEGER))fail();const row=world.deps.repo.getBattleRecord(world.deps.config.zoneId,id) as Row|undefined,start=row?.warlords?.spec?.start;if(!integer(start))fail();const j=warlordsJournal(world,start);if(!j)fail();return{record:warlordsPublishedFromJournal(world,j,id),journal:j};
 }
 export function replayWarlordsRecord(ctx:GameContext,id:number):Row {if(ctx.session.player?.row.zone_id!==ctx.world.deps.config.zoneId)fail();return{...warlordsPublishedRecord(ctx.world,id).record,type:99,record_type:0,is_skip:0};}
 export function warlordsHistoryDetail(world:World,stage:unknown,rawOwner:unknown):{his_list:Row[]} {
  const owner=typeof rawOwner==='bigint'?Number(rawOwner):rawOwner;if(!integer(stage,1,6)||!integer(owner,1,Number.MAX_SAFE_INTEGER))fail();const j=warlordsLatestEvent(world);if(!j||!j.roster.entrants.some(e=>e.row.rid===owner))return{his_list:[]};
  const matches=[...j.event.history.filter(r=>r.stage===stage).map(r=>({round:r.round,matches:r.matches})),...(j.event.phase?.stage===stage?[{round:j.event.phase.round,matches:j.event.phase.matches}]:[])],rows:Row[]=[];
- for(const round of matches)for(const m of round.matches){if(m.left!==owner&&m.right!==owner)continue;for(const [i,g]of m.games.entries()){const record=published(world,j,g.recordId);rows.push({loop:stage===1?round.round:i+1,record_id:g.recordId,role_list:record.warlords.profiles.map((p:Row)=>({...structuredClone(p),result:g.winner===p.role_id?1:2}))});}}
+ for(const round of matches)for(const m of round.matches){if(m.left!==owner&&m.right!==owner)continue;for(const [i,g]of m.games.entries()){const record=warlordsPublishedFromJournal(world,j,g.recordId);rows.push({loop:stage===1?round.round:i+1,record_id:g.recordId,role_list:record.warlords.profiles.map((p:Row)=>({...structuredClone(p),result:g.winner===p.role_id?1:2}))});}}
  // Native local history has exactly three encounter panels; a qualifier request shows its latest three actual fights.
  return{his_list:stage===1?rows.slice(-3):rows};
 }
