@@ -69,6 +69,7 @@ export function readWarlordsRoster(repo:Repo,zone:number,anchor:number,start:num
  if(v===undefined){if(c?.starts.includes(start))fail();return;}shape(v,zone,anchor,start);if(!c?.starts.includes(start))fail();return structuredClone(v);
 }
 export function warlordsRosterStarts(repo:Repo,zone:number,anchor:number):number[]{return [...(calendar(repo,zone,anchor)?.starts??[])];}
+export function warlordsCalendarObserved(repo:Repo,zone:number,anchor:number):number|undefined{return calendar(repo,zone,anchor)?.observed;}
 function entrant(world:World,p:Player,point:number,rank:number):WarlordsEntrant {
  const ctx={world,session:{player:p},cmd:0,data:{},reply(){}} as unknown as GameContext,positions=warlordsTeam(ctx);
  if(!Object.keys(positions).length)throw new WarlordsRulesError('逐鹿参赛者没有真实出战阵容');

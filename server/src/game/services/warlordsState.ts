@@ -3,7 +3,7 @@ import {isDeepStrictEqual} from 'node:util';
 import type {Repo} from '../../db/repo.ts';import type {GameContext} from '../types.ts';import type {Player} from '../player.ts';
 import {WarlordsRulesError} from './warlordsRules.ts';
 type Row=Record<string,any>;
-export interface WarlordsSave {version:1;owner:number;zone:number;observed:number;positions:Record<string,number>;legacy?:unknown;metadata?:unknown}
+export interface WarlordsSave {version:1;owner:number;zone:number;observed:number;positions:Record<string,number>;worship?:{day:number;positions:number[]};legacy?:unknown;metadata?:unknown}
 const object=(v:unknown):v is Row=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min=0,max=0x7fffffff):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const fail=():never=>{throw new WarlordsRulesError('逐鹿个人存档来源异常，请保留原档修复');};
@@ -24,12 +24,14 @@ export function assertWarlordsSave(raw:unknown,previous?:unknown):void {
     if(raw.version===undefined)legacy(raw);
     else {
       if(raw.version!==1||!integer(raw.owner,1,Number.MAX_SAFE_INTEGER)||!integer(raw.zone,1)||!integer(raw.observed))fail();assertWarlordsPositions(raw.positions);
+      if(raw.worship!==undefined){const q=raw.worship;if(!object(q)||!integer(q.day,0,Math.floor((raw.observed+28800)/86400))||!Array.isArray(q.positions)||q.positions.length>4||new Set(q.positions).size!==q.positions.length||q.positions.some((n:unknown)=>!integer(n,1,4)))fail();}
       if(raw.legacy!==undefined){if(!object(raw.legacy))fail();legacy(raw.legacy);}
     }
   }
   if(previous===undefined)return;assertWarlordsSave(previous);if(!object(raw)||!object(previous))fail();
   if(previous.version===1){
     if(raw.version!==1||raw.owner!==previous.owner||raw.zone!==previous.zone||raw.observed<previous.observed||!isDeepStrictEqual(raw.legacy,previous.legacy))fail();
+    if(previous.worship&&(!raw.worship||raw.worship.day<previous.worship.day||raw.worship.day===previous.worship.day&&previous.worship.positions.some((n:number)=>!raw.worship.positions.includes(n))))fail();
   }else if(raw.version===1){if(!isDeepStrictEqual(raw.legacy,previous))fail();}
   else if(!isDeepStrictEqual(raw,previous))fail();
 }

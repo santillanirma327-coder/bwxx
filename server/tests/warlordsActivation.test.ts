@@ -20,7 +20,8 @@ test('default local tournament owns eleven original receives once, leaves ranked
   for(const cmd of [14240,14250,14251,14252])assert.equal(f.owners.has(cmd),false);assert.equal(f.owners.has(14271),false);assert.deepEqual(f.owners.get(14301),['kfLol']);assert.deepEqual(f.owners.get(14009),['battleRecords']);
 });
 test('default pristine tournament standings are truthful empty and do not create players, global seasons, bots or unrelated pending writes',t=>{
-  const f=fixture(t);f.p.set('unrelated',{pending:46});const before=f.sql();assert.deepEqual(f.call(14246),{rank:0,max_rank:0,worship:0,top_list:[],is_recent_record:0});assert.deepEqual(f.sql(),before);assert.equal(f.p.dirtyCount,1);
+  // Original WarlMainUi opens an old-result popup on0; pristine/no prior result must use1.
+  const f=fixture(t);f.p.set('unrelated',{pending:46});const before=f.sql();assert.deepEqual(f.call(14246),{rank:0,max_rank:0,worship:0,top_list:[],is_recent_record:1});assert.deepEqual(f.sql(),before);assert.equal(f.p.dirtyCount,1);
 });
 test('default original Thursday21 opening stays closed before three server days and the status query is read-only',t=>{
   const f=fixture(t),before=f.sql(),panel=f.call(14241);assert.ok(panel,'Original status must reply');assert.equal(panel.status,2);assert.deepEqual(f.sql(),before);assert.equal(f.p.dirtyCount,0);
