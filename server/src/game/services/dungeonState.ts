@@ -55,6 +55,8 @@ export interface DungeonSave {
 
 export interface TrialProgress {
   best: number;
+  /** Present after legacy ordinary-history migration; only real trial victories advance this evidence. */
+  verifiedBest?: number;
   start: number;
   next: number;
   status: 1 | 2 | 3;
@@ -93,7 +95,7 @@ export function getDungeonSave(player: Player, now?: number): DungeonSave {
     s.buyCount = {};
     delete s.endlessRun;
     const start = Math.max(1, s.trial.best - 10);
-    s.trial = { best: s.trial.best, start, next: start, status: 1, passed: [] };
+    s.trial = { best: s.trial.best, ...(s.trial.verifiedBest===undefined?{}:{verifiedBest:s.trial.verifiedBest}), start, next: start, status: 1, passed: [] };
     player.markDirty('dungeon');
   }
   return s;
@@ -134,7 +136,7 @@ function readDungeonSave(player: Player): DungeonSave {
     }
     const start = Math.max(1, best - 10);
     const active = !!s.endlessRun?.positions || Object.keys(s.endlessRun?.hp ?? {}).length > 0;
-    s.trial = { best, start, next: active ? best + 1 : start, status: active ? 2 : 1,
+    s.trial = { best, verifiedBest:0, start, next: active ? best + 1 : start, status: active ? 2 : 1,
       passed: Array.from({length: best}, (_, i) => i + 1) };
     player.markDirty('dungeon');
   }

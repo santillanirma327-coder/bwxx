@@ -51,3 +51,15 @@ Player紧凑指纹扩展到hero/dungeon/hangup/treasure/travel/recharge，仅消
 `node tools/sevenGoalRecoveryProbe.ts` 实际十个独立Node进程顺序打开同一隔离SQLite，`seven-goal-recovery-UE9Kqx/report.json`、`seven-goal-20261112-recovery-first.log`，通过。明确预置的是原角色等级/征战70/普通塔50历史，未预置目标已领；20任务领取、首宝箱、免费/150元宝礼包均实际处理器完成，分别在receipt写后注入失败、独立重试、冷读拒重、到期和再进程回拨验证。独立按原描述符汇总最终10350元宝/1140000铜钱及六类道具一致，登录只保留1/7，不冒称十进程期间真实在线七天或完成历史70关。
 
 默认链三项基线0通过/3失败，869.2319ms（`seven-goal-20261112-activation-baseline.log`）；接入createModules后，默认唯一处理器、新号免费礼包、真实十连战将→第2日task23→冷拒重3项和旧段位默认链5项共8通过/0失败，1929.4266ms（`seven-goal-20261112-activation-first.log`）。当前全量运行 `seven-goal-20261112-default-full-first.log`；默认主入口原生启动器只断言模块/协议和隔离环境，不临时注入玩法。暖/实际停服冷验及到期回拨验收继续，尚不合main。
+
+## 原生暖冷及荆州迁移修正
+
+首轮原生 `seven-goal-native/optimization-1794449695936/seven-goal-browser-1794449698661` 新号实际领奖通过，历史角色登录失败；日志 `seven-goal-20261112-native-first.log` 保留。原因是验收夹具只设置了部分hangup/dungeon字段，导致全默认模块读取reward_ids/buyCount等失败；改用原getHangup/getDungeonSave构造器再加历史，未修改正式角色存档。后续夹具保留默认选中首章，仅预置累计征战历史，减少与目标无关的场景加载依赖。
+
+第二轮 `seven-goal-native/optimization-1794449972611` 原生暖3组/真正停服同库冷2组通过，暖 `seven-goal-browser-1794449975388`、冷 `seven-goal-browser-1794450090238`，日志 `seven-goal-20261112-native-second.log`；脚本/原客户端/实际资源错误均0，媒体取消0。实看新号10100元宝/当日任务及免费礼包已领取，历史角色21任务/首宝箱/战将10/10已领、下一档10/20前往，真实十连新10武将和15人总数冷保留。历史主线70/普通塔50及原有武将是明确隔离夹具，目标任务/礼包/宝箱未预设已领，均由实际鼠标和默认处理器产生。
+
+默认链补测发现旧getDungeonSave在没有trial时从普通塔his迁移其已显示基线：单独查询服务读独立trial正确，但默认网关先调用迁移，仍会把普通塔50间接满足荆州10。基线4项3通过/1失败，972.725ms，`seven-goal-20261112-legacy-trial-baseline.log`。保留原可见基线及其他玩法口径，给这类新迁移增加verifiedBest=0；只由真实荆州胜利推进，跨日重置保留，七日目标取此证据。已经具有独立trial且无新迁移标记的旧存档沿用原权威best；过往无法识别的迁移来源不声称已追溯修复。
+
+修正后300相关299通过/1失败，78207.9624ms，是正向试验请求了当前波未提供的buff10001；保留 `seven-goal-20261112-legacy-trial-fixed.log` 和诊断日志。改用原兼容合法无增益buff0后默认链5/0，15623.8063ms（`seven-goal-20261112-legacy-trial-retry.log`）；真实荆州从迁移40起点打赢一波、receipt部分SQL故障回滚、成功重试、冷/次日仍保留真实层数均验证。再补迁移标记语义及损坏值后，最终相关187/0/0跳过，14999.1702ms，`seven-goal-20261112-legacy-trial-final-related.log`。
+
+全量首轮启动期间补充了上述迁移修正，因此仅作为过程回归；源码冻结提交后重跑最终完整回归，再做显式到期/回拨三进程原生验收。原生启动器始终只改隔离World测试时钟，系统时钟保持。注册审计现89模块/637处理器/0重复，静态候选142（减少4，不等同142项真实玩法缺口）。

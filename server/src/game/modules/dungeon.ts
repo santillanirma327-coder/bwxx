@@ -1414,6 +1414,7 @@ export class DungeonModule implements GameModule {
         got = { items: [...got.items, ...g.items], assets: [...got.assets, ...g.assets] };
       }
       if (!save.trial.passed.includes(o)) save.trial.passed.push(o);
+      if(save.trial.verifiedBest!==undefined)save.trial.verifiedBest=Math.max(save.trial.verifiedBest,o);
       save.trial.best = Math.max(save.trial.best, o);
     }
     save.trial.next = order + clearedStages;

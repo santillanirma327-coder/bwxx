@@ -46,6 +46,13 @@ test('ordinary tower, ActBs, old drawCount and existing five-star acquisitions d
   f.p.set('hero',{heroes:[createHero(105020,1,120,5)],next_id:2,max_num:100,buy_count:0});f.p.flush(true);f.cold();const v=f.progress();
   for(const id of [37,41,73,78,79,87])assert.equal(v.get(id),0,'task '+id);assert.equal(v.get(96),1);
 });
+test('migrated visible trial baseline and verified real trial evidence remain independent',t=>{
+  const f=fixture(t);f.p.set('dungeon',{his:{1010050:{count:1}},trial:{best:50,verifiedBest:20}});assert.ok(f.p.flush(true));f.cold();const v=f.progress();
+  assert.equal(v.get(22),50);assert.equal(v.get(74),20);assert.equal(v.get(75),20);assert.equal(v.get(77),20);
+});
+for(const verifiedBest of [-1,0.5,51,NaN])test('damaged migrated trial evidence refuses real-source goal evaluation: '+verifiedBest,t=>{
+  const f=fixture(t);f.p.set('dungeon',{his:{},trial:{best:50,verifiedBest}});const before=f.sql();assert.throws(()=>f.progress());assert.deepEqual(f.sql(),before);
+});
 test('claimed flags, predecessor claims and future page locks remain distinct from met progress',t=>{
   const f=fixture(t),s=f.state(),v=f.progress(),task=(id:number)=>catalog.tasks.find(t=>t.id===id)!;
   assert.equal(goalTaskView(task(10),s,v).status,0);s.tasks[9]={progress:10,claimed:true};assert.equal(goalTaskView(task(10),s,v).status,1);

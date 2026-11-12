@@ -7,6 +7,7 @@ async function main(){
  assert.equal(rt.origin,'http://127.0.0.1:21410');assert.equal(process.env.WS_PORT,'21411');assert.ok(rt.dbFile.replaceAll('\\','/').includes('/runtime-verification/seven-goal-native/'));
  const {Db}=await import('../src/db/db.ts'),{Repo}=await import('../src/db/repo.ts'),{Player}=await import('../src/game/player.ts'),{GameData}=await import('../src/data/configLoader.ts');
  const {createHero}=await import('../src/game/services/heroState.ts'),{addItem}=await import('../src/game/services/item.ts'),{decode,ByteReader}=await import('../src/net/codec.ts');
+ const {getDungeonSave}=await import('../src/game/services/dungeonState.ts'),{getHangup}=await import('../src/game/modules/hangup.ts');
  const data=new GameData(path.join(__dirname,'../data/config')),recv=JSON.parse(await fs.readFile(path.join(__dirname,'../data/protocol/recv.json'))),fixtureFile=path.join(rt.outputRoot,'fixture.json'),output=path.join(rt.outputRoot,'seven-goal-browser-'+Date.now());await fs.mkdir(output,{recursive:true});
  const dbCall=fn=>{const db=new Db(rt.dbFile);try{return fn(new Repo(db),db);}finally{db.close();}};
  const fixture=cold||rollback?JSON.parse(await fs.readFile(fixtureFile,'utf8')):dbCall((repo,db)=>{
@@ -14,7 +15,7 @@ async function main(){
    const account='seven_goal_'+key+'_'+Date.now(),a=repo.findOrCreateAccount({account,zoneId:1}),p=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:i?'七日历史进度':'七日真实新号',lev:i?150:1,career:0,sex:1,realm:1,gold:0}));
    p.set('hero',{heroes:i?[createHero(105010,1,120,6),createHero(105020,2,120,6),createHero(105030,3,120,5),createHero(105040,4,120,5),createHero(105050,5,120,5)]:[createHero(101010,1,1,1)],next_id:i?6:2,max_num:100,buy_count:0});
    p.set('formation',{pos:{1:1}});p.set('wallet',{res:{'-3':10000}});p.set('bag',{next_id:1000,items:[]});
-   if(i){p.set('hangup',{cur_id:71,passCount:70,last_time:anchor});p.set('dungeon',{his:{1010050:{dungeon_id:1010050,count:1,first_time:anchor-86400,is_pass_award:0}}});addItem(p,1000070,10);}
+   if(i){Object.assign(getHangup(p),{passCount:70,last_time:anchor});p.markDirty('hangup');getDungeonSave(p,anchor).his[1010050]={dungeon_id:1010050,count:1,first_time:anchor-86400,is_pass_award:0};p.markDirty('dungeon');addItem(p,1000070,10);}
    const tiers=data.records('welfare_data','4');p.set('olGift',{loginTime:anchor,lastTick:anchor,onlineTime:tiers.reduce((n,r)=>n+r.ol_time,0),claimed:tiers.map(r=>r.id),version:2});assert.ok(p.flush(true));
    db.run('UPDATE role SET created_at=? WHERE rid=?',anchor-i*6*86400,p.rid);return{account,rid:p.rid,key};
   })};

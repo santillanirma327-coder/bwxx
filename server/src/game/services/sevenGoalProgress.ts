@@ -46,7 +46,7 @@ export function sevenGoalProgress(ctx: GameContext, save: SevenGoalSave, catalog
       case 22:n=field(hangup,'passCount');break;
       case 1:if(!int(p.lev,1))fail();n=p.lev;break;
       case 20:n=endlessFloorsFromSave(dungeon);break;
-      case 21:n=field(dungeon?.trial,'best');break;
+      case 21:n=field(dungeon?.trial,dungeon?.trial?.verifiedBest===undefined?'best':'verifiedBest');break;
       case 26:n=task.target===1?save.counters.warRecruit??0:field(cum,'recruitFamous');break;
       case 24:n=field(cum,'arenaFight');break;
       case 29:n=save.counters[task.target===5?'heroFuse5':'heroFuse6']??0;break;
