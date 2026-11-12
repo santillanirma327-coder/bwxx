@@ -22,7 +22,7 @@ async function main(){
  const report={passed:false,cold,expired,checks:[],packets:[],requests:[],errors:[],nativeErrors:[],resources:[]},browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});let page,key;
  const save=()=>fs.writeFile(fixtureFile,JSON.stringify(fixture,(_k,v)=>typeof v==='bigint'?String(v):v));
  const wait=async(start,cmd)=>{for(let n=0;n<600;n++){const p=report.packets.slice(start).find(p=>p.cmd===cmd&&p.key===key);if(p)return p.data;await page.waitForTimeout(50);}throw Error('Missing packet '+cmd+' for '+key);};
- const ask=async(cmd,args={})=>{const start=report.packets.length;await page.evaluate(({cmd,args})=>NetMgr.gInst().sendMsg(cmd,args),{cmd,args});return wait(start,cmd);};
+ const ask=async(cmd,args={})=>{const start=report.packets.length;await page.evaluate(({cmd,args})=>{if(typeof args.record_id==='number')args.record_id=new int64(Math.floor(args.record_id/4294967296),args.record_id%4294967296);NetMgr.gInst().sendMsg(cmd,args);},{cmd,args});return wait(start,cmd);};
  const shot=async name=>{await page.waitForTimeout(500);await page.screenshot({path:path.join(output,name+'.png')});};
  async function login(index){
   if(page){report.nativeErrors.push(...await page.evaluate(()=>globalThis.__videoErrors??[]));await page.close();}key=String(index);page=await browser.newPage({viewport:{width:900,height:1100}});
@@ -67,8 +67,8 @@ async function main(){
   if(expired){
    const baseline=dbCall(repo=>({record:repo.getBattleRecord(1,fixture.rankedId),owner:repo.loadModule(fixture.roles[3].rid,'kfLol',null)}));
    let start=report.packets.length;await mouse({kind:'bottom',cp:'cp1'});const collection=await wait(start,14040);assert.equal(collection.id,22);assert.equal(collection.record_list.length,2);assert.ok(collection.record_list.some(r=>Number(r.record_id)===fixture.rankedId));await shot('02-expired-ranked-collection-remains-removable');
-   assert.equal((await ask(14044,{id:22,record_id:fixture.rankedId})).res,0);assert.equal((await ask(14043,{id:22,record_id:fixture.rankedId})).res,0);
-   start=report.packets.length;await mouse({kind:'row',collection:true,id:fixture.rankedId,cp:'cp3'});assert.equal((await wait(start,14042)).res,1);await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.vdoClctUi)?.matchCltn?.source?.length===1);await shot('03-expired-ranked-slot-released');
+   for(const cmd of [14044,14043]){const denied=await ask(cmd,{id:22,record_id:fixture.rankedId});assert.equal(denied.res,0);assert.equal(Number(denied.record_id),fixture.rankedId);assert.match(denied.msg,/未公开|无权/);assert.equal(report.requests.findLast(p=>p.cmd===cmd).data.record_id,BigInt(fixture.rankedId));}
+   start=report.packets.length;await mouse({kind:'row',collection:true,id:fixture.rankedId,cp:'cp3'});assert.equal((await wait(start,14042)).res,1);await page.waitForFunction(()=>ViewMgr.gInst().getViewByName(ViewConst.vdoClctUi)?.matchCltn?.source?.length===1);await page.waitForTimeout(2500);await shot('03-expired-ranked-slot-released');
    assert.deepEqual((await ask(14040,{id:20})).record_list,[]);assert.deepEqual(dbCall(repo=>({record:repo.getBattleRecord(1,fixture.rankedId),owner:repo.loadModule(fixture.roles[3].rid,'kfLol',null)})),baseline);
    report.checks.push('Actual season-end default-main cold boot retains previously collected frozen metadata; replay/share stay denied, original cancel mouse button releases the slot without changing owner records');
   }else{
