@@ -64,6 +64,7 @@ import { buildPublicChat } from './chat.ts';
 import { projectGuildFete } from '../services/guildFeteState.ts';
 import { projectGuildActivityClaims, type GuildActivityClaims } from '../services/guildActivityState.ts';
 import { GUILD_RECRUIT_GOLD, guildRecruitKey, readGuildRecruitCounter, appendGuildRecruitPost, type GuildRecruitPost } from '../services/guildRecruitState.ts';
+import {guildMailCount,sendGuildMail} from '../services/guildMail.ts';
 /**
  * 军团系统 —— 协议段 18xxx。
  *
@@ -143,6 +144,7 @@ export class GuildModule implements GameModule {
   readonly name = 'guild';
 
   register(reg: ModuleRegistrar): void {
+    reg.on(NProto.S18048,ctx=>this.onMail(ctx));
     reg.on(NProto.S18000, (ctx) => this.pushInfo(ctx));
     reg.on(NProto.S18001, (ctx) => this.pushMembers(ctx));
     reg.on(NProto.S18002, (ctx) => this.onSearch(ctx));
@@ -302,7 +304,7 @@ export class GuildModule implements GameModule {
       flag_id: g.flagId,
       banner: g.banner,
       recruit_count: this.recruitCount(ctx, g),
-      mail_count: 0,
+      mail_count: guildMailCount(ctx.world.deps.repo,player.row.zone_id,g,ctx.world.now()),
       rename_cost: this.renameCost(ctx),
     });
   }
@@ -857,6 +859,19 @@ export class GuildModule implements GameModule {
   private recruitCount(ctx: GameContext, g: GuildRecord): number {
     try { return Math.min(255, readGuildRecruitCounter(ctx.world.deps.repo, ctx.session.player!.row.zone_id, g.id, g.createTime, ctx.world.now()).count); }
     catch { return 255; } // An unknown counter must never advertise a free publication.
+  }
+
+  private onMail(ctx:GameContext):void {
+    const p=ctx.session.player;if(!p)return;let result:{recipients:number[];count:number};
+    try{const g=guildOf(p);if(!g)throw Error('未加入军团');result=sendGuildMail(ctx,g);}
+    catch(error){ctx.world.log.error('军团邮件发送拒绝: '+String(error));ctx.reply(18048,{res:0,msg:error instanceof Error?error.message:'邮件发送失败，请重试'});return;}
+    const notify=(action:()=>void)=>{try{action();}catch(error){ctx.world.log.error('军团邮件已保存，通知待重试: '+String(error));}};
+    // Original author UI closes only after durable success; observer failures cannot undo it.
+    notify(()=>ctx.reply(18048,{res:1,msg:'发送成功'}));
+    notify(()=>ctx.session.send(18023,{count:result.count}));
+    notify(()=>pushRoleData(ctx.session));
+    const g=guildOf(p);if(g)for(const id of Object.keys(g.members).map(Number))notify(()=>{const session=ctx.world.getOnline?.(id);if(session?.player)this.pushInfo({...ctx,session});});
+    for(const id of result.recipients)notify(()=>pushMailList(ctx.world,id));
   }
 
   /** User-confirmed shared guild allowance; payment, daily counter and durable announcement commit together. */

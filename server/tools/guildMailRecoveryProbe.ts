@@ -1,0 +1,28 @@
+/** Independent processes exercise real default handlers, durable delivery and actual write-after faults. */
+import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
+import {Db} from '../src/db/db.ts';import {Repo} from '../src/db/repo.ts';import {Player} from '../src/game/player.ts';import {World} from '../src/game/world.ts';import {GameData} from '../src/data/configLoader.ts';import {WORLD_DEPS} from './testEnv.ts';import {createModules} from '../src/game/modules/index.ts';import {guilds} from '../src/game/services/guildState.ts';
+const root=fileURLToPath(new URL('../',import.meta.url)),phase=process.argv[2],NOW=Date.parse('2026-11-13T23:59:58+08:00')/1000,steps=['prepare','free','paid-fault','paid','cap','capped-cold','next-day','rollback','final'];
+if(!phase){
+ const output=fs.mkdtempSync(path.join(root,'data/runtime-verification/guild-mail-recovery-')),results=[];for(const step of steps){const stdout=execFileSync(process.execPath,[fileURLToPath(import.meta.url),step,path.join(output,'game.sqlite')],{cwd:root,encoding:'utf8',windowsHide:true});const r=JSON.parse(stdout.trim().split(/\r?\n/).at(-1)!);assert.equal(r.phase,step);results.push(r);}const report={passed:true,processes:results.length,output,results};fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:true,processes:results.length,output,final:results.at(-1)}));
+}else{
+ assert.ok(steps.includes(phase));const file=path.resolve(process.argv[3]);assert.ok(file.startsWith(path.resolve(root,'data/runtime-verification')+path.sep));const db=new Db(file),repo=new Repo(db),data=new GameData(path.join(root,'data/config')),now=phase==='next-day'||phase==='final'?NOW+2:NOW;
+ if(phase==='prepare'){
+  const members:Record<string,any>={},players=[0,1,2].map(i=>{const a=repo.findOrCreateAccount({account:'guild-mail-process-'+i,zoneId:1}),p=new Player(repo,repo.createRole({accountId:a.id,zoneId:1,name:'邮件冷验'+i,lev:160,career:1,sex:1,realm:1,gold:0}),()=>now);p.updateRole({guild_id:8301,guild_name:'冷进程军团',guild_job:2-i});p.set('wallet',{res:{'-3':1000}});assert.ok(p.flush(true));members[p.rid]={rid:p.rid,post:2-i,value:0,dailyValue:0,enterTime:1,lastLogin:1};return p;});
+  repo.saveGuild({id:8301,name:'冷进程军团',lev:1,exp:0,board:'',banner:'',flagId:1,joinType:1,joinLev:18,leaderId:players[0].rid,createTime:1,members,applies:[],skills:{},logs:[]});
+ }
+ const players=repo.allRoles(1).map(r=>new Player(repo,r,()=>now)),world=new World({...WORLD_DEPS(data),repo} as any);world.now=()=>now;world.log.error=()=>{};
+ const row=repo.getGuild(8301)!,g:any={id:row.guild_id,name:row.name,lev:row.lev,exp:row.exp,board:row.board,banner:row.banner,flagId:row.flag_id,joinType:row.join_type,joinLev:row.join_lev,leaderId:row.leader_id,createTime:row.create_time,members:JSON.parse(row.members),applies:[],skills:{},logs:[]};guilds.set(g.id,g);
+ const handlers=new Map<number,any>(),packets:any[]=[],sessions=players.map(player=>({world,player,send(cmd:number,data:any){packets.push({owner:player.rid,cmd,data});}}));for(const m of createModules())m.register({on:(id,h)=>{assert.equal(handlers.has(id),false);handlers.set(id,h);}});
+ const call=(cmd=18048,who=0)=>{packets.length=0;const session=sessions[who];handlers.get(cmd)!({cmd,world,session,data:cmd===18048?{title:'实际独立进程邮件',content:'完整事务和冷恢复内容'}:{},reply:session.send.bind(session)} as any);return packets.findLast(p=>p.owner===session.player.rid&&p.cmd===cmd)?.data;};
+ const sql=()=>({mails:db.all('SELECT * FROM mail ORDER BY id'),global:db.all('SELECT * FROM global_kv ORDER BY k'),modules:db.all('SELECT * FROM role_module ORDER BY rid,module')}),gold=()=>players.map(p=>repo.loadModule<any>(p.rid,'wallet',null).res['-3']);
+ if(phase==='prepare'){assert.equal(call(18000).mail_count,0);assert.equal(sql().mails.length,0);}
+ if(phase==='free'){players[0].set('unrelated',{pending:1});assert.equal(call().res,1);assert.equal(call(18000).mail_count,1);assert.deepEqual(gold(),[1000,1000,1000]);assert.equal(repo.loadModule(players[0].rid,'unrelated',undefined),undefined);}
+ if(phase==='paid-fault'){const before=sql(),add=repo.addMail.bind(repo);let hit=false;repo.addMail=m=>{add(m);hit=true;throw Error('actual mail INSERT fault');};assert.equal(call(18048,1).res,0);assert.ok(hit);assert.deepEqual(sql(),before);}
+ if(phase==='paid'){assert.equal(call(18048,1).res,1);assert.equal(call(18000).mail_count,2);assert.deepEqual(gold(),[1000,950,1000]);}
+ if(phase==='cap'){for(let i=0;i<3;i++)assert.equal(call().res,1);assert.equal(call(18000).mail_count,5);assert.deepEqual(gold(),[850,950,1000]);}
+ if(phase==='capped-cold'){const before=sql();assert.equal(call().res,0);assert.deepEqual(sql(),before);assert.equal(call(18000).mail_count,5);assert.equal(sql().mails.length,10);}
+ if(phase==='next-day'){const before=sql();assert.equal(call(18000).mail_count,0);assert.deepEqual(sql(),before);assert.equal(call(18048,1).res,1);assert.deepEqual(gold(),[850,950,1000]);assert.equal(call(18000).mail_count,1);}
+ if(phase==='rollback'){const before=sql();assert.equal(call(18000).mail_count,5);assert.equal(call().res,0);assert.deepEqual(sql(),before);}
+ if(phase==='final'){assert.equal(call(18000).mail_count,1);assert.equal(sql().mails.length,12);assert.deepEqual(gold(),[850,950,1000]);assert.equal(db.get<any>('PRAGMA integrity_check')!.integrity_check,'ok');assert.equal(repo.listMails(players[2].rid).length,6);}
+ console.log(JSON.stringify({phase,mails:sql().mails.length,gold:gold(),count:call(18000).mail_count}));db.close();
+}
