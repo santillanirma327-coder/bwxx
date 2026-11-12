@@ -2636,6 +2636,10 @@ export function makeBattleRecord(
     /** Modes with explicitly saved teams can retain the equipment present when the team was saved. */
     ourArtifacts?: ReturnType<typeof equippedArtifactsOf>;
     ourHaloId?: number;
+    /** Scheduled tournaments use the actual equipment/halo/FC frozen at qualification. */
+    foeArtifacts?: ReturnType<typeof equippedArtifactsOf>;
+    foeHaloId?: number;
+    ourPower?: number;
     /** Mode-specific team assembled without temporarily changing the player's roster. */
     ourUnits?: BattleUnit[];
     foeName?: string;
@@ -2730,7 +2734,7 @@ export function makeBattleRecord(
    * 两者都随玩家成长自动超出阈值 ⇒ 保护自动失效，回归配置表真实数值。
    */
   const ourLevel = ourCount > 0 ? Math.round(ours.reduce((a, u) => a + u.lev, 0) / ourCount) : 0;
-  const ourPower = computeFightCapacity(player, ctx.world.deps.data);
+  const ourPower = opts.ourPower ?? computeFightCapacity(player, ctx.world.deps.data);
   const newbieProfile: NewbieProfile = {
     count: ourCount,
     hpTotal: ourHpTotal,
@@ -2773,7 +2777,7 @@ export function makeBattleRecord(
   const battleCfg = battleConfigOf(ctx.world?.deps);
   const artifacts = (opts.includeArtifacts === false ? [] : [
     ...(opts.ourArtifacts ?? equippedArtifactsOf(ctx.world.deps.data, player)).map(snapshot => ({ ...snapshot, group: 1 })),
-    ...(opts.foePlayer ? equippedArtifactsOf(ctx.world.deps.data, opts.foePlayer).map(snapshot => ({ ...snapshot, group: 2 })) : []),
+    ...(opts.foeArtifacts ?? (opts.foePlayer ? equippedArtifactsOf(ctx.world.deps.data, opts.foePlayer) : [])).map(snapshot => ({ ...snapshot, group: 2 })),
   ]).map(snapshot => {
     // Separate actor namespace: artifact position 1 may coexist with hero id 1.
     const actor = { id: -snapshot.base_id - (snapshot.group === 2 ? 1000000000 : 0), base_id: snapshot.base_id, name: snapshot.name,
@@ -5125,7 +5129,7 @@ export function makeBattleRecord(
     {
       id: opts.foePlayer?.rid ?? 0, group: 2, zone_id: opts.foePlayer?.row.zone_id ?? ctx.world.deps.config.zoneId,
       name: opts.foePlayer?.name ?? (foeName || '敌军'), sex: opts.foePlayer?.row.sex ?? 1, type: opts.foePlayer ? 0 : 1,
-      halo_id: opts.foePlayer ? currentHalo(opts.foePlayer, ctx.world.deps.data, getFormationFor(opts.foePlayer, opts.foeFormationSign ?? opts.formationSign ?? 1))?.id ?? 0 : 0,
+      halo_id: opts.foeHaloId ?? (opts.foePlayer ? currentHalo(opts.foePlayer, ctx.world.deps.data, getFormationFor(opts.foePlayer, opts.foeFormationSign ?? opts.formationSign ?? 1))?.id ?? 0 : 0),
       hero_list: foes.map((u) => heroToProto(u, initialAnger.get(u.id))),
       ga_list: artifacts.filter(a => a.group === 2).map(a => ({ id: a.id, base_id: a.base_id, change_lev: a.change_lev })), looks: [],
     },
