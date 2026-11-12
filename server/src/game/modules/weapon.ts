@@ -30,6 +30,7 @@
  * **`strengthen[lev]` 的 `num` + `loss`** ⇒ 老代码用 `strengthen[lev + 1].loss` 是**多收一级**的钱。
  */
 import type { GameContext, GameModule, ModuleRegistrar } from '../types.ts';
+import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
 import { NProto } from '../../protocol/consts.ts';
 import type { Player } from '../player.ts';
 import type { GameData } from '../../data/configLoader.ts';
@@ -190,6 +191,7 @@ export class WeaponModule implements GameModule {
         if (!costByDesc(player, row.loss)) throw new Error('强化材料不足');
         writeWeaponLevel(bagItem, next);
         entry.lev = next; entry.exattr = structuredClone(bagItem.exattr);
+        observeSevenGoal(ctx);
         player.markDirty('bag'); player.markDirty('hero');
       });
     } catch (error) { ctx.world.log.error(`神兵强化失败 rid=${player.rid}: ${String(error)}`); return reply(0, '强化材料不足或保存失败，请重试'); }
@@ -223,6 +225,7 @@ export class WeaponModule implements GameModule {
     try {
       player.commitMutation(() => {
         let recycleGold = 0;
+        observeSevenGoal(ctx);
         for (const [id, num] of amounts) {
           const item = findItemById(player, id);
           if (!item || !Number.isSafeInteger(item.num) || item.num < num || !isWeaponItem(data, item.base_id) || isWorn(player, id)) throw new Error('目标不存在、数量不足或已穿戴');

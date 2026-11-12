@@ -35,6 +35,17 @@ function fixture(){
   const ready=()=>{connect();call(1,14021,{type:1,hero_id:1});assert.equal(last(1,14021).res,1);call(0,14022,{type:1,role_id:id(1)});assert.equal(last(0,14022).res,1);};
   return {db,repo,world,sessions,packets,call,last,id,reload,connect,ready};
 }
+
+test('seven-day dispatch counts only real owned type-one dispatch and persists before success',()=>{
+  const f=fixture();try {
+    const p=f.sessions[0].player;f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>p.row.created_at+1;
+    f.call(0,14021,{type:1,hero_id:999});assert.equal(f.last(0,14021).res,0);assert.equal(p.read('sevenGoal'),undefined);
+    f.call(0,14021,{type:2,hero_id:1});assert.equal(f.last(0,14021).res,1);assert.equal(p.read('sevenGoal'),undefined);
+    const original=f.repo.saveModule.bind(f.repo);f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal dispatch partial SQL');};
+    f.call(0,14021,{type:1,hero_id:1});assert.equal(f.last(0,14021).res,0);assert.equal(p.read('sevenGoal'),undefined);assert.equal(f.reload(0).read('sevenGoal'),undefined);
+    f.repo.saveModule=original;f.call(0,14021,{type:1,hero_id:1});assert.equal(f.last(0,14021).res,1);assert.equal(f.reload(0).read<any>('sevenGoal').counters.trialDispatch,1);
+  }finally{f.db.close();}
+});
 test('support dispatch accepts main-team heroes, replaces a dispatch, and separates actual friend lists',()=>{
  const f=fixture();try{
   f.connect();f.call(0,14020,{type:1});assert.deepEqual(f.last(0,14020).public_list,[]);

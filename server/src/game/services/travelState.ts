@@ -22,6 +22,14 @@ function assertTravel(raw: Record<string, any>): void {
     ids.add(e.id);
   }
 }
+/** Read-only consumers validate the complete event ledger instead of treating malformed history as zero. */
+export function assertTravelProgressSave(raw:unknown):void {
+  if(raw===undefined)return;
+  if(!object(raw))throw new TravelStateError('游历进度存档异常');
+  assertTravel(raw);
+  const done=new Set(raw.finished);
+  if(done.size!==raw.finished.length||raw.finished.some((id:number)=>id>=raw.seq)||raw.events.some((e:any)=>done.has(e.id)))throw new TravelStateError('游历完成历史异常');
+}
 /** Check the actual command's durable and pending dependencies without normalizing either. */
 export function assertTravelState(ctx: GameContext, modules?: readonly ('travel' | 'wallet' | 'hero' | 'bag')[]): void {
   const p = ctx.session.player!, repo = ctx.world.deps.repo;

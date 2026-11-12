@@ -35,6 +35,19 @@ function fixture() {
   return { db, repo, player, session, world, packets, call, info, save, last: () => packets.findLast(p => p.cmd === 30402)?.data };
 }
 
+test('seven-day war recruitment uses the real paid ten-draw and rolls back its counter with partial SQL', () => {
+  const f=fixture();try {
+    f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>f.player.row.created_at+1;
+    const original=f.repo.saveModule.bind(f.repo),before=f.db.all('SELECT * FROM role_module ORDER BY module');
+    f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal counter partial SQL');};
+    f.call(1,10);assert.equal(f.last().res,0);assert.equal(f.player.read('sevenGoal'),undefined);assert.deepEqual(f.db.all('SELECT * FROM role_module ORDER BY module'),before);
+    f.repo.saveModule=original;f.call(1,10);assert.equal(f.last().res,1);
+    assert.equal(new Player(f.repo,f.repo.getRole(f.player.rid)!).read<any>('sevenGoal').counters.warRecruit,10);
+    f.call(1,10);assert.equal(f.last().res,0);assert.equal(f.player.read<any>('sevenGoal').counters.warRecruit,10);
+    f.call(3,1);assert.equal(f.last().res,1);assert.equal(f.player.read<any>('sevenGoal').counters.warRecruit,10);
+  }finally{f.db.close();}
+});
+
 test('ten draws require ten slots before spending anything; invalid inputs are inert', () => {
   const f = fixture(); try {
     /**

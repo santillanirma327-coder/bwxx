@@ -14,6 +14,7 @@ export function assertDungeonProgressSave(raw: unknown): void {
     if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)) || !object(entry) || !integer(entry.count)) return fail();
   }
   if (raw.trial !== undefined && (!object(raw.trial) || !integer(raw.trial.best))) return fail();
+  if(raw.trial?.verifiedBest!==undefined&&(!integer(raw.trial.verifiedBest)||raw.trial.verifiedBest>raw.trial.best))return fail();
   if (raw.endlessAward !== undefined && (!Array.isArray(raw.endlessAward) || raw.endlessAward.some(v => !integer(v)))) return fail();
 }
 

@@ -34,6 +34,19 @@ function fixture() {
   return { db, repo, data, player, world, call, last, snapshot, reload, save, packets };
 }
 
+test('seven-day travel counts completed purple rewards and successful refresh, with no acceleration or replay credit',()=>{
+  const f=fixture();try {
+    f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>f.player.row.created_at+1;
+    const event=f.save().events[0];event.rare_id=4;event.finish_time=f.world.now()+60;event.hero_ids=[1,2];f.player.markDirty('travel');f.player.flush(true);
+    f.call(30203,{id:event.id});assert.equal(f.last(30203).res,1);assert.equal(f.player.read('sevenGoal'),undefined);
+    const original=f.repo.saveModule.bind(f.repo);f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal travel partial SQL');};
+    f.call(30203,{id:event.id});assert.equal(f.last(30203).res,0);assert.equal(f.reload().read('sevenGoal'),undefined);
+    f.repo.saveModule=original;f.call(30203,{id:event.id});assert.equal(f.last(30203).res,1);assert.equal(f.reload().read<any>('sevenGoal').counters.travelPurple,1);
+    f.call(30203,{id:event.id});assert.equal(f.last(30203).res,0);assert.equal(f.player.read<any>('sevenGoal').counters.travelPurple,1);
+    f.call(30204);assert.equal(f.last(30204).res,1);assert.equal(f.reload().read<any>('sevenGoal').counters.travelRefresh,1);
+  }finally{f.db.close();}
+});
+
 test('travel refresh uses two free attempts, then one voucher, then 30 gold, and preserves dispatched events', () => {
   const f = fixture(); try {
     f.save().events[0].finish_time = f.world.now() + 500; f.save().events[0].hero_ids = [1, 2];

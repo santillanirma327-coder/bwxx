@@ -31,6 +31,16 @@ function fixture(file = ':memory:') {
   return { db, repo, player, ctx, g, call, packets, saved };
 }
 
+test('seven-day donation counter commits with real personal/shared guild payment and cannot replay',()=>{
+  const f=fixture();try {
+    f.ctx.world.modules=[{name:'sevenGoal'}];f.ctx.world.now=()=>f.player.row.created_at+1;
+    const original=f.repo.saveModule.bind(f.repo),before=f.saved();f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal fete partial SQL');};
+    assert.equal(f.call(18036,{type:3}).res,0);assert.deepEqual(f.saved(),before);assert.equal(f.player.read('sevenGoal'),undefined);
+    f.repo.saveModule=original;assert.equal(f.call(18036,{type:3}).res,1);assert.equal(new Player(f.repo,f.repo.getRole(f.player.rid)!).read<any>('sevenGoal').counters.guildFete,1);
+    assert.equal(f.call(18036,{type:1}).res,0);assert.equal(f.player.read<any>('sevenGoal').counters.guildFete,1);
+  }finally{f.db.close();}
+});
+
 test('all three fete tiers commit exact cost, contribution, guild progress and task before success and reject replays', () => {
   for (const type of [1, 2, 3]) {
     const f = fixture(); try {
