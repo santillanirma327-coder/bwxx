@@ -179,6 +179,24 @@ CREATE TABLE IF NOT EXISTS chat_report_history (
 );
 CREATE INDEX IF NOT EXISTS idx_chat_report_owner ON chat_report_history(zone_id, rid, created_at DESC, id DESC);
 
+-- A successful original12095 acknowledges a durable allegation, not an automatic penalty.
+CREATE TABLE IF NOT EXISTS chat_report (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_id INTEGER NOT NULL CHECK(zone_id>0),
+  reporter_rid INTEGER NOT NULL CHECK(reporter_rid>0),
+  target_rid INTEGER NOT NULL CHECK(target_rid>0 AND target_rid<>reporter_rid),
+  reporter_name TEXT NOT NULL,
+  target_name TEXT NOT NULL,
+  report_type INTEGER NOT NULL CHECK(report_type BETWEEN 1 AND 6),
+  content TEXT NOT NULL CHECK(length(content)<=100),
+  evidence TEXT NOT NULL CHECK(json_valid(evidence) AND json_type(evidence)='array'),
+  fingerprint TEXT NOT NULL CHECK(length(fingerprint)=64),
+  created_at INTEGER NOT NULL CHECK(typeof(created_at)='integer' AND created_at>=0 AND created_at<=2147483647),
+  day_start INTEGER NOT NULL CHECK(day_start=((created_at+28800)/86400)*86400-28800),
+  UNIQUE(zone_id,reporter_rid,day_start,fingerprint)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_report_daily ON chat_report(zone_id,reporter_rid,created_at DESC,id DESC);
+
 -- ★ 军团：跨玩家共享，必须独立成表（不能放 role_module，那是每角色一份）
 CREATE TABLE IF NOT EXISTS guild (
   guild_id     INTEGER PRIMARY KEY,

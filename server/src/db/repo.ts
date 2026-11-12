@@ -318,7 +318,13 @@ export class Repo {
 
   /** Only public messages are retained; private chat has a separate, non-reportable contract. */
   chatReportHistory(input: {zoneId:number;rid:number;guildId:number;realm:number;now:number}): {channel:number;content:string}[] {
-    const rows=this.db.all<{channel:number;content:string}>(`SELECT channel,content FROM chat_report_history
+    return this.chatReportEvidence(input).map(row=>({channel:row.channel,content:row.content}));
+  }
+
+  /** Internal evidence identities are snapshotted into a report, never added to the original10418 wire. */
+  chatReportEvidence(input: {zoneId:number;rid:number;guildId:number;realm:number;now:number}):
+    {id:number;channel:number;content:string;guild_id:number;realm:number;created_at:number}[] {
+    const rows=this.db.all<{id:number;channel:number;content:string;guild_id:number;realm:number;created_at:number}>(`SELECT id,channel,content,guild_id,realm,created_at FROM chat_report_history
       WHERE zone_id=? AND rid=? AND created_at>=? AND created_at<=?
         AND channel IN (1,4,8,13,14,15,16)
         AND (channel<>4 OR (guild_id>0 AND guild_id=?)) AND (channel<>16 OR realm=?)

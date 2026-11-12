@@ -21,6 +21,7 @@ import {vipLevel} from './recharge.ts';
 import {hasDuelShareToken,publishDuelChat,duelChatVisible} from './duelShare.ts';
 import { readGuildRecruitHistory } from '../services/guildRecruitState.ts';
 import {hasVideoToken,publishVideoChat,videoChatVisible,videoChatHistory} from '../services/videoGalleryChat.ts';
+import {ChatReportError,submitChatReport} from '../services/chatReports.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -139,6 +140,18 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
      */
     reg.on(NProto.S10413, (ctx) => this.onHistory(ctx));
     reg.on(NProto.S10418, (ctx) => this.onReportHistory(ctx));
+    reg.on(NProto.S12095, (ctx) => this.onSubmitReport(ctx));
+  }
+
+  private onSubmitReport(ctx:GameContext):void {
+    if(!ctx.session.player)return;
+    try{submitChatReport(ctx);}
+    catch(error){
+      if(!(error instanceof ChatReportError))ctx.world.log.error(`举报保存失败 rid=${ctx.session.player.rid}: ${String(error)}`);
+      ctx.session.send(NProto.R12095,{res:0,msg:error instanceof ChatReportError?error.message:'举报保存失败，请稍后重试'});return;
+    }
+    // Network failures after commit must not produce a contradictory failure receipt.
+    ctx.session.send(NProto.R12095,{res:1,msg:'举报已记录'});
   }
 
   /** `S10418 {id}` exposes only the selected role's recent public messages, never private chat. */
