@@ -166,6 +166,19 @@ CREATE TABLE IF NOT EXISTS duel_share (
 CREATE INDEX IF NOT EXISTS idx_duel_share_owner ON duel_share(zone_id, rid, created_at);
 CREATE INDEX IF NOT EXISTS idx_duel_share_history ON duel_share(zone_id, platform, created_at);
 
+-- Recent public-channel text used by the original report chat-history panel.
+CREATE TABLE IF NOT EXISTS chat_report_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_id INTEGER NOT NULL,
+  rid INTEGER NOT NULL,
+  channel INTEGER NOT NULL,
+  guild_id INTEGER NOT NULL DEFAULT 0,
+  realm INTEGER NOT NULL DEFAULT 0,
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_report_owner ON chat_report_history(zone_id, rid, created_at DESC, id DESC);
+
 -- ★ 军团：跨玩家共享，必须独立成表（不能放 role_module，那是每角色一份）
 CREATE TABLE IF NOT EXISTS guild (
   guild_id     INTEGER PRIMARY KEY,

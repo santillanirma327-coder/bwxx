@@ -291,6 +291,41 @@ export class Repo {
     return row ? JSON.parse(row.data) as Record<string, unknown> : undefined;
   }
 
+  /** Store an actual public player message for the original abuse-report evidence view. */
+  appendChatReportHistory(input: {zoneId:number;rid:number;channel:number;guildId:number;realm:number;content:string;now:number},
+    publication?: (record:()=>void)=>void): void {
+    if (![input.zoneId,input.rid,input.channel,input.guildId,input.realm,input.now].every(Number.isSafeInteger) ||
+      input.zoneId<=0 || input.rid<=0 || ![1,4,8,13,14,15,16].includes(input.channel) || input.now<0 || input.now>0x7fffffff ||
+      input.guildId<0 || input.realm<0 || (input.channel===4?input.guildId===0:input.guildId!==0) ||
+      (input.channel!==16&&input.realm!==0) || typeof input.content!=='string' || input.content.length===0 || input.content.length>120) throw Error('聊天记录来源参数无效');
+    // Share publishers invoke record inside their own existing transaction, after validating
+    // and writing the publication. Ordinary text owns a transaction here. Never nest BEGIN.
+    const record=()=>{
+      const owner=this.getRole(input.rid);
+      if(!owner||owner.zone_id!==input.zoneId||input.channel===4&&owner.guild_id!==input.guildId||
+        input.channel===16&&owner.realm!==input.realm)throw Error('聊天记录角色归属已变化');
+      const latest=this.db.get<{created_at:number}>('SELECT created_at FROM chat_report_history WHERE zone_id=? AND rid=? ORDER BY created_at DESC,id DESC LIMIT 1',input.zoneId,input.rid);
+      if(latest&&latest.created_at>input.now)throw Error('服务器时间早于已保存聊天记录');
+      this.db.run('INSERT INTO chat_report_history(zone_id,rid,channel,guild_id,realm,content,created_at) VALUES (?,?,?,?,?,?,?)',
+        input.zoneId,input.rid,input.channel,input.guildId,input.realm,input.content,input.now);
+      this.db.run('DELETE FROM chat_report_history WHERE zone_id=? AND rid=? AND created_at<?',input.zoneId,input.rid,input.now-30*86400);
+      this.db.run(`DELETE FROM chat_report_history WHERE zone_id=? AND rid=? AND id NOT IN
+        (SELECT id FROM chat_report_history WHERE zone_id=? AND rid=? ORDER BY created_at DESC,id DESC LIMIT 100)`,
+        input.zoneId,input.rid,input.zoneId,input.rid);
+    };
+    if(publication)publication(record);else this.db.tx(record);
+  }
+
+  /** Only public messages are retained; private chat has a separate, non-reportable contract. */
+  chatReportHistory(input: {zoneId:number;rid:number;guildId:number;realm:number;now:number}): {channel:number;content:string}[] {
+    const rows=this.db.all<{channel:number;content:string}>(`SELECT channel,content FROM chat_report_history
+      WHERE zone_id=? AND rid=? AND created_at>=? AND created_at<=?
+        AND channel IN (1,4,8,13,14,15,16)
+        AND (channel<>4 OR (guild_id>0 AND guild_id=?)) AND (channel<>16 OR realm=?)
+      ORDER BY created_at DESC,id DESC LIMIT 100`,input.zoneId,input.rid,input.now-30*86400,input.now,input.guildId,input.realm);
+    return rows.reverse();
+  }
+
   /* ---------------- 全服 kv ---------------- */
 
   createHeroShare(input: { zoneId: number; platform: string; rid: number; guildId: number; channel: number; snapshot: unknown; now: number; keepSeconds: number; cooldownSeconds: number }): number {
@@ -308,10 +343,11 @@ export class Repo {
     return row ? { rid: row.rid, guildId: row.guild_id, channel: row.channel, published: row.published_at !== null, snapshot: JSON.parse(row.data) } : undefined;
   }
 
-  publishHeroShare(id: number, rid: number, message: unknown, now: number): void {
+  publishHeroShare(id: number, rid: number, message: unknown, now: number, beforeCommit?:()=>void): void {
     this.db.tx(() => {
       const result = this.db.run('UPDATE hero_share SET message=?,published_at=? WHERE id=? AND rid=? AND expires_at>? AND published_at IS NULL', JSON.stringify(message), now, id, rid, now);
       if (result.changes !== 1) throw new Error('分享不存在、已发布或已过期');
+      beforeCommit?.();
     });
   }
 
@@ -334,10 +370,11 @@ export class Repo {
     return row ? {rid:row.rid,snapshot:JSON.parse(row.data),message:row.message ? JSON.parse(row.message) : null} : undefined;
   }
 
-  publishEquipmentShare(id: number, rid: number, message: unknown, now: number): void {
+  publishEquipmentShare(id: number, rid: number, message: unknown, now: number, beforeCommit?:()=>void): void {
     this.db.tx(() => {
       const result = this.db.run('UPDATE equipment_share SET message=?,published_at=? WHERE id=? AND rid=? AND expires_at>? AND published_at IS NULL',JSON.stringify(message),now,id,rid,now);
       if (result.changes !== 1) throw Error('分享不存在、已发布或已过期');
+      beforeCommit?.();
     });
   }
 
@@ -347,7 +384,7 @@ export class Repo {
 
   publishDuelShare(input: {zoneId: number; platform: string; rid: number; recordId: number;
     sourceName: string; targetName: string; channel: number; guildId: number; message: unknown;
-    now: number; keepSeconds: number; cooldownSeconds: number}): void {
+    now: number; keepSeconds: number; cooldownSeconds: number}, beforeCommit?:()=>void): void {
     this.db.tx(() => {
       const row = this.db.get<{data: string}>('SELECT data FROM battle_record WHERE zone_id=? AND rid=? AND id=?', input.zoneId,input.rid,input.recordId);
       const record = row ? JSON.parse(row.data) : undefined;
@@ -363,6 +400,7 @@ export class Repo {
       if (last && input.now - last.created_at < input.cooldownSeconds) throw Error('切磋分享太频繁');
       this.db.run('INSERT INTO duel_share(zone_id,platform,rid,record_id,channel,guild_id,message,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)',
         input.zoneId,input.platform,input.rid,input.recordId,input.channel,input.guildId,JSON.stringify(input.message),input.now,input.now+input.keepSeconds);
+      beforeCommit?.();
     });
   }
 
