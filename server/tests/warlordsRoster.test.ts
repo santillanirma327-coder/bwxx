@@ -39,6 +39,7 @@ for(const count of [0,1])test('actual insufficient entrants are permanently reco
 test('level gate, foreign zone and missing lineups do not become participants or fake combatants',t=>{
  const f=fixture(t,0),a=f.add(7,1500),b=f.add(200,1400),c=f.add(200,1300,2),d=f.add(200,1200);f.db.run("DELETE FROM role_module WHERE rid=? AND module='formation'",b.rid);const r=f.freeze()!;assert.equal(r.status,'insufficient');assert.deepEqual(r.entrants.map(e=>[e.row.rid,e.rank]),[[d.rid,3]]);assert.ok(f.errors.some(e=>e.includes(String(b.rid))));assert.ok(!r.entrants.some(e=>e.row.rid===a.rid||e.row.rid===c.rid));
 });
+test('real original zero empty slots cannot disqualify otherwise owned actual main lineups',t=>{const f=fixture(t);f.players[0].set('formation',{pos:{1:1,2:0,6:0},metadata:{keep:'zero empties'}});assert.ok(f.players[0].flush(true));const before=f.sql(),r=f.freeze()!;assert.equal(r.status,'ready');assert.equal(r.entrants.length,2);assert.deepEqual(r.entrants.find(e=>e.row.rid===f.players[0].rid)!.positions,{'1':1});assert.deepEqual(f.sql().modules,before.modules);});
 test('rank129 cannot replace an unplayable original top128 role',t=>{
  const f=fixture(t,0);for(let i=0;i<129;i++)f.add(200,2000-i);f.db.run("DELETE FROM role_module WHERE rid=? AND module='formation'",f.players[0].rid);const r=f.freeze()!;assert.equal(r.entrants.length,127);assert.equal(r.entrants[0].rank,2);assert.equal(r.entrants.at(-1)!.rank,128);assert.ok(!r.entrants.some(e=>e.row.rid===f.players[128].rid));
 });

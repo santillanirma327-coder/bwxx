@@ -20,6 +20,7 @@ import { getDungeonSave } from '../services/dungeonState.ts';
 import {heroLinkConflict} from '../services/heroLinkState.ts';
 import { assertFormationProgressState } from '../services/formationProgressValidation.ts';
 import {mirrorFormationPacket} from '../services/duanMirrorTeams.ts';
+import {WARLORDS_FORMATION_TYPE,warlordsFormationPacket,saveWarlordsTeam} from '../services/warlordsTeams.ts';
 
 export interface FormationSave {
   /** 上阵位置 -> 武将实例 id（**主阵容**，`sign = hangup(1)`） */
@@ -135,6 +136,12 @@ export class FormationModule implements GameModule {
   private onSave(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    if(Number(ctx.data.type)===WARLORDS_FORMATION_TYPE){
+      const sign=ctx.data.sign??0;
+      try{if(sign!==0)throw Error('逐鹿布阵标识无效');saveWarlordsTeam(ctx,ctx.data.list);}
+      catch(error){ctx.world.log.error(`逐鹿共享布阵保存拒绝: ${String(error)}`);ctx.session.send(NProto.R14010,{res:0,msg:error instanceof Error?error.message:'逐鹿布阵保存失败',sign:Number.isInteger(sign)&&Number(sign)>=0&&Number(sign)<=255?sign:0});return;}
+      ctx.session.send(NProto.R14010,{res:1,msg:'逐鹿阵容已保存，开赛后调整于下期生效',sign:0});return;
+    }
     if(ctx.data.type===39){ctx.session.send(NProto.R14010,{res:0,msg:'镜像布阵请使用专属保存协议',sign:Number(ctx.data.sign)||0});return;}
     /**
      * ★★ **`sign` 原样回显**（不要把 0 改成 1）：客户端 `udModelIt` / `executeSaveAction` /
@@ -251,6 +258,11 @@ export class FormationModule implements GameModule {
   private onQuery(ctx: GameContext): void {
     const player = ctx.session.player;
     if (!player) return;
+    if(Number(ctx.data.type)===WARLORDS_FORMATION_TYPE){
+      try{ctx.session.send(NProto.R14012,warlordsFormationPacket(ctx));}
+      catch(error){ctx.world.log.error(`逐鹿共享布阵查询拒绝: ${String(error)}`);ctx.session.send(NProto.R14012,{type:WARLORDS_FORMATION_TYPE,sign:0,pos_list:[],assist_list:[],hp_list:[]});}
+      return;
+    }
     if(ctx.data.type===39){
       try{ctx.session.send(NProto.R14012,mirrorFormationPacket(ctx));}
       catch(error){ctx.world.log.error(String(error));ctx.session.send(NProto.R14012,{type:39,sign:Number(ctx.data.sign)||0,pos_list:[],assist_list:[],hp_list:[]});}
