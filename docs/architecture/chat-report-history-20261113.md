@@ -1,4 +1,4 @@
-# 原版举报聊天证据 10418（2026-11-13，待发布）
+# 原版举报聊天证据 10418（2026-11-13，已合主线）
 
 基于已发布main `2f6d6654`，工作分支`codex/chat-report-history-20261113`。候选核验与缺口审计见[reverse证据](../reverse/startup-activity-candidates-20261113.md)。目标是实现原举报面板调用，不将10418误作普通私聊会话历史，也不暴露私信。
 
@@ -20,7 +20,19 @@
 - 隔离native默认main：被举报角色以原聊天发送按钮发言，查看者实际点击原消息头像、角色面板和原举报按钮，举报表显示真实频道/正文/名字；另一个同区账号只读目标自己的公开发言。`chat-report-browser-1794522289471/report.json`最终通过、errors/nativeErrors/resources为空；关键图已实看。
 - 隔离native `lifecycle3`暖`chat-report-browser-1794524028985`及真正停服同库冷`chat-report-browser-1794524092233`通过。最终冻结源码`lifecycle4`第一次暖验在面板300ms滑入时、旧工具只等220ms而未发S10400，截图与失败报告保留；只改工具为激活页面、连续三个采样确认鼠标位置稳定且保留真实hitTest。
 - 最终暖`chat-report-browser-1794524580388`、真正停服同库冷`chat-report-browser-1794524658988`通过，服务24264实际停止后12780打开相同库。无新发言先核原SQL逐行一致，再用原角色举报按钮核原证据；两张关键截图已实看，客户端错误/资源失败均为空。测试服务均已停止。
-- 两个先前全量进程误用同一log路径，原文件和`.ambiguous.txt`保留；其15736/0尾部不作为最终验证。单次冻结源码完整 **15748/0/0跳过**（867754.6406ms），独立PID9628、affinity3/Idle，唯一日志`chat-report-ea94a338-full.log`及退出码0均已读取。尚未合并main。
+- 两个先前全量进程误用同一log路径，原文件和`.ambiguous.txt`保留；其15736/0尾部不作为最终验证。单次冻结源码完整 **15748/0/0跳过**（867754.6406ms），独立PID9628、affinity3/Idle，唯一日志`chat-report-ea94a338-full.log`及退出码0均已读取。
+- 最终分支75803d0b以`a494cc43`合入main，六树逐项一致。合并后聊天/全部分享/录像馆适配/网关/协议投影 **183/0/0跳过**（15677.6446ms），`chat-report-a494cc43-merged-related.log`退出码0。实际92模块/659处理器/0重复、151静态候选；10418已非缺口，12095仍未注册。
+
+## 合并树核对
+
+| 范围 | 冻结/合并相同树 |
+| --- | --- |
+| server/src | `6c53e731710d2be0fd8322a006a2f2d662adf3e5` |
+| server/tests | `9278cb5f16ae756bf39eb8e5d57eaf6ee9b63a08` |
+| server/tools | `b438bc914b01c864d43ddf5ae9d830fbd8687b79` |
+| tools | `af63cfd969856d0b1b9f300bebed20c17ba67eb2` |
+| client | `2c1420e0cb6dd231d7a259dcb919318e98ad5c72` |
+| server/data/acceptance-client | `53cd6f02dde2aaacaf6f7048ce48449d92ca274d` |
 
 ## 后续边界
 
