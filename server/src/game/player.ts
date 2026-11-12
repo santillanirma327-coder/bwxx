@@ -13,11 +13,12 @@ import {installDuanValidator} from './services/duanState.ts';
 import {installMirrorValidator} from './services/duanMirrorState.ts';
 import {installSevenGoalValidator} from './services/sevenGoalState.ts';
 import {installWarlordsValidator} from './services/warlordsState.ts';
+import {installIntroValidator} from './services/newbieActivityState.ts';
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
-type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title'|'look'|'sevenGoal'|'warlords'|'hero'|'arena'|'formation'|'dungeon'|'hangup'|'treasure'|'travel'|'recharge';
-const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title','look','sevenGoal','warlords','hero','arena','formation','dungeon','hangup','treasure','travel','recharge']);
+type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title'|'look'|'sevenGoal'|'warlords'|'hero'|'arena'|'formation'|'dungeon'|'hangup'|'treasure'|'travel'|'recharge'|'newbieActivity'|'welfare';
+const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title','look','sevenGoal','warlords','hero','arena','formation','dungeon','hangup','treasure','travel','recharge','newbieActivity','welfare']);
 const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {
@@ -50,6 +51,7 @@ export class Player {
     installMirrorValidator(this.repo,this.now);
     installSevenGoalValidator(this.repo);
     installWarlordsValidator(this.repo);
+    installIntroValidator(this.repo);
   }
 
   get rid(): number {

@@ -387,6 +387,7 @@ export class HangupModule implements GameModule {
       if (bagChanged) new BagModule().pushChange(ctx, StorageType.backpack);
       pushNotice(ctx.session, drops);
       markSystemDirty(player, 'hangup');
+      markSystemDirty(player, 'newbieActivity');
     }
 
     /**

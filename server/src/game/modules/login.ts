@@ -36,6 +36,7 @@ import {assertArtifactSearchState} from '../services/artifactSearchStateValidati
 import {assertDuanSource} from '../services/duanState.ts';
 import {assertSevenGoalSource} from '../services/sevenGoalState.ts';
 import {assertWarlordsSource} from '../services/warlordsState.ts';
+import {assertIntroSource} from '../services/newbieActivityState.ts';
 import {mingzhaoQuotaLimits} from '../services/mingzhaoQuotaStateValidation.ts';
 import { assertJadeDrawState, assertPointDrawState, assertConsumeState, assertUpLevelState, assertChargeState, assertWeekendState } from '../services/activityDrawStateValidation.ts';
 import { assertArtifactPavilionState } from '../services/artifactPavilionStateValidation.ts';
@@ -294,6 +295,12 @@ export class LoginModule implements GameModule {
     catch (error) {
       world.log.error(`登录七日目标存档异常，保留原档: ${String(error)}`);
       reply(rcmd,{code:0,msg:'七日目标存档异常，请联系管理员修复',timestamp:nowSec(),world_lev:cfg.worldLevel});
+      return;
+    }
+    try { assertIntroSource(candidate,world.deps.repo); }
+    catch (error) {
+      world.log.error(`登录新人活动存档异常，保留原档: ${String(error)}`);
+      reply(rcmd,{code:0,msg:'新人活动存档异常，请联系管理员修复',timestamp:nowSec(),world_lev:cfg.worldLevel});
       return;
     }
     try { assertWarlordsSource(candidate); }

@@ -476,6 +476,7 @@ export function buyCard(
   /** 续期：未过期就在原到期时间上加，过期了从今天算 */
   card.expire = Math.max(card.expire, now) + days * DAY;
   card.buyTimes += 1;
+  player.afterCommit(()=>markSystemDirty(player,'newbieActivity'));
   card.charge += price;
   card.chargeExpire = card.expire;
   // Extending an existing card must not re-open its already claimed daily reward.
