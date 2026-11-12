@@ -17,7 +17,7 @@ function payload(ctx:GameContext,catalog:GoalCatalog,save:SevenGoalSave) {
   const progress=sevenGoalProgress(ctx,save,catalog),window=sevenGoalWindow(save.created,save.observed);
   return {day:window.day,finish_num:finished(save),treasure_list:save.chests.map(treasure_id=>({treasure_id})),
     // A closed observation stays closed even if the world clock is later rolled back.
-    end_time:window.active?save.end:Math.min(save.end,ctx.world.now()),
+    end_time:window.active?save.end:0,
     day_list:catalog.days.map(day=>({day:day.day,
       task_list:day.tasks.map(id=>goalTaskView(catalog.tasks.find(t=>t.id===id)!,save,progress)),
       gift_list:day.gifts.map(id=>({gift_id:id,remain_num:Math.max(0,catalog.gifts.find(g=>g.id===id)!.limit-(save.gifts[id]??0))}))})),deprecate_task_list:[]};

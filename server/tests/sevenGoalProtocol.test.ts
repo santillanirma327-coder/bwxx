@@ -109,10 +109,10 @@ for(const [cmd,args] of [[30904,{task_id:9}],[30905,{treasure_id:1}],[30906,{gif
 }
 test('day eight is claim-only; expiry observed on query is read-only and cannot reopen during same-process rollback',t=>{
   const f=fixture(t);f.enter();f.day(8);f.enter();assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);assert.equal(f.call(30906,{gift_id:19}).res,1);
-  f.day(9);const before=f.sql();assert.ok(f.call().end_time<=f.world.now());assert.deepEqual(f.sql(),before);f.day(7);assert.ok(f.call().end_time<=f.world.now());assert.equal(f.call(30904,{task_id:9}).res,0);assert.deepEqual(f.sql(),before);
+  f.day(9);const before=f.sql();assert.equal(f.call().end_time,0);assert.deepEqual(f.sql(),before);f.day(7);assert.equal(f.call().end_time,0);assert.equal(f.call(30904,{task_id:9}).res,0);assert.deepEqual(f.sql(),before);
 });
 test('closed login persists its observation across real Player reload and rollback without renewing gifts or missed logins',t=>{
-  const f=fixture(t);f.enter();f.day(9);f.enter();const before=f.sql();f.day(2);f.cold();assert.equal(f.call(30906,{gift_id:4}).res,0);assert.ok(f.call().end_time<=f.world.now());assert.deepEqual(f.sql(),before);assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);
+  const f=fixture(t);f.enter();f.day(9);f.enter();const before=f.sql();f.day(2);f.cold();assert.equal(f.call(30906,{gift_id:4}).res,0);assert.equal(f.call().end_time,0);assert.deepEqual(f.sql(),before);assert.deepEqual(f.p.read<any>('sevenGoal').logins,[1]);
 });
 for(const key of ['wallet','bag','recharge','hero','dungeon','hangup','treasure','travel','sevenGoal']) {
   test('bad actual SQL is not masked by a healthy warm pending source: '+key,t=>{

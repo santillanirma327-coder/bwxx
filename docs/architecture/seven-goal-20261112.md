@@ -63,3 +63,7 @@ Player紧凑指纹扩展到hero/dungeon/hangup/treasure/travel/recharge，仅消
 修正后300相关299通过/1失败，78207.9624ms，是正向试验请求了当前波未提供的buff10001；保留 `seven-goal-20261112-legacy-trial-fixed.log` 和诊断日志。改用原兼容合法无增益buff0后默认链5/0，15623.8063ms（`seven-goal-20261112-legacy-trial-retry.log`）；真实荆州从迁移40起点打赢一波、receipt部分SQL故障回滚、成功重试、冷/次日仍保留真实层数均验证。再补迁移标记语义及损坏值后，最终相关187/0/0跳过，14999.1702ms，`seven-goal-20261112-legacy-trial-final-related.log`。
 
 全量首轮启动期间补充了上述迁移修正，因此仅作为过程回归；源码冻结提交后重跑最终完整回归，再做显式到期/回拨三进程原生验收。原生启动器始终只改隔离World测试时钟，系统时钟保持。注册审计现89模块/637处理器/0重复，静态候选142（减少4，不等同142项真实玩法缺口）。
+
+过程全量最终14916/0/0跳过，854456.7279ms，`seven-goal-20261112-default-full-first.log`；源码冻结e7e414c4后的全量 `seven-goal-20261112-final-full.log` 在5547项处主动终止以修正原生新发现，不计完整通过。
+
+e7e414c4三进程原生首轮 `seven-goal-native/optimization-1794450339613` 暖3及到期冷1通过，回拨第三进程未通过（`seven-goal-browser-1794450446829`、`seven-goal-20261112-native-clock-final.log`）。SQL已保存关闭观察且新礼包会拒绝，但原回包以 `min(end,world.now())` 表达已关，客户端校时可能仍落后一秒，短暂视为活动未结束。已改成明确 `end_time=0`，直接匹配原端入口删除分支；不是重新计算期限或清权益。协议两项精确0基线0/2（600.0629ms，`seven-goal-20261112-closed-wire-baseline.log`）→修正后的七日目标全121/0（12152.7263ms，`seven-goal-20261112-closed-wire-fixed.log`）。重新冻结后完整回归和三进程原生继续待最终完成，所有失败/中止日志保留。
