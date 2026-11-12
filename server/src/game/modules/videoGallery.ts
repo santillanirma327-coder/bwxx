@@ -1,7 +1,8 @@
 /** Original VdoCtrl14040..46. Shared battle/statistics protocols remain with BattleRecordsModule. */
 import type {GameContext,GameModule,ModuleRegistrar} from '../types.ts';
 import {VIDEO_RULES,VideoGalleryError,videoFilter,videoGalleryCatalog,videoRecordId} from '../services/videoGalleryRules.ts';
-import {videoCandidates,videoMatchesFilter,videoRecord} from '../services/videoGalleryRecords.ts';
+import {videoCandidates,videoMatchesFilter,videoRecord,videoVisible} from '../services/videoGalleryRecords.ts';
+import {VideoLegacyProjectionMissing} from '../services/videoGalleryRanked.ts';
 import {collectVideo,countVideoPlay,likeVideo,videoActor,videoCounters,videoLikesLeft,assertVideoLikes} from '../services/videoGalleryState.ts';
 import {sendBadParam} from './error.ts';
 import {confirmVideoChat} from '../services/videoGalleryChat.ts';
@@ -29,11 +30,12 @@ export class VideoGalleryModule implements GameModule {
     if(!ctx.session.player)return;
     try{
       this.open(ctx);const filter=videoFilter(videoGalleryCatalog(ctx.world.deps.data),ctx.data.id),actor=videoActor(ctx);assertVideoLikes(ctx,actor);
-      const ids=filter.kind===8?[...actor.stored].reverse():videoCandidates(ctx,filter.kind===7),rows=[];
+      const ids=filter.kind===8?[...actor.stored].reverse():videoCandidates(ctx,filter.kind),rows=[];
       for(const id of ids){
-        const {publication:pub,record}=videoRecord(ctx,id);if(!videoMatchesFilter(ctx,filter,pub,actor.stored))continue;
+        let source;try{source=videoRecord(ctx,id);}catch(error){if(error instanceof VideoLegacyProjectionMissing)continue;throw error;}
+        const {publication:pub,record}=source;if(!videoVisible(ctx,pub)||!videoMatchesFilter(ctx,filter,pub,actor.stored))continue;
         const {play_num,share_num,like_num,had_liked,had_stored}=videoCounters(ctx,id,actor);
-        rows.push({type:pub.kind,record_id:id,time:pub.at,play_num,share_num,like_num,had_liked,had_stored,round_now:record.round,max_round:record.max_round,result:record.result===1?1:2,combat_type:0,fighter_list:pub.fighters});
+        rows.push({type:pub.kind,record_id:id,time:pub.at,play_num,share_num,like_num,had_liked,had_stored,round_now:record.round,max_round:record.max_round,result:record.result===1?1:2,combat_type:pub.combatType??0,fighter_list:pub.fighters});
       }
       this.send(ctx,14040,{id:filter.id,record_list:rows});
     }catch(error){ctx.world.log.warn(`录像馆列表拒绝: ${String(error)}`);sendBadParam(ctx);}
@@ -43,6 +45,7 @@ export class VideoGalleryModule implements GameModule {
     try{
       this.open(ctx);id=videoRecordId(ctx.data.record_id);
       const {publication,record}=videoRecord(ctx,id),actor=videoActor(ctx);
+      if(!videoVisible(ctx,publication))throw new VideoGalleryError('录像当前未公开或无权查看');
       if(cmd!==14045){
         const filter=videoFilter(videoGalleryCatalog(ctx.world.deps.data),ctx.data.id);filterId=filter.id;
         if(!videoMatchesFilter(ctx,filter,publication,actor.stored))throw new VideoGalleryError('录像不属于当前分类');

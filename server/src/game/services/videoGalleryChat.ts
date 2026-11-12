@@ -1,7 +1,7 @@
 /** Original {video,label,id,source,target}: a durable10400 publication, followed by14043 acknowledgement. */
 import type {GameContext} from '../types.ts';
 import {VIDEO_RULES,VideoGalleryError,videoGalleryCatalog} from './videoGalleryRules.ts';
-import {videoMatchesFilter,videoRecord,videoHash} from './videoGalleryRecords.ts';
+import {videoMatchesFilter,videoRecord,videoHash,videoVisible} from './videoGalleryRecords.ts';
 import {videoActor,videoCounters,writableVideoState,saveVideoState} from './videoGalleryState.ts';
 
 export const hasVideoToken=(msg:string)=>msg.includes('{video');
@@ -33,6 +33,7 @@ export function publishVideoChat(ctx:GameContext,message:Record<string,any>):voi
     message.channel===1&&p.lev<20||message.channel===8&&p.lev<50||message.channel===4&&!p.row.guild_id)fail();
   p.repo.transaction(()=>{
     const actor=videoActor(ctx),{publication}=videoRecord(ctx,id),{stats}=videoCounters(ctx,id,actor),now=writableVideoState(ctx,actor,stats),label=token[1];
+    if(!videoVisible(ctx,publication))fail();
     const kind=labels.indexOf(label)+1;
     if(label){const filter=videoGalleryCatalog(ctx.world.deps.data).find(f=>f.kind===kind&&f.condition.type==='all');if(!filter||!videoMatchesFilter(ctx,filter,publication,actor.stored))fail();}
     else if(!publication.fighters.some(f=>f.role_id_1===p.rid)&&!actor.stored.includes(id))fail();
@@ -57,7 +58,7 @@ export function videoChatVisible(ctx:GameContext,message:Record<string,any>):boo
   try{
     const raw=ctx.world.deps.repo.getGlobal(key(ctx.session.player!.row.zone_id,Number(message.rid),message.sendtime));if(raw===undefined)return false;
     const entry=decode(ctx,raw),now=ctx.world.now();
-    return entry.message.msg===message.msg&&entry.message.channel===message.channel&&entry.message.platform===ctx.world.deps.config.platform&&
+    return videoVisible(ctx,videoRecord(ctx,entry.id).publication)&&entry.message.msg===message.msg&&entry.message.channel===message.channel&&entry.message.platform===ctx.world.deps.config.platform&&
       entry.message._guildId===message._guildId&&entry.at<=now&&now<entry.until;
   }catch{return false;}
 }
