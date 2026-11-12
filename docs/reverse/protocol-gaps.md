@@ -1,8 +1,8 @@
 # 协议入口候选缺口（当前启用模块运行注册对照）
 
-> 由 `node tools/proto_gap_audit.js --md` 生成（2026-11-12，代码517c545）。
-> 协议表 995 条 ⇒ 已注册 637 条、未注册 358 条；
-> 客户端有静态引用的 671 条 ⇒ **候选缺口 142 条**。
+> 由 `node tools/proto_gap_audit.js --md` 生成（2026-11-12，代码f049c29）。
+> 协议表 995 条 ⇒ 已注册 643 条、未注册 352 条；
+> 客户端有静态引用的 792 条 ⇒ **候选缺口 167 条**。
 >
 > 通过createModules逐个register到真实createRegistry计数，包含数字/循环注册，不统计未启用模块；重复注册会使脚本失败。
 > 静态引用不保证运行时可达或功能已开放；已注册也不等于业务完整，仍须验真实效果/收益/存档。
@@ -21,13 +21,16 @@
 | `S10414` | ChatCtrl.send10414@4945 |
 | `S10418` | ChatCtrl.send10418@5081 |
 
-## 11xx（4 条）
+## 11xx（7 条）
 
 | 协议 | 客户端发送点（宿主函数@行） |
 |---|---|
 | `S11130` | SettingCtrl.send11130@29691 |
 | `S11131` | SettingCtrl.send11131@29718 |
+| `S11141` | SurveyCtrl.send11141@32672 |
+| `S11142` | SurveyCtrl.send11142@32677 |
 | `S11143` | SurveyCtrl.send11143@32692 |
+| `S11144` | SurveyCtrl.send11144@32697 |
 | `S11809` | FriendCtrl.send11809Msg@12391 |
 
 ## 12xx（2 条）
@@ -37,20 +40,21 @@
 | `S12076` | SettingCtrl.send12076@29754 |
 | `S12095` | SettingCtrl.send12095@29761 |
 
-## 14xx（23 条）
+## 14xx（24 条）
 
 | 协议 | 客户端发送点（宿主函数@行） |
 |---|---|
-| `S14040` | VdoCtrl.send14040@35394 |
-| `S14041` | VdoCtrl.send14041@35431 |
-| `S14042` | VdoCtrl.send14042@35454 |
-| `S14043` | VdoCtrl.send14043@35475 |
-| `S14044` | VdoCtrl.send14044@35503 |
-| `S14045` | VdoCtrl.send14045@35528 |
+| `S14241` | WarlordsCtrl.send14241@35802 |
+| `S14242` | WarlordsCtrl.send14242@35811 |
+| `S14243` | WarlordsCtrl.send14243@35816 |
+| `S14244` | WarlordsCtrl.send14244@35821 |
 | `S14245` | WarlordsCtrl.send14245@35827 |
+| `S14246` | WarlordsCtrl.send14246@35832 |
 | `S14247` | WarlordsCtrl.send14247@35859 |
 | `S14248` | WarlordsCtrl.send14248@35865 |
+| `S14249` | WarlordsCtrl.send14249@35870 |
 | `S14253` | WarlordsCtrl.send14253@35890 |
+| `S14254` | WarlordsCtrl.sd14254@35895 |
 | `S14271` | WarlordsKfCtrl.send14271@35954 |
 | `S14272` | WarlordsKfCtrl.send14272@35980 |
 | `S14273` | WarlordsKfCtrl.send14273@35988 |
@@ -65,13 +69,14 @@
 | `S14292` | WarlordsKfCtrl.send14292@36093 |
 | `S14294` | WarlordsKfCtrl.sd14294@36100 |
 
-## 18xx（1 条）
+## 18xx（2 条）
 
 | 协议 | 客户端发送点（宿主函数@行） |
 |---|---|
+| `S18047` | GuildCtrl.send18047@16097 |
 | `S18048` | GuildCtrl.sd18048@15687 |
 
-## 19xx（91 条）
+## 19xx（109 条）
 
 | 协议 | 客户端发送点（宿主函数@行） |
 |---|---|
@@ -89,7 +94,10 @@
 | `S19048` | DesenoActivityCtrl.send19048@8062 |
 | `S19049` | DesenoActivityCtrl.send19049@8094 |
 | `S19051` | DesenoActivityCtrl.send19051@8104 |
+| `S19060` | PropitiousActivityCtrl.send19060@28186 |
 | `S19062` | PropitiousActivityCtrl.send19062@28195 |
+| `S19063` | PropitiousActivityCtrl.send19063@28200 |
+| `S19064` | PropitiousActivityCtrl.send19064@28205 |
 | `S19065` | PropitiousActivityCtrl.send19065@28211 |
 | `S19066` | PropitiousActivityCtrl.send19066@28217 |
 | `S19067` | PropitiousActivityCtrl.send19067@28223 |
@@ -103,6 +111,7 @@
 | `S19088` | SwingGiftCtrl.sd19088@33154 |
 | `S19089` | SwingGiftCtrl.sd19089@33167 |
 | `S19090` | SwingGiftCtrl.sd19090@33202 |
+| `S19093` | SwingGiftCtrl.send19093@33585 |
 | `S19094` | SwingGiftCtrl.send19094@33591 |
 | `S19096` | DesenoActivityCtrl.sd19096@8392 |
 | `S19097` | DesenoActivityCtrl.sd19097@8409 |
@@ -125,6 +134,7 @@
 | `S19170` | SwingGiftCtrl.send19170@33219 |
 | `S19171` | SwingGiftCtrl.send19171@33226 |
 | `S19172` | SwingGiftCtrl.send19172@33232 |
+| `S19175` | PropitiousActivityCtrl.send19175@28228 |
 | `S19176` | PropitiousActivityCtrl.send19176@28234 |
 | `S19177` | PropitiousActivityCtrl.send19177@28240 |
 | `S19180` | SevenLoginCtrl.re19180@29895 |
@@ -138,9 +148,14 @@
 | `S19227` | SwingGiftCtrl.send19227@33299 |
 | `S19228` | SwingGiftCtrl.send19228@33306 |
 | `S19232` | SwingGiftCtrl.send19232@33313 |
+| `S19313` | SwingGiftCtrl.send19313@33323 |
+| `S19314` | SwingGiftCtrl.send19314@33328 |
+| `S19315` | SwingGiftCtrl.send19315@33341 |
+| `S19316` | SwingGiftCtrl.send19316@33346 |
 | `S19317` | SwingGiftCtrl.send19317@33352 |
 | `S19325` | SwingGiftCtrl.send19325@33364 |
 | `S19327` | SwingGiftCtrl.send19327@33373 |
+| `S19328` | RechargeCtrl.sn19328@28454 |
 | `S19350` | BackRwdCtrl.sd19350@4310 |
 | `S19351` | BackRwdCtrl.sd19351@4355 |
 | `S19352` | BackRwdCtrl.sd19352@4361 |
@@ -149,10 +164,13 @@
 | `S19370` | SwingGiftCtrl.send19370@33409 |
 | `S19371` | SwingGiftCtrl.send19371@33436 |
 | `S19401` | SwingGiftCtrl.send19401@33496 |
+| `S19403` | SwingGiftCtrl.send19403@33552 |
 | `S19404` | SwingGiftCtrl.send19404@33566 |
 | `S19420` | RechargeCtrl.sd19420@28512 |
 | `S19421` | RechargeCtrl.sd19421@28550 |
+| `S19425` | MidAutumnActivityCtrl.send19425@27818 |
 | `S19426` | MidAutumnActivityCtrl.send19426@27824 |
+| `S19434` | SwingGiftCtrl.send19434@33571 |
 | `S19436` | SwingGiftCtrl.send19436@33580 |
 | `S19441` | SwingGiftCtrl.send19441@33600 |
 | `S19442` | SwingGiftCtrl.send19442@33635 |
@@ -162,10 +180,15 @@
 | `S19453` | SwingGiftCtrl.send19453@33755 |
 | `S19454` | SwingGiftCtrl.send19454@33774 |
 | `S19455` | SwingGiftCtrl.send19455@33790 |
+| `S19501` | CombSerCtrl.sd19501@6273 |
 | `S19502` | CombSerCtrl.sd19502@6298 |
 | `S19505` | CombSerCtrl.sd19505@6329 |
+| `S19510` | CombSerCtrl.sd19510@6334 |
 | `S19511` | CombSerCtrl.sd19511@6361 |
+| `S19512` | CombSerCtrl.sd19512@6381 |
 | `S19514` | CombSerCtrl.sd19514@6438 |
+| `S19515` | CombSerCtrl.sd19515@6443 |
+| `S19516` | CombSerCtrl.sd19516@6456 |
 
 ## 20xx（3 条）
 
@@ -173,7 +196,7 @@
 |---|---|
 | `S20301` | SongliGifCtrl.reqDataBeforeEnter@31805 |
 | `S20303` | SongliGifCtrl.sd20303@31901 |
-| `S20401` | SongliGifCtrl.reqDataBeforeEnter@31805 |
+| `S20401` | SongliGifCtrl.reqDataBeforeEnter@31805<br>SongliGifCtrl.exeRfmGifUi@31908 |
 
 ## 30xx（1 条）
 
@@ -181,13 +204,15 @@
 |---|---|
 | `S30310` | MzCtrl.sd30310@27251 |
 
-## 31xx（11 条）
+## 31xx（13 条）
 
 | 协议 | 客户端发送点（宿主函数@行） |
 |---|---|
 | `S31005` | CityCtrl.send31005@5694 |
 | `S31006` | WelfareCtrl.send31006@36319 |
+| `S31101` | MxActCtrl.send31101@27895 |
 | `S31104` | MxActCtrl.send31104@27934 |
+| `S31105` | MxActCtrl.send31105@27948 |
 | `S31210` | GldBsCtrl.send31210@16429 |
 | `S31211` | GldBsCtrl.send31211@16440 |
 | `S31700` | ChatHBCtrl.send31700@5140 |

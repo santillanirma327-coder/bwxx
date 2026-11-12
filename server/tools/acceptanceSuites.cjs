@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 
 // Ports, artifacts, restart mode and suite-only environment must move together.
 const suites = {
+  '--video-gallery-native': {ports:[21420,21421],directory:'video-gallery-native',tool:'videoGalleryBrowserAcceptance.cjs',serverTool:'tools/videoGalleryAcceptanceBoot.ts',env:stamp=>({OPEN_TIME:String(Math.floor((stamp/1000+28800)/86400)*86400-28800-2*86400),WORLD_LEVEL:'200',VIDEO_GALLERY_NATIVE:'1',DUAN_MIRROR_EVENT:'null'})},
   '--seven-goal-native': {ports:[21410,21411],directory:'seven-goal-native',tool:'sevenGoalBrowserAcceptance.cjs',serverTool:'tools/sevenGoalAcceptanceBoot.ts',env:stamp=>({OPEN_TIME:'0',SEVEN_GOAL_NATIVE:'1',SEVEN_GOAL_ANCHOR:String(Math.floor(stamp/1000)-60),DUAN_MIRROR_EVENT:'null'})},
   '--seven-goal-clock': {ports:[21410,21411],directory:'seven-goal-native',tool:'sevenGoalBrowserAcceptance.cjs',serverTool:'tools/sevenGoalAcceptanceBoot.ts',coldServerEnv:{SEVEN_GOAL_AFTER_END:'1'},finalServerEnv:{SEVEN_GOAL_CLOCK_BACK:'1'},finalArg:'--rollback',env:stamp=>({OPEN_TIME:'0',SEVEN_GOAL_NATIVE:'1',SEVEN_GOAL_CLOCK:'1',SEVEN_GOAL_ANCHOR:String(Math.floor(stamp/1000)-60),DUAN_MIRROR_EVENT:'null'})},
   '--duan-mirror-ranking': { ports: [21400,21401], directory: 'duan-mirror-native', tool: 'duanMirrorBrowserAcceptance.cjs', serverTool: 'tools/duanMirrorAcceptanceBoot.ts', env: stamp => ({ OPEN_TIME: String(Math.floor(stamp/1000)-60), WORLD_LEVEL: '160', DUAN_MIRROR_ACCEPTANCE: '1', DUAN_MIRROR_FIRST:'1', DUAN_MIRROR_RANKING:'1' }) },
