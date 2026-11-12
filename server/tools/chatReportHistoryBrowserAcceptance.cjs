@@ -13,7 +13,16 @@ async function main(){
  page.on('websocket',ws=>{assert.equal(new URL(ws.url()).port,'21461');for(const event of ['framesent','framereceived'])ws.on(event,frame=>{if(typeof frame.payload==='string')return;const b=Buffer.from(frame.payload),cmd=b.readUInt16LE(4),schema=(event==='framesent'?send:recv)[cmd];if(schema&&[10400,10413,10418,12064,12199].includes(cmd))report.packets.push({i,cmd,direction:event,data:decode(schema,new ByteReader(b.subarray(6)))});});});
   await page.goto(rt.origin+'/index.html');await page.waitForFunction(()=>globalThis.LoginCtrl?.gLoginCtrl?.m_sltPoy);await page.evaluate(a=>LoginCtrl.gInst().startLogin(a),role.account);await page.waitForFunction(()=>!!LoginCtrl.gInst().m_curSelectServerData);await page.evaluate(()=>LoginCtrl.gInst().connectServer());await page.waitForFunction(()=>!!RoleCtrl.gInst().getRoleInfo()&&HangupCtrl.gInst().m_curStageId>0,null,{timeout:120000});await page.evaluate(()=>{globalThis.__reportNativeErrors=[];const n=NetMgr.gInst(),original=n.dispatchEvent;n.dispatchEvent=function(){try{return original.apply(this,arguments);}catch(e){__reportNativeErrors.push(e.stack||String(e));throw e;}};});return page;
  }
- async function mouse(page,controlExpr,label){await page.waitForTimeout(220);const point=await page.evaluate(({controlExpr,label})=>{const control=Function('return '+controlExpr)();if(!control?.stage||!control.visible)throw Error('Missing original visible control '+label);const stage=control.stage,b=control.getTransformedBounds(stage),canvas=document.querySelector('canvas').getBoundingClientRect();let hit=stage.$hitTest(b.x+b.width/2,b.y+b.height/2);while(hit&&hit!==control)hit=hit.parent;if(hit!==control)throw Error('Original control is obscured '+label);return{x:canvas.left+(b.x+b.width/2)*canvas.width/stage.stageWidth,y:canvas.top+(b.y+b.height/2)*canvas.height/stage.stageHeight};},{controlExpr,label});await page.mouse.click(point.x,point.y);}
+ async function mouse(page,controlExpr,label){
+  await page.bringToFront();let previous,stable=0;
+  for(let attempt=0;attempt<40;attempt++){
+   const point=await page.evaluate(({controlExpr,label})=>{const control=Function('return '+controlExpr)();if(!control?.stage||!control.visible)throw Error('Missing original visible control '+label);const stage=control.stage,b=control.getTransformedBounds(stage),canvas=document.querySelector('canvas').getBoundingClientRect();let hit=stage.$hitTest(b.x+b.width/2,b.y+b.height/2);while(hit&&hit!==control)hit=hit.parent;if(hit!==control)throw Error('Original control is obscured '+label);return{x:canvas.left+(b.x+b.width/2)*canvas.width/stage.stageWidth,y:canvas.top+(b.y+b.height/2)*canvas.height/stage.stageHeight};},{controlExpr,label});
+   stable=previous&&Math.abs(point.x-previous.x)<0.5&&Math.abs(point.y-previous.y)<0.5?stable+1:0;
+   if(stable>=3){await page.mouse.click(point.x,point.y,{delay:80});return;}
+   previous=point;await page.waitForTimeout(100);
+  }
+  throw Error('Original control did not finish moving: '+label);
+ }
  try{
   let viewer;
   if(!cold){
