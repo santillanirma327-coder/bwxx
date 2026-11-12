@@ -29,6 +29,8 @@
 
 ## 主线及下一批
 
-待按协作流程合并、核对运行时树一致、合并后复验并推送主线。整体最终目标仍是优先补齐8827已有内容、逐步达到相近可玩性，Codex持续目标保持active。
+主线已合并 `56cda875`，与业务 `50143c69` 的 `server/src` 树完全一致。合并后执行 `node --test --test-reporter=tap tests/duanActivation.test.ts tests/duanProtocol.test.ts tests/duanOrder.test.ts tests/duanMirrorClock.test.ts tests/duanMirrorConfig.test.ts tests/duanSingleRewards.test.ts tests/player*.test.ts tests/battleRecord*.test.ts`，199通过/0失败/0跳过，15347.8211ms，`codex-plan-20261112-duan-merged.log`。实际注册清单重新生成，633处理器/0重复，候选146；文档和入口集中更新后推送并核对远端。整体最终目标仍是优先补齐8827已有内容、逐步达到相近可玩性，Codex持续目标保持active。
+
+发布前检查：本批23份变更Markdown中的466个本地链接全部存在，`codex-plan-20261112-duan-doc-links.json`；`git diff --check`通过，文档更新不改变上述运行时树。
 
 下一批七日目标30901/04/05/06：最新候选 `b8e4b1da` 在当前依赖下14份SQLite仍复现11项问题（先成功后保存、冷读取及跨玩法进度等），2项正确行为/3项规则配置观察；`seven-goal-candidate-audit/audit-1794411718385/report.json`。另已核原客户端type59跳转 `MzCtrl`/202xx秘境，不能按“单骑救主”文字套另一玩法计数。先完成真实来源和期限契约，再实施与原生冷验，不直接注册旧候选。
