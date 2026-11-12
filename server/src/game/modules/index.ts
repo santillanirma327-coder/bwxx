@@ -147,6 +147,7 @@ import { StopgapModule } from './stopgap.ts';
 import { ShuoyueModule } from './shuoyue.ts';
 import { DsoSkinModule } from './activity/dsoSkin.ts';
 import { DuanModule } from './duan.ts';
+import { WarlordsModule } from './warlords.ts';
 import { DuanOrderModule } from './duanOrder.ts';
 import { DuanMirrorModule } from './duanMirror.ts';
 import { SevenGoalModule } from './sevenGoal.ts';
@@ -211,6 +212,7 @@ export function createModules(): GameModule[] {
     new SwordModule(),
     new DragonArenaModule(),
     new DuanModule(),
+    new WarlordsModule(),
     new DuanOrderModule(),
     new DuanMirrorModule(),
     new DailyTaskModule(),

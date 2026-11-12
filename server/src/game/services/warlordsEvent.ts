@@ -12,6 +12,9 @@ export interface WarlordsPhase {stage:number;round:number;openedAt:number;game:n
 export interface WarlordsCompletedRound extends WarlordsRoundResult {openedAt:number;closedAt:number;games:number}
 export interface WarlordsEvent {version:1;zone:number;start:number;rosterHash:string;observed:number;history:WarlordsCompletedRound[];phase?:WarlordsPhase;finishedAt?:number}
 export const warlordsEventKey=(zone:number,start:number)=>`warlords:event:${zone}:${start}`;
+/** Independent reference survives a damaged combat body losing its type/marker. Written with the combat and event. */
+export const warlordsRecordKey=(zone:number,id:number)=>`warlords:record:${zone}:${id}`;
+export function hasWarlordsRecordReference(world:World,id:number):boolean {return world.deps.repo.getGlobal(warlordsRecordKey(world.deps.config.zoneId,id))!==undefined;}
 const createdKey=(zone:number,start:number)=>`warlords:event-created:${zone}:${start}`;
 const object=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min=0,max=0x7fffffff):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -25,6 +28,7 @@ function spec(r:WarlordsRoster,p:Pick<WarlordsPhase,'stage'|'round'|'openedAt'>,
 function recordProof(repo:Repo,r:WarlordsRoster,p:Pick<WarlordsPhase,'stage'|'round'|'openedAt'>,m:WarlordsLiveMatch,seen:Set<number>,rosterHash:string):void {
  for(const [i,g]of m.games.entries()){
   if(!object(g)||!integer(g.recordId,1,Number.MAX_SAFE_INTEGER)||seen.has(g.recordId)||typeof g.hash!=='string'||!/^[a-f0-9]{64}$/.test(g.hash))fail();seen.add(g.recordId);
+  if(repo.getGlobal(warlordsRecordKey(r.zone,g.recordId))!==`${r.start}:${rosterHash}:${g.hash}`)fail();
   const row=repo.db.get<{rid:number;data:string}>('SELECT rid,data FROM battle_record WHERE zone_id=? AND id=?',r.zone,g.recordId);if(!row||row.rid!==spec(r,p,m,i+1).left)fail();
   let record:unknown;try{record=JSON.parse(row.data);}catch{fail();}if(g.hash!==warlordsCombatHash(record))fail();assertWarlordsRecord(r,spec(r,p,m,i+1),record,g.winner,rosterHash);
  }
@@ -68,6 +72,7 @@ export function advanceWarlordsEvent(world:World,start:number):WarlordsEvent|und
    const pending=p.matches.filter(m=>m.winner===undefined),preparedBatch=pending.length?prepareWarlordsBatch(world,pending.map(m=>spec(r,p,m,p.game))):[];
    for(const [i,m]of pending.entries()){
     const prepared=preparedBatch[i],recordId=repo.insertBattleRecord(r.zone,prepared.spec.left,prepared.record as unknown as Record<string,unknown>);
+    const reference=warlordsRecordKey(r.zone,recordId);if(repo.getGlobal(reference)!==undefined)fail();repo.setGlobal(reference,`${r.start}:${old.rosterHash}:${warlordsCombatHash(prepared.record)}`);
     m.games.push({recordId,winner:prepared.winner,hash:warlordsCombatHash(prepared.record)});
     if(p.stage===1||m.games.filter(g=>g.winner===prepared.winner).length===2)m.winner=prepared.winner;
    }

@@ -9,6 +9,7 @@ import {equippedArtifactsOf} from './artifactState.ts';
 import {VideoGalleryError,videoCalendar,videoRecordId,type VideoFilter} from './videoGalleryRules.ts';
 import {rankedVideoRecord,rankedVideoVisible,rankedVideoCandidates} from './videoGalleryRanked.ts';
 import {warlordsVideoRecord,warlordsVideoCandidates,type WarlordsVideoRead} from './videoGalleryWarlords.ts';
+import {hasWarlordsRecordReference} from './warlordsEvent.ts';
 
 type Row=Record<string,any>;
 export interface VideoProfile {lev:number;fc:number;rank:number;dan:number;artifacts:Row[]}
@@ -72,6 +73,7 @@ export function publishVideoRecord(ctx:GameContext,id:number,record:Row,kind:2|4
   validateVideoPublication(p.repo,p.row.zone_id,id,publication);p.repo.setGlobal(key,JSON.stringify(publication));p.repo.setGlobal(sealKey(p.row.zone_id,id),videoHash(publication));
 }
 export function videoRecord(ctx:GameContext,id:number,read?:WarlordsVideoRead) {
+  if(hasWarlordsRecordReference(ctx.world,id))return warlordsVideoRecord(ctx,id,read);
   const p=ctx.session.player!,raw=p.repo.getGlobal(videoPublicationPrefix(p.row.zone_id)+id);
   if(raw===undefined){
     const record=p.repo.getBattleRecord(p.row.zone_id,id);if(record?.type===18&&!record.mirror)return rankedVideoRecord(ctx,id);

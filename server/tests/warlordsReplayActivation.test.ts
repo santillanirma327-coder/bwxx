@@ -1,4 +1,4 @@
-/** Actual shared default route, independent of the still-unregistered tournament UI module. */
+/** Actual shared default route and authoritative published tournament evidence. */
 import assert from 'node:assert/strict';import {test,type TestContext} from 'node:test';import {readFileSync} from 'node:fs';
 import {Db} from '../src/db/db.ts';import {Repo} from '../src/db/repo.ts';import {Player} from '../src/game/player.ts';import {World} from '../src/game/world.ts';import {GameData} from '../src/data/configLoader.ts';import {WORLD_DEPS} from '../tools/testEnv.ts';import {createHero} from '../src/game/services/heroState.ts';import {createModules} from '../src/game/modules/index.ts';import {encodeFrame} from '../src/net/codec.ts';
 import {freezeWarlordsRoster} from '../src/game/services/warlordsRoster.ts';import {advanceWarlordsEvent,warlordsBattleAt,warlordsPhaseEnd} from '../src/game/services/warlordsEvent.ts';
@@ -16,4 +16,11 @@ test('default shared replay/stats cannot promote a legacy unindexed type11 into 
 });
 test('default shared replay/stats refuse changed actual SQL even when the record has a plausible original type11',t=>{
  const f=fixture(t),record=f.repo.getBattleRecord(1,f.id)!;record.result=1-Number(record.result);f.db.run('UPDATE battle_record SET data=? WHERE id=?',JSON.stringify(record),f.id);const before=f.sql();for(const cmd of [14009,14013]){assert.equal(f.call(cmd).res,0);assert.ok(!f.packets.some(p=>[14002,14014].includes(p.cmd)));}assert.deepEqual(f.sql(),before);
+});
+for(const edit of ['empty','disguised','removed-reference','bad-reference'])test('independent combat reference prevents generic replay fallback after actual SQL damage: '+edit,t=>{
+ const f=fixture(t),record=f.repo.getBattleRecord(1,f.id)!;
+ if(edit==='empty')f.db.run("UPDATE battle_record SET data='{}' WHERE id=?",f.id);
+ if(edit==='disguised'){delete record.warlords;record.type=2;f.db.run('UPDATE battle_record SET data=? WHERE id=?',JSON.stringify(record),f.id);}
+ const key=`warlords:record:1:${f.id}`;if(edit==='removed-reference')f.db.run('DELETE FROM global_kv WHERE k=?',key);if(edit==='bad-reference')f.repo.setGlobal(key,'not-a-valid-reference');
+ const before=f.sql();for(const cmd of [14009,14013]){assert.equal(f.call(cmd).res,0);assert.ok(!f.packets.some(p=>[14002,14014].includes(p.cmd)));}assert.deepEqual(f.sql(),before);
 });

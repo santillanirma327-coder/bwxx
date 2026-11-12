@@ -4,6 +4,7 @@ import {replayDuanRecord} from '../services/duanMatches.ts';
 import {replayMirrorRecord} from '../services/duanMirrorMatches.ts';
 import {mirrorMasterRecord} from '../services/duanMirrorRanking.ts';
 import {replayWarlordsRecord} from '../services/warlordsHistory.ts';
+import {hasWarlordsRecordReference} from '../services/warlordsEvent.ts';
 
 export class BattleRecordsModule implements GameModule {
   readonly name = 'battleRecords';
@@ -25,7 +26,10 @@ export class BattleRecordsModule implements GameModule {
       record = ctx.world.deps.repo.getBattleRecord(player.row.zone_id, id);
       // Native ranked history sends14047/type101; the stored actual combat remains type18.
       // This path also guards14009/14013, without acknowledging a pending live result.
-      if(record&&(record.mirror||record.duan||[18,101,105].includes(Number(record.type)))){
+      if(record&&hasWarlordsRecordReference(ctx.world,id)){
+        if(expectedType!==undefined&&![11,99].includes(expectedType))throw Error('逐鹿回放类型异常');
+        record=replayWarlordsRecord(ctx,id);tournament=true;expectedType=99;
+      }else if(record&&(record.mirror||record.duan||[18,101,105].includes(Number(record.type)))){
         const mirror=!!record.mirror;
         if(expectedType!==undefined&&expectedType!==(mirror?105:101))throw Error('段位赛回放类型异常');
         if(mirror){const owner=player.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',player.row.zone_id,id);record=owner?.rid===player.rid?replayMirrorRecord(ctx,id,true):mirrorMasterRecord(ctx,id);}else record=replayDuanRecord(ctx,id,true);

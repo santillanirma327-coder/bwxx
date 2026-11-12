@@ -61,12 +61,13 @@ export function settleWarlordsRankAwards(world:World,start:number,options:{notif
  notify(world,receipts,plans.map(p=>p.player),options.notify!==false);return receipts;
 }
 /** One actual bettor's final coin payout, conversion mail and both receipt directions share a single transaction. */
-export function settleWarlordsCoinAward(world:World,start:number,owner:number,options:{notify?:boolean}={}):WarlordsAward|undefined {
+export function settleWarlordsCoinAward(world:World,start:number,owner:number,options:{notify?:boolean;onPayout?:(credit:number)=>void}={}):WarlordsAward|undefined {
+ let credit=0;
  const award=world.deps.repo.transaction(()=>{
   const s=source(world,start);if(!s)return;const existing=read(world,s,owner,'coins');if(existing)return;const now=world.now();if(!integer(now,s.e.observed)||now<s.e.finishedAt!)fail();
-  const settled=settleWarlordsPurseInTransaction(world,start,owner);if(!settled.purse)return;const spec=expected(world,s,owner,'coins');if(!spec)fail();const award=write(world,s,owner,'coins',spec,now);unchanged(world,s);return award;
+  const settled=settleWarlordsPurseInTransaction(world,start,owner);if(!settled.purse)return;credit=settled.settled.reduce((n,b)=>n+b.settlement!.credit,0);const spec=expected(world,s,owner,'coins');if(!spec)fail();const award=write(world,s,owner,'coins',spec,now);unchanged(world,s);return award;
  });
- if(award)notify(world,[award],[],options.notify!==false);return award;
+ if(award){notify(world,[award],[],options.notify!==false);if(credit&&options.onPayout)try{options.onPayout(credit);}catch(error){world.log.error(`逐鹿结算已保存，竞猜到账通知失败: ${String(error)}`);}}return award;
 }
 /** Only selected system mails are guarded. Unrelated mail requests do not load tournament defaults or configuration. */
 export function assertWarlordsMailReceipts(ctx:GameContext,ids:readonly number[]):void {
