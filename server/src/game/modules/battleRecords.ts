@@ -3,6 +3,7 @@ import { NProto } from '../../protocol/consts.ts';
 import {replayDuanRecord} from '../services/duanMatches.ts';
 import {replayMirrorRecord} from '../services/duanMirrorMatches.ts';
 import {mirrorMasterRecord} from '../services/duanMirrorRanking.ts';
+import {replayWarlordsRecord} from '../services/warlordsHistory.ts';
 
 export class BattleRecordsModule implements GameModule {
   readonly name = 'battleRecords';
@@ -19,6 +20,7 @@ export class BattleRecordsModule implements GameModule {
     const cmd = stats ? NProto.R14013 : NProto.R14009;
     const id = Number(ctx.data.record_id);
     let record: Record<string, unknown> | undefined;
+    let tournament = false;
     try {
       record = ctx.world.deps.repo.getBattleRecord(player.row.zone_id, id);
       // Native ranked history sends14047/type101; the stored actual combat remains type18.
@@ -27,6 +29,9 @@ export class BattleRecordsModule implements GameModule {
         const mirror=!!record.mirror;
         if(expectedType!==undefined&&expectedType!==(mirror?105:101))throw Error('段位赛回放类型异常');
         if(mirror){const owner=player.repo.db.get<{rid:number}>('SELECT rid FROM battle_record WHERE zone_id=? AND id=?',player.row.zone_id,id);record=owner?.rid===player.rid?replayMirrorRecord(ctx,id,true):mirrorMasterRecord(ctx,id);}else record=replayDuanRecord(ctx,id,true);
+      }else if(record&&(record.warlords||Number(record.type)===11)){
+        if(expectedType!==undefined&&![11,99].includes(expectedType))throw Error('逐鹿回放类型异常');
+        record=replayWarlordsRecord(ctx,id);tournament=true;expectedType=99;
       }
     } catch (error) {
       ctx.world.log.error(`读取战报失败: ${String(error)}`);
@@ -40,7 +45,7 @@ export class BattleRecordsModule implements GameModule {
     ctx.session.send(cmd, { res: 1, msg: '' });
     if (!stats) {
       const type = Number(record.type);
-      if(type===101||type===105){ctx.session.send(NProto.R14002,record);return;}
+      if(type===101||type===105||tournament){ctx.session.send(NProto.R14002,record);return;}
       ctx.session.send(NProto.R14002, { ...record, record_type: type === 7 ? 5 : type === 32 ? 16 : 4, is_skip: 1 });
       return;
     }
