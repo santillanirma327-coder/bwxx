@@ -13,7 +13,7 @@ function owned(ctx:GameContext,positions:Record<string,number>):void {
 }
 export function warlordsTeam(ctx:GameContext):Record<string,number>{
   const save=warlordsPersonal(ctx);let positions=structuredClone(save.positions);
-  if(!Object.keys(positions).length){const p=ctx.session.player!;assertFormationProgressState(p);positions=structuredClone(p.read<{pos:Record<string,number>}>('formation')?.pos??{});}
+  if(!Object.keys(positions).length){const p=ctx.session.player!;assertFormationProgressState(p);p.assertModuleSource('formation');positions=structuredClone(p.read<{pos:Record<string,number>}>('formation')?.pos??{});}
   owned(ctx,positions);return positions;
 }
 export function saveWarlordsTeam(ctx:GameContext,raw:unknown):Record<string,number>{
