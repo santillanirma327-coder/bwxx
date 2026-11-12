@@ -29,3 +29,13 @@ Player增加紧凑来源指纹及构造时validator，后台/全新Repo保存同
 首批规则+状态61/0；加登录和Player/旧段位/福利后台相关后187/0。复核原R30901的礼包余量字段为signed16，再补32767严格编码/32768配置拒绝，最终相关188通过/0失败/0跳过，8873.8437ms；命令 `node --test --test-reporter=tap tests/sevenGoalRules.test.ts tests/sevenGoalState.test.ts tests/player*.test.ts tests/duanProtocol.test.ts tests/duanState.test.ts tests/duanActivation.test.ts tests/welfareBackgroundState.test.ts`，`seven-goal-20261112-state-related-final.log`。
 
 部分SQL写后注入故障验证了状态/钱包同事务回滚与原有pending保留；这些是隔离预置存档的来源/事务检查，不冒称实际完成任务或原生玩法。当前仍未默认注册309xx，真实进度钩子、查询与三类奖励事务、独立进程/原生冷恢复和最终完整回归继续待完成。
+
+## 真实来源、成功事件与协议第二批
+
+新增 `sevenGoalProgress.ts`，20种任务从实际SQL/pending读取；普通塔与荆州独立，寻宝读当前真实 `accDraw` 而非旧候选 `drawCount`，合成不再用持有五星数量替代。未知旧累计不猜历史。原客户端HeroFuseCtrl确认铜雀台发20006，ETCtrl/EmbattleConst确认荆州派将发14021 type=1；战将招募、铜雀台5/6星合成、军团祭祀、紫色以上游历领奖/刷新、荆州派将及秘境最终完成都接在原成功事务内。秘境战斗待选遗物时尚未计完成，选完只计一次；战败退出不计。武将真实获得、训练及消耗/重生前保存已观察的达标数量峰值，避免之后材料消耗抹去已达成进度。
+
+新增未默认装配的 `SevenGoalModule`，只收原30901/04/05/06；30901完整7页严格编码且无建档/无关pending提交。真实onEnter只记当日登录，不补造漏登日或第8日登录任务；任务必须开放、达标且前置已领，finish_num只计已领。宝箱保持前缀和原20/50/70/100门槛；礼包按原奖励、价格、限额。三类领取/购买都在SQL提交后推成功/奖励；资源、实例与数量上限共享实际经济来源守卫。回拨保留已持久观察，另用无SQL的进程内弱引用观察防止查询已关后同进程重开。
+
+首轮进度11项10通过/1失败是测试误用item表不存在的base_id字段，改读真实表key后11/0，380.6484ms（`seven-goal-20261112-progress-first.log`、`seven-goal-20261112-progress-second.log`）。真实处理器+部分SQL失败钩子相关171/0，17335.154ms，`seven-goal-20261112-hooks-first.log`。协议首轮100项98/2，两项是故障注入测试先经正常Repo写非法hero/dungeon空对象被已有validator提前拒绝，已改为合法源热加载后直接破坏SQL。最终本批相关192通过/0失败/0跳过，17894.1013ms，`seven-goal-20261112-protocol-second.log`；命令为 `node --test --test-reporter=tap tests/sevenGoal*.test.ts tests/recruitEconomy.test.ts tests/heroEconomy.test.ts tests/guildFeteAtomic.test.ts tests/help.test.ts tests/travelEconomy.test.ts tests/maze.test.ts`。
+
+以上仍不是完整发布验收：尚需覆盖更多有效/损坏来源与经济边界、持久独立进程恢复及原生界面真实鼠标和停服冷验，随后完整回归、默认装配、主线发布。当前不据此宣称七日目标已默认可用。

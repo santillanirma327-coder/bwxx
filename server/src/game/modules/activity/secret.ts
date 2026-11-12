@@ -29,6 +29,7 @@
  * 存档 `role_module['maze']`（与 Python `role['maze']` 同形，见 `_mz` 重置体）。
  */
 import {assertMazeOrderStorage, recordMazeOrderExperience, ensureMazeOrder, mazeOrderPayload, claimMazeOrder, type MazeOrderSave} from '../../services/mazeOrder.ts';
+import {recordSevenGoal} from '../../services/sevenGoalProgress.ts';
 import type { GameContext, GameModule, ModuleRegistrar } from '../../types.ts';
 import { NProto } from '../../../protocol/consts.ts';
 import type { Player } from '../../../player.ts';
@@ -587,6 +588,7 @@ export class MazeModule implements GameModule {
       ev.relics = fighting ? relicOptions(ctx, mz, ev) : [];
       ev.status = ev.relics.length > 0 ? 2 : 3;
       if (ev.status === 3) mz.index = eventPositions(mz).indexOf(idx) + 6;
+      if (ev.status === 3) recordSevenGoal(ctx, 'mazeEvents');
       mz.zl = recordMazeOrderExperience(ctx, mz.zl, 10);
       player.markDirty('maze');
     })) return;
@@ -676,6 +678,7 @@ export class MazeModule implements GameModule {
     if (!this.commit(ctx, NProto.R20212, () => {
     relic.selected = 1;
     ev.status = 3;
+    recordSevenGoal(ctx, 'mazeEvents');
     const key = String(relic.id);
     mz.relics[key] = (mz.relics[key] ?? 0) + relic.num;
     mz.relic_wins[key] ??= mz.wins;
@@ -775,6 +778,7 @@ export class MazeModule implements GameModule {
         mz.hp[target.id] = 10000;
       }
       ev.status = 3; mz.index = eventPositions(mz).indexOf(idx) + 6; mz.zl = recordMazeOrderExperience(ctx, mz.zl, 10);
+      recordSevenGoal(ctx, 'mazeEvents');
       player.markDirty('maze');
     })) return;
     ctx.session.send(NProto.R20215, { res: 1, msg: '' });

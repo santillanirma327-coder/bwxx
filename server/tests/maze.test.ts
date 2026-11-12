@@ -34,6 +34,20 @@ function fixture() {
   return { db, repo, player, world, ctx, call, last, packets, mz: () => getMaze(ctx, player) };
 }
 
+test('seven-day maze events count final completion once rather than battle preview, pending relic or failed SQL',()=>{
+  const f=fixture();try {
+    f.world.modules=[{name:'sevenGoal'}];f.world.now=()=>f.player.row.created_at+1;
+    f.call(20210,{index:14});const hero=f.last(20210).hero_list[0].id;
+    f.call(20202,{index:14,op_type:3,arg_list:[{arg:hero}]});assert.equal(f.last(20202).res,1);assert.equal(f.player.read('sevenGoal'),undefined);
+    const original=f.repo.saveModule.bind(f.repo);f.repo.saveModule=(...args)=>{original(...args);if(args[1]==='sevenGoal')throw Error('goal maze partial SQL');};
+    f.call(20205,{index:14});assert.equal(f.last(20205).res,0);assert.equal(new Player(f.repo,f.repo.getRole(f.player.rid)!).read('sevenGoal'),undefined);
+    f.repo.saveModule=original;f.call(20205,{index:14});assert.equal(f.last(20205).res,1);assert.equal(f.player.read<any>('sevenGoal').counters.mazeEvents,1);
+    f.call(20205,{index:14});assert.equal(f.last(20205).res,0);assert.equal(f.player.read<any>('sevenGoal').counters.mazeEvents,1);
+    f.call(20202,{index:23,op_type:1});
+    assert.equal(new Player(f.repo,f.repo.getRole(f.player.rid)!).read<any>('sevenGoal').counters.mazeEvents,1);
+  }finally{f.db.close();}
+});
+
 test('maze generates every event cell, enforces branching and cannot reroll a floor', () => {
   const f = fixture();
   try {

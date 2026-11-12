@@ -9,6 +9,7 @@ import { addHero, HeroModule, getHeroes, heroCapacity} from './hero.ts';
 import { broadcastSystem } from './chat.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { bumpVipTask } from './recharge.ts';
+import {recordSevenGoal} from '../services/sevenGoalProgress.ts';
 import { pushRoleData } from './role.ts';
 import { previewPlayer } from '../services/previewPlayer.ts';
 import { assertRecruitState, type RecruitSave } from '../services/recruitState.ts';
@@ -175,6 +176,7 @@ export class RecruitModule implements GameModule {
         player.markDirty('recruit');
         dailyTaskProgress(player, DAILY_TASK.tavernRecruit, times);
         if (type === 3) bumpVipTask(player, 'recruitFamous', times);
+        if (type === 1) recordSevenGoal(ctx, 'warRecruit', times);
         player.afterCommit(() => {
           if (fiveStars.length) broadcastSystem(ctx,
             `在【${tab.name}】中获得了 ${fiveStars.map(h => `${h.star}★ ${h.name} ×1`).join('、')}！`, player.name);

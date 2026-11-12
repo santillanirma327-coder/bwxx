@@ -16,6 +16,7 @@ import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSyn
 import { bumpVipTask } from './recharge.ts';
 import { recordGameplayAchievement } from '../services/achievementProgress.ts';
 import { assertTravelState, TravelStateError } from '../services/travelState.ts';
+import {recordSevenGoal} from '../services/sevenGoalProgress.ts';
 
 class TravelRejection extends Error {
   cmd: number;
@@ -268,6 +269,7 @@ export class TravelModule implements GameModule {
     if (got.items.length) new BagModule().pushChange(ctx, StorageType.backpack);
     if (ev.rare_id >= TRAVEL_ORANGE_RARE_ID) bumpVipTask(player, 'travelOrange');
     save.finished.push(ev.id);
+    if (ev.rare_id >= 4) recordSevenGoal(ctx, 'travelPurple');
     save.events = save.events.filter(e => e.id !== ev.id);
   }
   private onClaim(ctx: GameContext): void {
@@ -311,6 +313,7 @@ export class TravelModule implements GameModule {
     save.events = save.events.filter(e => e.finish_time > 0);
     this.ensureEvents(ctx, save);
     save.lastRefresh = Math.floor(ctx.world.now());
+    recordSevenGoal(ctx, 'travelRefresh');
     ctx.session.send(NProto.R30204, { res: 1, msg: '', ...this.listPayload(ctx, save, true) });
   }
 }

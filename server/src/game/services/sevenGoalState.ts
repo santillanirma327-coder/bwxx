@@ -16,6 +16,8 @@ const object = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.
 const int = (v: unknown, min = 0, max = 0x7fffffff): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
 const id = (key: string) => /^[1-9]\d*$/.test(key) && int(Number(key), 1);
 const fail = (): never => {throw Error('七日目标存档来源异常，请保留原档修复');};
+// Read-only requests retain an in-process observation without creating a SQL default.
+const observations = new WeakMap<Player,number>();
 export const goalCounterNames = ['warRecruit','heroFuse5','heroFuse6','guildFete','travelPurple','travelRefresh','mazeEvents','trialDispatch'] as const;
 function counts(value: unknown): asserts value is Record<string, number> {
   if (!object(value) || Object.entries(value).some(([key,n]) => !id(key) || !int(n))) fail();
@@ -112,8 +114,8 @@ export function sevenGoalState(ctx: GameContext, catalog = sevenGoalCatalog(ctx.
       save.logins.sort((a,b) => a-b);
     }
   }
-  save.observed = Math.max(now, save.observed);
-  assertSevenGoalSave(save, pending); return save;
+  save.observed = Math.max(now, save.observed, observations.get(ctx.session.player!)??0);
+  assertSevenGoalSave(save, pending);observations.set(ctx.session.player!,save.observed); return save;
 }
 export function saveSevenGoal(ctx: GameContext, save: SevenGoalSave, catalog = sevenGoalCatalog(ctx.world.deps.data)): void {
   const {pending,row} = source(ctx,catalog);

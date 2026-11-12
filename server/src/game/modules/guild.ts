@@ -123,6 +123,7 @@ import { getFormationFor } from './formation.ts';
 import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 /** ★ VIP 任务累计计数（`vip_data#3` 的 trigger_type=116「军团副本挑战次数」） */
 import { bumpVipTask } from './recharge.ts';
+import {recordSevenGoal} from '../services/sevenGoalProgress.ts';
 import { recordGameplayAchievement } from '../services/achievementProgress.ts';
 import { pushRoleData, computeFightCapacity, buildLooks } from './role.ts';
 /**
@@ -1149,6 +1150,7 @@ export class GuildModule implements GameModule {
       const txCtx = { ...ctx, session: { ...ctx.session, send: (cmd: number, data: any) => player.afterCommit(() => ctx.session.send(cmd, data)) } } as GameContext;
       const active = addActive(txCtx, g, 4 + type, 1);
       st.personal.type=type; st.shared.num+=guildExp; g.fete=st.shared;
+      recordSevenGoal(ctx, 'guildFete');
       ctx.world.deps.repo.setGlobal(st.key,JSON.stringify(st.personal));
       this.refreshFete(ctx,g);
       return active;

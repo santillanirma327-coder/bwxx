@@ -16,6 +16,7 @@ export {
 
 
 import { animalSoulHeroIds } from '../services/animalSoulState.ts';
+import {recordSevenGoal,rememberSevenGoalHeroes} from '../services/sevenGoalProgress.ts';
 /**
  * 武将系统（协议段 200xx）。
  *
@@ -106,6 +107,7 @@ export function addHero(player: Player, baseId: number, lev = 1, star = 1): Hero
   recordHeroAcquisition(player, save.heroes, hero.star);
   save.next_id = id + 1;
   save.heroes.push(hero);
+  rememberSevenGoalHeroes(player);
   player.markDirty('hero');
   /** ★★ 抽到的新武将必须立刻推给客户端，否则武将列表看不到（要刷新页面才出现） */
   markSystemDirty(player, 'hero');
@@ -339,6 +341,7 @@ export class HeroModule implements GameModule {
       player.commitMutation(() => {
         if (!costByDesc(player, loss)) throw new Error('升级材料不足');
         hero.lev += 1;
+        rememberSevenGoalHeroes(player);
         if (levCfg.award) grantByDesc(player, levCfg.award);
         player.markDirty('hero');
       });
@@ -628,6 +631,8 @@ export class HeroModule implements GameModule {
           throw new Error('升星材料不足或不符合要求');
         }
         hero.star += 1;
+        rememberSevenGoalHeroes(player);
+        if (hero.star === 5 || hero.star === 6) recordSevenGoal(ctx, hero.star === 5 ? 'heroFuse5' : 'heroFuse6');
         rememberHeroHandbook(player, [hero]);
         recordHeroAcquisition(player, getHeroes(player).heroes, hero.star);
         player.markDirty('hero');
@@ -760,6 +765,7 @@ export class HeroModule implements GameModule {
         const gotStage = grantByDesc(player, stageRow.return);
         const gotLev = grantByDesc(player, levRow.return);
         returned = gotStage.items.length + gotStage.assets.length + gotLev.items.length + gotLev.assets.length;
+        rememberSevenGoalHeroes(player);
         hero.lev = 1;
         hero.stage = 0;
         player.markDirty('hero');
@@ -854,6 +860,7 @@ export class HeroModule implements GameModule {
           if (hero.wake_lev) grantByDesc(player, data.record<any>('hero_data', 'heroWake', hero.wake_lev)!.decompose);
           for (const equip of hero.eqm_list) returnEquipItem(player, equip, equip.bind ?? 1);
         }
+        rememberSevenGoalHeroes(player);
         save.heroes = save.heroes.filter((h) => !removeIds.has(h.id));
         recordGameplayAchievement(player, 'sacrificedHeroes', targets.length);
         player.markDirty('hero');
@@ -1061,6 +1068,7 @@ export class HeroModule implements GameModule {
     rememberHeroHandbook(player, save.heroes);
     rememberHeroAwakening(player, save.heroes, data);
     rememberTacticsSlots(player, save.heroes, data);
+    rememberSevenGoalHeroes(player);
     save.heroes = save.heroes.filter(h => !needHeroes.has(h.id));
     out.removed.push(...needHeroes);
     player.markDirty('hero');

@@ -8,6 +8,7 @@ import { getHeroes, findHero, HeroModule, type HeroEntity } from './hero.ts';
 import { friendStateKey, type FriendState } from '../services/friendState.ts';
 import { ourUnits, type BattleUnit } from '../services/battle.ts';
 import { pushMailList } from './mail.ts';
+import {recordSevenGoal} from '../services/sevenGoalProgress.ts';
 
 export interface HelpSave {
   sel:Record<string,number>; // Obsolete self-roster selections retained only as historical data.
@@ -142,7 +143,8 @@ export class HelpModule implements GameModule {
       const entry=heroEntry(ctx,player,hero),other=dispatches(ctx,player,type).filter(h=>heroEntry(ctx,player,h).realm!==entry.realm);
       save.dispatched[String(type)]=[...other.map(h=>h.id),id];
     }else save.dispatched[String(type)]=[id];
-    player.markDirty('help');ctx.session.send(14021,{res:1,msg:'',type,hero_id:id});
+    player.markDirty('help');if(type===1)recordSevenGoal(ctx,'trialDispatch');
+    ctx.session.send(14021,{res:1,msg:'',type,hero_id:id});
   }
   private select(ctx:GameContext,type:number,choose:boolean):void {
     const player=ctx.session.player!,roleId=Number(ctx.data.role_id),save=getHelpSave(player);
