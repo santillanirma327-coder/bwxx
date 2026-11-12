@@ -16,7 +16,13 @@ async function main(){
  }
  async function mouse(page,expression,label){await page.bringToFront();let previous,stable=0;for(let n=0;n<40;n++){
   const point=await page.evaluate(({expression,label})=>{const c=Function('return '+expression)();if(!c?.visible||!c.stage||c.enabled===false)return null;const stage=c.stage,b=c.getTransformedBounds(stage),canvas=document.querySelector('canvas').getBoundingClientRect();let hit=stage.$hitTest(b.x+b.width/2,b.y+b.height/2);while(hit&&hit!==c)hit=hit.parent;if(hit!==c)return null;return{x:canvas.left+(b.x+b.width/2)*canvas.width/stage.stageWidth,y:canvas.top+(b.y+b.height/2)*canvas.height/stage.stageHeight};},{expression,label});
-  if(!point){stable=0;previous=undefined;await page.waitForTimeout(100);continue;}
+  if(!point){
+   if(!expression.includes('aletNormalUi')){
+    const blocker=await page.evaluate(()=>{const v=ViewMgr.gInst().getViewByName(ViewConst.aletNormalUi);return v?.visible?Object.values(v).filter(x=>x&&typeof x.text==='string').map(x=>x.text).join(' '):null;});
+    if(blocker){assert.match(blocker,/挂机收益/,'Only cancel the actually observed unrelated idle-reward reminder');await mouse(page,'ViewMgr.gInst().getViewByName(ViewConst.aletNormalUi).noBtn','idle reminder cancel');await page.waitForFunction(()=>!ViewMgr.gInst().getViewByName(ViewConst.aletNormalUi)?.visible);report.checks.push('Cancelled the observed original idle-reward reminder through its real cancel button');}
+   }
+   stable=0;previous=undefined;await page.waitForTimeout(100);continue;
+  }
   stable=previous&&Math.abs(point.x-previous.x)<0.5&&Math.abs(point.y-previous.y)<0.5?stable+1:0;if(stable>=3){await page.mouse.click(point.x,point.y,{delay:80});return;}previous=point;await page.waitForTimeout(100);
  }throw Error('Original control still moving '+label);}
  async function originalSubmit(page,i,args){const start=report.packets.length;await page.evaluate(({rid,args})=>SettingCtrl.gInst().send12095(new int64(Math.floor(rid/4294967296),rid%4294967296),args.type,args.content,args.evidence),{rid:fixture.roles[0].rid,args});return(await packetAfter(start,i,12095,'framereceived')).data;}
