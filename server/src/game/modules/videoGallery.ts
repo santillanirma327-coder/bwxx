@@ -3,6 +3,7 @@ import type {GameContext,GameModule,ModuleRegistrar} from '../types.ts';
 import {VIDEO_RULES,VideoGalleryError,videoFilter,videoGalleryCatalog,videoRecordId} from '../services/videoGalleryRules.ts';
 import {videoCandidates,videoMatchesFilter,videoRecord,videoVisible} from '../services/videoGalleryRecords.ts';
 import {VideoLegacyProjectionMissing} from '../services/videoGalleryRanked.ts';
+import {WarlordsVideoRead} from '../services/videoGalleryWarlords.ts';
 import {collectVideo,countVideoPlay,likeVideo,videoActor,videoCounters,videoLikesLeft,assertVideoLikes} from '../services/videoGalleryState.ts';
 import {sendBadParam} from './error.ts';
 import {confirmVideoChat} from '../services/videoGalleryChat.ts';
@@ -29,10 +30,10 @@ export class VideoGalleryModule implements GameModule {
   private list(ctx:GameContext):void {
     if(!ctx.session.player)return;
     try{
-      this.open(ctx);const filter=videoFilter(videoGalleryCatalog(ctx.world.deps.data),ctx.data.id),actor=videoActor(ctx);assertVideoLikes(ctx,actor);
-      const ids=filter.kind===8?[...actor.stored].reverse():videoCandidates(ctx,filter.kind),rows=[];
+      this.open(ctx);const filter=videoFilter(videoGalleryCatalog(ctx.world.deps.data),ctx.data.id),actor=videoActor(ctx),read=new WarlordsVideoRead(ctx);assertVideoLikes(ctx,actor,read);
+      const ids=filter.kind===8?[...actor.stored].reverse():videoCandidates(ctx,filter.kind,read),rows=[];
       for(const id of ids){
-        let source;try{source=videoRecord(ctx,id);}catch(error){if(error instanceof VideoLegacyProjectionMissing)continue;throw error;}
+        let source;try{source=videoRecord(ctx,id,read);}catch(error){if(error instanceof VideoLegacyProjectionMissing)continue;throw error;}
         const {publication:pub,record}=source;
         // A former public collection keeps its already-known metadata so the original cancel button remains usable.
         if((!videoVisible(ctx,pub)&&!(filter.kind===8&&actor.stored.includes(id)))||!videoMatchesFilter(ctx,filter,pub,actor.stored))continue;

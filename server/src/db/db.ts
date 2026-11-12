@@ -105,6 +105,21 @@ CREATE TABLE IF NOT EXISTS battle_record (
 );
 CREATE INDEX IF NOT EXISTS idx_battle_record_owner ON battle_record(zone_id, rid, id);
 
+-- One actual daily podium worship receipt, indexed for real owner quota and received counts.
+CREATE TABLE IF NOT EXISTS warlords_worship (
+  zone_id INTEGER NOT NULL,
+  day INTEGER NOT NULL,
+  actor INTEGER NOT NULL,
+  pos INTEGER NOT NULL CHECK(pos BETWEEN 1 AND 4),
+  target INTEGER NOT NULL,
+  start INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  reward INTEGER NOT NULL CHECK(reward = 50),
+  data TEXT NOT NULL,
+  PRIMARY KEY(zone_id, day, actor, pos)
+);
+CREATE INDEX IF NOT EXISTS idx_warlords_worship_target ON warlords_worship(zone_id, target);
+
 CREATE TABLE IF NOT EXISTS hero_share (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   zone_id INTEGER NOT NULL,

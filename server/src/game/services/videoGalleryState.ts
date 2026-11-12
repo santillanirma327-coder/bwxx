@@ -2,6 +2,7 @@
 import type {GameContext} from '../types.ts';
 import {VIDEO_RULES,VideoGalleryError,videoCalendar} from './videoGalleryRules.ts';
 import {videoRecord,videoHash} from './videoGalleryRecords.ts';
+import {WarlordsVideoRead} from './videoGalleryWarlords.ts';
 
 export interface VideoLike {id:number;at:number}
 export interface VideoActor {version:1;zone:number;rid:number;observed:number;likes:VideoLike[];stored:number[];lastPlay:number;lastShare:number}
@@ -41,8 +42,8 @@ export function videoStats(ctx:GameContext,id:number):VideoStats {
   return structuredClone(value) as VideoStats;
 }
 /** A like must exist in both the owner ledger and the record ledger, at precisely the same time. */
-export function assertVideoLikes(ctx:GameContext,actor:VideoActor):void {
-  for(const like of actor.likes){videoRecord(ctx,like.id);const stats=videoStats(ctx,like.id);if(stats.likers.find(l=>l.rid===actor.rid)?.at!==like.at)fail();}
+export function assertVideoLikes(ctx:GameContext,actor:VideoActor,read=new WarlordsVideoRead(ctx)):void {
+  for(const like of actor.likes){videoRecord(ctx,like.id,read);const stats=videoStats(ctx,like.id);if(stats.likers.find(l=>l.rid===actor.rid)?.at!==like.at)fail();}
 }
 export function videoCounters(ctx:GameContext,id:number,actor:VideoActor) {
   const stats=videoStats(ctx,id),ownLike=actor.likes.find(l=>l.id===id),recordLike=stats.likers.find(l=>l.rid===actor.rid);

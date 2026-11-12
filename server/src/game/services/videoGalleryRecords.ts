@@ -8,10 +8,12 @@ import {computeFightCapacity} from '../modules/role.ts';
 import {equippedArtifactsOf} from './artifactState.ts';
 import {VideoGalleryError,videoCalendar,videoRecordId,type VideoFilter} from './videoGalleryRules.ts';
 import {rankedVideoRecord,rankedVideoVisible,rankedVideoCandidates} from './videoGalleryRanked.ts';
+import {warlordsVideoRecord,warlordsVideoCandidates,type WarlordsVideoRead} from './videoGalleryWarlords.ts';
+import {hasWarlordsRecordReference} from './warlordsEvent.ts';
 
 type Row=Record<string,any>;
 export interface VideoProfile {lev:number;fc:number;rank:number;dan:number;artifacts:Row[]}
-export interface VideoPublication {version:1;zone:number;owner:number;id:number;at:number;kind:2|4|6;hash:string;fighters:Row[];combatType?:1|2}
+export interface VideoPublication {version:1;zone:number;owner:number;id:number;at:number;kind:2|3|4|6;hash:string;fighters:Row[];combatType?:number}
 export const videoPublicationPrefix=(zone:number)=>`video:record:${zone}:`;
 const sealKey=(zone:number,id:number)=>`video:record-seal:${zone}:${id}`;
 export const videoHash=(record:unknown)=>createHash('sha256').update(JSON.stringify(record,(_k,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
@@ -70,10 +72,12 @@ export function publishVideoRecord(ctx:GameContext,id:number,record:Row,kind:2|4
   const publication:VideoPublication={version:1,zone:p.row.zone_id,owner:p.rid,id,at:ctx.world.now(),kind,hash:videoHash(record),fighters:record.role_list.map((r:Row,i:number)=>videoFighter(r,profiles[i]))};
   validateVideoPublication(p.repo,p.row.zone_id,id,publication);p.repo.setGlobal(key,JSON.stringify(publication));p.repo.setGlobal(sealKey(p.row.zone_id,id),videoHash(publication));
 }
-export function videoRecord(ctx:GameContext,id:number) {
+export function videoRecord(ctx:GameContext,id:number,read?:WarlordsVideoRead) {
+  if(hasWarlordsRecordReference(ctx.world,id))return warlordsVideoRecord(ctx,id,read);
   const p=ctx.session.player!,raw=p.repo.getGlobal(videoPublicationPrefix(p.row.zone_id)+id);
   if(raw===undefined){
     const record=p.repo.getBattleRecord(p.row.zone_id,id);if(record?.type===18&&!record.mirror)return rankedVideoRecord(ctx,id);
+    if(record&&(record.type===11||record.warlords))return warlordsVideoRecord(ctx,id,read);
     throw new VideoGalleryError('录像不存在或未公开');
   }
   let value:unknown;try{value=JSON.parse(raw);}catch{fail();}
@@ -92,16 +96,18 @@ export function videoMatchesFilter(ctx:GameContext,filter:VideoFilter,pub:VideoP
   if(c.type==='all')return true;
   if(c.type==='level')return pub.fighters.some(f=>f.lev_1>=c.min&&f.lev_1<=c.max);
   if(c.type==='rank')return pub.fighters.some(f=>f.rank_1>=c.min&&f.rank_1<=c.max);
+  if(c.type==='stage')return pub.kind===3&&pub.combatType===c.stage;
   return false;
 }
-export function videoCandidates(ctx:GameContext,kind:number):number[] {
+export function videoCandidates(ctx:GameContext,kind:number,read?:WarlordsVideoRead):number[] {
   const p=ctx.session.player!,personal=kind===7;
-  if(kind===3||kind===5)return[];
+  if(kind===3)return warlordsVideoCandidates(ctx,false,read);
+  if(kind===5)return[];
   if(kind===6)return rankedVideoCandidates(ctx,false);
   const normal=p.repo.db.all<{id:number}>('SELECT b.id FROM battle_record b JOIN global_kv k ON k.k=? || b.id WHERE b.zone_id=?'+
     (kind===2||kind===4?' AND json_extract(k.v,\'$.kind\')=?':'')+
     (personal?' AND (b.rid=? OR CAST(json_extract(b.data,\'$.role_list[1].id\') AS INTEGER)=?)':'')+' ORDER BY b.id DESC LIMIT 200',
     videoPublicationPrefix(p.row.zone_id),p.row.zone_id,...(kind===2||kind===4?[kind]:[]),...(personal?[p.rid,p.rid]:[])).map(r=>r.id);
   if(kind===2||kind===4)return normal;
-  return [...new Set([...normal,...rankedVideoCandidates(ctx,personal)])].sort((a,b)=>b-a).slice(0,200);
+  return [...new Set([...normal,...rankedVideoCandidates(ctx,personal),...warlordsVideoCandidates(ctx,personal,read)])].sort((a,b)=>b-a).slice(0,200);
 }

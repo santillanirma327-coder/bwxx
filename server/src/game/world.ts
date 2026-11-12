@@ -16,6 +16,7 @@ import { settleSwordSeason } from './services/swordState.ts';
 import { settleDragonSeason } from './services/dragonArenaState.ts';
 import { settleArenaSeason } from './services/arenaSeason.ts';
 import { settleDuanWorld } from './services/duanSeason.ts';
+import {settleWarlordsWorld} from './services/warlordsWorld.ts';
 import { settleMirrorWorld } from './services/duanMirrorSeason.ts';
 import { settleQuickActivity } from './services/quickActivity.ts';
 import type { GameData } from '../data/configLoader.ts';
@@ -65,6 +66,12 @@ export class World {
     catch (error) { this.log.error(`段位赛后台结算失败，将重试: ${String(error)}`); }
     try { if(this.modules.some(m=>m.name==='kfLolMirror'))settleMirrorWorld(this); }
     catch (error) { this.log.error(`镜像段位赛后台结算失败，将重试: ${String(error)}`); }
+  }
+
+  private sweepWarlords(): void {
+    if(!this.modules.some(m=>m.name==='warlords'))return;
+    try { settleWarlordsWorld(this); }
+    catch(error){this.log.error(`逐鹿后台调度失败，将重试: ${String(error)}`);}
   }
 
   /** 服务器当前时间（秒，含 GM 偏移） */
@@ -224,6 +231,7 @@ export class World {
     }
     this.duanSweepAt = undefined;
     this.sweepDuan();
+    this.sweepWarlords();
     this.timer = setInterval(() => this.tick(), 10_000);
     this.log.info('世界心跳启动');
   }
@@ -245,6 +253,7 @@ export class World {
 
   private tick(): void {
     this.sweepDuan();
+    this.sweepWarlords();
     if (this.modules.some(m => m.name === 'arena')) {
       try { settleArenaSeason(this); }
       catch (error) { this.log.error(`擂台赛季结算失败，将重试: ${String(error)}`); }
