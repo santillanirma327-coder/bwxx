@@ -77,3 +77,5 @@ e7e414c4三进程原生首轮 `seven-goal-native/optimization-1794450339613` 暖
 恢复工具增加漏登角色与“第8日真实onEnter→下一独立进程回拨第7日→登录/领奖拒绝”两阶段，最终12个独立进程通过，`seven-goal-recovery-3lKLjX/report.json`、`seven-goal-20261112-calendar-process-final.log`。原20任务/首箱/两礼包经济10350元宝/1140000铜钱保持，漏登角色logins始终空且observed固定在第8日；没有用另一角色的拒绝回包代替该角色验证。
 
 最终冻结ddae8c8d源码树e497ba358a4c53bdf775eb83420520faf4fac47a、测试树a6ac297ad478aeeca5310df587aaa13477f2c925，完整回归14930/0/0跳过，794384.1101ms，`seven-goal-20261112-final-full-v3.log`。同实现最终三进程原生 `seven-goal-native/optimization-1794451738883` 暖3/到期冷1/回拨1通过，`seven-goal-browser-1794451742482`、`1794451829732`、`1794451855066`，各类错误与媒体取消0；关键暖领取及回拨主城图已核。接续[交付核对](seven-goal-release-20261112.md)完成主线合并、合并后回归和共享文档发布，持续目标不停止。
+
+已合主线5b78e107，src/test/tools树与业务分支一致，合并后340/0/0跳过，18121.3322ms，`seven-goal-20261112-merged.log`。工作记录中的WIP/待办段落按当时状态保留，以[整批交付](seven-goal-release-20261112.md)为当前状态；继续录像馆候选的真实来源与原生播放，不结束整体持续目标。

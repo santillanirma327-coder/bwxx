@@ -1,6 +1,6 @@
 # 七日目标交付核对（2026-11-12）
 
-当前状态：分支已完成专项、12进程恢复、原生暖冷及到期回拨，冻结源码最终全量14930/0/0跳过；正在主线合并及合并后核对。持续目标active，七日目标单批不代表全游戏达到最终可玩性。
+当前状态：已合入main `5b78e1073e6a83fedceeb39d960cbdf2e016a3da`，合并后340/0，运行源码/测试/验收工具树与已验收分支一致。冻结源码最终全量14930/0/0跳过、12进程恢复、原生暖冷及到期回拨均通过；共享入口文档集中发布。持续目标active，七日目标单批不代表全游戏达到最终可玩性。
 
 分支 `codex/seven-goal-20261112`，起点已发布main `9d63f988`，当前业务冻结 `ddae8c8d`。运行源码树 `e497ba358a4c53bdf775eb83420520faf4fac47a`，测试树 `a6ac297ad478aeeca5310df587aaa13477f2c925`；当前最终全量和原生均针对这一冻结运行源码。
 
@@ -29,5 +29,8 @@
 - 最终业务ddae8c8d再次完整原生暖3/到期冷1/回拨1通过，`seven-goal-native/optimization-1794451738883`：`seven-goal-browser-1794451742482`、`1794451829732`、`1794451855066`，日志 `seven-goal-20261112-native-frozen-final.log`；各类错误及媒体取消全部0，保存的新号/历史角色分别1/21任务已领、10100/10250元宝、原礼包和首箱，回拨未补漏登或重开已关闭活动。
 - 过程全量14916/0，854456.7279ms；期间有补充修正，只作为过程记录。e7e414c4全量在5547项处为关闭回包修正主动终止，不计完整通过。v2最终14922/0，888957.5913ms，运行中补了第8日登录修正，也按过程回归记录。最终冻结运行 `seven-goal-20261112-final-full-v3.log`，以实际结束结果补录。
 - 最终冻结ddae8c8d全量14930通过/0失败/0跳过，794384.1101ms，`node --test --test-reporter=tap tests/*.test.ts`，`seven-goal-20261112-final-full-v3.log`。运行源码/测试树保持上文哈希，最终默认原生暖3/到期冷1/回拨1及12进程均针对该实现。
+- main合并 `5b78e107` 后，`node --test --test-reporter=tap tests/sevenGoal*.test.ts tests/player*.test.ts tests/duanActivation.test.ts tests/achieveDungeonState.test.ts tests/trialRankProjection.test.ts`，340/0/0跳过，18121.3322ms，`seven-goal-20261112-merged.log`。`git diff codex/seven-goal-20261112 HEAD -- server/src server/tests server/tools` 无差异，三个树分别e497ba358a4c53bdf775eb83420520faf4fac47a / a6ac297ad478aeeca5310df587aaa13477f2c925 / f550df376809afbdc689d5a68b72bd9e1d1032ff，合并结果没有漏业务或带入其他候选实现。
 
 详细命令、失败历史、边界和原生报告见[七日目标工作记录](seven-goal-20261112.md)。实际注册89模块/637处理器/0重复，静态候选142；候选并非已确认玩法缺口。下一批优先核实[录像馆入口与来源](../reverse/video-candidate-audit-20261112.md)，保持相同的真实来源、事务与原生冷恢复要求。
+
+共享文档发布前核对12份变更Markdown、1000个本地链接，0失效；`seven-goal-20261112-doc-links-final.json`。文档/发布提交后再核远端main与本地HEAD一致，运行源码树保持e497ba358a4c53bdf775eb83420520faf4fac47a。
