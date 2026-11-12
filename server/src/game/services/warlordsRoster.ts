@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {Player} from '../player.ts';import type {RoleRow,Repo} from '../../db/repo.ts';import type {World} from '../world.ts';import type {GameContext} from '../types.ts';
 import {previewPlayer} from './previewPlayer.ts';import {warlordsTeam} from './warlordsTeams.ts';
-import {WARLORDS_RULES,warlordsSchedule,WarlordsRulesError} from './warlordsRules.ts';
+import {WARLORDS_RULES,warlordsSchedule,WarlordsRulesError,warlordsCatalog,assertWarlordsPrizeCatalog,type WarlordsPrize} from './warlordsRules.ts';
 import {assertArenaProgressState} from './arenaProgressValidation.ts';import {ourUnits,type BattleUnit} from './battle.ts';
 import {getHeroes,currentHalo} from './heroState.ts';import {HeroModule} from '../modules/hero.ts';import {buildLooks} from '../modules/role.ts';
 import {equippedArtifactsOf} from './artifactState.ts';import {fightCapacity} from './fighting.ts';
@@ -11,7 +11,7 @@ import {battleConfigOf,type BattleConfig} from '../../core/battleConfig.ts';
 type Row=Record<string,any>;
 type Packed=null|boolean|number|string|Packed[]|{[key:string]:Packed};
 export interface WarlordsEntrant {rank:number;point:number;row:RoleRow;positions:Record<string,number>;units:Packed;artifacts:ReturnType<typeof equippedArtifactsOf>;halo:number;profile:Row}
-export interface WarlordsRoster {version:1;zone:number;anchor:number;start:number;observed:number;status:'ready'|'insufficient';battle:BattleConfig;entrants:WarlordsEntrant[]}
+export interface WarlordsRoster {version:1;zone:number;anchor:number;start:number;observed:number;status:'ready'|'insufficient';battle:BattleConfig;prizes:WarlordsPrize[];entrants:WarlordsEntrant[]}
 interface Calendar {version:1;zone:number;anchor:number;observed:number;starts:number[];missed:number[]}
 /** Local scheduler precision: one 30-second observation window; no retrospective qualification. */
 export const WARLORDS_FREEZE_GRACE=30;
@@ -54,6 +54,7 @@ function calendar(repo:Repo,zone:number,anchor:number):Calendar|undefined {
 function shape(v:unknown,zone:number,anchor:number,start:number):asserts v is WarlordsRoster {
  if(!object(v)||v.version!==1||v.zone!==zone||v.anchor!==anchor||v.start!==start||warlordsSchedule(anchor,start).previous!==start||!integer(v.observed,start,start+WARLORDS_FREEZE_GRACE)||!['ready','insufficient'].includes(v.status)||!Array.isArray(v.entrants)||v.entrants.length>128||v.status!==(v.entrants.length>=2?'ready':'insufficient'))fail();
  const battle=v.battle;if(!object(battle)||Object.keys(battle).sort().join(',')!=='critDamageMultiplier,critRateBase,damageScale,defenseReductionPerPoint,maxDefenseReduction,minDamage'||Object.values(battle).some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||battle.maxDefenseReduction>1||battle.critRateBase>100)fail();
+ assertWarlordsPrizeCatalog(v.prizes);
  const seen=new Set<number>();let previous=0;
  for(const e of v.entrants){
   if(!object(e)||!integer(e.rank,previous+1,128)||!integer(e.point,0,Number.MAX_SAFE_INTEGER)||!object(e.row)||!integer(e.row.rid,1,Number.MAX_SAFE_INTEGER)||seen.has(e.row.rid)||e.row.zone_id!==zone||!integer(e.row.lev,WARLORDS_RULES.openLevel,32767)||typeof e.row.name!=='string'||!object(e.positions)||!integer(e.halo)||!object(e.profile)||e.profile.role_id!==e.row.rid||e.profile.name!==e.row.name||e.profile.lev!==e.row.lev||e.profile.zone_id!==zone||!integer(e.profile.fc,1,0xffffffff)||!Array.isArray(e.profile.hero_list)||!Array.isArray(e.artifacts))fail();
@@ -101,7 +102,7 @@ export function freezeWarlordsRoster(world:World):WarlordsRoster|undefined {
    if(p.lev<WARLORDS_RULES.openLevel)continue;
    try{entrants.push(entrant(world,p,point,i+1));}catch(error){world.log.error(`逐鹿资格冻结跳过不可战角色 rid=${p.rid}: ${String(error)}`);}
   }
-  const next:WarlordsRoster={version:1,zone,anchor,start,observed:now,status:entrants.length>=2?'ready':'insufficient',battle:battleConfigOf(world.deps),entrants};shape(next,zone,anchor,start);
+  const next:WarlordsRoster={version:1,zone,anchor,start,observed:now,status:entrants.length>=2?'ready':'insufficient',battle:battleConfigOf(world.deps),prizes:warlordsCatalog(world.deps.data),entrants};shape(next,zone,anchor,start);
   writeSealed(repo,warlordsRosterKey(zone,start),next);writeSealed(repo,warlordsCalendarKey(zone),{version:1,zone,anchor,observed:now,starts:[...(c?.starts??[]),start],missed:c?.missed??[]});
   // Validate actual SQL after all writes while a failure can still roll back the whole freeze.
   return readWarlordsRoster(repo,zone,anchor,start);

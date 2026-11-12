@@ -59,9 +59,11 @@ export function placeWarlordsBet(world:World,p:Player,start:number,targetRaw:unk
 }
 /** Actual completed-series payout; repeated calls do not duplicate coin and may run independently per real owner. */
 export function settleWarlordsPurse(world:World,start:number,owner:number):{purse?:WarlordsPurse;settled:WarlordsBet[]} {
- return world.deps.repo.transaction(()=>{
+ return world.deps.repo.transaction(()=>settleWarlordsPurseInTransaction(world,start,owner));
+}
+/** Caller owns the synchronous transaction when period conversion and mail must commit with the final coin payout. */
+export function settleWarlordsPurseInTransaction(world:World,start:number,owner:number):{purse?:WarlordsPurse;settled:WarlordsBet[]} {
   const e=readWarlordsEvent(world,start);if(!e)return{settled:[]};const p=read(world,e,owner);if(!p)return{settled:[]};const now=world.now();if(!integer(now)||now<p.observed||now<e.observed)fail('服务器时间早于已保存竞猜');const settled=projected(e,p,now);if(!settled.length)return{purse:p,settled};p.observed=now;return{purse:write(world,e,p),settled};
- });
 }
 /** Only persisted owners, never all roles, receive a purse payout/settlement opportunity. */
 export function warlordsPurseOwners(repo:Repo,zone:number,start:number):number[]{

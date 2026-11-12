@@ -17,6 +17,7 @@ import { resourceLabelOfItem, RES_ITEM_BASE_ID, LABEL_ATTR } from '../services/a
 import { assertEconomicState, assertEconomicRewardState } from '../services/welfareValidation.ts';
 import { METHOD_RESOURCES, methodBalance } from '../services/heroMethodState.ts';
 import {assertMirrorMailReceipts} from '../services/duanMirrorSeason.ts';
+import {assertWarlordsMailReceipts} from '../services/warlordsAwards.ts';
 
 /** 客户端邮件状态: status 0=未读 1=已读; attach_status 0=未领取 1=已领取 */
 const CLAIM_FLAG = 2;
@@ -86,6 +87,7 @@ export class MailModule implements GameModule {
     const all = { items: [] as { base_id: number; num: number }[], assets: [] as { label: string; num: number }[] };
     try { player.commitMutation(() => {
       assertMirrorMailReceipts(ctx,ids);
+      assertWarlordsMailReceipts(ctx,ids);
       assertEconomicState(ctx, ['wallet', 'bag']);
       const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
       for (const id of ids) {
@@ -118,6 +120,7 @@ export class MailModule implements GameModule {
     let count = 0;
     try { player.commitMutation(() => {
       assertMirrorMailReceipts(ctx,rows.map(m=>m.id));
+      assertWarlordsMailReceipts(ctx,rows.map(m=>m.id));
       assertEconomicState(ctx, ['wallet', 'bag']);
       const previous = { ...(player.peek<{res: Record<string, number>}>('wallet')?.res ?? {}) };
       for (const m of rows) {

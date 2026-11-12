@@ -48,6 +48,16 @@ export function warlordsPrize(catalog:readonly WarlordsPrize[],rank:unknown):War
   if(!integer(rank,1,WARLORDS_RULES.rosterMax))fail('逐鹿名次无效');
   const row=catalog.find(r=>r.low<=rank&&rank<=r.up);if(!row)fail();return structuredClone(row);
 }
+/** Captured original award policy is checked without substituting a later live configuration for an earlier event. */
+export function assertWarlordsPrizeCatalog(raw:unknown):asserts raw is WarlordsPrize[]{
+ if(!Array.isArray(raw)||raw.length!==11)fail();
+ for(const [i,row]of raw.entries()){
+  if(!object(row)||row.id!==i+1||row.low!==ranges[i][0]||row.up!==ranges[i][1]||!Array.isArray(row.awards)||row.awards.length!==2)fail();
+  for(const [j,id]of [6,4].entries()){const d=row.awards[j];if(!object(d)||d.type!=='gain'||d.label!=='item'||d.base_id!==id||d.bind!==1||!integer(d.num,1))fail();}
+  const expected=titles[i];if(!expected){if(row.title!==undefined)fail();continue;}
+  if(!object(row.title)||row.title.id!==expected||typeof row.title.name!=='string'||!row.title.name.trim()||!object(row.title.attrs)||Object.keys(row.title.attrs).length!==1||row.title.attrs['77']!==titleCritical[i])fail();
+ }
+}
 const DAY=86400,OFFSET=28800;
 function scheduled(day:number):boolean {return [2,4].includes(new Date((day+OFFSET)*1000).getUTCDay());}
 /** Original Tue/Thu21 Shanghai; local precision policy interprets three server days as72 elapsed hours. */
