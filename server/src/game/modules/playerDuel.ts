@@ -5,6 +5,7 @@ import {buildLooks} from './role.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
 import {heroLinkConflict} from '../services/heroLinkState.ts';
 import {makeBattleRecord, ourUnits} from '../services/battle.ts';
+import {publishVideoRecord,videoProfile} from '../services/videoGalleryRecords.ts';
 
 /** Original player-details sparring: a read-only PvP simulation, with no arena settlement. */
 export class PlayerDuelModule implements GameModule {
@@ -74,7 +75,10 @@ export class PlayerDuelModule implements GameModule {
       record.role_list[0].sex = own.row.sex;
       record.role_list[0].looks = buildLooks(own);
       record.role_list[1].looks = buildLooks(target);
-      recordId = ctx.world.deps.repo.saveBattleRecord(source.row.zone_id, source.rid, record);
+      const profiles=ctx.world.modules?.some(m=>m.name==='videoGallery')?[videoProfile(ctx,own),videoProfile(ctx,target)] as const:undefined;
+      recordId = ctx.world.deps.repo.saveBattleRecord(source.row.zone_id, source.rid, record,id=>{
+        if(profiles)publishVideoRecord(ctx,id,record,4,[profiles[0],profiles[1]]);
+      });
     } catch (error) {
       ctx.world.log.error(`切磋未开始: ${String(error)}`);
       ctx.session.send(14030, {res: 0, msg: '切磋失败，请检查对手及双方阵容后重试', record_id: 0});

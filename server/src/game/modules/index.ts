@@ -65,6 +65,7 @@ import { FormationModule } from './formation.ts';
 import { SwordModule } from './sword.ts';
 import { DragonArenaModule } from './dragonArena.ts';
 import { BattleRecordsModule } from './battleRecords.ts';
+import {VideoGalleryModule} from './videoGallery.ts';
 import { RecruitModule } from './recruit.ts';
 import { DungeonModule } from './dungeon.ts';
 /** ★ 过关斩将/跑男（`11301~11313`）—— 原来一条都没注册，面板只有空塔没层节点 */
@@ -191,6 +192,7 @@ export function createModules(): GameModule[] {
     new HeroAtticModule(),
     new FormationModule(),
     new BattleRecordsModule(),
+    new VideoGalleryModule(),
     new RecruitModule(),
     new DungeonModule(),
     /** ★ 过关斩将/跑男（`11301~11313`）—— 面板要用它的普通模式进度（与 dungeon 共享） */

@@ -128,14 +128,6 @@ export class StopgapModule implements GameModule {
      * 「战报已读（无 R31808, 客户端本地已消红点, 只落存档）」。
      */
 
-    /**
-     * `S14046 {}` → `R14046 {like_num}` —— **今日剩余点赞数**。
-     *
-     * 出处：朋友那份 `misc.py` 的 `video_like_num` 注释
-     * 「局域网无录像生态, **回 0**（客户端不亮红点）」。
-     */
-    reg.on(NProto.S14046, (ctx: GameContext) => {
-      ctx.session.send(NProto.R14046, { like_num: 0 });
-    });
+    // Original video quota14046 now belongs to the persistent VideoGalleryModule.
   }
 }

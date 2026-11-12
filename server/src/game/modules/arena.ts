@@ -26,6 +26,7 @@ import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 /** ★ VIP 任务累计计数（`vip_data#3` 的 trigger_type=50「擂台挑战次数」） */
 import { bumpVipTask } from './recharge.ts';
 import {observeSevenGoal} from '../services/sevenGoalProgress.ts';
+import {publishVideoRecord,videoProfile,type VideoProfile} from '../services/videoGalleryRecords.ts';
 import { registerSystemPush, markSystemDirty, qctx } from '../services/systemSync.ts';
 import { makeBattleRecord, ourUnits } from '../services/battle.ts';
 import { fightCapacity } from '../services/fighting.ts';
@@ -445,10 +446,19 @@ export class ArenaModule implements GameModule {
       if (nextFoe.logs.length > ARENA_LOG_MAX) nextFoe.logs.length = ARENA_LOG_MAX;
     }
     try {
+      let videoProfiles:[VideoProfile,VideoProfile]|undefined;
+      if(ctx.world.modules?.some(m=>m.name==='videoGallery')){
+        const standings=(ctx.world.rankEntries?.('arena')??[]).filter(e=>e.player.row.zone_id===player.row.zone_id)
+          .sort((a,b)=>b.arenaPoint-a.arenaPoint||a.player.rid-b.player.rid);
+        const rank=(rid:number)=>{const n=standings.findIndex(e=>e.player.rid===rid)+1;return n<=65535?n:0;};
+        videoProfiles=[videoProfile(ctx,player,rank(player.rid)),foe.player?videoProfile(ctx,foe.player,rank(foe.player.rid)):
+          {lev:foe.lev,fc:foe.fc,rank:0,dan:0,artifacts:[]}];
+      }
       player.commitMutation(() => {
         if (useTicket && !removeItem(player, ARENA_TICKET, 1)) throw new Error('挑战券不足');
         next.logs[0].record_id = ctx.world.deps.repo.insertBattleRecord(player.row.zone_id, player.rid,
           record as unknown as Record<string, unknown>);
+        if(videoProfiles)publishVideoRecord(ctx,next.logs[0].record_id,record,2,videoProfiles);
         if (nextFoe && foe.player) {
           nextFoe.logs[0].record_id = next.logs[0].record_id;
           ctx.world.deps.repo.saveModule(foe.player.rid, 'arena', nextFoe);

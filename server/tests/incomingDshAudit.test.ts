@@ -31,7 +31,7 @@ function fixture(t:TestContext){
 test('incoming registry never overrides existing real handlers or duplicates protocol ownership',()=>{
  const owners=new Map<number,string>();for(const m of createModules())m.register({on:(cmd)=>{assert.equal(owners.has(cmd),false,'duplicate '+cmd);owners.set(cmd,m.name);}});
  assert.ok(owners.size>=596);assert.equal(owners.get(14030),'playerDuel');assert.equal(owners.get(11101),'systemSettings');assert.equal(owners.get(11102),'systemSettings');assert.equal(owners.get(14208),'arena');
- for(const [cmd,owner]of [[11203,'stopgap'],[11204,'stopgap'],[14046,'stopgap'],[15005,'stopgap'],[19336,'dsoSkin'],[19360,'halfGift'],[19361,'halfGift'],[19430,'shuoyue'],[19431,'shuoyue'],[19432,'shuoyue'],[19433,'shuoyue']]as const)assert.equal(owners.get(cmd),owner);
+ for(const [cmd,owner]of [[11203,'stopgap'],[11204,'stopgap'],[14046,'videoGallery'],[15005,'stopgap'],[19336,'dsoSkin'],[19360,'halfGift'],[19361,'halfGift'],[19430,'shuoyue'],[19431,'shuoyue'],[19432,'shuoyue'],[19433,'shuoyue']]as const)assert.equal(owners.get(cmd),owner);
 });
 for(const [cmd,args] of [[19360,{}],[19430,{activity_id:5701}],[19432,{}],[15005,{}]] as const){
  test('incoming panel'+cmd+' leaves pristine defaults, dirty state and SQL untouched',t=>{const f=fixture(t),before=f.state();f.call(cmd,args);assert.deepEqual(f.state(),before);});
