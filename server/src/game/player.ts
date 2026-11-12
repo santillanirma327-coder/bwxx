@@ -11,11 +11,12 @@ import {installYanshanValidator} from './services/yanshanStateValidation.ts';
 import {installArtifactSearchValidator} from './services/artifactSearchStateValidation.ts';
 import {installDuanValidator} from './services/duanState.ts';
 import {installMirrorValidator} from './services/duanMirrorState.ts';
+import {installSevenGoalValidator} from './services/sevenGoalState.ts';
 import {createHash} from 'node:crypto';
 
 const FLUSH_INTERVAL_MS = 20_000;
-type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title';
-const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title']);
+type SourceModule='wallet'|'bag'|'artifact'|'kfLol'|'kfLolMirror'|'title'|'sevenGoal';
+const sourceModules=new Set<string>(['wallet','bag','artifact','kfLol','kfLolMirror','title','sevenGoal']);
 const sourceFingerprint=(value:unknown)=>value===undefined?'missing':createHash('sha256').update(JSON.stringify(value,(_key,v)=>typeof v==='bigint'?v.toString():v)).digest('hex');
 
 export class Player {
@@ -46,6 +47,7 @@ export class Player {
     installArtifactSearchValidator(this.repo,this.now);
     installDuanValidator(this.repo,this.now);
     installMirrorValidator(this.repo,this.now);
+    installSevenGoalValidator(this.repo);
   }
 
   get rid(): number {

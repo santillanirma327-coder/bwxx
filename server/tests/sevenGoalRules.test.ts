@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {GameData} from '../src/data/configLoader.ts';
 import {sevenGoalCatalog, sevenGoalWindow} from '../src/game/services/sevenGoalRules.ts';
+import fs from 'node:fs';
+import {encodeFrame} from '../src/net/codec.ts';
 
 const data = () => new GameData('data/config');
 const stamp = (value: string) => Date.parse(value)/1000;
@@ -23,6 +25,13 @@ test('returned catalog mutations never change the shared original configuration'
   const again = sevenGoalCatalog(source);
   assert.equal(again.tasks[0].rewards[0].num, 100);
   assert.equal(again.days[0].tasks.length, 14);
+});
+test('gift remaining limits fit the actual30901 signed16 field and reject its first overflow', () => {
+  const source=data(),row=source.record<any>('seven_day_goal_data','3',2)!;
+  row.buy_times=32767;const catalog=sevenGoalCatalog(source);
+  const schema=JSON.parse(fs.readFileSync('data/protocol/recv.json','utf8'))[30901];
+  assert.doesNotThrow(()=>encodeFrame(30901,schema,{day:1,finish_num:0,treasure_list:[],end_time:1794499200,day_list:[{day:1,task_list:[],gift_list:[{gift_id:2,remain_num:catalog.gifts[1].limit}]}],deprecate_task_list:[]},{fillDefaults:false}));
+  row.buy_times=32768;assert.throws(()=>sevenGoalCatalog(source),/七日目标/);
 });
 test('a23:50 registration unlocks day2 at Shanghai midnight and has one eighth-day claim window', () => {
   const created = stamp('2026-11-02T23:50:00+08:00');

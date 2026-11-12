@@ -19,3 +19,13 @@
 首轮35项33通过/2失败是原星级任务96..98的trigger_type实际为 `121;123` 复合值，不是单个数值；正向原配置未通过前不将其余负向断言当作完整验收。修正为明确复合触发器列表，补非法/重复触发器后37通过/0失败，425.0667ms，`node --test --test-reporter=tap tests/sevenGoalRules.test.ts`，日志 `seven-goal-20261112-rules-fixed.log`；首轮失败保留 `seven-goal-20261112-rules-first.log`。
 
 当前仅为未注册的纯契约，未声称查询、真实进度、礼包或领奖已实现；下一段完成自身SQL/pending来源、历史和迁移保护，再接真实成功事件。
+
+## 存档及来源第一批
+
+新增 `sevenGoalState.ts`：独立投影默认/迁移，不因查询建立SQL或提交无关pending；新档绑定角色/赛区/原注册时间和固定期限，已领取、购买、宝箱前缀、观察时间/登录日及成功计数不可回退。旧候选合法已领与购买保留，保存完整迁移审计；未领的旧进度全部从真实来源重新计算，避免普通塔旧错误满足荆州。未知任务/礼包、坏类型/JSON和身份/期限串改拒绝，不覆盖原文。合法pending及其迁移保留。
+
+Player增加紧凑来源指纹及构造时validator，后台/全新Repo保存同样保护；LoginModule在绑定角色和关闭旧会话前检查实际SQL/pending。新增warm/cold/pending × 10006/10007六项实际处理器检查，损坏时保留旧所有者，修复原值后正常重试。
+
+首批规则+状态61/0；加登录和Player/旧段位/福利后台相关后187/0。复核原R30901的礼包余量字段为signed16，再补32767严格编码/32768配置拒绝，最终相关188通过/0失败/0跳过，8873.8437ms；命令 `node --test --test-reporter=tap tests/sevenGoalRules.test.ts tests/sevenGoalState.test.ts tests/player*.test.ts tests/duanProtocol.test.ts tests/duanState.test.ts tests/duanActivation.test.ts tests/welfareBackgroundState.test.ts`，`seven-goal-20261112-state-related-final.log`。
+
+部分SQL写后注入故障验证了状态/钱包同事务回滚与原有pending保留；这些是隔离预置存档的来源/事务检查，不冒称实际完成任务或原生玩法。当前仍未默认注册309xx，真实进度钩子、查询与三类奖励事务、独立进程/原生冷恢复和最终完整回归继续待完成。

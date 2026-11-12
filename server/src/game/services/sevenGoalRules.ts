@@ -72,7 +72,7 @@ export function sevenGoalCatalog(data: GameData): GoalCatalog {
   }
   const gifts: GoalGift[] = data.records<Row>('seven_day_goal_data', '3').map(row => {
     const day = giftDays.get(row.gift_id), cost = price(row.current_price), original = price(row.origin_price);
-    if (!integer(row.gift_id) || !day || row.day !== day.day || !integer(row.buy_times) || original < cost ||
+    if (!integer(row.gift_id) || !day || row.day !== day.day || !integer(row.buy_times, 1, 32767) || original < cost ||
         (day.gifts[0] === row.gift_id ? cost !== 0 : cost === 0)) fail();
     return {id: row.gift_id, day: day.day, limit: row.buy_times, price: cost, originalPrice: original, rewards: gains(data, row.award)};
   }).sort((a,b) => a.id-b.id);
