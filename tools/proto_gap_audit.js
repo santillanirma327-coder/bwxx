@@ -58,22 +58,22 @@ const all = Object.keys(SEND).map(Number).sort((a, b) => a - b);
 /**
  * ★★ **"客户端真的会发"集合** —— 光看 `send.json` 会把一堆历史遗留/被裁剪的协议算进缺口
  * （994 条里有一大半客户端代码里根本没有发送点）。这里扫两种真实写法：
- *   ① `NProtoNum.S<号>`（正常写法）  ② `snMsg(<号>, …)`（HeroCtrl 里的简写壳）
+ *   ① `NProtoNum.S<号>`（正常写法）  ② `snMsg(<号>, …)` / `snMsg(<号>)`（含无参裸数字请求）
  */
 const liveSent = new Set();
 for (const m of client.matchAll(/NProtoNum\.S(\d{3,5})\b/g)) liveSent.add(Number(m[1]));
-for (const m of client.matchAll(/\bsnMsg\(\s*(\d{3,5})\s*,/g)) liveSent.add(Number(m[1]));
+for (const m of client.matchAll(/\bsnMsg\(\s*(\d{3,5})\s*[,)]/g)) liveSent.add(Number(m[1]));
 
 const missing = all.filter((c) => !srv.has(c));
 /** 真缺口 = 客户端有发送点 && 服务端没注册 */
 const realGaps = missing.filter((c) => liveSent.has(c));
 const deadEntries = all.filter((c) => !liveSent.has(c));
 
-/** 给缺口协议带上客户端宿主函数（`NProtoNum.S<号>` 与 `snMsg(<号>,…)` 两种写法都收） */
+/** 给缺口协议带上客户端宿主函数，含没有逗号/载荷的原生数字请求。 */
 function clientSenders(cmd) {
   const out = [];
   for (const m of client.matchAll(new RegExp(`NProtoNum\\.S${cmd}\\b`, 'g'))) out.push(`${ownerFn(m.index)}@${lineOf(m.index)}`);
-  for (const m of client.matchAll(new RegExp(`\\bsnMsg\\(\\s*${cmd}\\s*,`, 'g'))) out.push(`${ownerFn(m.index)}@${lineOf(m.index)}`);
+  for (const m of client.matchAll(new RegExp(`\\bsnMsg\\(\\s*${cmd}\\s*[,)]`, 'g'))) out.push(`${ownerFn(m.index)}@${lineOf(m.index)}`);
   return [...new Set(out)];
 }
 

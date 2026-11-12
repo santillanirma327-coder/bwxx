@@ -20,6 +20,7 @@ import {previewPlayer} from '../services/previewPlayer.ts';
 import {vipLevel} from './recharge.ts';
 import {hasDuelShareToken,publishDuelChat,duelChatVisible} from './duelShare.ts';
 import { readGuildRecruitHistory } from '../services/guildRecruitState.ts';
+import {hasVideoToken,publishVideoChat,videoChatVisible,videoChatHistory} from '../services/videoGalleryChat.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -146,9 +147,11 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     if (!player) return;
     const combined = new Map<string, ChatHistoryEntry>();
     let recruits: ReturnType<typeof readGuildRecruitHistory> = [];
+    let videos:Record<string,any>[]=[];
     try { recruits = readGuildRecruitHistory(ctx.world.deps.repo, player.row.zone_id); }
     catch (error) { ctx.world.log.error(`军团招募历史保留待核实: ${String(error)}`); }
-    for (const entry of [...ctx.world.deps.repo.heroShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.equipmentShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.duelShareHistory(player.row.zone_id,cfg.platform,ctx.world.now()), ...recruits, ...history(ctx)] as ChatHistoryEntry[]) {
+    try{videos=videoChatHistory(ctx);}catch(error){ctx.world.log.error(`录像分享历史保留待核实: ${String(error)}`);}
+    for (const entry of [...ctx.world.deps.repo.heroShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.equipmentShareHistory(player.row.zone_id, ctx.world.now()), ...ctx.world.deps.repo.duelShareHistory(player.row.zone_id,cfg.platform,ctx.world.now()), ...recruits, ...videos, ...history(ctx)] as ChatHistoryEntry[]) {
       if (entry.zone_id !== player.row.zone_id || (entry.channel === 4 && (!entry._guildId || entry._guildId !== player.row.guild_id))) continue;
       if (entry.channel === 16 && entry._realm !== player.row.realm) continue;
       // Expired share links are omitted without deleting or mutating history during a query.
@@ -157,6 +160,7 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       const equipmentTokens=[...entry.msg.matchAll(equipmentTokenPattern)];
       if(equipmentTokens.some(t=>!findEquipmentShare(ctx,Number(t[6]))))continue;
       if(hasDuelShareToken(entry.msg)&&!duelChatVisible(ctx,entry))continue;
+      if(hasVideoToken(entry.msg)&&!videoChatVisible(ctx,entry))continue;
       combined.set(`${entry.rid}:${entry.sendtime}:${entry.msg}`, entry);
     }
     const chatHistory = [...combined.values()].sort((a,b) => a.sendtime - b.sendtime).slice(-CHAT_HISTORY_MAX);
@@ -207,7 +211,9 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     };
 
     // One publication path per message: valid player names may themselves contain another token's name.
-    if(hasDuelShareToken(msg)){
+    if(hasVideoToken(msg)){
+      try{publishVideoChat(ctx,entry);}catch{sendError(ctx,228);return;}
+    }else if(hasDuelShareToken(msg)){
       try{
         publishDuelChat(ctx,entry);
       }catch{sendError(ctx,228);return;}
@@ -247,7 +253,7 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     if (!msg) return;
 
     // Cached public links carry channel visibility; private publication is separate work.
-    if(hasEquipmentCacheToken(msg)||hasDuelShareToken(msg)){sendError(ctx,228);return;}
+    if(hasEquipmentCacheToken(msg)||hasDuelShareToken(msg)||hasVideoToken(msg)){sendError(ctx,228);return;}
 
     const cfg = ctx.world.deps.config;
     const rawId = ctx.data.id;
