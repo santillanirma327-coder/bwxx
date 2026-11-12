@@ -1,24 +1,25 @@
-/** Actual default handlers, eighteen independent Node processes, isolated SQLite only. */
+/** Actual default handlers, twenty-one independent Node processes, isolated SQLite only. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
 import {Db} from '../src/db/db.ts';import {Repo} from '../src/db/repo.ts';import {Player} from '../src/game/player.ts';
 import {GameData} from '../src/data/configLoader.ts';import {WORLD_DEPS} from './testEnv.ts';import {createModules} from '../src/game/modules/index.ts';
 import {createHero} from '../src/game/services/heroState.ts';import {startDuanMatch,settleDuanMatch} from '../src/game/services/duanMatches.ts';import {duanState} from '../src/game/services/duanState.ts';
 import {videoActor,videoStats} from '../src/game/services/videoGalleryState.ts';import {encodeFrame} from '../src/net/codec.ts';
+import {duanWindow} from '../src/game/services/duanRules.ts';
 const root=fileURLToPath(new URL('../',import.meta.url)),phase=process.argv[2],base=Date.parse('2026-11-12T12:00:00+08:00')/1000;
-const phases=['prepare','like-fail','like-one','like-two','like-three','collect-fail','collect','share-fail','share','confirm-fail','confirm','play-fail','play','ranked-play','verify','next-day','rollback','final'];
+const phases=['prepare','like-fail','like-one','like-two','like-three','collect-fail','collect','share-fail','share','confirm-fail','confirm','play-fail','play','ranked-play','verify','next-day','rollback','final','closed','remove-closed','verify-closed'];
 if(!phase){
   const output=fs.mkdtempSync(path.join(root,'data/runtime-verification/video-gallery-recovery-')),database=path.join(output,'recovery.sqlite'),results:any[]=[];
   for(const step of phases){const stdout=execFileSync(process.execPath,[fileURLToPath(import.meta.url),step,database],{cwd:root,encoding:'utf8',windowsHide:true});const result=JSON.parse(stdout.trim().split(/\r?\n/).at(-1)!);assert.equal(result.phase,step);results.push(result);}
-  assert.deepEqual(results.map(r=>r.likes),[0,0,1,2,3,3,3,3,3,3,3,3,3,3,3,4,4,4]);
-  assert.deepEqual(results.map(r=>r.stored),[0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2]);
-  assert.equal(results.at(-1).plays,1);assert.equal(results.at(-1).rankedPlays,1);assert.equal(results.at(-1).shares,1);assert.equal(results.at(-1).quota,2);assert.equal(results.at(-2).quota,0);
+  assert.deepEqual(results.map(r=>r.likes),[0,0,1,2,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4]);
+  assert.deepEqual(results.map(r=>r.stored),[0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1]);
+  assert.equal(results.at(-1).plays,1);assert.equal(results.at(-1).rankedPlays,1);assert.equal(results.at(-1).shares,1);assert.equal(results.find(r=>r.phase==='final').quota,2);assert.equal(results.find(r=>r.phase==='rollback').quota,0);assert.equal(results.at(-1).quota,3);
   const report={passed:true,processes:results.length,output,fixture:'Four actual native14030 duels and one actual ranked settlement, default handlers, no seeded gallery receipts',results};
   fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');process.stdout.write(JSON.stringify({passed:true,processes:results.length,output,final:results.at(-1)})+'\n');
 }else{
   assert.ok(phases.includes(phase));const database=path.resolve(process.argv[3]);assert.ok(database.startsWith(path.resolve(root,'data/runtime-verification')+path.sep));
   const db=new Db(database),repo=new Repo(db),data=new GameData(path.join(root,'data/config')),file=path.join(path.dirname(database),'fixture.json');
-  const ticks=[0,10,12,14,16,18,19,20,21,22,23,24,25,31,35,86410,40,86420];let now=base+ticks[phases.indexOf(phase)];
+  const close=duanWindow(base-9*86400,base).end-base+1,ticks=[0,10,12,14,16,18,19,20,21,22,23,24,25,31,35,86410,40,86420,close,close+1,close+2];let now=base+ticks[phases.indexOf(phase)];
   if(phase==='prepare'){
     assert.deepEqual(repo.allRoles(1),[]);
     for(const name of ['冷恢复切磋者','冷恢复真实对手','冷恢复录像观众']){
@@ -63,6 +64,13 @@ if(!phase){
   }
   if(phase==='next-day')assert.equal(call(14041,{id:14,record_id:fixture.ids[3]}).res,1);
   if(phase==='rollback'){const before=sql();assert.equal(call(14046).like_num,0);call(14045,{record_id:rankedId});assert.ok(!packets.some(p=>p.cmd===14002));assert.equal(call(14042,{id:14,record_id:id,type:2}).res,0);assert.deepEqual(sql(),before);}
+  if(phase==='closed'||phase==='verify-closed'){
+    const before=sql();assert.deepEqual(call(14040,{id:20}).record_list,[]);
+    if(phase==='closed')assert.ok(call(14040,{id:22}).record_list.some((r:any)=>Number(r.record_id)===rankedId));
+    for(const cmd of [14041,14043,14044])assert.equal(call(cmd,{id:22,record_id:rankedId}).res,0);
+    call(14045,{record_id:rankedId});assert.ok(!packets.some(p=>p.cmd===14002));assert.deepEqual(sql(),before);
+  }
+  if(phase==='remove-closed')assert.equal(call(14042,{id:22,record_id:rankedId,type:2}).res,1);
   const beforeRead=sql(),quota=call(14046).like_num,personal=call(14040,{id:21},0),collection=call(14040,{id:22}),history=call(10413);
   assert.equal(personal.record_list.length,5);assert.equal(collection.record_list.length,videoActor(context()).stored.length);assert.deepEqual(sql(),beforeRead);
   assert.deepEqual(sql().modules,modulesBefore);assert.deepEqual(sql().modules,fixture.modules);assert.deepEqual(sql().records,fixture.source);
