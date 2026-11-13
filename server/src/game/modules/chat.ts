@@ -148,10 +148,19 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
   private onClearPrivateHistory(ctx:GameContext):void {
     if(!ctx.session.player)return;
     try{clearPrivateHistory(ctx,ctx.data.rid,ctx.data.channel);}
-    catch(error){ctx.world.log.error(`私聊删除拒绝: ${String(error)}`);sendError(ctx,228);return;}
+    catch(error){
+      ctx.world.log.error(`私聊删除拒绝: ${String(error)}`);sendError(ctx,228);
+      // Original mouse confirmation optimistically removes the local contact first.
+      // A rolled-back SQL deletion must restore that contact through the real snapshot.
+      this.refreshPrivateHistory(ctx);return;
+    }
     // Original10414 has no response schema. Refresh through the existing history contract.
+    this.refreshPrivateHistory(ctx);
+  }
+
+  private refreshPrivateHistory(ctx:GameContext):void {
     try{ctx.session.send(NProto.R10413,{arr1:[],arr2:readPrivateHistory(ctx)});}
-    catch(error){ctx.world.log.error(`私聊删除已提交，历史刷新待重试: ${String(error)}`);}
+    catch(error){ctx.world.log.error(`私聊历史刷新待重试: ${String(error)}`);}
   }
 
   private onSubmitReport(ctx:GameContext):void {

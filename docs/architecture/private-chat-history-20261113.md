@@ -23,7 +23,11 @@
 
 首轮完整回归 `node --test tests/*.test.ts` 已结束：15840通过/1失败/0跳过，1120489.4946ms，唯一日志 `private-history/full-1794544131553.stdout.log`。唯一失败是下述已复现修复的旧补丁工具，不计完整通过。
 
-修复冻结 `7f723c21` 的最终完整回归已启动，PowerShell包装PID8392、子进程继承affinity3/Idle，日志 `private-history/full-final-7f723c21.stdout.log`、`.stderr.log`，结束写 `full-final-7f723c21.exitcode`；当前未读到最终summary，不能提前计通过。最终扩大相关169/0/0跳过（12276.5387ms）见 `private-history/final-related.stdout.log`。
+修复冻结 `7f723c21` 的完整回归曾由包装PID8392运行；因下述删除失败恢复的真实缺口需要改源码，已核实进程树后主动停止。仅5824个部分通过标记/0失败，无完整summary，不能计最终通过。原日志 `private-history/full-final-7f723c21.stdout.log`、`.stderr.log` 和 `.aborted.json`/`.aborted-processes.json` 保留。此前扩大相关169/0/0跳过（12276.5387ms）见 `private-history/final-related.stdout.log`，新版本结果以下述172项为准。
+
+2026-11-13 删除故障后原生可操作性补修：原 `deletePrivatePerson` 在发10414前会清本地联系人/正文，旧实现SQL回滚后只回12199，原会话无法在原界面重试。新增实际服务端回归1失败、两部署客户端原删除/恢复方法验证通过，见 `private-history/delete-recovery-red.stdout.log`。拒绝后现在通过既有10413回发本方权威快照，恢复原联系人和正文，不伪造R10414；成功删除继续回真实剩余快照，坏源刷新仍拒绝而不造数据。
+
+补修扩大相关172/0/0跳过（8919.6746ms），`private-history/delete-recovery-related.stdout.log`；新八独立Node进程全部通过，`private-history-recovery/run-oDwt4P/report.json`，含实际DELETE写后故障返回原两条权威历史、随后另一进程成功删除/冷读及单方隔离。源码变更后需重新冻结完整回归，未提前计通过。
 
 首轮完整回归发现旧 `patch_guild_recruit_client.js` 不认识新私聊快照计数器，`guildRecruitClient.test.ts` 的补丁幂等测试实际失败1项；独立复现6/1。补新增严格有界 `patch_private_history_client.js`，从基线原四个方法可精确重建当前部署客户端；旧招募/聊天历史补丁只接受完整已知新处理器，不宽泛忽略任意变化。修复后原相关31/0（1087.926ms），手工核新补丁重复应用和基线重建均逐字节一致。补丁工具及新增回归改变后需重跑最终完整回归，本轮保留为失败证据，不能计成功。
 

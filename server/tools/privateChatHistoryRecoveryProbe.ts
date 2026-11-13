@@ -13,7 +13,7 @@ import {WORLD_DEPS} from './testEnv.ts';
 import {encodeFrame} from '../src/net/codec.ts';
 
 const root=path.resolve('data/runtime-verification/private-history-recovery');
-const phases=['prepare','cold','delete','cold-deleted','new-traffic','rollback','expired'];
+const phases=['prepare','cold','fault-delete','delete','cold-deleted','new-traffic','rollback','expired'];
 if(process.argv[2]!=='--phase'){
  fs.mkdirSync(root,{recursive:true});const directory=fs.mkdtempSync(path.join(root,'run-'));
  const report={passed:false,processes:[]as any[]};
@@ -41,6 +41,11 @@ if(process.argv[2]!=='--phase'){
    chat(0,1,'进程一实际私信');chat(1,0,'进程一实际回复');assert.deepEqual(history(0),['进程一实际私信','进程一实际回复']);fs.writeFileSync(file,JSON.stringify(checkpoint));
   }else if(phase==='cold'){
    now+=100;assert.deepEqual(history(0),['进程一实际私信','进程一实际回复']);assert.deepEqual(history(1),history(0));assert.deepEqual(history(2),[]);
+  }else if(phase==='fault-delete'){
+   const before=db.all('SELECT * FROM private_chat_history ORDER BY id'),run=db.run.bind(db);
+   db.run=((sql:string,...args:any[])=>{const out=run(sql,...args);if(sql.startsWith('DELETE FROM private_chat_history'))throw Error('after delete fault');return out;})as any;
+   call(0,10414,{rid:BigInt(checkpoint.ids[1]),channel:5});
+   assert.ok(packets.some(p=>p.cmd===12199));assert.equal(packets.find(p=>p.cmd===10413)?.data.arr2.length,2);assert.deepEqual(db.all('SELECT * FROM private_chat_history ORDER BY id'),before);
   }else if(phase==='delete'){
    call(0,10414,{rid:BigInt(checkpoint.ids[1]),channel:5});assert.deepEqual(history(0),[]);assert.equal(history(1).length,2);
   }else if(phase==='cold-deleted'){

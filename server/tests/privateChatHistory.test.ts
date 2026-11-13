@@ -54,6 +54,13 @@ test('failed deletion retains both durable copies and can be retried through1041
  f.db.run=run;f.call(0,10414,{rid:BigInt(f.ids[1]),channel:5});assert.deepEqual(f.history(0),[]);assert.equal(f.history(1).length,1);
 });
 
+test('failed10414 deletion restores the original optimistic client through its existing history snapshot',t=>{
+ const f=fixture(t);f.chat('删除失败必须恢复原会话');const run=f.db.run.bind(f.db);
+ f.db.run=((sql:string,...args:any[])=>{const out=run(sql,...args);if(sql.startsWith('DELETE FROM private_chat_history'))throw Error('delete fault after SQL');return out;})as any;
+ f.call(0,10414,{rid:BigInt(f.ids[1]),channel:5});assert.ok(f.packets.some(p=>p.cmd===12199));
+ const restored=f.packets.find(p=>p.rid===f.ids[0]&&p.cmd===10413);assert.ok(restored,'original local deletion must receive canonical history when SQL did not commit');assert.equal(restored.data.arr2[0].msg,'删除失败必须恢复原会话');assert.equal(restored.data.arr2.length,1);
+});
+
 for(const target of [0,1])test('socket notification failure for participant'+target+' cannot undo accepted durable history',t=>{
  const f=fixture(t),send=f.sessions[target].send;f.sessions[target].send=(cmd:number,value:any)=>{if(cmd===10402)throw Error('socket closed after commit');send(cmd,value);};
  f.chat();assert.equal(f.history(0).length,1);assert.equal(f.history(1).length,1);assert.equal(f.packets.some(p=>p.cmd===12199),false);
