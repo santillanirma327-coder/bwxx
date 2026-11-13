@@ -10,7 +10,7 @@ function apply(source){
  }
  const c=source.indexOf('var ChatModel='),d=source.indexOf('__reflect(ChatModel.prototype',c);if(c<0||d<c)throw Error('Missing original ChatModel');
  const part=source.slice(c,d),old='}this.setChatNum(o,MsgEumn.ChatChannel.Private)',next='}t.arr2.length&&this.setChatNum(o,MsgEumn.ChatChannel.Private)';
- if(!part.includes(next)){
+ if(!part.includes(next)&&!require('./patch_private_history_client.js').hasSnapshot(part)){
   if(part.split(old).length!==2)throw Error('Unexpected original private history counter');
   source=source.slice(0,c)+part.replace(old,next)+source.slice(d);
  }

@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';import {test} from 'node:test';import {readFileSync} from 'node:fs';import vm from 'node:vm';
+import patch from '../../tools/patch_private_history_client.js';
+test('private history patch is idempotent on deployed native code and refuses a changed snapshot counter',()=>{
+ const source=readFileSync('../client/js/main.min_e2686cb9.js','utf8');assert.equal(patch.apply(source),source);
+ assert.throws(()=>patch.apply(source.replace('this.setChatNum(privateSnapshotUnread||o,MsgEumn.ChatChannel.Private)','this.setChatNum(o,MsgEumn.ChatChannel.Private)')),/Unexpected original ChatModel.scmd10413Handler/);
+ assert.throws(()=>patch.apply(''),/Missing original/);
+});
 for(const file of ['../client/js/main.min_e2686cb9.js','data/acceptance-client/js/main.min_e2686cb9.js']){
  const source=readFileSync(file,'utf8'),start=source.indexOf('var ChatModel='),end=source.indexOf('__reflect(ChatModel.prototype',start),part=source.slice(start,end);
  const method=(name:string)=>{const a=part.indexOf('.prototype.'+name+'=function('),tail=part.slice(a),b=tail.indexOf('},');assert.ok(a>=0&&b>0);return tail.slice(tail.indexOf('function('),b+1);};
