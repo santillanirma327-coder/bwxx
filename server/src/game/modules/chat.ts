@@ -22,6 +22,7 @@ import {hasDuelShareToken,publishDuelChat,duelChatVisible} from './duelShare.ts'
 import { readGuildRecruitHistory } from '../services/guildRecruitState.ts';
 import {hasVideoToken,publishVideoChat,videoChatVisible,videoChatHistory} from '../services/videoGalleryChat.ts';
 import {ChatReportError,submitChatReport} from '../services/chatReports.ts';
+import {commitPrivateMessage,readPrivateHistory,clearPrivateHistory} from '../services/privateChatHistory.ts';
 
 const CHAT_CD_MS = 1000;
 const PUBLIC_CHANNELS = new Set([1, 4, 8, 13, 14, 15, 16]);
@@ -136,11 +137,21 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
      * （用户报：「发招募公屏并没有像泛游这样…聊天里也没有显示」）。
      *
      * `arr1` 的字段和 `R10400`（实时广播）**完全一致**，所以直接把历史原样回过去。
-     * `arr2` 是私聊会话列表 —— 目前没有私聊持久化，回空数组。
+     * `arr2` 是请求者自己的SQL私聊副本，只读恢复，最多100条。
      */
     reg.on(NProto.S10413, (ctx) => this.onHistory(ctx));
     reg.on(NProto.S10418, (ctx) => this.onReportHistory(ctx));
+    reg.on(NProto.S10414, (ctx) => this.onClearPrivateHistory(ctx));
     reg.on(NProto.S12095, (ctx) => this.onSubmitReport(ctx));
+  }
+
+  private onClearPrivateHistory(ctx:GameContext):void {
+    if(!ctx.session.player)return;
+    try{clearPrivateHistory(ctx,ctx.data.rid,ctx.data.channel);}
+    catch(error){ctx.world.log.error(`私聊删除拒绝: ${String(error)}`);sendError(ctx,228);return;}
+    // Original10414 has no response schema. Refresh through the existing history contract.
+    try{ctx.session.send(NProto.R10413,{arr1:[],arr2:readPrivateHistory(ctx)});}
+    catch(error){ctx.world.log.error(`私聊删除已提交，历史刷新待重试: ${String(error)}`);}
   }
 
   private onSubmitReport(ctx:GameContext):void {
@@ -172,6 +183,9 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     const cfg = ctx.world.deps.config;
     const player = ctx.session.player;
     if (!player) return;
+    let privateHistory:Record<string,unknown>[];
+    try{privateHistory=readPrivateHistory(ctx);}
+    catch(error){ctx.world.log.error(`私聊历史来源异常: ${String(error)}`);sendError(ctx,228);return;}
     const combined = new Map<string, ChatHistoryEntry>();
     let recruits: ReturnType<typeof readGuildRecruitHistory> = [];
     let videos:Record<string,any>[]=[];
@@ -194,8 +208,8 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
     ctx.session.send(NProto.R10413, {
       /** `arr1` = 最近的全服/系统消息（最新的在后，与实时推送顺序一致） */
       arr1: chatHistory.map((e) => ({ ...e })),
-      /** `arr2` = 私聊会话列表（未持久化，先回空） */
-      arr2: [],
+      /** Only the requesting player's own committed private copies. */
+      arr2: privateHistory,
       platform: cfg.platform,
       zone_id: cfg.zoneId,
     });
@@ -305,12 +319,12 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       sendError(ctx, 228); return;
     }
     const target = ctx.world.getOnline(targetRid);
-    if (!target?.player || target.player.rid !== targetRid || target.player.row.zone_id !== row.zone_id) {
+    if (!target?.player || target.isClosed || target.player.rid !== targetRid || target.player.row.zone_id !== row.zone_id) {
       sendError(ctx, 1008007); return;
     }
 
     const looks = buildLooks(previewPlayer(player));
-    const payload: Record<string, unknown> = {
+    let payload: Record<string, unknown> = {
       t_id: BigInt(targetRid),
       t_platform: cfg.platform,
       t_zone_id: row.zone_id,
@@ -327,9 +341,11 @@ export class ChatModule implements GameModule {  readonly name = 'chat';
       looks,
     };
 
-    // 发给对方 + 回显给自己
-    target.send(NProto.R10402, payload);
-    ctx.reply(NProto.R10402, payload);
+    try{payload=commitPrivateMessage(ctx,targetRid,payload);}
+    catch(error){ctx.world.log.error(`私聊保存拒绝: ${String(error)}`);sendError(ctx,228);return;}
+    // Committed acceptance is durable even if a socket disappears before notification.
+    try{target.send(NProto.R10402,payload);}catch(error){ctx.world.log.error(`私聊已保存，收件通知待恢复: ${String(error)}`);}
+    try{ctx.reply(NProto.R10402,payload);}catch(error){ctx.world.log.error(`私聊已保存，发送者回显待恢复: ${String(error)}`);}
   }
 
 }

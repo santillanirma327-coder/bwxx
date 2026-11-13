@@ -13,6 +13,7 @@ import { dailyTaskProgress, DAILY_TASK } from './dailyTask.ts';
 import { friendStateKey, readFriendState, assertFriendProgressState, type FriendNode, type FriendState } from '../services/friendState.ts';
 import { markSystemDirty } from '../services/systemSync.ts';
 import {previewPlayer} from '../services/previewPlayer.ts';
+import {readPrivateHistory} from '../services/privateChatHistory.ts';
 export { friendStateKey } from '../services/friendState.ts';
 
 export const FRIEND_LIMIT = 100;
@@ -103,7 +104,18 @@ export class FriendModule implements GameModule {
     const player = ctx.session.player!, own = nodeOf(state, player.rid);
     const rows = [...own.friends, ...own.blocked].map(id => ctx.world.deps.repo.getRole(id))
       .filter((r): r is RoleRow => !!r && r.zone_id === player.row.zone_id);
-    return { list: rows.map(row => this.profile(ctx,state,row,player.rid)), energy_give_count: own.given.length, energy_accept_count: own.accepted.length };
+    const list=rows.map(row=>this.profile(ctx,state,row,player.rid)),seen=new Set([player.rid,...rows.map(row=>row.rid)]);
+    // Original private history resolves peer headers through11801. Type2 is a stranger,
+    // not an invented friendship or permission to give/receive friendship points.
+    try{
+      for(const packet of readPrivateHistory(ctx).reverse()){
+        const rid=Number(packet.rid)===player.rid?Number(packet.t_id):Number(packet.rid);if(seen.has(rid))continue;seen.add(rid);
+        const row=ctx.world.deps.repo.getRole(rid);if(!row||row.zone_id!==player.row.zone_id)continue;
+        try{list.push({...this.profile(ctx,state,row,player.rid),type:2});}
+        catch(error){ctx.world.log.error(`私聊联系人来源待修复 rid=${rid}: ${String(error)}`);}
+      }
+    }catch(error){ctx.world.log.error(`私聊联系人历史来源待修复: ${String(error)}`);}
+    return {list,energy_give_count:own.given.length,energy_accept_count:own.accepted.length};
   }
   private handle(ctx: GameContext): void {
     const player = ctx.session.player;

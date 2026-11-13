@@ -197,6 +197,32 @@ CREATE TABLE IF NOT EXISTS chat_report (
 );
 CREATE INDEX IF NOT EXISTS idx_chat_report_daily ON chat_report(zone_id,reporter_rid,created_at DESC,id DESC);
 
+-- Each participant owns a separate copy; deletion/pruning cannot erase the peer's copy.
+CREATE TABLE IF NOT EXISTS private_chat_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_key TEXT NOT NULL,
+  zone_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,
+  owner_rid INTEGER NOT NULL,
+  peer_rid INTEGER NOT NULL,
+  sender_rid INTEGER NOT NULL,
+  target_rid INTEGER NOT NULL,
+  packet TEXT NOT NULL CHECK(json_valid(packet) AND json_type(packet)='object'),
+  created_at INTEGER NOT NULL,
+  CHECK(owner_rid<>peer_rid AND sender_rid<>target_rid AND
+    ((owner_rid=sender_rid AND peer_rid=target_rid) OR (owner_rid=target_rid AND peer_rid=sender_rid))),
+  UNIQUE(zone_id,platform,owner_rid,message_key)
+);
+CREATE INDEX IF NOT EXISTS idx_private_chat_owner ON private_chat_history(zone_id,platform,owner_rid,id DESC);
+CREATE INDEX IF NOT EXISTS idx_private_chat_peer ON private_chat_history(zone_id,platform,owner_rid,peer_rid,id DESC);
+CREATE TABLE IF NOT EXISTS private_chat_clock (
+  zone_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,
+  rid INTEGER NOT NULL,
+  observed_at INTEGER NOT NULL,
+  PRIMARY KEY(zone_id,platform,rid)
+);
+
 -- ★ 军团：跨玩家共享，必须独立成表（不能放 role_module，那是每角色一份）
 CREATE TABLE IF NOT EXISTS guild (
   guild_id     INTEGER PRIMARY KEY,
