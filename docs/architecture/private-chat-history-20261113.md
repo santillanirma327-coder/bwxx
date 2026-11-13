@@ -6,16 +6,16 @@
 
 原始依据：`reference/third-party/main.beautified.js` 的 `ChatCtrl.send10414`、`ChatPrivateRenderer.closeBtnClick/deletePrivatePerson`、`ChatModel.scmd10413Handler`；实际部署 `server/data/protocol/send.json` 和 `recv.json`。原删除按钮先删除本机模型再发送10414；恢复需兼容11801联系人先到及后到两种顺序。
 
-保留已有未提交实现：独立SQL双副本和时钟、保存后再通知、10413只读快照、10414本方删除、11801真实陌生人type2资料、两份部署客户端快照替换及迟到资料恢复。原离线发送拒绝、双方屏蔽和跨区限制保持。
+已接续并推送工作分支的实现：独立SQL双副本和时钟、保存后再通知、10413只读快照、10414本方删除、11801真实陌生人type2资料、两份部署客户端快照替换及迟到资料恢复。原离线发送拒绝、双方屏蔽和跨区限制保持。
 
-本地政策（原服未核实）：每方最近100条、30天保留；这不是原服规则声明。仅保存实际接受的在线消息，不补造旧历史。单方删除不删除另一方副本，后续实际新消息可重建会话；删除不清除反回拨时钟。
+本地政策（原服未核实）：每方最近100条、30天可读取窗口；写入时清理过期副本，查询不物理删除，休眠数据库中的旧行不承诺自动擦除。这不是原服规则声明。仅保存实际接受的在线消息，不补造旧历史。单方删除不删除另一方副本，后续实际新消息可重建会话；删除不清除反回拨时钟。
 
 计划与验收：
 
 - [x] 阅读文档、核对分支/远端并保留已有改动；本聊天建立active持续goal。
 - [x] 当前首轮四文件专项 `37/0`，日志 `server/data/runtime-verification/private-history/initial-1794543874253.stdout.log`；此轮包含原私聊边界和两份原客户端模型。
 - [x] 扩大相关149/0（5189.7335ms），包含双副本原子保存、通知异常、删除幂等及失败重试、实际SQL身份/损坏来源、保留上限、隐私和无关pending；日志 `private-history/expanded-1794543967763.stdout.log`。
-- [x] 七个独立Node进程：真实消息建立、冷恢复、单方删除、再冷恢复、新消息、时钟回拨/过期全部通过；`private-history-recovery/run-aKg6Ai/report.json`（实际目录以本机报告为准）。
+- [x] 最终八个独立Node进程：真实消息建立、冷恢复、删除写后故障与原会话恢复、单方删除、再冷恢复、新消息、时钟回拨/过期全部通过；`private-history-recovery/run-oDwt4P/report.json`。
 - [ ] 隔离原生双客户端：真实鼠标收发、两种联系人时序、重复快照不叠加、原删除按钮/确认框、真正停服同库恢复及另一方历史保持，实看截图。
 - [ ] 冻结业务树完整回归、相关回归、审查/推送/主线同树集成与合并后验证；集中更新唯一流水和共享入口。
 
@@ -35,6 +35,6 @@
 
 业务冻结提交 `620dfb06` 已推送工作分支并核远端引用一致。完整回归的八个源码/测试/客户端文件SHA256快照为 `private-history/full-1794544131553.manifest.json`，中途复核无变化；主线未合入。下一批只读社交候选及真实BOSS历史缺口复现见[审查](../reverse/social-candidates-audit-20261113.md)。
 
-原生验收工具 `privateChatHistoryAcceptanceBoot.ts`、`privateChatHistoryBrowserAcceptance.cjs` 已完成 `node --check`。计划使用隔离21480/21481、独立数据库及覆盖客户端，三阶段warm/cold/cold-deleted，每阶段真正停服换进程。当前启动命令被自动审批拒绝，只返回“blocked by policy”而无细项；没有启动该服务，没有原生验收结论。七进程SQLite验证不能替代真实原生截图及停服验收，步骤15与主线发布保持待完成。
+原生验收工具 `privateChatHistoryAcceptanceBoot.ts`、`privateChatHistoryBrowserAcceptance.cjs` 已完成 `node --check`。计划使用隔离21480/21481、独立数据库及覆盖客户端，三阶段warm/cold/cold-deleted，每阶段真正停服换进程。当前启动命令被自动审批拒绝，只返回“blocked by policy”而无细项；没有启动该服务，没有原生验收结论。独立进程SQLite验证不能替代真实原生截图及停服验收，步骤15与主线发布保持待完成。
 
 持续推进的独立下一批位于受管理工作区 `C:/Users/99034/.codex/worktrees/boss-history-20261113/bwxx-unified`，分支 `codex/boss-history-20261113`：业务1d737839、文档c231691a已推，相关52/0及最终五进程通过；BOSS完整与原生未完成。它基于原main14a4b872，不含本分支私聊业务，不能互用全量结论。原工作区仍 `D:/AI_project/bwxx-unified`，最终私聊回归从该处继续读取；当前聊天goal active，无重复自动化。
