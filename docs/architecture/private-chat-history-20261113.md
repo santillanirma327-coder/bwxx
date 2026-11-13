@@ -21,10 +21,14 @@
 
 测试预算沿用affinity3/Idle、浏览器串行；正式9000/9001、玩家库和系统时钟保持。
 
-完整回归：`node --test tests/*.test.ts` 已启动，唯一日志 `private-history/full-1794544131553.stdout.log`，当前运行中，未计最终通过。
+首轮完整回归 `node --test tests/*.test.ts` 已结束：15840通过/1失败/0跳过，1120489.4946ms，唯一日志 `private-history/full-1794544131553.stdout.log`。唯一失败是下述已复现修复的旧补丁工具，不计完整通过。
+
+修复冻结 `7f723c21` 的最终完整回归已启动，PowerShell包装PID8392、子进程继承affinity3/Idle，日志 `private-history/full-final-7f723c21.stdout.log`、`.stderr.log`，结束写 `full-final-7f723c21.exitcode`；当前未读到最终summary，不能提前计通过。最终扩大相关169/0/0跳过（12276.5387ms）见 `private-history/final-related.stdout.log`。
 
 首轮完整回归发现旧 `patch_guild_recruit_client.js` 不认识新私聊快照计数器，`guildRecruitClient.test.ts` 的补丁幂等测试实际失败1项；独立复现6/1。补新增严格有界 `patch_private_history_client.js`，从基线原四个方法可精确重建当前部署客户端；旧招募/聊天历史补丁只接受完整已知新处理器，不宽泛忽略任意变化。修复后原相关31/0（1087.926ms），手工核新补丁重复应用和基线重建均逐字节一致。补丁工具及新增回归改变后需重跑最终完整回归，本轮保留为失败证据，不能计成功。
 
 业务冻结提交 `620dfb06` 已推送工作分支并核远端引用一致。完整回归的八个源码/测试/客户端文件SHA256快照为 `private-history/full-1794544131553.manifest.json`，中途复核无变化；主线未合入。下一批只读社交候选及真实BOSS历史缺口复现见[审查](../reverse/social-candidates-audit-20261113.md)。
 
 原生验收工具 `privateChatHistoryAcceptanceBoot.ts`、`privateChatHistoryBrowserAcceptance.cjs` 已完成 `node --check`。计划使用隔离21480/21481、独立数据库及覆盖客户端，三阶段warm/cold/cold-deleted，每阶段真正停服换进程。当前启动命令被自动审批拒绝，只返回“blocked by policy”而无细项；没有启动该服务，没有原生验收结论。七进程SQLite验证不能替代真实原生截图及停服验收，步骤15与主线发布保持待完成。
+
+持续推进的独立下一批位于受管理工作区 `C:/Users/99034/.codex/worktrees/boss-history-20261113/bwxx-unified`，分支 `codex/boss-history-20261113`：业务1d737839、文档c231691a已推，相关52/0及最终五进程通过；BOSS完整与原生未完成。它基于原main14a4b872，不含本分支私聊业务，不能互用全量结论。原工作区仍 `D:/AI_project/bwxx-unified`，最终私聊回归从该处继续读取；当前聊天goal active，无重复自动化。
