@@ -31,6 +31,8 @@
 
 补修冻结业务 `224ba69a` 已推送工作分支。新完整回归由包装PID21496运行，源/测试/客户端/补丁与恢复工具12文件指纹为 `private-history/full-final-224ba69a.manifest.json`；日志 `full-final-224ba69a.stdout.log`/`.stderr.log`，完成写 `.exitcode`，当前运行中。原生仍因已记录审批拒绝未执行，主线未合入。
 
+最终完整回归现已通过：冻结 `224ba69a`，**15844通过/0失败/0跳过**（1126761.0757ms），`private-history/full-final-224ba69a.stdout.log` 最终summary与独立 `.exitcode=0` 已实际读取；原包装PID21496已结束，不再重跑。12文件SHA256未变，HEAD的server/src、server/tests、server/tools、tools、client及server/data/acceptance-client六树与冻结提交逐项一致，审查记录 `private-history/full-final-224ba69a.verified.json`。最终相关172/0和八进程证据保持有效。剩余仍为原生双客户端鼠标/真正停服同库冷启及截图、主线集成/合并后复验/共享交付，步骤15不提前勾选。
+
 首轮完整回归发现旧 `patch_guild_recruit_client.js` 不认识新私聊快照计数器，`guildRecruitClient.test.ts` 的补丁幂等测试实际失败1项；独立复现6/1。补新增严格有界 `patch_private_history_client.js`，从基线原四个方法可精确重建当前部署客户端；旧招募/聊天历史补丁只接受完整已知新处理器，不宽泛忽略任意变化。修复后原相关31/0（1087.926ms），手工核新补丁重复应用和基线重建均逐字节一致。补丁工具及新增回归改变后需重跑最终完整回归，本轮保留为失败证据，不能计成功。
 
 业务冻结提交 `620dfb06` 已推送工作分支并核远端引用一致。完整回归的八个源码/测试/客户端文件SHA256快照为 `private-history/full-1794544131553.manifest.json`，中途复核无变化；主线未合入。下一批只读社交候选及真实BOSS历史缺口复现见[审查](../reverse/social-candidates-audit-20261113.md)。
