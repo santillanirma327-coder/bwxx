@@ -23,4 +23,6 @@
 
 完整回归：`node --test tests/*.test.ts` 已启动，唯一日志 `private-history/full-1794544131553.stdout.log`，当前运行中，未计最终通过。
 
+业务冻结提交 `620dfb06` 已推送工作分支并核远端引用一致。完整回归的八个源码/测试/客户端文件SHA256快照为 `private-history/full-1794544131553.manifest.json`，中途复核无变化；主线未合入。下一批只读社交候选及真实BOSS历史缺口复现见[审查](../reverse/social-candidates-audit-20261113.md)。
+
 原生验收工具 `privateChatHistoryAcceptanceBoot.ts`、`privateChatHistoryBrowserAcceptance.cjs` 已完成 `node --check`。计划使用隔离21480/21481、独立数据库及覆盖客户端，三阶段warm/cold/cold-deleted，每阶段真正停服换进程。当前启动命令被自动审批拒绝，只返回“blocked by policy”而无细项；没有启动该服务，没有原生验收结论。七进程SQLite验证不能替代真实原生截图及停服验收，步骤15与主线发布保持待完成。
